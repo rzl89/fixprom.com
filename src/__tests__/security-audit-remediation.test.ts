@@ -508,8 +508,9 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       expect(consentRes.statusCode).toBe(200);
       expect(String(consentRes.body)).toContain('name="scope" value="mcp offline_access"');
       expect(String(consentRes.body)).toContain('name="resource" value="https://www.fixprom.com/api/mcp"');
-      expect(String(consentRes.body)).toContain('Verifikasi masih diproses oleh server.');
-      expect(String(consentRes.body)).toContain('Jangan kirim ulang atau muat ulang halaman selama proses berlangsung.');
+      expect(String(consentRes.body)).toContain('Masih menunggu respons server atau pengalihan ke aplikasi.');
+      expect(String(consentRes.body)).toContain("resetForm('Coba Lagi'");
+      expect(String(consentRes.body)).not.toContain('Server belum mengirim hasil verifikasi dalam waktu normal.');
       expect(String(consentRes.body)).not.toContain('Server belum memberikan respons.');
 
       const badScopeRes = createMockRes();

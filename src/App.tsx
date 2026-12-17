@@ -75,12 +75,6 @@ const DeveloperToolsPage = lazy(() =>
     default: m.DeveloperToolsPage,
   }))
 );
-const GeminiRunnerPage = lazy(() =>
-  import('@/pages/gemini-runner-page').then((m) => ({
-    default: m.GeminiRunnerPage,
-  }))
-);
-
 function RouteLoadingFallback() {
   return (
     <div className="min-h-screen bg-[#0c0c0f] text-zinc-200 flex items-center justify-center p-6">
@@ -228,8 +222,6 @@ export function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/auth/confirm" element={<EmailConfirmPage />} />
           <Route path="/aktivasi-langganan" element={<ActivationConfirmPage />} />
-          <Route path="/gemini-runner" element={<GeminiRunnerPage />} />
-          <Route path="/runner" element={<GeminiRunnerPage />} />
 
           {/* ── Secret Admin Route (outside AppLayout, no sidebar) ─────── */}
           <Route path={`/${ADMIN_SECRET_PATH}`} element={<AdminPanelPage />} />

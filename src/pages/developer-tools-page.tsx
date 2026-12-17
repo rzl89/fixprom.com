@@ -513,7 +513,7 @@ function ClaudeTab() {
   );
 }
 
-// ─── Tab: Gemini (Web / Gem & Gemini CLI MCP) ────────────────────────────────
+// ─── Tab: Gemini CLI MCP ─────────────────────────────────────────────────────
 function GeminiTab() {
   const geminiMcpConfig = `{
   "mcpServers": {
@@ -529,59 +529,14 @@ function GeminiTab() {
   return (
     <div className="space-y-8">
       <InfoBox type="info">
-        Gemini mendukung dua cara penggunaan Fixprom FlowStoryboard Pro: <strong className="text-ink">(A) Gemini Web / Gem + Gemini Bridge Runner</strong>{' '}
-        (menggunakan instruksi pilihan cepat 1 sesi tanpa widget, ideal untuk upload foto produk &amp; model langsung di Gemini Chat) atau{' '}
-        <strong className="text-ink">(B) Gemini CLI / MCP Client</strong> yang terhubung langsung ke <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">{MCP_URL}</code>.
+        Hubungkan <strong className="text-ink">Gemini CLI atau klien MCP HTTP</strong> langsung ke{' '}
+        <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">{MCP_URL}</code>{' '}
+        dengan API Key dari tab <strong className="text-ink">API Key</strong>.
       </InfoBox>
 
-      {/* Cara A — Gemini Web / Gem + Bridge Runner */}
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <p className="text-xs font-bold text-cinema-accent uppercase tracking-wider">
-            Cara A — Gemini Web / Gemini Gem (Pilihan Cepat 1 Sesi)
-          </p>
-          <NavLink
-            to="/gemini-runner"
-            className="inline-flex items-center gap-2 text-xs font-semibold py-2 px-3.5 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5" /> Buka Gemini Bridge Runner
-          </NavLink>
-        </div>
-
-        <div className="space-y-6">
-          <Step n={1} title="Unduh atau salin SKILL.md dari Gemini Bridge Runner">
-            <p className="text-xs text-ink-secondary">
-              Buka halaman <strong className="text-ink">Gemini Bridge Runner</strong> lalu salin atau unduh{' '}
-              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">SKILL.md</code>. Pasang sebagai instruksi{' '}
-              <strong className="text-ink">Gemini Gem</strong> atau tempel di pesan pembuka chat Gemini Anda.
-            </p>
-          </Step>
-
-          <Step n={2} title="Pilih semua parameter cepat sekaligus + unggah foto di chat Gemini">
-            <p className="text-xs text-ink-secondary">
-              Gemini akan menyajikan daftar pilihan cepat dalam <strong className="text-ink">1 pesan sesi</strong> (Jenis Proyek, Kategori, Model Gallery{' '}
-              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">f_01..m_02</code> / upload foto model &amp; produk, Gaya Visual{' '}
-              <code className="bg-paper-subtle px-1 rounded text-ink border border-paper-line font-mono">01–27</code>, Durasi, Rasio, Voiceover, dan CTA). Balas 1 kali sambil lampirkan foto produk/model di chat.
-            </p>
-          </Step>
-
-          <Step n={3} title="Tempel JSON Payload ke Gemini Bridge Runner untuk otorisasi API Key">
-            <p className="text-xs text-ink-secondary">
-              Salin blok JSON Payload yang diberikan Gemini, tempel ke{' '}
-              <NavLink to="/gemini-runner" className="text-cinema-accent font-semibold hover:underline">
-                /gemini-runner
-              </NavLink>{' '}
-              beserta API Key <code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_...</code> Anda untuk menghasilkan{' '}
-              <strong className="text-ink">KODE BLOK 1 (Image JSON)</strong> dan <strong className="text-ink">KODE BLOK 2 (Video + VO JSON)</strong>.
-            </p>
-          </Step>
-        </div>
-      </div>
-
-      {/* Cara B — Gemini CLI / MCP HTTP */}
-      <div className="border-t border-paper-line pt-6">
         <p className="text-xs font-bold text-ink uppercase tracking-wider mb-4">
-          Cara B — Gemini CLI / Klien MCP HTTP Langsung
+          Gemini CLI / Klien MCP HTTP Langsung
         </p>
 
         <div className="space-y-6">
@@ -758,13 +713,6 @@ export function DeveloperToolsPage() {
           </p>
         </div>
 
-        <NavLink
-          to="/gemini-runner"
-          className="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-ink hover:bg-[#292826] text-paper transition-colors"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          Buka Gemini Bridge Runner (Unduh SKILL.md)
-        </NavLink>
       </div>
 
       {/* Main Card with Tabs & Content */}

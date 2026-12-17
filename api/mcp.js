@@ -6,7 +6,7 @@
  * Compatible with:
  *   - ChatGPT Custom MCP / Developer Plugins (URL: https://www.fixprom.com/api/mcp)
  *   - Claude Chat / Claude Desktop (via UI Connectors or mcp-remote bridge)
- *   - Gemini (MCP clients & Gemini Bridge Runner via https://www.fixprom.com/#/gemini-runner)
+ *   - Gemini CLI and other MCP HTTP clients (URL: https://www.fixprom.com/api/mcp)
  *
  * Auth (RFC 6750 Bearer):
  *   - Bearer fxp_<64-hex> (API key Fixprom Pro)

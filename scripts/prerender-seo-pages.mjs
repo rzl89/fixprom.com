@@ -438,8 +438,6 @@ function run() {
     '/projects',
     '/settings',
     '/developer-tools',
-    '/gemini-runner',
-    '/runner',
   ];
   for (const appPath of nonIndexableAppRoutes) {
     const appMeta = resolveRouteSeoMeta(appPath, 'id');

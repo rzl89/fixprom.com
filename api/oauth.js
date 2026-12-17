@@ -11,6 +11,7 @@
  * 6. POST /api/oauth/token      → Enforces single-use jti, redirect_uri, client_id & PKCE S256 code_verifier, issues signed HS256 access & refresh tokens
  */
 
+import { createClient } from '@supabase/supabase-js';
 import {
   signJwt,
   verifyJwt,
@@ -24,6 +25,7 @@ import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apike
 
 const ISSUER = 'https://www.fixprom.com';
 const RESOURCE = 'https://www.fixprom.com/api/mcp';
+const DEFAULT_SUPABASE_URL = 'https://uoxoljiucezwdpqfnuga.supabase.co';
 
 const KEY_RE = /^fxp_[0-9a-f]{64}$/;
 const DEFAULT_OAUTH_SCOPE = 'mcp offline_access';
@@ -53,7 +55,9 @@ const DEFAULT_ALLOWED_REDIRECTS = [
   'https://claude.com/api/mcp/oauth/callback',
 ];
 
-// Single-use authorization code replay tracker (jti -> expiryMs)
+// Single-use authorization code replay tracker (jti -> expiryMs).
+// Per-instance fast path only: serverless instances do not share memory, so the
+// authoritative atomic claim lives in public.oauth_consumed_codes (see claimAuthCodeJti).
 const consumedAuthCodes = new Map();
 
 export function resetConsumedOAuthCodesForTests() {
@@ -64,6 +68,59 @@ function pruneConsumedAuthCodes(nowMs = Date.now()) {
   for (const [jti, expMs] of consumedAuthCodes.entries()) {
     if (expMs <= nowMs) consumedAuthCodes.delete(jti);
   }
+}
+
+// Postgres / PostgREST error codes meaning the table does not exist yet (migration not applied).
+const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205', 'PGRST204']);
+
+/**
+ * Atomically claims an authorization-code jti so it can be exchanged exactly once,
+ * even across serverless instances and cold starts.
+ *
+ * Returns:
+ *  - 'ok'          first use, proceed
+ *  - 'replay'      already used, reject
+ *  - 'unavailable' backing store failed transiently, ask client to retry
+ *
+ * Falls back to the per-instance memory map when no service-role key is configured or the
+ * oauth_consumed_codes table has not been migrated yet (logged as a warning).
+ */
+async function claimAuthCodeJti(jti, expMs) {
+  pruneConsumedAuthCodes();
+  if (consumedAuthCodes.has(jti)) return 'replay';
+
+  const serviceRoleKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (serviceRoleKey.length >= 16) {
+    try {
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+      const admin = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error } = await admin
+        .from('oauth_consumed_codes')
+        .insert({ jti, expires_at: new Date(expMs).toISOString() })
+        .abortSignal(AbortSignal.timeout(5_000));
+
+      if (error) {
+        if (error.code === '23505') {
+          consumedAuthCodes.set(jti, expMs);
+          return 'replay';
+        }
+        if (MISSING_TABLE_CODES.has(error.code)) {
+          console.warn('[oauth] oauth_consumed_codes table missing; apply the migration. Using in-memory replay guard.');
+        } else {
+          console.warn('[oauth] jti claim failed:', error.code || 'unknown_error');
+          return 'unavailable';
+        }
+      }
+    } catch (err) {
+      console.warn('[oauth] jti claim exception:', err?.name || 'unknown_error');
+      return 'unavailable';
+    }
+  }
+
+  consumedAuthCodes.set(jti, expMs);
+  return 'ok';
 }
 
 function patternToStrictRegex(pattern) {
@@ -93,6 +150,20 @@ export function isAllowedRedirect(uri) {
 
   const candidateWithoutQuery = `${u.origin}${u.pathname}`;
   return COMPILED_ALLOWED_REDIRECTS.some((re) => re.test(candidateWithoutQuery));
+}
+
+/**
+ * Origin of an already allowlisted redirect_uri, or '' when the URI is not allowlisted.
+ * Extends the consent page CSP form-action so the browser may follow the
+ * post-verification 302 to the connector callback.
+ */
+function getAllowedRedirectOrigin(uri) {
+  if (!isAllowedRedirect(uri)) return '';
+  try {
+    return new URL(uri).origin;
+  } catch {
+    return '';
+  }
 }
 
 function looksLikeRegisteredClientJwt(clientId) {
@@ -145,13 +216,18 @@ function cors(req, res) {
   }
 }
 
-function setConsentSecurityHeaders(res, nonce = '') {
+function setConsentSecurityHeaders(res, nonce = '', formActionOrigin = '') {
   const scriptPolicy = nonce ? `'nonce-${nonce}'` : "'none'";
+  // Chromium enforces form-action on the whole redirect chain of a form submission. The consent
+  // form POSTs to /api/oauth/authorize and the server answers with a 302 to the connector callback
+  // (ChatGPT / Claude), so that allowlisted origin must be present or the browser silently blocks
+  // the redirect and the page stays on "Memverifikasi API Key...".
+  const formAction = formActionOrigin ? `'self' ${formActionOrigin}` : "'self'";
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; style-src 'unsafe-inline'; script-src ${scriptPolicy}; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`
+    `default-src 'self'; style-src 'unsafe-inline'; script-src ${scriptPolicy}; frame-ancestors 'none'; form-action ${formAction}; base-uri 'none'`
   );
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
@@ -429,6 +505,23 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
         const button = document.getElementById('oauth-submit');
         const status = document.getElementById('oauth-submit-status');
         if (!form || !button || !status) return;
+        const IDLE_LABEL = 'Verifikasi & Izinkan Akses';
+        const timers = [];
+        function clearTimers() {
+          while (timers.length) window.clearTimeout(timers.pop());
+        }
+        function resetForm(label, message) {
+          clearTimers();
+          form.dataset.submitting = 'false';
+          button.disabled = false;
+          button.removeAttribute('aria-busy');
+          button.textContent = label || IDLE_LABEL;
+          status.textContent = message || '';
+        }
+        // Returning via back/forward cache must not leave the button stuck in the loading state.
+        window.addEventListener('pageshow', function (event) {
+          if (event.persisted) resetForm();
+        });
         form.addEventListener('submit', function (event) {
           if (!form.reportValidity()) {
             event.preventDefault();
@@ -443,17 +536,14 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
           button.setAttribute('aria-busy', 'true');
           button.textContent = 'Memverifikasi API Key...';
           status.textContent = 'Sedang memeriksa API Key dan status langganan. Jangan tutup halaman ini.';
-          const pendingTimers = [];
-          const clearPendingTimers = function () {
-            while (pendingTimers.length) window.clearTimeout(pendingTimers.pop());
-          };
-          pendingTimers.push(window.setTimeout(function () {
-            status.textContent = 'Verifikasi masih diproses oleh server. Ini belum berarti API Key bermasalah. Jangan kirim ulang atau muat ulang halaman selama proses berlangsung.';
+          timers.push(window.setTimeout(function () {
+            if (form.dataset.submitting !== 'true') return;
+            status.textContent = 'Masih menunggu respons server atau pengalihan ke aplikasi. Jika halaman tidak berpindah, tunggu sebentar.';
           }, 12000));
-          pendingTimers.push(window.setTimeout(function () {
-            status.textContent = 'Server belum mengirim hasil verifikasi dalam waktu normal. Jangan kirim API Key lagi. Server akan mengembalikan pesan kegagalan yang jelas bila pemeriksaan melewati batas waktunya.';
-          }, 20000));
-          window.addEventListener('pagehide', clearPendingTimers, { once: true });
+          timers.push(window.setTimeout(function () {
+            if (form.dataset.submitting !== 'true') return;
+            resetForm('Coba Lagi', 'Halaman belum berpindah otomatis. Tekan Coba Lagi untuk mengirim ulang, atau mulai ulang koneksi dari aplikasi AI Anda.');
+          }, 25000));
         });
       })();
     </script>
@@ -471,7 +561,7 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
 
 function sendConsentForm(res, params = {}, error = '', clientMeta = {}, status = 200) {
   const nonce = randomId();
-  setConsentSecurityHeaders(res, nonce);
+  setConsentSecurityHeaders(res, nonce, getAllowedRedirectOrigin(params.redirect_uri));
   return res.status(status).end(renderForm(params, error, clientMeta, nonce));
 }
 
@@ -723,8 +813,23 @@ export default async function handler(req, res) {
         });
       }
 
-      // Mark code jti consumed BEFORE issuing tokens
-      consumedAuthCodes.set(codePayload.jti, (Number(codePayload.exp) || now + 120) * 1000);
+      // Atomically mark the code jti consumed BEFORE issuing tokens (shared across serverless instances)
+      const claim = await claimAuthCodeJti(
+        String(codePayload.jti),
+        (Number(codePayload.exp) || now + 120) * 1000
+      );
+      if (claim === 'replay') {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'Kode otorisasi sudah pernah digunakan (replay ditolak).',
+        });
+      }
+      if (claim === 'unavailable') {
+        return res.status(503).json({
+          error: 'temporarily_unavailable',
+          error_description: 'Layanan verifikasi kode otorisasi sementara tidak tersedia. Silakan coba lagi.',
+        });
+      }
 
       const codeKey = await verifyDeveloperApiKeyById(String(codePayload.kid));
       if (!codeKey.ok && Number(codeKey.status) >= 500) {

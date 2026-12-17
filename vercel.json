@@ -139,7 +139,7 @@
       ]
     },
     {
-      "source": "/(login|signup|studio|tools|trends|byok|projects|settings|developer-tools|gemini-runner|runner|admin|mstr-ype9-91ek)",
+      "source": "/(login|signup|studio|tools|trends|byok|projects|settings|developer-tools|admin|mstr-ype9-91ek)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]

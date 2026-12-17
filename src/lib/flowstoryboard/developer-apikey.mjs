@@ -87,11 +87,17 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey, signal }) {
   const hasCredits = (profile?.credits_balance || 0) > 0;
 
   if (typeof key === 'string') {
-    adminSupabase
-      .from('api_keys')
-      .update({ last_used_at: new Date().toISOString() })
-      .eq('id', row.id)
-      .then(() => {}, () => {});
+    // Await with a short timeout so the serverless runtime does not freeze before recording
+    // last use. A failed usage update must never block verification.
+    try {
+      await adminSupabase
+        .from('api_keys')
+        .update({ last_used_at: new Date().toISOString() })
+        .eq('id', row.id)
+        .abortSignal(AbortSignal.timeout(3_000));
+    } catch (err) {
+      console.warn('[Fixprom] last_used_at update skipped:', err?.name || 'unknown_error');
+    }
   }
 
   return {

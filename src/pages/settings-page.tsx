@@ -1249,7 +1249,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </BentoTile>
 
-          {/* Quick Shortcuts to BYOK, MCP/API Key & Gemini Runner */}
+          {/* Quick shortcuts to API/MCP and BYOK */}
           <BentoTile className="p-5 sm:p-6 space-y-4">
             <div className="space-y-1">
               <h3 className="font-display text-sm font-bold text-ink">
@@ -1263,7 +1263,7 @@ export const SettingsPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => guardedNavigate('/developer-tools')}
@@ -1296,20 +1296,6 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => guardedNavigate('/gemini-runner')}
-                className="p-3.5 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-left transition-colors group cursor-pointer space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <Sparkles className="w-4 h-4 text-cinema-accent" />
-                  <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-ink" />
-                </div>
-                <span className="text-xs font-bold text-ink block">Gemini Bridge Runner</span>
-                <span className="text-[11px] text-ink-secondary block">
-                  {t('Pemilih parameter 1-klik untuk Gemini', '1-click parameter builder for Gemini')}
-                </span>
-              </button>
             </div>
           </BentoTile>
         </div>

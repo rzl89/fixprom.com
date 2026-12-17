@@ -760,7 +760,6 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       const v1ToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'api/v1-tools.js'), 'utf-8');
       const openApiSource = fs.readFileSync(path.resolve(process.cwd(), 'public/fixprom-openapi.json'), 'utf-8');
       const devToolsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/developer-tools-page.tsx'), 'utf-8');
-      const geminiRunnerSource = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/gemini-runner-page.tsx'), 'utf-8');
 
       // Verify all 24 official categories are mapped with Indonesian names + grouped into 6 sections
       const groupedCatIds = new Set(MCP_CATEGORY_GROUPS.flatMap((g) => g.categoryIds));
@@ -841,8 +840,6 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(devToolsSource).not.toMatch(/Cursor|Windsurf|CursorTab/);
       expect(devToolsSource).toContain("id: 'gemini'");
       expect(devToolsSource).toContain('GeminiTab');
-      expect(geminiRunnerSource).toContain('Pilih Parameter 1-Klik');
-      expect(geminiRunnerSource).toContain('Alur Pilihan Singkat 3 Langkah');
     });
   });
 

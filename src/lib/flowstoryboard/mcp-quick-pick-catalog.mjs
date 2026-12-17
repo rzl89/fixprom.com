@@ -1,7 +1,7 @@
 /**
  * Fixprom FlowStoryboard-Pro v2.7 — Shared 2-Level Category Groups, Auto-Recommended
  * Visual Styles (+2 Matched Alternatives), Smart Category Defaults, and Guided Step Menus
- * for ChatGPT, Claude, and Gemini Bridge Runner.
+ * for ChatGPT, Claude, and Gemini MCP clients.
  */
 
 import { SILENT_BY_DEFAULT_CATEGORIES } from './category-defaults.mjs';
