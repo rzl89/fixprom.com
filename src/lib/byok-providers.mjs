@@ -258,6 +258,26 @@ export const BYOK_PROVIDERS = [
     ],
     defaultRemoteModel: 'hunyuan-video',
   },
+  {
+    id: 'renderful',
+    credId: 'cred-renderful',
+    modelId: 'renderful-flux-schnell',
+    name: 'Renderful — Gambar & Video Multi-Model (BYOK)',
+    vendor: 'Renderful AI',
+    authType: 'single_key',
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'Renderful API Key (sk_..., vega_..., atau rf_...)',
+        placeholder: 'sk_... / vega_... / rf_...',
+        secret: true,
+      },
+    ],
+    headerSummary: 'Authorization: Bearer → api.renderful.ai/api/v1/generations',
+    docsUrl: 'https://renderful.ai/docs',
+    allowedOrigins: ['https://api.renderful.ai/api/v1/'],
+    defaultRemoteModel: 'flux-schnell',
+  },
 ];
 
 export const ALLOWED_PROVIDER_ORIGINS_MAP = Object.fromEntries(

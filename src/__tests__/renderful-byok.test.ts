@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
+import {
+  verifyRenderfulKey,
+  listRenderfulModels,
+  createRenderfulGeneration,
+  getRenderfulGeneration,
+} from '../lib/renderful-client.mjs';
+
+const jsonResponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+describe('Renderful BYOK provider contract', () => {
+  it('registers Renderful as a bearer-key BYOK provider on the official API allowlist', () => {
+    const spec = getByokProviderSpec('renderful');
+    expect(spec).toMatchObject({ id: 'renderful', authType: 'single_key', docsUrl: 'https://renderful.ai/docs', defaultRemoteModel: 'flux-schnell' });
+    expect(isUrlAllowlistedForProvider('renderful', 'https://api.renderful.ai/api/v1/generations')).toBe(true);
+    expect(isUrlAllowlistedForProvider('renderful', 'https://evil.example/generations')).toBe(false);
+  });
+
+  it('uses account balance for developer keys and agents balance for rf keys', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(200, { balance: 12.5 })).mockResolvedValueOnce(jsonResponse(200, { credits: 3 }));
+    const dev = await verifyRenderfulKey('sk_developer_example', fetchMock);
+    const agent = await verifyRenderfulKey('rf_agent_example', fetchMock);
+    expect(dev.ok).toBe(true);
+    expect(agent.ok).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.renderful.ai/api/v1/account/balance');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.renderful.ai/api/v1/agents/balance');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer sk_developer_example');
+  });
+
+  it('normalizes model catalogs and submits async image generation with the user key', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { data: [{ id: 'flux-schnell', name: 'Flux Schnell', provider: 'BFL' }, { id: 'flux-dev' }, { id: 'flux-schnell' }] }))
+      .mockResolvedValueOnce(jsonResponse(200, { id: 'gen_abc123', status: 'queued' }));
+    const models = await listRenderfulModels('sk_user', 'text-to-image', fetchMock);
+    expect(models.map((model) => model.id)).toEqual(['flux-schnell', 'flux-dev']);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.renderful.ai/api/v1/models?type=text-to-image');
+    const created = await createRenderfulGeneration('sk_user', { type: 'text-to-image', model: 'flux-schnell', prompt: 'A warm studio product photo' }, fetchMock);
+    expect(created.id).toBe('gen_abc123');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.renderful.ai/api/v1/generations');
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer sk_user');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ type: 'text-to-image', model: 'flux-schnell', prompt: 'A warm studio product photo' });
+  });
+
+  it('polls task status and returns only HTTPS outputs', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, { id: 'gen_abc123', status: 'processing', outputs: [] }))
+      .mockResolvedValueOnce(jsonResponse(200, { id: 'gen_abc123', status: 'completed', outputs: ['https://cdn.renderful.ai/result.png', 'javascript:alert(1)'] }));
+    expect((await getRenderfulGeneration('sk_user', 'gen_abc123', fetchMock)).status).toBe('processing');
+    const done = await getRenderfulGeneration('sk_user', 'gen_abc123', fetchMock);
+    expect(done.status).toBe('completed');
+    expect(done.outputs).toEqual(['https://cdn.renderful.ai/result.png']);
+  });
+
+  it('maps upstream rejection to RenderfulApiError without exposing platform keys', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(401, { error: { message: 'Invalid API key' } }));
+    await expect(createRenderfulGeneration('sk_bad', { type: 'text-to-image', model: 'flux-schnell', prompt: 'x' }, fetchMock)).rejects.toMatchObject({ status: 401, code: 'RENDERFUL_KEY_REJECTED' });
+    await expect(verifyRenderfulKey('sk_bad', vi.fn().mockResolvedValue(jsonResponse(401, { error: { message: 'Invalid API key' } })))).resolves.toMatchObject({ ok: false, status: 401 });
+  });
+
+  it('wires Renderful image, image-edit, image-to-video, and no platform fallback into the BYOK engine', () => {
+    const engine = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/byok-server-engine.mjs'), 'utf8');
+    expect(engine).toContain("if (spec.id === 'renderful')");
+    expect(engine).toContain("'renderful_generate_image'");
+    expect(engine).toContain("'renderful_upload_input'");
+    expect(engine).toContain("type: cleanImageUrl ? 'image-to-video' : 'text-to-video'");
+    expect(engine).toContain("byokAction === 'submit_job'");
+    const studio = fs.readFileSync(path.resolve(process.cwd(), 'src/components/byok/RenderfulStudio.tsx'), 'utf8');
+    expect(studio).toContain('renderful_generate_image');
+    expect(studio).toContain('Image-to-Video');
+    expect(studio).toContain('Tidak ada potongan kredit Fixprom');
+  });
+});

@@ -4,6 +4,14 @@ import {
   getByokProviderSpec,
   isUrlAllowlistedForProvider,
 } from './byok-providers.mjs';
+import {
+  RenderfulApiError,
+  verifyRenderfulKey,
+  listRenderfulModels,
+  createRenderfulGeneration,
+  getRenderfulGeneration,
+  DEFAULT_RENDERFUL_IMAGE_MODEL,
+} from './renderful-client.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -221,6 +229,14 @@ export async function verifyByokProviderHandshake(
   if (!spec) return { ok: false, status: 400, message: 'Provider tidak dikenal.' };
 
   try {
+    if (spec.id === 'renderful') {
+      const verified = await verifyRenderfulKey(creds.apiKey, fetchImpl);
+      if (!verified.ok) {
+        return { ok: false, status: verified.status || 401, message: verified.message || 'Renderful API Key ditolak.' };
+      }
+      return { ok: true, verifiedEndpoint: verified.verifiedEndpoint };
+    }
+
     if (spec.id === 'google_veo') {
       const url = 'https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview';
       const res = await safeFetchAllowlisted(spec.id, url, {
@@ -412,6 +428,8 @@ export async function dispatchByokVideoJob({
   prompt,
   aspectRatio = '9:16',
   durationSec = 8,
+  imageUrl = '',
+  modelId = '',
   fetchImpl = globalThis.fetch,
 }) {
   const spec = getByokProviderSpec(providerId);
@@ -419,6 +437,23 @@ export async function dispatchByokVideoJob({
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) throw new Error('Prompt video tidak boleh kosong.');
   const normRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '9:16';
+
+  if (spec.id === 'renderful') {
+    const cleanImageUrl = String(imageUrl || '').trim();
+    if (cleanImageUrl && !/^https:\/\//i.test(cleanImageUrl)) {
+      throw new Error('Renderful hanya menerima URL gambar publik HTTPS untuk image-to-video.');
+    }
+    const remoteModel = String(modelId || '').trim() || (cleanImageUrl ? 'kling-v2-6-i2v' : spec.defaultRemoteModel);
+    const created = await createRenderfulGeneration(creds.apiKey, {
+      type: cleanImageUrl ? 'image-to-video' : 'text-to-video',
+      model: remoteModel,
+      prompt: cleanPrompt,
+      ...(cleanImageUrl ? { image_url: cleanImageUrl } : {}),
+      aspect_ratio: normRatio,
+      duration: Number(durationSec) || 8,
+    }, fetchImpl);
+    return { providerJobId: String(created.id), status: 'submitted' };
+  }
 
   if (spec.id === 'google_veo') {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${spec.defaultRemoteModel}:predictLongRunning`;
@@ -736,6 +771,12 @@ export async function pollByokVideoJob({
   const spec = getByokProviderSpec(providerId);
   if (!spec || !providerJobId) throw new Error('Data job tidak lengkap.');
 
+  if (spec.id === 'renderful') {
+    const task = await getRenderfulGeneration(creds.apiKey, providerJobId, fetchImpl);
+    const status = task.status === 'completed' ? 'succeeded' : task.status === 'failed' ? 'failed' : 'processing';
+    return { status, outputUrl: task.outputs[0] || null, error: task.error || (task.status === 'failed' ? 'Renderful gagal memproses tugas.' : null) };
+  }
+
   if (spec.id === 'google_veo') {
     const cleanOp = String(providerJobId).replace(/^\/+/, '');
     const url = `https://generativelanguage.googleapis.com/v1beta/${cleanOp}`;
@@ -996,6 +1037,81 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     });
   }
 
+  // Renderful BYOK: the decrypted key is used only inside this server handler and never returned.
+  const loadRenderfulKey = async () => {
+    const { data: row } = await adminSupabase
+      .from('provider_credentials')
+      .select('*')
+      .eq('user_id', sessionUser.id)
+      .eq('provider', 'renderful')
+      .maybeSingle();
+    if (!row) throw new RenderfulApiError('API key Renderful belum dihubungkan. Simpan terlebih dahulu di BYOK Video Connect.', 400, 'RENDERFUL_KEY_NOT_CONNECTED');
+    const decrypted = decryptEnvelopePayload(row);
+    const apiKey = String(decrypted?.apiKey || '').trim();
+    if (!apiKey) throw new RenderfulApiError('API key Renderful tidak dapat dibaca dari vault.', 400, 'RENDERFUL_KEY_UNREADABLE');
+    return { apiKey, rowId: row.id };
+  };
+  const renderfulFailure = (res, error) => res.status(Number(error?.status) || 502).json({
+    success: false,
+    error: error?.code || 'RENDERFUL_REQUEST_FAILED',
+    message: error?.message || 'Permintaan Renderful gagal diproses.',
+  });
+  const renderfulActions = new Set(['renderful_models', 'renderful_generate_image', 'renderful_task', 'renderful_upload_input']);
+  const renderfulAction = renderfulActions.has(byokAction) ? byokAction : '';
+  if (renderfulAction) {
+    try {
+      const { apiKey, rowId } = await loadRenderfulKey();
+      if (renderfulAction === 'renderful_models') {
+        const requestedType = String(req.body?.type || req.query?.type || 'text-to-image').trim();
+        const type = ['text-to-image', 'image-to-image', 'image-to-video', 'text-to-video'].includes(requestedType) ? requestedType : 'text-to-image';
+        const models = await listRenderfulModels(apiKey, type);
+        await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+        return res.status(200).json({ success: true, type, models, defaultImageModel: DEFAULT_RENDERFUL_IMAGE_MODEL });
+      }
+      if (renderfulAction === 'renderful_generate_image') {
+        const prompt = String(req.body?.prompt || '').trim();
+        const imageUrl = String(req.body?.imageUrl || '').trim();
+        if (!prompt) return res.status(400).json({ success: false, message: 'Prompt gambar wajib diisi.' });
+        if (prompt.length > 8000) return res.status(400).json({ success: false, message: 'Prompt gambar melebihi 8.000 karakter.' });
+        if (imageUrl && !/^https:\/\//i.test(imageUrl)) return res.status(400).json({ success: false, message: 'Renderful hanya menerima URL gambar publik HTTPS, bukan data URI/base64.' });
+        const requestedModel = String(req.body?.model || '').trim();
+        const model = requestedModel || (imageUrl ? 'flux-kontext-pro-i2i' : DEFAULT_RENDERFUL_IMAGE_MODEL);
+        if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(model)) return res.status(400).json({ success: false, message: 'ID model Renderful tidak valid.' });
+        const payload = {
+          type: imageUrl ? 'image-to-image' : 'text-to-image',
+          model,
+          prompt,
+          ...(imageUrl ? { image_url: imageUrl } : {}),
+        };
+        const created = await createRenderfulGeneration(apiKey, payload);
+        await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+        return res.status(200).json({ success: true, task: { id: created.id, status: created.status, type: payload.type, model } });
+      }
+      if (renderfulAction === 'renderful_task') {
+        const task = await getRenderfulGeneration(apiKey, String(req.body?.taskId || ''));
+        return res.status(200).json({ success: true, task });
+      }
+      if (renderfulAction === 'renderful_upload_input') {
+        const raw = String(req.body?.dataUrl || '');
+        const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+        if (!match) return res.status(400).json({ success: false, message: 'File referensi harus PNG, JPG, atau WEBP yang valid.' });
+        const bytes = Buffer.from(match[2], 'base64');
+        if (bytes.length === 0 || bytes.length > 8 * 1024 * 1024) return res.status(413).json({ success: false, message: 'Ukuran gambar referensi maksimal 8 MB.' });
+        const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+        const bucket = 'renderful-temp-inputs';
+        const path = `${sessionUser.id}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+        try { await adminSupabase.storage.createBucket(bucket, { public: false }); } catch { /* bucket may already exist */ }
+        const { error: uploadError } = await adminSupabase.storage.from(bucket).upload(path, bytes, { contentType: `image/${match[1]}`, upsert: false });
+        if (uploadError) return res.status(500).json({ success: false, message: 'Gagal mengunggah gambar referensi sementara ke storage server.' });
+        const { data: signed, error: signError } = await adminSupabase.storage.from(bucket).createSignedUrl(path, 1800);
+        if (signError || !signed?.signedUrl) return res.status(500).json({ success: false, message: 'Gagal membuat URL sementara untuk Renderful.' });
+        return res.status(200).json({ success: true, url: signed.signedUrl, bucket, path, expiresInSec: 1800 });
+      }
+    } catch (error) {
+      return renderfulFailure(res, error);
+    }
+  }
+
   // 2. Save & Verify Encrypted Provider Credential
   if (byokAction === 'save_credential') {
     const { providerId, credentials } = req.body || {};
@@ -1082,6 +1198,8 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       prompt = '',
       aspectRatio = '9:16',
       durationSec = 8,
+      imageUrl = '',
+      modelId: requestedRemoteModel = '',
     } = req.body || {};
 
     const spec = getByokProviderSpec(providerId || modelId);
@@ -1116,6 +1234,8 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         prompt,
         aspectRatio,
         durationSec,
+        imageUrl,
+        modelId: requestedRemoteModel,
       });
 
       await adminSupabase

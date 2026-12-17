@@ -87,7 +87,7 @@ describe('BYOK Security, Envelope Encryption Vault & Dec 2026 Vendor Compliance'
   });
 
   it('maintains strict Dec 2026 official allowlist origins across all 11 video providers and blocks SSRF', () => {
-    expect(BYOK_PROVIDERS).toHaveLength(11);
+    expect(BYOK_PROVIDERS).toHaveLength(12);
     expect(ALLOWED_PROVIDER_ORIGINS.openai).toContain('https://api.openai.com/v1/');
     expect(ALLOWED_PROVIDER_ORIGINS.google_veo).toContain('https://generativelanguage.googleapis.com/');
     expect(ALLOWED_PROVIDER_ORIGINS.runway).toContain('https://api.dev.runwayml.com/v1/');

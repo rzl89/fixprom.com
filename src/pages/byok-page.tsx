@@ -13,6 +13,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
+import { RenderfulStudio } from '@/components/byok/RenderfulStudio';
 import {
   KeyRound,
   ShieldCheck,
@@ -249,10 +250,10 @@ export const ByokPage: React.FC = () => {
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-ink">
-                BYOK (Bring Your Own Key) Video Connectors
+                BYOK (Bring Your Own Key) Gambar &amp; Video Connectors
               </h2>
               <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
-                Integrasikan akun API pribadi Anda ke 11 engine AI Video resmi untuk mengirim adegan storyboard langsung ke vendor pilihan Anda.
+                Integrasikan akun API pribadi Anda ke konektor gambar dan video resmi. Renderful dapat dipakai untuk membuat gambar sekaligus mengubah gambar menjadi video.
               </p>
             </div>
           </div>
@@ -272,7 +273,7 @@ export const ByokPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div className="text-xs space-y-0.5 text-ink-secondary">
               <span className="font-semibold text-emerald-900 block">
-                0 Kredit Fixprom untuk Render Video
+                0 Kredit Fixprom untuk Gambar & Video BYOK
               </span>
               <p className="text-emerald-800/90 leading-relaxed text-xs">
                 Biaya pembuatan video ditagihkan langsung oleh penyedia model ke akun API Anda sendiri tanpa markup dari Fixprom.
@@ -301,11 +302,13 @@ export const ByokPage: React.FC = () => {
         </div>
       )}
 
+      <RenderfulStudio />
+
       {/* Video Provider Connectors Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-sm font-bold text-ink">
-            Katalog Konektor Video AI ({BYOK_PROVIDERS.length} Penyedia Resmi)
+            Katalog Konektor BYOK ({BYOK_PROVIDERS.length} Penyedia Resmi)
           </h3>
           <Button
             variant="ghost"

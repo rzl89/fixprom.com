@@ -20,7 +20,8 @@ export interface ByokProviderSpec {
     | 'dashscope_async'
     | 'pika_or_fal'
     | 'pixverse_headers'
-    | 'tc3_hmac';
+    | 'tc3_hmac'
+    | 'single_key';
   fields: ByokProviderField[];
   headerSummary: string;
   docsUrl: string;

@@ -21,14 +21,18 @@ interface ByokState {
   removeServerCredential: (providerIdOrName: string) => Promise<{ ok: boolean; message?: string }>;
   purgeAllServerCredentials: () => Promise<{ ok: boolean }>;
   dispatchVideoSceneJob: (params: {
+    providerId?: string;
     projectId: string;
     sceneNumber: number;
     modelId: string;
     prompt: string;
     aspectRatio?: string;
     durationSec?: number;
+    imageUrl?: string;
+    remoteModelId?: string;
   }) => Promise<{ ok: boolean; job?: VideoGenerationJob; message?: string }>;
   pollVideoJob: (job: VideoGenerationJob) => Promise<{ status: VideoJobStatus; outputUrl?: string; error?: string }>;
+  renderfulInvoke: (payload: Record<string, unknown>) => Promise<{ ok: boolean; status?: number; data?: any; message?: string }>;
 
   // Legacy-compatible state helpers (never write secrets to browser storage)
   addCredential: (provider: string, maskedKey: string) => void;
@@ -210,12 +214,15 @@ export const useByokStore = create<ByokState>((set, get) => ({
   },
 
   dispatchVideoSceneJob: async ({
+    providerId = '',
     projectId,
     sceneNumber,
     modelId,
     prompt,
     aspectRatio = '9:16',
     durationSec = 8,
+    imageUrl = '',
+    remoteModelId = '',
   }) => {
     const headers = await getUserBearerHeader();
     if (!headers) return { ok: false, message: 'Sesi login tidak ditemukan.' };
@@ -228,12 +235,15 @@ export const useByokStore = create<ByokState>((set, get) => ({
         body: JSON.stringify({
           scope: 'byok',
           byokAction: 'submit_job',
+          ...(providerId ? { providerId } : {}),
           projectId,
           sceneNumber,
           modelId,
           prompt,
           aspectRatio,
           durationSec,
+          ...(imageUrl ? { imageUrl } : {}),
+          ...(remoteModelId ? { modelId: remoteModelId } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -276,6 +286,25 @@ export const useByokStore = create<ByokState>((set, get) => ({
       return { status: data.status, outputUrl: data.outputUrl || undefined, error: data.error || undefined };
     }
     return { status: job.status };
+  },
+
+  renderfulInvoke: async (payload) => {
+    const headers = await getUserBearerHeader();
+    if (!headers) return { ok: false, status: 401, message: 'Sesi login tidak ditemukan. Silakan login ulang.' };
+    try {
+      const res = await fetch('/api/byok', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope: 'byok', ...payload }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return { ok: false, status: res.status, data, message: data?.message || 'Permintaan Renderful gagal.' };
+      }
+      return { ok: true, status: res.status, data };
+    } catch (error) {
+      return { ok: false, status: 0, message: error instanceof Error ? error.message : 'Kesalahan jaringan saat menghubungi Renderful.' };
+    }
   },
 
   addCredential: (provider, maskedKey) => {
