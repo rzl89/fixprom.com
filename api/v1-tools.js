@@ -1,3 +1,12 @@
+import { directionGuide, compileBrief, fieldsFor } from '../src/lib/creative-brief.mjs';
+import { topics } from '../src/lib/studio-topics.mjs';
+
+function selectedTopic(category, body) {
+  const options = Object.hasOwn(topics,category) ? topics[category] : [];
+  const topic = options.find(t=>body.subcategoryId ? t.id===body.subcategoryId : t.name===body.subcatName);
+  return {subcategoryId:topic?.id || '',subcatName:topic?.name || '',
+    subcatDescription:topic && typeof body.subcatDescription==='string' ? body.subcatDescription.slice(0,400) : ''};
+}
 /**
  * Fixprom Public Tool Gateway — Vercel Serverless Function
  * Compatible with ChatGPT Actions (OpenAPI) and Model Context Protocol (MCP) clients.
@@ -546,6 +555,8 @@ export default async function handler(req, res) {
     const visibleCategories = sortMcpCategoriesWithHighlights(
       CONTENT_CATEGORIES.filter((cat) => !hiddenSet.has(cat.id)).map((cat) => ({
         ...cat,
+        creativeFields: fieldsFor(cat.id),
+        subcategories: topics[cat.id] || [],
         highlight: highlightMap[cat.id] || null,
       })),
       highlightMap
@@ -813,12 +824,10 @@ export default async function handler(req, res) {
     }
 
     const {
-      topic = 'Kehidupan modern dan dilema pilihan karir',
+      topic: rawTopic = '',
       category: rawCategory,
       categoryId,
-      subcategoryId = '',
-      subcatName = '',
-      subcatDescription = '',
+
       tropeArchetype = 'auto',
       cliffhangerStyle = 'auto',
       storyType = 'auto',
@@ -827,8 +836,8 @@ export default async function handler(req, res) {
       episodeNumber = 1,
       totalEpisodes = 1,
       count: rawCount = 1,
-      tone = 'satir-komedi',
-      targetAudience = 'Gen Z dan Milenial Indonesia',
+      tone = 'Sesuaikan dengan kategori dan arahan pengguna',
+      targetAudience: explicitAudience,
       duration = '15s',
       cameraMode: rawCameraMode = 'auto',
       dialogLanguage: rawIdeaDialogLang = 'indonesian',
@@ -837,6 +846,10 @@ export default async function handler(req, res) {
       timeTravelLocationId: rawIdeaTimeTravelLoc = '',
     } = req.body || {};
     const category = normalizeCategoryId(rawCategory || categoryId || 'relatable-animated');
+    const {subcategoryId,subcatName,subcatDescription} = selectedTopic(category,req.body || {});
+    const brief = compileBrief(category,req.body?.creativeBrief, rawTopic);
+    const topic = brief.text || 'Pilih ide sesuai kategori dan tema pengguna.';
+    const targetAudience = brief.values.Audiens || explicitAudience || brief.audience;
     const ideaPreset = getCategoryViralPreset(category);
     const isMicrodramaIdeas = category === 'microdrama';
     const resolvedIdeaDialogueMode = isMicrodramaIdeas
@@ -989,6 +1002,7 @@ Each concept item in "ideas" must follow this structure:
 }${ideaCameraDir ? `\n\n${ideaCameraDir.trim()}` : ''}`;
 
     const ideaInputReferenceData = JSON.stringify({
+      creativeBrief: {values:brief.values,locks:brief.locks},
       userTopic: String(topic || '').trim(),
       selectedCategory: category,
       selectedSubcategory: {
@@ -1008,6 +1022,7 @@ Each concept item in "ideas" must follow this structure:
     });
 
     const userPrompt = `Generate ${safeCount} konsep ide video pendek viral (100% dalam Bahasa Indonesia) dengan parameter terpadu:
+${directionGuide}
 === USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${ideaInputReferenceData}\n=== END USER INPUT CONTEXT ===
 ${ideaViralArcDir ? `\n${ideaViralArcDir}` : ''}
 ${ideaEpisodicDir ? `\n${ideaEpisodicDir}` : ''}
@@ -1186,7 +1201,8 @@ Target Durasi: ${duration}`;
         ideas: finalIdeasArray,
         creditsCharged,
         meta: {
-          topic,
+          topic: rawTopic,
+          creativeBrief: {values:brief.values,locks:brief.locks},
           category,
           subcategoryId: subcategoryId || '',
           subcatName: subcatName || '',
@@ -1217,14 +1233,12 @@ Target Durasi: ${duration}`;
       ideaTitle = '',
       brandName = '',
       productName = '',
-      premise = '',
+      premise: rawPremise = '',
       idea = '',
       productOrTitle = '',
       productCategory = '',
       categoryId: rawCategoryId = '',
-      subcategoryId = '',
-      subcatName = '',
-      subcatDescription = '',
+
       tropeArchetype = 'auto',
       cliffhangerStyle = 'auto',
       storyType = 'auto',
@@ -1263,6 +1277,8 @@ Target Durasi: ${duration}`;
       model = 'gpt-6.1-terra',
     } = req.body || {};
     const categoryId = normalizeCategoryId(rawCategoryId);
+    const {subcategoryId,subcatName,subcatDescription} = selectedTopic(categoryId,req.body || {});
+    const premise = compileBrief(categoryId,req.body?.creativeBrief,rawPremise || idea || ideaTitle || productName).text;
     const isMicrodramaStory = categoryId === 'microdrama';
 
     if (categoryId) {
@@ -1338,7 +1354,7 @@ Target Durasi: ${duration}`;
       ? 'Promosi produk komersial dengan hook masalah, demo solusi dramatis, dan visual kemewahan produk.'
       : 'Cerita sinematik pendek dengan arc narasi yang kuat, karakter relatable, dan payoff emosional yang memuaskan.';
 
-    const activeTitle = productName || productOrTitle || ideaTitle || catDefault.title || (isAd ? 'FlowStoryboard Pro Commercial' : 'FlowStoryboard Pro Cinematic');
+    const activeTitle = productName || productOrTitle || ideaTitle || (req.body?.creativeBrief ? categoryId : catDefault.title) || (isAd ? 'FlowStoryboard Pro Commercial' : 'FlowStoryboard Pro Cinematic');
     let activePremise = premise || idea || catDefault.premise || cinematicDefaultPremise;
     if (brandName) activePremise += ` [Brand Name: ${brandName}]`;
     if (productName) activePremise += ` [Product Name: ${productName}]`;
@@ -1543,8 +1559,8 @@ Target Durasi: ${duration}`;
           episodeNumber,
           totalEpisodes,
           storyType,
-          seriesBible: null,
-          previousEpisodeContext: null,
+          seriesBible: req.body?.seriesBible || null,
+          previousEpisodeContext: req.body?.previousEpisodeContext || null,
           hasModelImg: Boolean(primaryModelImg),
           hasCoStarImg: false,
           durationSeconds: resolvedDurationSecs,
@@ -1770,6 +1786,7 @@ ${timelineSlots
     });
 
     const userPrompt = `Generate a complete FlowStoryboard-Pro 9-panel production package:
+${directionGuide}
 === USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===
 
 Category: ${categoryId}

@@ -506,6 +506,7 @@ export interface DevelopStoryOptions {
 }
 
 export interface IdeaGenerationConfig {
+  creativeBrief?: {values:Record<string,string>;locks:string[];vary:boolean};
   projectId?: string;
   categoryId: string;
   subcategoryId?: string;

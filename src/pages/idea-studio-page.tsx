@@ -1,3 +1,5 @@
+import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
+import { compileBrief } from '@/lib/creative-brief.mjs';
 import { categoryCount } from '@/lib/creator-flow';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -499,8 +501,7 @@ export const IdeaStudioPage: React.FC = () => {
     [authUser]
   );
 
-  // ideaMode is locked to manual_input — user always types their own idea
-  const ideaMode = 'manual_input' as const;
+
   const initialViralPreset = useMemo(() => getCategoryViralPreset(initialCategoryId), [initialCategoryId]);
   const [commercialStoryboardType, setCommercialStoryboardType] = useState<'clip' | 'ad'>(() =>
     isHydratingMatchingProject && currentProject?.selectedIdea?.storyboardType
@@ -620,6 +621,8 @@ export const IdeaStudioPage: React.FC = () => {
   const [bridgedToolBadge, setBridgedToolBadge] = useState<{ toolTitle: string; isFashion3qv?: boolean } | null>(null);
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
+  const [draft, setDraft] = useState(newDraft);
+  useEffect(()=>{ setDraft(newDraft()); },[selectedCategoryId]);
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => {
     if (isHydratingMatchingProject && currentProject?.platform) {
@@ -713,10 +716,10 @@ export const IdeaStudioPage: React.FC = () => {
     () =>
       recommendVisualStyle({
         categoryId: selectedCategoryId,
-        subcategoryId: selectedSubcatId,
-        topic: additionalTheme,
+        subcategoryId: draft.mode==='auto'?'':selectedSubcatId,
+        topic: draft.mode==='auto'?'':additionalTheme,
       }),
-    [selectedCategoryId, selectedSubcatId, additionalTheme]
+    [selectedCategoryId, selectedSubcatId, additionalTheme, draft.mode]
   );
 
   // Two-way reactive sync: listen to settings updates from Settings page or external events
@@ -875,12 +878,10 @@ export const IdeaStudioPage: React.FC = () => {
     : null) || localizedCategories[0];
   const resultPresentation = getIdeaResultPresentation(activeCategory.id, language);
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
-  // Microdrama theme/story type are chosen by AI; never send the first subcategory as a hidden choice.
-  const validSubcatId = isMicrodramaCategory
-    ? ''
-    : activeCategory.subcategories.some((s) => s.id === selectedSubcatId)
-    ? selectedSubcatId
-    : activeCategory.subcategories[0]?.id || '';
+  const automatic = draft.mode === 'auto';
+  const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
+  const validSubcatId = !automatic && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
+    ? selectedSubcatId : '';
   const activeSubcatObj = validSubcatId
     ? activeCategory.subcategories.find((s) => s.id === validSubcatId)
     : undefined;
@@ -1027,7 +1028,7 @@ export const IdeaStudioPage: React.FC = () => {
     [aiTimeTravelLocationsByGroup]
   );
   const effectiveTimeTravelLocationId =
-    activeCategory.id === 'time-travel' && selectedTimeTravelLocationId
+    !automatic && activeCategory.id === 'time-travel' && selectedTimeTravelLocationId
       ? selectedTimeTravelLocationId
       : undefined;
   const activeTimeTravelPreset = effectiveTimeTravelLocationId
@@ -1172,7 +1173,7 @@ export const IdeaStudioPage: React.FC = () => {
   const hasActiveDraftInCurrentCategory = evaluateCategorySwitchGuard({
     currentCategoryId: activeCategory.id,
     nextCategoryId: '__probe_other_category__',
-    additionalTheme,
+    additionalTheme: additionalTheme || brief.summary || validSubcatId,
     productBrandName,
     hasUploadedModelImage: Boolean(uploadedModelImage || uploadedCoStarImage),
     hasUploadedProductImage: Boolean(uploadedProductImage),
@@ -1200,6 +1201,8 @@ export const IdeaStudioPage: React.FC = () => {
     setActiveSessionStoryboardId(null);
     setDismissedStoryboardProjectId(null);
 
+    setDraft(newDraft());
+    setSelectedSubcatId('');
     setAdditionalTheme(options?.nextIdeaText ?? '');
     setEnhanceOriginalSeed('');
     setEnhanceVariations([]);
@@ -1343,15 +1346,17 @@ export const IdeaStudioPage: React.FC = () => {
       ) || localizedCategories.find((cat) => !categoryVisibility[cat.id]?.studio) || localizedCategories[0];
       if (firstVisible && firstVisible.id !== selectedCategoryId) {
         setSelectedCategoryId(firstVisible.id);
-        setSelectedSubcatId(firstVisible.subcategories[0]?.id || '');
+        setSelectedSubcatId('');
       }
     }
   }, [categoryVisibility, deletedCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
 
   const ideasResultRef = useRef<HTMLElement | null>(null);
 
+  const ideaWordsCount = automatic ? 0 : additionalTheme.trim().split(/\s+/).filter(Boolean).length;
+  const extraIdeaCost = calculateActionCredits('generate_ideas',ideaWordsCount).extraCredits;
   const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
-    const activeIdeaMode = modeOverride ?? ideaMode;
+    const activeIdeaMode = modeOverride ?? (draft.mode === 'own' ? 'manual_input' : 'ai_generate');
     if (categoryVisibility[selectedCategoryId]?.studio) {
       showToast({
         type: 'warning',
@@ -1374,10 +1379,10 @@ export const IdeaStudioPage: React.FC = () => {
       return;
     }
 
-    const inputWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
+    const inputWords = ideaWordsCount;
     // Murni 1 ide = 1 kredit (1–5 kredit sesuai dropdown jumlah ide)
     const clampedIdeaCount = Math.min(Math.max(ideaCount, 1), 5);
-    const ideaCreditsCost = clampedIdeaCount;
+    const ideaCreditsCost = clampedIdeaCount + extraIdeaCost;
 
     // Check Credits
     if (!hasSufficientCredits(ideaCreditsCost)) {
@@ -1414,8 +1419,9 @@ export const IdeaStudioPage: React.FC = () => {
         dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId) ? dialoguePsychology : 'auto',
         cameraMode,
         trendApproach: 'trend_first',
-        additionalTheme: additionalTheme.trim(),
-        targetAudience: 'Audiens umum & kreator konten digital',
+        additionalTheme: automatic ? '' : additionalTheme.trim(),
+        creativeBrief: automatic ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
+        targetAudience: brief.audience,
         ideaCount: clampedIdeaCount,
         storyboardType,
         ideaMode: activeIdeaMode,
@@ -1445,7 +1451,7 @@ export const IdeaStudioPage: React.FC = () => {
       }
       setIdeas(generated);
 
-      const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length));
+      const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length) + extraIdeaCost);
 
       // Deduct credits atomically (1 ide = 1 kredit)
       await deductCredits(actualChargedCredits, 'generate_ideas', {
@@ -1636,8 +1642,8 @@ export const IdeaStudioPage: React.FC = () => {
           panelMode: activePanelMode,
           targetSceneCount: sceneCount,
           productBrandName: productBrandName.trim(),
-          targetAudience: 'Audiens umum & kreator konten digital',
-          customTopic: (additionalTheme.trim() || idea.userBrief || '').trim(),
+          targetAudience: idea.targetAudience || brief.audience,
+          customTopic: (idea.userBrief || brief.text || '').trim(),
           subcategoryId: idea.subcategoryId || validSubcatId,
           subcatName: idea.subcatName || activeSubcatObj?.name,
           subcatDescription: idea.subcatDescription || activeSubcatObj?.description,
@@ -1797,13 +1803,13 @@ export const IdeaStudioPage: React.FC = () => {
           idea.categoryId === 'time-travel'
             ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
             : undefined,
-        ...((additionalTheme.trim() || idea.userBrief)
-          ? { userBrief: (additionalTheme.trim() || idea.userBrief || '').trim() }
+        ...((idea.userBrief || brief.text)
+          ? { userBrief: (idea.userBrief || brief.text || '').trim() }
           : {}),
         selectedIdea: {
           ...idea,
-          ...((additionalTheme.trim() || idea.userBrief)
-            ? { userBrief: (additionalTheme.trim() || idea.userBrief || '').trim() }
+          ...((idea.userBrief || brief.text)
+            ? { userBrief: (idea.userBrief || brief.text || '').trim() }
             : {}),
           platform,
           visualStyle,
@@ -1877,7 +1883,7 @@ export const IdeaStudioPage: React.FC = () => {
 
   const handleDevelopManualIdea = async () => {
     const userPromptText =
-      additionalTheme.trim() ||
+      additionalTheme.trim() || productBrandName.trim() || brief.summary ||
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
         : activeSubcatObj
@@ -1892,7 +1898,7 @@ export const IdeaStudioPage: React.FC = () => {
       return;
     }
 
-    const inputWords = userPromptText.split(/\s+/).filter(Boolean).length;
+    const inputWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
     const storyboardAction = storyboardCreditMode.storyboardAction;
     const creditCalculation = calculateActionCredits(storyboardAction, inputWords, {
       hasVisionImages: false,
@@ -1991,6 +1997,8 @@ export const IdeaStudioPage: React.FC = () => {
       });
       const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
+      manualIdea.targetAudience = brief.audience;
+      manualIdea.userBrief = compileBrief(activeCategory.id,draft,userPromptText===brief.summary?'':userPromptText).text;
       const developed = await developStoryFromIdea(
         manualIdea,
         sceneCount,
@@ -2004,8 +2012,8 @@ export const IdeaStudioPage: React.FC = () => {
           panelMode: activePanelMode,
           targetSceneCount: sceneCount,
           productBrandName: productBrandName.trim(),
-          targetAudience: 'Audiens umum & kreator konten digital',
-          customTopic: userPromptText,
+          targetAudience: brief.audience,
+          customTopic: manualIdea.userBrief,
           subcategoryId: validSubcatId,
           subcatName: activeSubcatObj?.name,
           subcatDescription: activeSubcatObj?.description,
@@ -2143,7 +2151,7 @@ export const IdeaStudioPage: React.FC = () => {
           : {}),
         timeTravelLocationId: effectiveTimeTravelLocationId,
         customTimeTravelLocation: activeCustomTimeTravelLocation,
-        ...(userPromptText.trim() ? { userBrief: userPromptText.trim() } : {}),
+        ...(userPromptText.trim() ? { userBrief: manualIdea.userBrief || userPromptText.trim() } : {}),
         selectedIdea: {
           ...manualIdea,
           modelReferenceImage: activeModelImgDataUrl,
@@ -2209,7 +2217,7 @@ export const IdeaStudioPage: React.FC = () => {
     if (targetCat && isCategoryAccessible(targetCat.id)) {
       const transferredPreset = getCategoryViralPreset(targetCat.id);
       setSelectedCategoryId(targetCat.id);
-      setSelectedSubcatId(targetCat.subcategories[0]?.id || '');
+      setSelectedSubcatId('');
       setDuration(transferredPreset.duration);
       setPlatform(transferredPreset.platform);
       setCameraMode(transferredPreset.cameraMode);
@@ -2579,7 +2587,7 @@ export const IdeaStudioPage: React.FC = () => {
                       const guard = evaluateCategorySwitchGuard({
                         currentCategoryId: activeCategory.id,
                         nextCategoryId: cat.id,
-                        additionalTheme,
+                        additionalTheme: additionalTheme || brief.summary || validSubcatId,
                         productBrandName,
                         hasUploadedModelImage: Boolean(uploadedModelImage || uploadedCoStarImage),
                         hasUploadedProductImage: Boolean(uploadedProductImage),
@@ -2596,7 +2604,7 @@ export const IdeaStudioPage: React.FC = () => {
                         return;
                       }
 
-                      const nextSubcat = cat.subcategories[0]?.id || '';
+                      const nextSubcat = '';
                       if (guard.shouldConfirm) {
                         setPendingCategorySwitch({
                           targetCategoryId: cat.id,
@@ -4483,12 +4491,24 @@ export const IdeaStudioPage: React.FC = () => {
                     <h1 className="font-display text-lg sm:text-xl font-bold text-ink truncate">{activeCategory.name}</h1>
                   </div>
 
+                  <CreativeBrief key={activeCategory.id} id={activeCategory.id} draft={draft} change={setDraft}
+                    topics={activeCategory.subcategories} topic={validSubcatId} select={setSelectedSubcatId}
+                    text={additionalTheme} episodes={effectiveTotalEpisodes} setEpisodes={n=>{
+                      setSelectedStoryFormat(n>1?'mini_series':'microdrama');
+                      setSelectedEpisodeCountMode('manual');
+                      setSelectedEpisodeCount(n as EpisodeCountPreset);
+                    }}/>
+                  {!automatic && activeCategory.id==='time-travel' && <label className="block text-sm font-semibold">Referensi tempat dan era
+                    <select className="mt-1 w-full bg-white p-3 border border-paper-line rounded-xl" value={effectiveTimeTravelLocationId || ''} onChange={e=>setSelectedTimeTravelLocationId(e.target.value)}>
+                      <option value="">Ikuti arahan saya</option>
+                      {[...TIME_TRAVEL_LOCATIONS,...allCustomTimeTravelLocations].map(loc=><option key={loc.id} value={loc.id}>{loc.titleId} · {loc.eraBadge}</option>)}
+                    </select></label>}
                   {mediaRule.supportsUpload && hasVisualBundleAccess && (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <ImageIcon className="w-3.5 h-3.5 text-cinema-accent" />
+                    <details className="space-y-2 rounded-xl border border-paper-line p-3" open={Boolean(activeProductImgDataUrl || activeModelImgDataUrl || activeCoStarImgDataUrl)}>
+                      <summary className="cursor-pointer text-sm font-semibold text-ink">
+                        <ImageIcon className="inline mr-2 w-4 h-4 text-cinema-accent" />
                         <span>{t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
-                      </div>
+                      </summary>
                       <div
                         className={`grid grid-cols-1 ${
                           mediaRule.supportsCoStarUpload && mediaRule.supportsProductUpload
@@ -4624,7 +4644,7 @@ export const IdeaStudioPage: React.FC = () => {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </details>
                   )}
 
                   {isAdOrAffiliateCategory && (
@@ -4636,6 +4656,7 @@ export const IdeaStudioPage: React.FC = () => {
                     />
                   )}
 
+                  {!automatic && <>
                   <div ref={ideaInputSectionRef} className="space-y-2">
                     <label className="text-xs font-semibold text-ink">
                       {activeCategory.id === 'affiliate-marketing'
@@ -4660,33 +4681,32 @@ export const IdeaStudioPage: React.FC = () => {
                       }}
                     />
                   </div>
-
+                  </>}
+                  <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
+                    <strong>Ringkasan · tanpa kredit</strong>
+                    <p>{activeCategory.name} · {activeSubcatObj?.name || 'Tema otomatis'} · {duration}
+                      {isMicrodramaCategory && ' · '+effectiveTotalEpisodes+' episode'}</p>
+                    {activeTimeTravelPreset && <p>{activeTimeTravelPreset.titleId}</p>}
+                    {productBrandName && <p>{productBrandName}</p>}
+                    {!automatic && additionalTheme && <p className="whitespace-pre-line">{additionalTheme}</p>}
+                    {brief.summary && <p className="whitespace-pre-line">{brief.summary}</p>}
+                    {isAdOrAffiliateCategory && <p>Gunakan fakta yang dapat dibuktikan. Lengkapi harga dan klaim sebelum publikasi.</p>}
+                    <p className="text-xs">Ubah isian di atas untuk memperbarui ringkasan.</p>
+                  </aside>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      {activeCategory.id !== 'affiliate-marketing' && (
-                        <details className="rounded-xl border border-paper-line bg-white">
-                          <summary className="flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                            <span>{t('Butuh variasi ide?', 'Need idea variations?')}</span>
-                            <ChevronDown className="w-4 h-4 shrink-0 text-ink-secondary" />
-                          </summary>
-                          <div className="px-3 pb-3">
-                            <Button
-                              variant="secondary"
-                              size="md"
-                              loading={isGenerating && generationPhase === 'ideas'}
-                              disabled={isGenerating || isEnhancingIdea}
-                              icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
-                              onClick={() => void handleGenerateIdeas('ai_generate')}
-                              className="w-full font-semibold"
-                            >
-                              {t(
-                                `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
-                                `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
-                              )}
-                            </Button>
-                          </div>
-                        </details>
-                      )}
+                      <div className="flex gap-2 items-center flex-wrap">
+                        <select aria-label="Jumlah ide" className="text-sm border border-paper-line p-2 rounded-xl" value={ideaCount}
+                          onChange={e=>handleIdeaCountChange(Number(e.target.value))}>
+                          {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} ide</option>)}
+                        </select>
+                        <Button variant={draft.mode==='own'?'secondary':'ink'} size="md"
+                          loading={isGenerating && generationPhase==='ideas'}
+                          disabled={isGenerating || isEnhancingIdea || (draft.mode==='own' && !additionalTheme.trim())}
+                          onClick={()=>void handleGenerateIdeas('ai_generate')}>
+                          {draft.mode==='own' ? t('Butuh variasi ide?', 'Need idea variations?') : 'Buat ide'} ({ideaCount + extraIdeaCost} kredit)
+                        </Button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setShowAdvancedParams((v) => !v)}
@@ -4698,11 +4718,11 @@ export const IdeaStudioPage: React.FC = () => {
                       </button>
                     </div>
 
-                    <Button
+                    {!automatic && <Button
                       variant="ink"
                       size="lg"
                       loading={isGenerating && generationPhase === 'storyboard'}
-                      disabled={isGenerating || isEnhancingIdea}
+                      disabled={isGenerating || isEnhancingIdea || (!additionalTheme.trim() && (draft.mode==='own' || !(brief.summary || activeSubcatObj || productBrandName.trim() || activeTimeTravelPreset)))}
                       icon={<ArrowRight className="w-4 h-4 text-paper" />}
                       onClick={handleDevelopManualIdea}
                       className="w-full sm:w-auto font-semibold"
@@ -4718,7 +4738,7 @@ export const IdeaStudioPage: React.FC = () => {
                         : effectiveTotalEpisodes > 1
                         ? `Susun Storyboard Ep 1/${effectiveTotalEpisodes} (${activeStoryboardCost} Kredit)`
                         : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
-                    </Button>
+                    </Button>}
                   </div>
 
                   {showAdvancedParams && (

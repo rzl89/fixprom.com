@@ -1,3 +1,4 @@
+import { briefSchema } from '../src/lib/creative-brief.mjs';
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
  * Production-hardened MCP Streamable HTTP Transport (spec 2024-11-05 / 2025-11-05)
@@ -387,6 +388,9 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        creativeBrief: briefSchema,
+        seriesBible: {type:'object', description:'Peta episode dan daftar karakter dari ide terpilih.'},
+        previousEpisodeContext: {type:'object',description:'Adegan akhir, endingCliffhanger dan lockedCharacters episode sebelumnya.'},
         categoryId: { type: 'string', description: 'ID kategori resmi Fixprom (misal: time-travel, relatable-animated, microdrama, what-if, stickman, educational-facts, howto-cooking, product-story, affiliate-marketing).' },
         subcategoryId: { type: 'string', description: 'ID subkategori / tema spesifik pilihan user (mis. subkategori Microdrama) agar menyatu sebagai referensi utama.' },
         subcatName: { type: 'string', description: 'Nama subkategori / tema spesifik pilihan user untuk digabung sebagai Priority #1 dengan deskripsi user.' },
@@ -394,7 +398,7 @@ const TOOLS = [
         tropeArchetype: { type: 'string', description: 'Arketipe alur/konflik viral pilihan user atau "auto".' },
         cliffhangerStyle: { type: 'string', description: 'Gaya penutup episode / cliffhanger pilihan user atau "auto".' },
         episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
-        totalEpisodes: { type: 'number', description: 'Total episode dalam mini-seri (1, 3, 5, atau 7).' },
+        totalEpisodes: { type: 'number', description: 'Total episode (1, 3, 4, 5, 7, 8, 12).' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
         useReferenceBundle: { type: 'boolean', default: false, description: 'Opsional toggle Foto Referensi + Model: false = 3 Kredit (Prompt JSON cepat di semua kategori), true = 15 Kredit (Kunci Foto Referensi+Model + Render Visual).' },
         renderImage: { type: 'boolean', default: false, description: 'Set true (15 Kredit) untuk sekaligus merender gambar visual grid storyboard beresolusi tinggi dengan ekspresi dialog natural.' },
@@ -483,6 +487,8 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        creativeBrief: briefSchema,
+        dialogueMode: {type:'string'}, dialogLanguage: {type:'string'}, targetModel: {type:'string'},
         topic: { type: 'string', description: 'Ide kustom, premis, atau topik yang ditulis mandiri oleh user (Priority #1)' },
         category: { type: 'string', default: 'relatable-animated', description: 'ID kategori resmi Fixprom' },
         subcategoryId: { type: 'string', description: 'ID subkategori pilihan user (opsional)' },
@@ -491,11 +497,11 @@ const TOOLS = [
         tropeArchetype: { type: 'string', description: 'Arketipe konflik viral atau "auto"' },
         cliffhangerStyle: { type: 'string', description: 'Gaya penutup/cliffhanger atau "auto"' },
         episodeNumber: { type: 'number', description: 'Episode aktif (khusus seri)' },
-        totalEpisodes: { type: 'number', description: 'Total episode mini-seri (1, 3, 5, 7)' },
+        totalEpisodes: { type: 'number', description: 'Total episode termasuk cerita tunggal (1, 3, 4, 5, 7, 8, 12)' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / folklore / masa depan dari list_time_travel_locations' },
         count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
-        tone: { type: 'string', default: 'edukatif-santai' },
-        targetAudience: { type: 'string', default: 'Gen Z dan Milenial Indonesia' },
+        tone: { type: 'string' },
+        targetAudience: { type: 'string' },
         duration: { type: 'string', default: '15s' },
         cameraMode: {
           type: 'string',
@@ -1185,8 +1191,10 @@ async function executeTool(toolName, args, auth) {
         ? { timeTravelLocationId: args.timeTravelLocationId }
         : {}),
       count: Math.min(Math.max(Number(args?.count) || 3, 1), 5),
-      tone: args?.tone || 'edukatif-santai',
-      targetAudience: args?.targetAudience || 'Gen Z dan Milenial Indonesia',
+      tone: args?.tone,
+      creativeBrief: args?.creativeBrief,
+      dialogueMode: args?.dialogueMode, dialogLanguage: args?.dialogLanguage, targetModel: args?.targetModel,
+      targetAudience: args?.targetAudience,
       duration: args?.duration || '15s',
       cameraMode: args?.cameraMode || 'auto',
     };
@@ -1662,6 +1670,7 @@ export default async function handler(req, res) {
   1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad). Categories marked with Admin Highlight (🔥 Lagi Viral / Trending / Booming + Pin ke Atas) are surfaced at the top automatically.
   2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the active categories grouped under the 6 category groups** inside the widget.
   3. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name without selecting a specific \`categoryId\` yet, NEVER guess or auto-pick a single category — show the clickable categories and WAIT.
+  Keep creativeBrief.values, locks, subcategoryId and episode context from ideas through storyboard. Read creativeFields from list_categories. Leave automatic fields empty.
   4. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Forward user-chosen \`subcategoryId\`/\`subcatName\`, \`tropeArchetype\`, \`cliffhangerStyle\`, \`cameraMode\`, and custom \`premise\`/\`topic\` intact to \`generate_viral_ideas\` & \`flowstoryboard_pro\`.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.

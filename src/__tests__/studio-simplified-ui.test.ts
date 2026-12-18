@@ -41,8 +41,9 @@ describe('Simplified Idea Studio UI', () => {
   it('lets microdrama choose theme and story type automatically instead of sending the first subcategory', () => {
     const page = read('src/pages/idea-studio-page.tsx');
     expect(page).toContain('const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);');
-    expect(page).toMatch(/const validSubcatId = isMicrodramaCategory\s*\?\s*''\s*:/);
-    expect(page).toContain('Microdrama theme/story type are chosen by AI; never send the first subcategory as a hidden choice.');
+    expect(page).toContain('const validSubcatId = !automatic');
+    expect(page).not.toContain('subcategories[0]');
+    expect(read('src/lib/ai-generator.ts')).not.toMatch(/subcategories(?:\?\.)?\[0\]/);
     const micro = getCategoryById('microdrama', 'id');
     expect(micro?.subcategories.length).toBe(10);
   });
