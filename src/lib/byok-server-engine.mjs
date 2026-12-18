@@ -734,7 +734,7 @@ export async function dispatchByokVideoJob({
   if (spec.id === 'pixverse') {
     const sourceImageId = String(imageId || '').trim();
     const imageToVideo = Boolean(sourceImageId);
-    if (imageToVideo && (!/^\\d+$/.test(sourceImageId) || !Number.isSafeInteger(Number(sourceImageId)))) {
+    if (imageToVideo && (!/^\d+$/.test(sourceImageId) || !Number.isSafeInteger(Number(sourceImageId)))) {
       throw new Error('ID gambar PixVerse tidak valid. Unggah ulang gambar sumber.');
     }
     const url = imageToVideo
@@ -1193,7 +1193,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       if (byokAction === 'dynamic_upload_input') {
         const raw = String(req.body?.dataUrl || '');
         if (spec.id === 'pixverse') {
-          const imageMatch = /^data:image\\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+          const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
           if (!imageMatch) throw credentialError('PixVerse image-to-video memerlukan gambar PNG, JPG, atau WEBP.', 400, 'INVALID_UPLOAD');
           const bytes = Buffer.from(imageMatch[2], 'base64');
           if (bytes.length === 0 || bytes.length > 20 * 1024 * 1024) throw credentialError('Ukuran gambar PixVerse maksimal 20 MB.', 413, 'UPLOAD_TOO_LARGE');
