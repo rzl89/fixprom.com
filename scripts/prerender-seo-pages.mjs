@@ -16,10 +16,8 @@ import {
   SEO_LAST_UPDATED,
   SEO_TOPIC_GUIDES,
   SITE_ORIGIN,
-  getSeoGuideByCategoryId,
   resolveRouteSeoMeta,
 } from '../src/data/seo-topic-clusters.mjs';
-import { MCP_ALL_24_CATEGORIES } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -131,10 +129,6 @@ function injectSemanticRootHtml(html, innerSemanticMarkup) {
 }
 
 function buildHomepageSemanticShell() {
-  const guideLinks = SEO_TOPIC_GUIDES.map(
-    (g) =>
-      `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a> — ${escapeHtml(g.metaDescriptionId)}</li>`
-  ).join('');
   const faqMarkup = LANDING_FAQ_ITEMS.map(
     (f) =>
       `<details><summary><strong>${escapeHtml(f.questionId)}</strong></summary><p>${escapeHtml(f.answerId)}</p></details>`
@@ -145,18 +139,12 @@ function buildHomepageSemanticShell() {
       <h1>Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Visual 8/9 Panel</h1>
       <p>Studio pembuatan ide konten viral, kunci konsistensi wajah karakter (IMAGE_A), dan compiler prompt JSON siap tempel untuk Google Veo 3.1 (Google Flow), Kling 3.0 Omni, ByteDance Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.</p>
       <nav aria-label="Navigasi Utama">
-        <a href="/katalog-kategori">Kategori Ide Konten Viral &amp; 27 Gaya Visual</a> |
+        <a href="/katalog-kategori">Kategori Ide Konten Viral &amp; ${VISUAL_STYLES_REGISTRY.length} Gaya Visual</a> |
         <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a> |
         <a href="/panduan/konsistensi-karakter-ai">Cara Konsisten Wajah di Video AI</a> |
-        <a href="/panduan/prompt-time-travel-sejarah-ai">Prompt AI Time Travel Sejarah</a> |
-        <a href="/panduan/prompt-animasi-3d-stickman-pov">Prompt Animasi 3D Anak, Stickman &amp; POV</a> |
         <a href="/pricing">Harga &amp; Paket</a>
       </nav>
     </header>
-    <section>
-      <h2>Panduan Prompt Video AI &amp; Format Kreator Viral</h2>
-      <ul>${guideLinks}</ul>
-    </section>
     <section>
       <h2>Pertanyaan Umum (FAQ)</h2>
       ${faqMarkup}
@@ -232,7 +220,7 @@ function buildGuideSemanticShell(guide) {
       </section>
       <nav aria-label="Panduan Terkait">
         <h2>Panduan Prompt Video AI Terkait</h2>
-        <ul>${otherLinks}<li><a href="/katalog-kategori">Direktori Lengkap Kategori Viral &amp; 27 Gaya Visual</a></li></ul>
+        <ul>${otherLinks}<li><a href="/katalog-kategori">Direktori Lengkap Kategori Viral &amp; ${VISUAL_STYLES_REGISTRY.length} Gaya Visual</a></li></ul>
       </nav>
     </article>
   </main>`;
@@ -295,37 +283,17 @@ function buildGuideJsonLd(guide, canonicalUrl) {
 }
 
 function buildCatalogSemanticShell() {
-  const catItems = MCP_ALL_24_CATEGORIES.map((c, idx) => {
-    const matchingGuide = getSeoGuideByCategoryId(c.id);
-    const guideLinkHtml = matchingGuide
-      ? ` — <a href="${escapeHtml(matchingGuide.path)}">Panduan &amp; Contoh Prompt ${escapeHtml(c.name)}</a>`
-      : '';
-    return `<li><strong>#${String(idx + 1).padStart(2, '0')} ${escapeHtml(c.name)}</strong> (<code>${escapeHtml(c.id)}</code>)${guideLinkHtml}</li>`;
-  }).join('');
-
   const styleItems = VISUAL_STYLES_REGISTRY.map(
     (s) => `<li><strong>${escapeHtml(s.code)} — ${escapeHtml(s.label)}</strong>: ${escapeHtml(s.description)}</li>`
   ).join('');
 
-  const allGuideLinks = SEO_TOPIC_GUIDES.map(
-    (g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`
-  ).join('');
-
   return `<main data-seo-prerender-shell="1" style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
-    <nav><a href="/">Beranda Fixprom</a> / <span>Katalog Kategori &amp; 27 Gaya Visual</span></nav>
-    <h1>Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + 27 Gaya Visual Video AI</h1>
+    <nav><a href="/">Beranda Fixprom</a> / <span>Katalog Kategori &amp; ${VISUAL_STYLES_REGISTRY.length} Gaya Visual</span></nav>
+    <h1>Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + ${VISUAL_STYLES_REGISTRY.length} Gaya Visual Video AI</h1>
     <p>Direktori resmi Fixprom Studio: setiap kategori memiliki struktur hook 0–3 detik, pengunci wajah karakter IMAGE_A, dan output JSON untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, serta OpenAI Sora 2.</p>
     <section>
-      <h2>Daftar Lengkap Kategori Ide Konten Viral</h2>
-      <ol>${catItems}</ol>
-    </section>
-    <section>
-      <h2>Daftar Lengkap 27 Gaya Visual Sinematik Resmi</h2>
+      <h2>Daftar Lengkap ${VISUAL_STYLES_REGISTRY.length} Gaya Visual Sinematik Resmi</h2>
       <ul>${styleItems}</ul>
-    </section>
-    <section>
-      <h2>18 Panduan Mendalam Prompt Video AI &amp; Format Kreator Viral</h2>
-      <ul>${allGuideLinks}</ul>
     </section>
   </main>`;
 }
@@ -373,16 +341,6 @@ function run() {
     description: catalogMeta.description,
     url: catalogMeta.canonicalUrl,
     dateModified: SEO_LAST_UPDATED,
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: MCP_ALL_24_CATEGORIES.length,
-      itemListElement: MCP_ALL_24_CATEGORIES.map((c, idx) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        name: c.name,
-        description: c.desc,
-      })),
-    },
   };
   const catalogHtml = injectSemanticRootHtml(
     applyHeadMeta(rawTemplate, { ...catalogMeta, jsonLdObj: catalogJsonLd }),

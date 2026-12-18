@@ -1,5 +1,8 @@
 import { CreditExample } from '@/components/landing/CreditExample';
-import { categoryCount } from '@/lib/creator-flow';
+import { chooseExample, usePublicCatalog, publicCategories, mappedActiveTools } from '@/hooks/usePublicCatalog';
+import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
+import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
+import { defaultCreditsForTier, FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
 import { CreatorDemo } from '@/components/landing/CreatorDemo';
 import { clearChoice, rememberChoice } from '@/lib/creator-flow';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -12,7 +15,6 @@ import {
   LogIn,
   Menu,
   X,
-  Lock,
   Grid3X3,
   BookOpen,
   ChevronDown,
@@ -24,14 +26,12 @@ import { LandingHeroDemo } from '@/components/landing/LandingHeroDemo';
 import { LandingToolDirectory } from '@/components/landing/LandingToolDirectory';
 import { useAuthStore, hasPersistedAuthSessionHint } from '@/stores/auth-store';
 import {
-  useAdminStore,
-  getWebDeletedCategoryIds,
   sortCategoriesWithHighlights,
 } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { getActivePublicAiImageTools, getPublicToolsForCategory, type PublicAiImageTool } from '@/lib/ai-image-tools-public';
-import { CONTENT_CATEGORIES, getLocalizedCategories } from '@/context-engine';
+import { CONTENT_CATEGORIES } from '@/context-engine';
 import { shouldRedirectAuthenticatedLanding } from '@/lib/studio-ux-guards';
 import {
   LANDING_FAQ_ITEMS,
@@ -70,22 +70,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
   const isBootingExistingSessionToStudio =
     !initialized && !allowLandingExplicitly && hasPersistedAuthSessionHint();
-  const { syncAllRemoteSettings } = useAdminStore();
-  const {
-    proPriceMonthly = 69000,
-    proPriceYearly = 599000,
-    studioPriceMonthly = 149000,
-    studioPriceYearly = 1290000,
-    trialDurationHours = 24,
-    categoryVisibility = {},
-    categoryHighlights = {},
-    categoryOrder = [],
-    categoryDeleteRules,
-    deletedCategoryIds: legacyDeletedIds = [],
-  } = useAdminStore((s) => s.settings);
-  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
-  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds);
-
+  const { hiddenToolIds: hiddenAiImageToolIds, activeToolIds, status: aiImageVisibilityStatus, retry: retryAiImageVisibility } = useAiImageToolsVisibility();
+  const {catalog, error, retry} = usePublicCatalog(retryAiImageVisibility);
+  const {categoryHighlights = {}, categoryOrder = []} = catalog || {};
+  const {proPriceMonthly = 0, proPriceYearly = 0, studioPriceMonthly = 0, studioPriceYearly = 0, trialDurationHours} = catalog?.pricing || {};
+  const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
+  const proCredits = defaultCreditsForTier('pro');
+  const studioCredits = defaultCreditsForTier('studio');
+  const modelCount = MODEL_CAPABILITIES.filter(m => m.modelId !== 'universal-neutral').length;
   const proMonthlyEquivalent = Math.round(proPriceYearly / 12);
   const yearlySavings = proPriceMonthly * 12 - proPriceYearly;
   const discountPct = Math.max(0, ...[[proPriceMonthly,proPriceYearly],[studioPriceMonthly,studioPriceYearly]].map(([month,year]) => month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0));
@@ -98,34 +90,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const [directoryCategoryId, setDirectoryCategoryId] = useState<string | null>(null);
   const [categoryTab, setCategoryTab] = useState<CategoryTabId>('featured');
 
-  const {
-    hiddenToolIds: hiddenAiImageToolIds,
-    status: aiImageVisibilityStatus,
-    visibleToolCount,
-    retry: retryAiImageVisibility,
-  } = useAiImageToolsVisibility();
-  const displayAiToolCount = visibleToolCount === null ? '…' : String(visibleToolCount);
-  const visibilityReady = aiImageVisibilityStatus === 'ready';
-  const activePublicTools = useMemo(
-    () => getActivePublicAiImageTools(language, visibilityReady ? hiddenAiImageToolIds : null),
-    [language, visibilityReady, hiddenAiImageToolIds]
-  );
-
   const availableCategories = useMemo(() => {
-    const rawVisible = CONTENT_CATEGORIES.filter((c) => !deletedCategoryIds.includes(c.id));
-    const localized = getLocalizedCategories(language).filter((c) => !deletedCategoryIds.includes(c.id));
-    const rawGroupById = new Map(rawVisible.map((c) => [c.id, c.group || 'General']));
-    return localized.map((cat) => ({
-      ...cat,
-      canonicalGroup: rawGroupById.get(cat.id) || cat.group || 'General',
+    const rawGroupById = new Map(CONTENT_CATEGORIES.map(c => [c.id, c.group || 'General']));
+    return publicCategories(language, catalog).map(cat => ({
+      ...cat, canonicalGroup: rawGroupById.get(cat.id) || cat.group || 'General',
     }));
-  }, [language, deletedCategoryIds]);
-
+  }, [language, catalog]);
+  const activeCategoryCount = catalog ? availableCategories.length : '';
+  const visibilityReady = Boolean(catalog && aiImageVisibilityStatus === 'ready' && activeToolIds);
+  const activePublicTools = useMemo(() => mappedActiveTools(
+    getActivePublicAiImageTools(language, visibilityReady ? hiddenAiImageToolIds : null),
+    activeToolIds, availableCategories
+  ), [language, visibilityReady, hiddenAiImageToolIds, activeToolIds, availableCategories]);
+  const displayAiToolCount = visibilityReady ? String(activePublicTools.length) : '';
   const orderedAvailableCategories = useMemo(
     () => sortCategoriesWithHighlights(availableCategories, categoryHighlights, categoryOrder),
     [availableCategories, categoryHighlights, categoryOrder]
   );
 
+  const example = chooseExample(orderedAvailableCategories, activePublicTools);
+  const toolCategories = orderedAvailableCategories.filter(c => getPublicToolsForCategory(activePublicTools, c.id).length);
+  const visibleGuides = LONGTAIL_SEO_GUIDES.filter(g => availableCategories.some(c=>c.id===g.recommendedCategoryId));
   const filteredCategories = useMemo(() => {
     if (categoryTab === 'featured') return orderedAvailableCategories.slice(0, 8);
     if (categoryTab === 'all') return orderedAvailableCategories;
@@ -160,9 +145,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     window.setTimeout(() => scrollTo('galeri-visual'), 50);
   };
 
-  useEffect(() => {
-    void syncAllRemoteSettings();
-  }, [syncAllRemoteSettings]);
+
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -227,7 +210,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-ink-secondary">
             <button
               type="button"
-              onClick={() => scrollTo('galeri-visual')}
+              onClick={() => scrollTo('galeri-visual')} hidden={!activePublicTools.length}
               className="text-ink hover:text-cinema-accent font-semibold transition-colors duration-150 cursor-pointer"
             >
               {t(`Galeri alat`, `${displayAiToolCount} Visual Tools`)}
@@ -248,7 +231,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </button>
             <button
               type="button"
-              onClick={() => scrollTo('kategori')}
+              onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}
               className="hover:text-ink transition-colors duration-150 cursor-pointer tabular-nums"
             >
               {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
@@ -345,10 +328,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           <div className="lg:hidden mt-3 pt-3 border-t border-paper-line space-y-1 animate-fade-in">
             <button
               type="button"
-              onClick={() => scrollTo('galeri-visual')}
+              onClick={() => scrollTo('galeri-visual')} hidden={!activePublicTools.length}
               className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-ink hover:bg-paper-subtle transition-colors"
             >
-              {t(`Galeri alat Visual`, `${displayAiToolCount} Visual Tools Gallery`)}
+              {t('Galeri alat', 'Image tools')}
             </button>
             <button
               type="button"
@@ -366,7 +349,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </button>
             <button
               type="button"
-              onClick={() => scrollTo('kategori')}
+              onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}
               className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle hover:text-ink transition-colors"
             >
               {t(`${activeCategoryCount} Kategori Konten`, `${activeCategoryCount} Content Categories`)}
@@ -406,41 +389,55 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </h1>
           <p className="mt-5 text-base leading-relaxed text-ink-secondary max-w-lg">{t('Susun adegan, buat gambar karakter, lalu salin instruksi untuk membuat video di Veo, Kling, atau Sora. Cocok untuk TikTok, Reels, dan Shorts, bahkan kalau kamu baru mulai.', 'Plan scenes, create character images and copy prompts for Veo, Kling or Sora. Make your first TikTok, Reel or Short with step-by-step guidance.')}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button variant="ink" onClick={()=>{clearChoice();navigate(user?'/studio':'/signup')}}>{user?t('Buka Studio','Open Studio'):t('Coba Gratis · 25 Kredit','Try Free · 25 Credits')} <ArrowRight className="inline ml-1" size={16}/></Button>
+            <Button variant="ink" onClick={()=>{if (example) { if (!user) rememberChoice({categoryId:example.category.id}); navigate(user?'/studio':'/signup', {state:{categoryId:example.category.id}}); } else {clearChoice();navigate(user?'/studio':'/signup')}}}>{user?t('Buka Studio','Open Studio'):t('Coba Gratis','Try Free')} <ArrowRight className="inline ml-1" size={16}/></Button>
             <Button variant="editorial-secondary" onClick={()=>scrollTo('harga')}>{t('Lihat Paket','See plans')}</Button>
           </div>
-          <p className="mt-3 text-xs text-ink-secondary">{t(`Uji coba ${trialDurationHours} jam untuk akun yang memenuhi syarat. Tanpa kartu kredit.`,`${trialDurationHours}-hour trial for eligible accounts. No credit card required.`)}</p>
+          {catalog?.pricing && <p className="mt-3 text-xs text-ink-secondary">{t(`${FREE_TRIAL_DEFAULT_CREDITS} kredit · Uji coba ${trialDurationHours} jam untuk akun yang memenuhi syarat. Tanpa kartu kredit.`,`${FREE_TRIAL_DEFAULT_CREDITS} credits · ${trialDurationHours}-hour trial for eligible accounts. No credit card required.`)}</p>}
         </div>
-        <CreatorDemo/>
+        {example ? <CreatorDemo key={example.category.id} {...example}/> :
+          <div className="rounded-xl bg-paper-subtle p-6">
+            {catalog ? <><h2 className="font-display font-bold text-xl">{orderedAvailableCategories[0]?.name || t('Belum ada kategori aktif','No active categories')}</h2>
+              <p className="mt-2">{orderedAvailableCategories[0]?.description}</p></> : error ?
+              <button onClick={retry}>{t('Muat ulang katalog','Retry catalog')}</button> :
+              <p role="status">{t('Memuat contoh…','Loading example…')}</p>}
+          </div>}
       </section>
       <section id="fitur" className="border-y border-paper-line bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-9 grid sm:grid-cols-3 gap-6">
           {[
-            [t('Temukan ide','Find an idea'),t('Pilih kategori seperti ulasan produk atau cerita pendek. Tentukan topik dan siapa yang akan menonton.', 'Choose a category like product reviews or short stories, then define the topic and audience.')],
+            [t('Temukan ide','Find an idea'),t('Pilih kategori yang tersedia. Tentukan topik dan siapa yang akan menonton.', 'Choose an available category, then define the topic and audience.')],
             [t('Susun adegan','Plan your scenes'),t('Gunakan foto referensi untuk membantu menjaga tampilan karakter atau produk dalam storyboard hingga 9 panel.', 'Use reference photos to guide character or product consistency across up to nine panels.')],
-            [t('Buat video','Make a video'),t('Salin prompt ke layanan video AI pilihanmu. Untuk membuat video lewat konektor, gunakan kunci API sendiri. Biaya penyedia bisa berlaku.', 'Copy prompts to your video service or connect your own API key. Provider fees may apply.')],
+            [t('Buat video','Make a video'),t('Salin prompt ke layanan video AI pilihanmu. Biaya dari penyedia video bisa berlaku.', 'Copy prompts to your video service. Provider fees may apply.')],
           ].map(([title,copy],i)=><div key={title}><h2 className="font-display font-bold text-xl"><span className="text-cinema-accent text-sm font-mono mr-3">0{i+1}</span>{title}</h2><p className="mt-2 text-sm leading-relaxed text-ink-secondary">{copy}</p></div>)}
         </div>
       </section>
-      <section id="contoh" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid lg:grid-cols-2 gap-8 items-center">
+      {catalog && <section id="contoh" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid lg:grid-cols-2 gap-8 items-center">
         <div>
-          <h2 className="font-display text-3xl font-bold tracking-tight mb-3">{t('Mau bikin iklan produk?', 'Making a product ad?')}</h2>
-          <p className="text-ink-secondary leading-relaxed mb-5">{t('Lihat bagaimana satu botol parfum tampil dalam sembilan komposisi. Pilih kategori untuk menemukan alat gambar yang sesuai dengan idemu.', 'See one perfume bottle in nine compositions. Pick a category to find image tools for your project.')}</p>
-          <img loading="lazy" className="rounded-xl w-full aspect-video object-cover" src="/previews/ai-image-tools/tools/9-panel-product-campaign-generator.jpg" alt={t('Sembilan foto produk parfum','Nine perfume product photos')}/>
+          <h2 className="font-display text-3xl font-bold tracking-tight mb-3">{t('Apa yang ingin kamu buat?', 'What will you create?')}</h2>
+          <p className="text-ink-secondary leading-relaxed mb-5">{t('Pilih kategori untuk melihat alat gambar yang cocok. Angka model menunjukkan pilihan format prompt di Studio.', 'Select a category to find image tools. The model count covers Studio prompt formats.')}</p>
+          <dl className="grid grid-cols-2 gap-4">
+            {[
+              [t('Kategori','Categories'), activeCategoryCount],
+              [t('Subkategori','Subcategories'), availableCategories.reduce((sum,c)=>sum+c.subcategories.length,0)],
+              [t('Gaya visual','Visual styles'),VISUAL_STYLES.length],
+              [t('Model video','Video models'),modelCount],
+              ...(visibilityReady ? [[t('Alat gambar','Image tools'),displayAiToolCount]] : []),
+            ].map(([label,n])=><div key={label} className="border-t border-paper-line pt-2"><dt className="text-sm text-ink-secondary">{label}</dt><dd className="text-3xl font-display font-bold">{n}</dd></div>)}
+          </dl>
         </div>
         <div className="min-w-0">
             <LandingHeroDemo
-              categories={orderedAvailableCategories}
+              categories={toolCategories}
               tools={activePublicTools}
-              visibilityStatus={aiImageVisibilityStatus}
+              visibilityStatus={aiImageVisibilityStatus === 'ready' && !activeToolIds ? 'error' : aiImageVisibilityStatus}
               lang={language}
               onOpenTool={handleOpenPublicTool}
               onShowAll={showDirectoryCategory}
               onRetryVisibility={retryAiImageVisibility}
             />
         </div>
-      </section>
-      {/* 24 Categories Showcase — Compacted via Interactive Group Tabs */}
+      </section>}
+      {catalog && availableCategories.length > 0 && (
       <section id="kategori" className="px-4 sm:px-6 py-14 sm:py-20 bg-[#EFECE4] border-y border-paper-line">
         <div className="max-w-6xl mx-auto space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -515,22 +512,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {filteredCategories.map((cat) => {
-              const isMaintenance = Boolean(categoryVisibility[cat.id]?.landing);
               const highlightRule = categoryHighlights[cat.id];
-              const isHighlighted = !isMaintenance && Boolean(highlightRule?.enabled);
+              const isHighlighted = Boolean(highlightRule?.enabled);
               const mappedTools = getPublicToolsForCategory(activePublicTools, cat.id);
               return (
                 <div
                   key={cat.id}
                   data-category-id={cat.id}
                   onClick={() => {
-                    if (isMaintenance) return;
                     if (!user) { rememberChoice({categoryId: cat.id}); navigate('/signup'); return; }
                     navigate('/studio', { state: { categoryId: cat.id } });
                   }}
-                  className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${isMaintenance
-                    ? 'bg-paper-subtle border-[#D5CEC0] opacity-70 cursor-not-allowed'
-                    : isHighlighted
+                  className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${isHighlighted
                     ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500 cursor-pointer group'
                     : 'bg-white border-paper-line hover:border-cinema-accent cursor-pointer group'
                     }`}
@@ -542,8 +535,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                           src={cat.thumbnailUrl}
                           alt={cat.name}
                           loading="lazy"
-                          className={`w-full h-full object-cover transition-transform duration-300 ease-out ${isMaintenance ? 'grayscale opacity-60' : 'group-hover:scale-[1.03]'
-                            }`}
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
                         />
                         {isHighlighted && (
                           <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-xs">
@@ -551,12 +543,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                             <span>{highlightRule.badgeText}</span>
                           </span>
                         )}
-                        {isMaintenance && (
-                          <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-ink/90 text-white">
-                            <Lock className="w-3 h-3" />
-                            <span>{t('Pemeliharaan', 'Maintenance')}</span>
-                          </span>
-                        )}
+
                       </div>
                     )}
 
@@ -565,12 +552,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                         {cat.name}
                       </h3>
                       <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                        {isMaintenance
-                          ? t(
-                            'Sedang dalam pemeliharaan terjadwal untuk peningkatan kualitas.',
-                            'Temporarily locked for scheduled quality maintenance.'
-                          )
-                          : cat.description}
+                        {cat.description}
                       </p>
                       <div className="flex items-center gap-2 pt-1.5">
                         {mappedTools.length > 0 ? (
@@ -609,7 +591,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                           <span className="text-[11px] text-ink-muted">
                             {aiImageVisibilityStatus === 'loading'
                               ? t('Memuat tool terkait...', 'Loading related tools...')
-                              : aiImageVisibilityStatus === 'error'
+                              : !visibilityReady
                                 ? t('Status tool belum tersedia', 'Tool status unavailable')
                                 : t('Belum ada tool aktif untuk kategori ini', 'No active tools for this category yet')}
                           </span>
@@ -620,39 +602,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
                   <div className="pt-2.5 mt-3 border-t border-[#E5DFD3] flex items-center justify-between text-xs font-mono tabular-nums">
                     <span className="text-ink-secondary">{cat.suggestedDuration?.[0] || '15–60s'}</span>
-                    {isMaintenance ? (
-                      <span className="text-[#9A3412] font-sans font-medium">
-                        {t('Terkunci', 'Locked')}
-                      </span>
-                    ) : (
-                      <span className="text-cinema-accent font-sans font-semibold inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform duration-150">
+                    <span className="text-cinema-accent font-sans font-semibold inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform duration-150">
                         <span>{t('Susun Ide', 'Build')}</span>
                         <ArrowRight className="w-3 h-3" />
                       </span>
-                    )}
+
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
-      </section>
+      </section>)}
 
-      <details id="galeri-visual" className="border-b border-paper-line">
+      {visibilityReady && activePublicTools.length > 0 && <details id="galeri-visual" className="border-b border-paper-line">
         <summary className="cursor-pointer max-w-6xl mx-auto p-6 font-display font-bold text-xl">{t(`Jelajahi ${displayAiToolCount} alat gambar AI`, `Explore ${displayAiToolCount} AI image tools`)}</summary>
       <LandingToolDirectory
         id="daftar-alat"
-        categories={orderedAvailableCategories}
+        categories={toolCategories}
         tools={activePublicTools}
-        visibilityStatus={aiImageVisibilityStatus}
+        visibilityStatus={aiImageVisibilityStatus === 'ready' && !activeToolIds ? 'error' : aiImageVisibilityStatus}
         lang={language}
         activeCategoryId={directoryCategoryId}
         onSelectCategory={setDirectoryCategoryId}
         onOpenTool={handleOpenPublicTool}
         onRetryVisibility={retryAiImageVisibility}
       />
-      </details>
-      {/* Editorial Pricing Section */}
+      </details>}
+      {catalog?.pricing ? (
       <section id="harga" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-10">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-xl">
@@ -661,8 +638,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </h2>
             <p className="text-sm text-ink-secondary leading-relaxed">
               {t(
-                `Akun yang memenuhi syarat mendapat 25 kredit selama ${trialDurationHours} jam. Jumlah kredit yang dipakai bergantung pada alat dan hasil yang kamu pilih. Biaya layanan video pihak ketiga terpisah.`,
-                `Eligible accounts get 25 credits for ${trialDurationHours} hours. Credit usage varies by tool. External video fees are separate.`
+                `Akun yang memenuhi syarat mendapat ${FREE_TRIAL_DEFAULT_CREDITS} kredit selama ${trialDurationHours} jam. Jumlah kredit yang dipakai bergantung pada alat dan hasil yang kamu pilih. Biaya layanan video pihak ketiga terpisah.`,
+                `Eligible accounts get ${FREE_TRIAL_DEFAULT_CREDITS} credits for ${trialDurationHours} hours. Credit usage varies by tool. External video fees are separate.`
               )}
             </p>
           </div>
@@ -688,7 +665,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 }`}
             >
               <span>{t('Tahunan', 'Yearly')}</span>
-              <span className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
+              <span hidden={!discountPct} className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
                 {t(`Hemat hingga ${discountPct}%`, `Save up to ${discountPct}%`)}
               </span>
             </button>
@@ -724,9 +701,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink-secondary pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t(`25 kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `25 credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
-                  t('Semua Kategori Konten & AI Image Tools Terbuka Penuh', 'All Content Categories & AI Image Tools Unlocked'),
-                  t('Generator hook 1–3 detik & beat naskah', '1–3s Hook & narrative beat generator'),
+                  t(`${FREE_TRIAL_DEFAULT_CREDITS} kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `${FREE_TRIAL_DEFAULT_CREDITS} credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
+                  t('Akses katalog aktif sesuai saldo kredit', 'Access the active catalog with your credits'),
+                  t('Ide pembuka dan alur naskah', 'Opening ideas and story beats'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor storyboard Markdown & JSON', 'Markdown & JSON storyboard export'),
                 ].map((feat, i) => (
@@ -795,12 +772,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t('350 Kredit AI / bulan (~23 paket Storyboard + Gambar Visual otomatis atau foto studio)', '350 AI Credits / month (~23 full Storyboard + Image bundles or studio photos)'),
+                  t(`${proCredits} kredit per bulan · hingga ${Math.floor(proCredits / bundleCost)} paket storyboard bergambar`, `${proCredits} monthly credits · up to ${Math.floor(proCredits / bundleCost)} storyboard bundles`),
                   t(`Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`, `All ${activeCategoryCount} Content Categories Unlocked`),
-                  t(`AI Image Tools (${displayAiToolCount} Tools Aktif dalam 6 Kategori, termasuk Outfit 3QV, Packshot Studio & Character Turnaround)`, `AI Image Tools (${displayAiToolCount} Active Tools across 6 Categories, incl. Outfit 3QV, Packshot Studio & Character Turnaround)`),
-                  t('1 Brand Style Profile tersimpan di Packshot Studio', '1 Saved Brand Style Profile in Packshot Studio'),
+                  ...(visibilityReady && activePublicTools.length ? [t(`${displayAiToolCount} alat gambar aktif`, `${displayAiToolCount} active image tools`)] : []),
+                  ...(activePublicTools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
                   t('Hubungkan studio lewat MCP ke ChatGPT, Claude & Gemini + API Key', 'Official MCP for ChatGPT, Claude & Gemini + API Key'),
-                  t('Hubungkan layanan video dengan kunci API sendiri', 'BYOK 11 Video AI Connectors & anytime Credit Top-Ups'),
+                  ...(catalog.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <li key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-cinema-accent shrink-0 mt-0.5" />
@@ -830,7 +807,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                     Studio Business
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-mono font-semibold tabular-nums">
-                    1.000 {t('Kredit', 'Credits')}
+                    {studioCredits.toLocaleString(language === "id" ? "id-ID" : "en-US")} {t('Kredit', 'Credits')}
                   </span>
                 </div>
 
@@ -870,9 +847,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
               <ul className="space-y-2.5 text-xs text-ink-secondary pt-4 border-t border-[#E5DFD3]">
                 {[
-                  t('1.000 Kredit AI / bulan (~66 paket Storyboard + Gambar Visual otomatis atau foto studio)', '1,000 AI Credits / month (~66 full Storyboard + Image bundles or studio photos)'),
-                  t('Seluruh fitur Creator Pro + hemat ~25% biaya per kredit', 'Everything in Creator Pro + ~25% lower cost per credit'),
-                  t('Multi-Brand Style Profile tanpa batas untuk katalog & klien', 'Unlimited Multi-Brand Style Profiles for client catalogs'),
+                  t(`${studioCredits} kredit per bulan · hingga ${Math.floor(studioCredits / bundleCost)} paket storyboard bergambar`, `${studioCredits} monthly credits · up to ${Math.floor(studioCredits / bundleCost)} storyboard bundles`),
+                  t('Seluruh fitur Creator Pro dengan kuota lebih besar', 'All Creator Pro features with more credits'),
+                  t('Kelola produksi konten untuk beberapa merek', 'Manage multi-brand productions'),
                   t('Akses penuh API Key, MCP Server & REST API eksternal', 'Full API Key, MCP Server & external REST API'),
                   t('Jalur Dukungan Prioritas Studio Business', 'Dedicated Studio Business Priority Support'),
                 ].map((feat, i) => (
@@ -896,8 +873,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
         </div>
         <CreditExample/>
-      </section>
-      <details className="border-y border-paper-line"><summary className="max-w-6xl mx-auto p-6 font-semibold cursor-pointer">{t('Panduan dan contoh prompt video', 'Guides and video prompt examples')}</summary>
+      </section>) : <section id="harga" className="text-center p-6"><button onClick={retry}>{t('Muat harga terbaru','Load latest prices')}</button></section>}
+      {catalog && <details className="border-y border-paper-line"><summary className="max-w-6xl mx-auto p-6 font-semibold cursor-pointer">{t('Panduan dan contoh prompt video', 'Guides and video prompt examples')}</summary>
       <section
         id="panduan"
         className="px-4 sm:px-6 py-14 sm:py-16 bg-paper border-t border-paper-line"
@@ -925,13 +902,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               className="inline-flex items-center gap-1.5 text-xs font-bold text-ink bg-white hover:bg-paper-subtle border border-paper-line px-4 py-2.5 rounded-xl shrink-0 transition-colors"
             >
               <Grid3X3 className="w-3.5 h-3.5 text-cinema-accent" />
-              {t(`Jelajahi Katalog ${activeCategoryCount} Kategori & 27 Gaya`, `Browse All ${activeCategoryCount} Categories & 27 Styles`)}
+              {t(`Jelajahi Katalog ${activeCategoryCount} Kategori & ${VISUAL_STYLES.length} Gaya`, `Browse All ${activeCategoryCount} Categories & ${VISUAL_STYLES.length} Styles`)}
               <ArrowRight className="w-3.5 h-3.5" />
             </NavLink>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {PILLAR_SEO_GUIDES.map((guide) => (
+            {PILLAR_SEO_GUIDES.filter(g=>availableCategories.some(c=>c.id===g.recommendedCategoryId)).map((guide) => (
               <NavLink
                 key={guide.slug}
                 to={guide.path}
@@ -966,12 +943,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 )}
               </h3>
               <span className="text-xs text-ink-muted">
-                {t('14 panduan kategori siap copy-paste', '14 ready-to-copy category guides')}
+                {t(`${visibleGuides.length} panduan kategori`, `${visibleGuides.length} category guides`)}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {LONGTAIL_SEO_GUIDES.map((guide) => (
+              {visibleGuides.map((guide) => (
                 <NavLink
                   key={guide.slug}
                   to={guide.path}
@@ -992,7 +969,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
         </div>
       </section>
-      </details>
+      </details>}
       {/* Visible FAQ Section (100% Synchronized with Schema.org FAQPage JSON-LD) */}
       <section
         id="faq"
@@ -1099,7 +1076,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
 
           <div className="text-xs text-ink-secondary">
-            © 2026 Fixprom. {t('Dirancang untuk kreator & studio visual.', 'Built for creators & visual studios.')}
+            © {new Date().getFullYear()} Fixprom. {t('Dirancang untuk kreator & studio visual.', 'Built for creators & visual studios.')}
           </div>
         </div>
       </footer>

@@ -721,7 +721,7 @@ export function moveCategoryInOrder<T extends { id: string }>(
 }
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
-function parseCategoryVisibilityValue(raw: unknown): {
+export function parseCategoryVisibilityValue(raw: unknown): {
   rules: Record<string, CategoryVisibilityTargets>;
   hiddenIds: string[];
 } {

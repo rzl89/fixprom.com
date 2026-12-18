@@ -1,4 +1,7 @@
-import { categoryCount, pricingSelection } from '@/lib/creator-flow';
+import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
+import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
+import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
+import { pricingSelection } from '@/lib/creator-flow';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -26,8 +29,7 @@ import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { useLanguageStore } from '@/stores/language-store';
-import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
-import { CONTENT_CATEGORIES } from '@/context-engine';
+import { useAdminStore } from '@/stores/admin-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { supabase } from '@/lib/supabase';
@@ -47,12 +49,15 @@ export const PricingPage: React.FC = () => {
   const { showToast } = useToast();
   const { t } = useLanguageStore();
   const { fetchPaymentMethods, fetchDuitkuConfig, fetchPricingConfig } = useAdminStore();
-  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
-  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
-  const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
-  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds);
-  const { visibleToolCount } = useAiImageToolsVisibility();
-  const displayAiToolCount = visibleToolCount === null ? '…' : String(visibleToolCount);
+  const { activeToolIds, hiddenToolIds, retry: refreshTools } = useAiImageToolsVisibility();
+  const {catalog, retry, error} = usePublicCatalog(refreshTools);
+  const categories = publicCategories('id',catalog);
+  const activeCategoryCount = categories.length;
+  const tools = mappedActiveTools(getActivePublicAiImageTools('id',hiddenToolIds),activeToolIds,categories);
+  const displayAiToolCount = tools.length;
+  const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
+  const proCredits = defaultCreditsForTier('pro');
+  const studioCredits = defaultCreditsForTier('studio');
   const { user, profile } = useAuthStore();
   const {
     subscription,
@@ -70,7 +75,7 @@ export const PricingPage: React.FC = () => {
     studioPriceMonthly = 149000,
     studioPriceYearly = 1290000,
     trialDurationHours = 24,
-  } = useAdminStore((s) => s.settings);
+  } = catalog?.pricing || {};
   const customPaymentMethods = useAdminStore((s) => s.settings.customPaymentMethods);
 
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
@@ -97,7 +102,7 @@ export const PricingPage: React.FC = () => {
   }, [cycle]);
   useEffect(() => {
     if (plan) document.getElementById('plan-' + plan)?.focus();
-  }, [plan]);
+  }, [plan, Boolean(catalog?.pricing)]);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodType>('qris');
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<SubscriptionOrder | null>(activeOrder);
@@ -355,6 +360,10 @@ export const PricingPage: React.FC = () => {
     }
   };
 
+  if (!catalog?.pricing && !returnStatus.type && !location.search.includes('duitku_return')) return (
+    <div className="p-8 text-center">{error || catalog ? <button onClick={retry}>{t('Muat ulang harga','Retry pricing')}</button> : t('Memuat harga…','Loading pricing…')}</div>
+  );
+
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink">
       {/* Editorial Top Bar */}
@@ -520,7 +529,7 @@ export const PricingPage: React.FC = () => {
               }`}
             >
               <span>{t('Bayar Tahunan', 'Yearly')}</span>
-              <span className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
+              <span hidden={!discountPct} className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
                 {t(`Hemat hingga ${discountPct}%`, `Save up to ${discountPct}%`)}
               </span>
             </button>
@@ -545,7 +554,7 @@ export const PricingPage: React.FC = () => {
               </h2>
               <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
                 {t(
-                  PRICING_PLANS.trial.description,
+                  'Coba susun ide dan storyboard dengan kredit uji coba.',
                   'Trial access to explore script ideas and multi-scene storyboards.'
                 )}
               </p>
@@ -561,9 +570,9 @@ export const PricingPage: React.FC = () => {
                   {t('Termasuk:', 'Included:')}
                 </p>
                 {[
-                  t(`25 kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `25 credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
-                  t('Semua Kategori Konten & AI Image Tools Terbuka Penuh', 'All Content Categories & AI Image Tools Unlocked'),
-                  t('Generator ide hook 1–3 detik & story beats', '1–3s Viral hook & story beats generator'),
+                  t(`${FREE_TRIAL_DEFAULT_CREDITS} kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `${FREE_TRIAL_DEFAULT_CREDITS} credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
+                  t('Akses katalog aktif sesuai saldo kredit','Access the active catalog with your credits'),
+                  t('Ide pembuka dan alur naskah', 'Opening ideas and story beats'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),
                 ].map((feat, i) => (
@@ -641,30 +650,18 @@ export const PricingPage: React.FC = () => {
                   {t('Semua Fitur Kreator:', 'Creator Features:')}
                 </p>
                 {[
-                  t(
-                    '350 Kredit AI / bulan (~23 paket Storyboard + Gambar Visual otomatis atau foto studio)',
-                    '350 AI Credits / month (~23 full Storyboard + Image bundles or studio images)'
-                  ),
+                  t(`${proCredits} kredit per bulan · hingga ${Math.floor(proCredits / bundleCost)} paket storyboard bergambar`, `${proCredits} monthly credits · up to ${Math.floor(proCredits / bundleCost)} storyboard bundles`),
                   t(
                     `Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`,
                     `All ${activeCategoryCount} Content Categories Unlocked`
                   ),
-                  t(
-                    `AI Image Tools (${displayAiToolCount} Tools Aktif dalam 6 Kategori, termasuk Outfit 3 Quarter View, Packshot Studio & Character Turnaround)`,
-                    `AI Image Tools (${displayAiToolCount} Active Tools across 6 Categories, incl. Outfit 3 Quarter View, Packshot Studio & Character Turnaround)`
-                  ),
-                  t(
-                    '1 Brand Style Profile Tersimpan di Packshot Studio',
-                    '1 Saved Brand Style Profile in Packshot Studio'
-                  ),
+                  ...(displayAiToolCount ? [t(`${displayAiToolCount} alat gambar aktif`,`${displayAiToolCount} active image tools`)] : []),
+                  ...(tools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
                   t(
                     'Integrasi MCP Resmi ke ChatGPT, Claude & Gemini + API Key',
                     'Official MCP Integration for ChatGPT, Claude & Gemini + API Key'
                   ),
-                  t(
-                    'Konektor video dengan kunci API sendiri & Trend Radar Studio',
-                    'BYOK 11 Video AI Connectors & Trend Radar Studio'
-                  ),
+                  ...(catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-start gap-2 text-xs text-ink">
                     <Check className="w-4 h-4 text-cinema-accent mt-0.5 shrink-0" />
@@ -701,7 +698,7 @@ export const PricingPage: React.FC = () => {
                   {t('Brand & Agensi', 'Brands & Agencies')}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-mono font-semibold tabular-nums">
-                  1.000 Kredit
+                  {studioCredits.toLocaleString("id-ID")} Kredit
                 </span>
               </div>
               <h2 className="font-display text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
@@ -743,17 +740,14 @@ export const PricingPage: React.FC = () => {
                   {t('Kapasitas Skala Bisnis:', 'Business Scale:')}
                 </p>
                 {[
+                  t(`${studioCredits} kredit per bulan · hingga ${Math.floor(studioCredits / bundleCost)} paket storyboard bergambar`, `${studioCredits} monthly credits · up to ${Math.floor(studioCredits / bundleCost)} storyboard bundles`),
                   t(
-                    '1.000 Kredit AI / bulan (~66 paket Storyboard + Gambar Visual otomatis atau foto studio)',
-                    '1,000 AI Credits / month (~66 full Storyboard + Image bundles or studio images)'
+                    'Seluruh fitur Creator Pro dengan kuota lebih besar',
+                    'All Creator Pro features with more credits'
                   ),
                   t(
-                    'Seluruh fitur Creator Pro + lebih hemat ~25% biaya per kredit',
-                    'Everything in Creator Pro + ~25% lower cost per credit'
-                  ),
-                  t(
-                    'Multi-Brand Style Profile tanpa batas untuk katalog & klien',
-                    'Unlimited Multi-Brand Style Profiles for multi-product catalogs'
+                    'Kelola produksi konten untuk beberapa merek',
+                    'Manage multi-brand productions'
                   ),
                   t(
                     'Akses penuh API Key, MCP Server & REST API eksternal',

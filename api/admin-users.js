@@ -868,12 +868,13 @@ export default async function handler(req, res) {
     if (action === 'ai_image_tools_public_status' || action === 'public_status') {
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       try {
-        const { data, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
-          .select('tool_id,status').neq('status', 'active');
+        const { data: rows, error } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+          .select('tool_id,status,deleted_at');
         if (error) throw error;
         return res.status(200).json({
           ok: true,
-          hiddenToolIds: (data || []).map((item) => item.tool_id),
+          activeToolIds: rows.filter(item => item.status === 'active' && !item.deleted_at).map(item => item.tool_id),
+          hiddenToolIds: rows.filter(item => item.status !== 'active' || item.deleted_at).map(item => item.tool_id),
           checkedAt: new Date().toISOString(),
         });
       } catch (error) {

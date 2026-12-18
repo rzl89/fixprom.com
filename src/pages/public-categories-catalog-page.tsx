@@ -1,12 +1,12 @@
+import { publicCategories, usePublicCatalog } from '@/hooks/usePublicCatalog';
 import React, { useMemo, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Film, Flame, Grid3X3, Palette, Search, Sparkles } from 'lucide-react';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
-import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
+import { sortCategoriesWithHighlights } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
-import { getLocalizedCategories } from '@/context-engine';
 import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
 import { SEO_TOPIC_GUIDES, getSeoGuideByCategoryId } from '@/data/seo-topic-clusters.mjs';
 import { resolveMcpCategorySmartDefaults } from '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
@@ -17,16 +17,9 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
   const { language, setLanguage, t } = useLanguageStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
-  const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
-  const categoryOrder = useAdminStore((s) => s.settings.categoryOrder || []);
-  const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
-  const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
-  const deletedIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
-
-  const categories = useMemo(
-    () => getLocalizedCategories(language).filter((c) => !deletedIds.includes(c.id)),
-    [language, deletedIds]
-  );
+  const {catalog, error, retry} = usePublicCatalog();
+  const {categoryHighlights = {}, categoryOrder = []} = catalog || {};
+  const categories = useMemo(()=>publicCategories(language,catalog),[language,catalog]);
 
   const groups = useMemo(() => {
     const set = new Set<string>();
@@ -51,6 +44,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
     return sortCategoriesWithHighlights(filtered, categoryHighlights, categoryOrder);
   }, [categories, searchQuery, selectedGroup, categoryHighlights, categoryOrder]);
 
+  if (!catalog) return <div className="p-8 text-center">{error ? <button onClick={retry}>{t('Coba lagi','Retry')}</button> : t('Memuat katalog…','Loading catalog…')}</div>;
+
   const handleTryCategory = (categoryId?: string) => {
     navigate(
       user ? '/studio' : '/signup',
@@ -68,7 +63,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="leading-tight">
               <span className="font-display font-bold text-base text-ink block">Fixprom</span>
               <span className="text-[11px] text-ink-secondary hidden sm:block">
-                {t(`Direktori ${categories.length} Kategori & 27 Gaya Visual AI`, `${categories.length} Categories & 27 AI Visual Styles Directory`)}
+                {t(`Direktori ${categories.length} Kategori & ${VISUAL_STYLES.length} Gaya Visual AI`, `${categories.length} Categories & ${VISUAL_STYLES.length} AI Visual Styles Directory`)}
               </span>
             </div>
           </NavLink>
@@ -122,8 +117,8 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
 
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink tracking-tight leading-[1.12]">
               {t(
-                `${categories.length} Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + 27 Gaya Visual Video AI`,
-                `${categories.length} Viral TikTok, Reels & YouTube Shorts Categories + 27 Cinematic AI Video Styles`
+                `${categories.length} Kategori Ide Konten TikTok, Reels & YouTube Shorts Viral + ${VISUAL_STYLES.length} Gaya Visual Video AI`,
+                `${categories.length} Viral TikTok, Reels & YouTube Shorts Categories + ${VISUAL_STYLES.length} Cinematic AI Video Styles`
               )}
             </h1>
 
@@ -237,7 +232,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
                       </NavLink>
                     ) : (
                       <span className="text-[11px] text-ink-muted">
-                        {cat.subcategories?.length || 4} {t('sub-format viral', 'viral sub-formats')}
+                        {cat.subcategories?.length || 0} {t('sub-format viral', 'viral sub-formats')}
                       </span>
                     )}
                     <button
@@ -259,12 +254,12 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             <div className="space-y-2 max-w-3xl">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cinema-accent">
                 <Palette className="w-4 h-4" />
-                <span>{t('27 Gaya Visual Sinematik Resmi', '27 Official Cinematic Visual Styles')}</span>
+                <span>{t(`${VISUAL_STYLES.length} Gaya Visual Sinematik Resmi`, `${VISUAL_STYLES.length} Official Cinematic Visual Styles`)}</span>
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 {t(
-                  'Galeri 27 Gaya Visual Video AI dengan Negative Prompt Terkunci',
-                  '26 AI Video Visual Styles with Built-In Anti-Drift Negative Prompts'
+                  `Galeri ${VISUAL_STYLES.length} Gaya Visual Video AI dengan Negative Prompt Terkunci`,
+                  `${VISUAL_STYLES.length} AI Video Visual Styles with Built-In Anti-Drift Negative Prompts`
                 )}
               </h2>
               <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
@@ -309,7 +304,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SEO_TOPIC_GUIDES.map((g) => (
+              {SEO_TOPIC_GUIDES.filter(g => categories.some(c => c.id === g.recommendedCategoryId)).map((g) => (
                 <NavLink
                   key={g.slug}
                   to={g.path}

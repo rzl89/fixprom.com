@@ -182,7 +182,7 @@ describe('Landing categories and tools are mapped consistently', () => {
     expect(directory).toContain('data-tool-id={tool.id}');
     expect(directory).toContain('data-directory-category={category.id}');
     expect(directory).toContain('aria-expanded={isOpen}');
-    expect(landing).toContain('categories={orderedAvailableCategories}');
+    expect(landing).toContain('categories={toolCategories}');
     expect(landing).toContain('const showDirectoryCategory = (categoryId: string)');
   });
 });
