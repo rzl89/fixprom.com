@@ -1,3 +1,4 @@
+import { readChoice, clearChoice } from '@/lib/creator-flow';
 import React, { Component, Suspense, lazy, useEffect } from 'react';
 import {
   BrowserRouter as Router,
@@ -167,6 +168,16 @@ function LegacyHashBridge() {
   return null;
 }
 
+function StudioEntry() {
+  const location = useLocation();
+  const [choice] = React.useState(() => location.search || location.state?.categoryId ? null : readChoice());
+  useEffect(() => { if (choice) clearChoice(); }, [choice]);
+  if (choice?.toolsQuery) return <Navigate replace to={'/tools' + choice.toolsQuery} />;
+  if (choice?.categoryId && !location.state?.categoryId)
+    return <Navigate replace to="/studio" state={{categoryId:choice.categoryId}} />;
+  return <IdeaStudioPage />;
+}
+
 export function App() {
   const { initialize, initialized } = useAuthStore();
 
@@ -237,7 +248,7 @@ export function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="studio" element={<IdeaStudioPage />} />
+            <Route path="studio" element={<StudioEntry />} />
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
             <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />

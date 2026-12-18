@@ -581,7 +581,7 @@ declare module '@/lib/flowstoryboard/mcp-quick-pick-catalog.mjs' {
   export const MCP_CATEGORY_GROUPS: McpCategoryGroup[];
   export const MCP_PRODUCT_AD_SUBCATEGORIES: McpProductAdSubcategory[];
   export const MCP_ALL_24_CATEGORIES: Array<{ id: string; name: string; groupId: string }>;
-  export function buildGroupedCategoriesCatalog(categories?: Array<Record<string, unknown>>): Array<{
+  export function buildGroupedCategoriesCatalog(categories?: Array<Record<string, unknown>>, visibleOnly?: boolean): Array<{
     id: string;
     categories: Array<Record<string, unknown>>;
     [key: string]: unknown;

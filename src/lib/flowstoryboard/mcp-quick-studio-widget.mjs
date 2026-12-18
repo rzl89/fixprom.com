@@ -5,7 +5,7 @@
  * Compatible with ChatGPT Connectors / Apps SDK (`window.openai`) and Claude MCP Apps (`io.modelcontextprotocol/ui`).
  * Implements:
  *   - Screen 1: Displays ALL 24 Official Fixprom Categories neatly grouped under 6 Category Groups
- *               (with quick group filter pills + "Semua 24 Kategori" default view + search box — NEVER auto-skips to 1 category!)
+ *               (with quick group filter pills + "Semua Kategori" default view + search box — NEVER auto-skips to 1 category!)
  *   - Screen 2: Opens ONLY after user clicks 1 of the 24 categories -> pre-fills Smart Auto-Defaults
  *               (Best Visual Style + 2 1-click Matched Alternatives, 15s, 9:16, Auto Camera, ID/NONE Voice, 3 vs 15 Credits)
  *               + Optional Expandable Drawer ("⚙️ Ubah Parameter") + 1-click Generate!
@@ -14,7 +14,7 @@
 import { buildMcpAppBridgeSnippet } from './mcp-app-bridge.mjs';
 import {
   MCP_ALL_24_CATEGORIES,
-  MCP_CATEGORY_GROUPS,
+  visibleMcpGroups,
   MCP_CATEGORY_STYLE_MAP,
   MCP_PRODUCT_AD_SUBCATEGORIES,
   MCP_TARGET_VIDEO_MODELS,
@@ -26,8 +26,8 @@ export const MCP_QUICK_STUDIO_URI = 'ui://widget/flowstoryboard-quick-studio.htm
 export const MCP_QUICK_STUDIO_MIME = 'text/html;profile=mcp-app';
 
 export function getMcpQuickStudioToolMeta(
-  invoking = 'Menyiapkan katalog 24 kategori FlowStoryboard Pro...',
-  invoked = 'Menu 24 kategori FlowStoryboard Pro siap dipilih'
+  invoking = 'Menyiapkan katalog kategori FlowStoryboard Pro...',
+  invoked = 'Menu kategori FlowStoryboard Pro siap dipilih'
 ) {
   return {
     ui: { resourceUri: MCP_QUICK_STUDIO_URI, visibility: ['model', 'app'] },
@@ -43,7 +43,7 @@ export function buildMcpQuickStudioHtml({ categories = [], styles = [], models =
 
   const payloadJson = safeJson({
     allCategories: MCP_ALL_24_CATEGORIES,
-    groups: MCP_CATEGORY_GROUPS,
+    groups: visibleMcpGroups(categories),
     productSubcats: MCP_PRODUCT_AD_SUBCATEGORIES,
     styleRecMap: MCP_CATEGORY_STYLE_MAP,
     silentCats: [...SILENT_BY_DEFAULT_CATEGORIES],
@@ -63,7 +63,7 @@ export function buildMcpQuickStudioHtml({ categories = [], styles = [], models =
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fixprom FlowStoryboard Pro — 24 Kategori Terstruktur</title>
+<title>Fixprom FlowStoryboard Pro — Kategori Terstruktur</title>
 <style>
 :root{color-scheme:light dark;--bg:#faf8f5;--card:#ffffff;--subtle:#f3efe8;--line:#e2dcd1;--ink:#181715;--muted:#68635a;--accent:#b85d14;--accent-bg:#fdf4eb;--emerald:#0f766e;--emerald-bg:#ecfdf5}
 @media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1d1d21;--subtle:#26262c;--line:#36363f;--ink:#f5f4f0;--muted:#a6a39c;--accent:#f59e0b;--accent-bg:#2e2416;--emerald:#34d399;--emerald-bg:#132a24}}
@@ -115,9 +115,9 @@ h3{margin:0;font-size:12.5px;font-weight:750;color:var(--ink)}
   <header>
     <div>
       <div class="brand">⚡ Fixprom FlowStoryboard Pro</div>
-      <div class="sub">Pilih 1 dari 24 Kategori Resmi • Gaya Visual &amp; parameter terisi otomatis</div>
+      <div class="sub">Pilih 1 dari Kategori Resmi • Gaya Visual &amp; parameter terisi otomatis</div>
     </div>
-    <button type="button" class="btn-secondary" id="qs-reset-btn">Semua 24 Kategori</button>
+    <button type="button" class="btn-secondary" id="qs-reset-btn">Semua Kategori</button>
   </header>
   <div class="steps-bar" id="qs-steps"></div>
   <section id="qs-body" aria-live="polite"></section>
@@ -171,7 +171,8 @@ ${buildMcpAppBridgeSnippet()}
 
   var bridge = initFixpromMcpBridge('FlowStoryboard Quick Studio v2.7', function(merged){
     var out = (merged && merged.toolOutput) || {};
-    if (Array.isArray(out.categories) && out.categories.length) DATA.categories = out.categories;
+    if (Array.isArray(out.categories)) DATA.categories = out.categories;
+    if (Array.isArray(out.groups)) DATA.groups = out.groups;
     if (Array.isArray(out.styles) && out.styles.length) DATA.styles = out.styles;
     if (Array.isArray(out.models) && out.models.length) DATA.models = out.models;
     if (out.initialGroupId && !state.categoryId){
@@ -257,7 +258,7 @@ ${buildMcpAppBridgeSnippet()}
   function syncContext(){
     if (!state.categoryId){
       bridge.updateModelContext(
-        'Menunggu user memilih 1 dari 24 kategori di widget Quick Studio Fixprom (DILARANG memilihkan kategori otomatis sebelum user mengeklik salah satu dari 24 kategori).',
+        'Menunggu user memilih 1 dari kategori di widget Quick Studio Fixprom (DILARANG memilihkan kategori otomatis sebelum user mengeklik salah satu dari kategori).',
         { awaitingCategorySelection: true, activeFilterGroup: state.activeFilterGroup }
       );
       return;
@@ -279,7 +280,7 @@ ${buildMcpAppBridgeSnippet()}
   function renderSteps(){
     stepsEl.innerHTML = '';
     var items = [
-      { n: 1, label: '1. Pilih 1 dari 24 Kategori Konten' },
+      { n: 1, label: '1. Pilih 1 dari Kategori Konten' },
       { n: 2, label: '2. Parameter Otomatis & Generate' }
     ];
     items.forEach(function(it){
@@ -289,12 +290,12 @@ ${buildMcpAppBridgeSnippet()}
   }
 
   function renderStep1All31Categories(){
-    bodyEl.appendChild(el('h2', '', 'Pilih 1 dari 24 Kategori Konten Fixprom'));
-    bodyEl.appendChild(el('p', 'hint', 'Seluruh 24 kategori ditampilkan lengkap berdasarkan grup. Klik kategori mana pun untuk langsung mengisi parameter otomatis.'));
+    bodyEl.appendChild(el('h2', '', 'Pilih 1 dari Kategori Konten Fixprom'));
+    bodyEl.appendChild(el('p', 'hint', 'Seluruh kategori ditampilkan lengkap berdasarkan grup. Klik kategori mana pun untuk langsung mengisi parameter otomatis.'));
 
-    // Filter Pills: Semua 24 Kategori + 6 Groups
+    // Filter Pills: Semua Kategori + 6 Groups
     var filterRow = el('div', 'pills');
-    var allBtn = el('button', 'pill', '📋 Semua 24 Kategori');
+    var allBtn = el('button', 'pill', '📋 Semua Kategori');
     allBtn.type = 'button';
     allBtn.setAttribute('aria-pressed', String(state.activeFilterGroup === 'all'));
     allBtn.addEventListener('click', function(){
@@ -318,7 +319,7 @@ ${buildMcpAppBridgeSnippet()}
     // Search input across all 24 categories
     var searchInp = el('input', 'text-inp');
     searchInp.type = 'search';
-    searchInp.placeholder = '🔍 Cari dari 24 kategori (misal: Time Travel, Stickman, Resep, Restorasi, Iklan)...';
+    searchInp.placeholder = '🔍 Cari dari kategori (misal: Time Travel, Stickman, Resep, Restorasi, Iklan)...';
     searchInp.value = state.searchQuery;
     searchInp.addEventListener('input', function(ev){
       state.searchQuery = ev.target.value;
@@ -421,12 +422,12 @@ ${buildMcpAppBridgeSnippet()}
     });
 
     if (!renderedAny){
-      container.appendChild(el('p', 'hint', 'Tidak ada kategori yang cocok dengan kata kunci tersebut. Klik "Semua 24 Kategori" untuk menampilkan seluruhnya.'));
+      container.appendChild(el('p', 'hint', 'Tidak ada kategori yang cocok dengan kata kunci tersebut. Klik "Semua Kategori" untuk menampilkan seluruhnya.'));
     }
 
     if (state.activeFilterGroup !== 'all' && !q){
       var showAllWrap = el('div', 'actions');
-      var showAllBtn = el('button', 'btn-secondary', '📋 Tampilkan Seluruh 24 Kategori Semua Grup');
+      var showAllBtn = el('button', 'btn-secondary', '📋 Tampilkan Seluruh Kategori Semua Grup');
       showAllBtn.type = 'button';
       showAllBtn.addEventListener('click', function(){
         state.activeFilterGroup = 'all';
@@ -453,7 +454,7 @@ ${buildMcpAppBridgeSnippet()}
   }
 
   function renderStep2ConfigureAndExecute(){
-    var backBtn = el('button', 'btn-link', '← Kembali ke Daftar Lengkap 24 Kategori');
+    var backBtn = el('button', 'btn-link', '← Kembali ke Daftar Lengkap Kategori');
     backBtn.type = 'button';
     backBtn.addEventListener('click', function(){ state.step = 1; state.ideas = []; render(); });
     bodyEl.appendChild(backBtn);
@@ -485,7 +486,7 @@ ${buildMcpAppBridgeSnippet()}
     c3.type = 'button';
     c3.setAttribute('aria-pressed', String(!state.useReferenceBundle));
     c3.appendChild(el('strong', '', '⚡ 3 Kredit — Prompt JSON Cepat'));
-    c3.appendChild(el('small', '', 'Semua 24 kategori • Naskah + Image JSON + Video JSON siap copy-paste'));
+    c3.appendChild(el('small', '', 'Semua kategori • Naskah + Image JSON + Video JSON siap copy-paste'));
     c3.addEventListener('click', function(){ state.useReferenceBundle = false; render(); });
 
     var c15 = el('button', 'card-btn');

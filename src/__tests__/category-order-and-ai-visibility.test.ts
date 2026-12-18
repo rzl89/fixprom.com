@@ -101,8 +101,8 @@ describe('AI Image Tools public visibility response', () => {
     const api = read('api/admin-users.js');
     const vercel = JSON.parse(read('vercel.json'));
     expect(api).toContain("action === 'ai_image_tools_public_status' || action === 'public_status'");
-    expect(api).toMatch(/\.from\(AI_IMAGE_REGISTRY_TABLE\)[\s\S]{0,120}\.neq\('status', 'active'\)/);
-    expect(api).toContain('hiddenToolIds: (data || []).map((item) => item.tool_id)');
+    expect(api).toContain("activeToolIds: rows.filter(item => item.status === 'active' && !item.deleted_at)");
+    expect(api).toContain("hiddenToolIds: rows.filter(item => item.status !== 'active' || item.deleted_at)");
     expect(api).toContain("res.setHeader('Cache-Control', 'no-store, max-age=0')");
     expect(vercel.rewrites).toContainEqual({ source: '/api/ai-image-tools-admin', destination: '/api/admin-users' });
     expect(read('vite.config.ts')).toContain("if (routeName === 'ai-image-tools-admin') routeName = 'admin-users'");
