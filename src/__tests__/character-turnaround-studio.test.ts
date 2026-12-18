@@ -152,12 +152,13 @@ describe('Character Turnaround Studio v3 (Canon, 2-Track Generation, Companion S
     expect(swatches[0].percent).toBe(100);
   });
 
-  it('updates tools-page header (removes Gambar 1 description & updates the curated catalog count to 77 total tools) and wires credits', () => {
+  it('keeps stale counts out of the tools header and wires credits', () => {
     const toolsPagePath = path.resolve(process.cwd(), 'src/pages/tools-page.tsx');
     const content = fs.readFileSync(toolsPagePath, 'utf8');
     expect(content).not.toContain('Pilih langsung dari 6 kategori visual (82 tools aktif)');
-    expect(content).toContain('77 TOOLS');
-    expect(content).toContain('24 KATEGORI KONTEN');
+    expect(content).not.toContain('77 TOOLS');
+    expect(content).not.toContain('24 KATEGORI KONTEN');
+    expect(content).toContain('FIXPROM · AI IMAGE TOOLS');
     expect(content).toContain('CharacterTurnaroundWorkspace');
 
     expect(calculateActionCredits('character_turnaround_canon', 0).totalCost).toBe(1);

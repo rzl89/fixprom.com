@@ -1,3 +1,4 @@
+import { categoryCount } from '@/lib/creator-flow';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { GuardedNavLink, useGuardedNavigate } from '@/components/layout/navigation-guard-modal';
@@ -437,6 +438,7 @@ export const IdeaStudioPage: React.FC = () => {
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const isPaid = isPaidTier(subscription.tier);
   const hasVisualBundleAccess = canAccessVisualTools(subscription);
+  const trialHours = useAdminStore(s => s.settings.trialDurationHours || 24);
   const remainingTrialHours = getRemainingTrialHours();
   const tierDisplayName = subscription.tier === 'studio' ? 'Studio Business' : 'Creator Pro';
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
@@ -445,7 +447,7 @@ export const IdeaStudioPage: React.FC = () => {
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedCategoryIds);
-  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
+  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds);
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
   const { hiddenToolIds: hiddenAiImageToolIds, status: aiImageVisibilityStatus } = useAiImageToolsVisibility();
 
@@ -2516,7 +2518,7 @@ export const IdeaStudioPage: React.FC = () => {
                 <div className="flex items-center gap-2 text-ink-secondary">
                   <Sparkles className="w-4 h-4 text-cinema-accent shrink-0" />
                   <span>
-                    <strong className="text-ink">Free Trial 24 Jam ({subscription.creditsBalance ?? FREE_TRIAL_DEFAULT_CREDITS} Kredit):</strong> Seluruh {activeCategoryCount} kategori &amp; AI Image Tools terbuka selama saldo kredit tersedia. Mulai {proPriceLabel} di Creator Pro untuk kuota bulanan penuh.
+                    <strong className="text-ink">Free Trial {trialHours} Jam ({subscription.creditsBalance ?? FREE_TRIAL_DEFAULT_CREDITS} Kredit):</strong> Seluruh {activeCategoryCount} kategori &amp; AI Image Tools terbuka selama saldo kredit tersedia. Mulai {proPriceLabel} di Creator Pro untuk kuota bulanan penuh.
                   </span>
                 </div>
                 <Button

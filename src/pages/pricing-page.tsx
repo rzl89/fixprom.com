@@ -1,3 +1,4 @@
+import { categoryCount, pricingSelection } from '@/lib/creator-flow';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -49,7 +50,7 @@ export const PricingPage: React.FC = () => {
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedIds);
-  const activeCategoryCount = CONTENT_CATEGORIES.length - deletedCategoryIds.length;
+  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds);
   const { visibleToolCount } = useAiImageToolsVisibility();
   const displayAiToolCount = visibleToolCount === null ? '…' : String(visibleToolCount);
   const { user, profile } = useAuthStore();
@@ -74,7 +75,7 @@ export const PricingPage: React.FC = () => {
 
   const monthlyEquivalent = Math.round(proPriceYearly / 12);
   const yearlySavings = proPriceMonthly * 12 - proPriceYearly;
-  const discountPct = Math.max(1, Math.round((yearlySavings / (proPriceMonthly * 12)) * 100));
+  const discountPct = Math.max(0, ...[[proPriceMonthly,proPriceYearly],[studioPriceMonthly,studioPriceYearly]].map(([month,year]) => month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0));
   const studioMonthlyEquivalent = Math.round(studioPriceYearly / 12);
   const studioYearlySavings = studioPriceMonthly * 12 - studioPriceYearly;
 
@@ -89,7 +90,14 @@ export const PricingPage: React.FC = () => {
   const DUITKU_PENDING_VERIFICATION = false;
   const isDuitkuEnabled = !DUITKU_PENDING_VERIFICATION && Boolean(duitkuConfig?.isEnabled);
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const { plan, cycle } = pricingSelection(location.search);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(cycle);
+  useEffect(() => {
+    setBillingCycle(cycle);
+  }, [cycle]);
+  useEffect(() => {
+    if (plan) document.getElementById('plan-' + plan)?.focus();
+  }, [plan]);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodType>('qris');
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<SubscriptionOrder | null>(activeOrder);
@@ -131,12 +139,12 @@ export const PricingPage: React.FC = () => {
               type: 'success',
               orderId,
               message:
-                'Pembayaran Duitku telah berhasil diverifikasi. Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Studio dalam 2 detik...',
+                'Pembayaran terverifikasi. Kamu akan kembali ke Studio dalam 2 detik.',
             });
             await syncSubscriptionWithProfile(user?.id);
             showToast({
               type: 'success',
-              title: 'Selamat! Akun Creator Pro Aktif',
+              title: 'Pembayaran diterima',
               message: 'Pembayaran berhasil diverifikasi. Mengalihkan ke studio...',
               duration: 3000,
             });
@@ -158,54 +166,23 @@ export const PricingPage: React.FC = () => {
           });
         }
       } catch {
-        // non-fatal
+        setReturnStatus({type: 'pending', orderId, message: 'Status pembayaran belum tersedia. Coba periksa lagi.'});
       } finally {
         setIsCheckingReturnStatus(false);
       }
     },
-    [syncSubscriptionWithProfile, user, navigate, showToast]
+    [syncSubscriptionWithProfile, user?.id, navigate, showToast]
   );
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const statusParam = params.get('status');
     const orderIdParam = params.get('orderId') || params.get('merchantOrderId');
-    const resultCodeParam = params.get('resultCode');
-
     if (statusParam === 'duitku_return' && orderIdParam) {
-      if (resultCodeParam === '00') {
-        let redirectTimer: ReturnType<typeof setTimeout> | undefined;
-        const immediateTimer = setTimeout(() => {
-          void syncSubscriptionWithProfile(user?.id);
-
-          setReturnStatus({
-            type: 'success',
-            orderId: orderIdParam,
-            message:
-              'Pembayaran Duitku telah berhasil diverifikasi. Akun Anda aktif sebagai Creator Pro. Mengalihkan ke Studio dalam 2 detik...',
-          });
-          showToast({
-            type: 'success',
-            title: 'Pembayaran Sukses!',
-            message: 'Akun Anda telah ditingkatkan ke Creator Pro. Mengalihkan ke studio...',
-            duration: 3000,
-          });
-          redirectTimer = setTimeout(() => {
-            navigate('/studio', { replace: true });
-          }, 2000);
-        }, 0);
-        return () => {
-          clearTimeout(immediateTimer);
-          if (redirectTimer) clearTimeout(redirectTimer);
-        };
-      } else {
-        const timer = setTimeout(() => {
-          void checkDuitkuStatus(orderIdParam);
-        }, 0);
-        return () => clearTimeout(timer);
-      }
+      const timer = setTimeout(() => { void checkDuitkuStatus(orderIdParam); }, 0);
+      return () => clearTimeout(timer);
     }
-  }, [location.search, checkDuitkuStatus, navigate, syncSubscriptionWithProfile, user, showToast]);
+  }, [location.search, checkDuitkuStatus]);
 
   useEffect(() => {
     if (returnStatus.type !== 'pending' || !returnStatus.orderId) return;
@@ -246,6 +223,13 @@ export const PricingPage: React.FC = () => {
 
   const selectedAccountInfo =
     activeAccounts.find((a) => a.id === effectivePayment) || activeAccounts[0] || paymentAccounts[0];
+
+  const changeCycle = (next: BillingCycle) => {
+    setBillingCycle(next);
+    const query = new URLSearchParams(location.search);
+    query.set('billing', next);
+    navigate({search: query.toString()}, {replace:true});
+  };
 
   const handleSelectPlan = (tier: PlanTier) => {
     setSelectedTopUp(null);
@@ -459,12 +443,12 @@ export const PricingPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-paper-line pb-8">
           <div className="space-y-3 max-w-2xl">
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
-              {t('Pilih Paket Sesuai Skala Produksi Anda', 'Plans Built for Your Production Cadence')}
+              {t('Pilih paket sesuai kebutuhanmu', 'Plans Built for Your Production Cadence')}
             </h1>
             <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
-                'Mulai gratis 24 jam, lanjutkan dengan Creator Pro untuk produksi konten harian, atau Studio Business untuk katalog brand & agensi. Pembayaran via QRIS, Virtual Account, & E-Wallet.',
-                'Start with a 24-hour Free Trial, upgrade to Creator Pro for daily content, or choose Studio Business for brand catalogs & agencies.'
+                'Mulai dengan uji coba untuk akun yang memenuhi syarat, lanjutkan dengan Creator Pro untuk produksi konten harian, atau Studio Business untuk katalog brand & agensi. Pembayaran via QRIS, Virtual Account, & E-Wallet.',
+                'Start with a free trial if eligible, upgrade to Creator Pro for daily content, or choose Studio Business for brand catalogs & agencies.'
               )}
             </p>
 
@@ -517,7 +501,7 @@ export const PricingPage: React.FC = () => {
           <div className="inline-flex p-1 rounded-lg bg-paper-subtle border border-paper-line self-start">
             <button
               type="button"
-              onClick={() => setBillingCycle('monthly')}
+              onClick={() => changeCycle('monthly')}
               className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
                 billingCycle === 'monthly'
                   ? 'bg-white text-ink'
@@ -528,7 +512,7 @@ export const PricingPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setBillingCycle('yearly')}
+              onClick={() => changeCycle('yearly')}
               className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors duration-150 flex items-center gap-1.5 cursor-pointer tabular-nums ${
                 billingCycle === 'yearly'
                   ? 'bg-white text-ink'
@@ -537,7 +521,7 @@ export const PricingPage: React.FC = () => {
             >
               <span>{t('Bayar Tahunan', 'Yearly')}</span>
               <span className="bg-[#1F6F4A] text-white text-xs font-semibold px-1.5 py-0.5 rounded">
-                {t(`Hemat ${discountPct}%`, `Save ${discountPct}%`)}
+                {t(`Hemat hingga ${discountPct}%`, `Save up to ${discountPct}%`)}
               </span>
             </button>
           </div>
@@ -577,7 +561,7 @@ export const PricingPage: React.FC = () => {
                   {t('Termasuk:', 'Included:')}
                 </p>
                 {[
-                  t('25 Kredit AI (berlaku 24 jam penuh sejak pendaftaran)', '25 AI Credits (valid for 24 hours from signup)'),
+                  t(`25 kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `25 credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
                   t('Semua Kategori Konten & AI Image Tools Terbuka Penuh', 'All Content Categories & AI Image Tools Unlocked'),
                   t('Generator ide hook 1–3 detik & story beats', '1–3s Viral hook & story beats generator'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
@@ -608,7 +592,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 2: Creator Pro */}
-          <div className="rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-pro" tabIndex={-1} data-selected={plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-mono text-xs uppercase font-semibold text-cinema-accent tracking-wider">
@@ -678,7 +662,7 @@ export const PricingPage: React.FC = () => {
                     'Official MCP Integration for ChatGPT, Claude & Gemini + API Key'
                   ),
                   t(
-                    'Konektor BYOK 11 Engine Video AI & Trend Radar Studio',
+                    'Konektor video dengan kunci API sendiri & Trend Radar Studio',
                     'BYOK 11 Video AI Connectors & Trend Radar Studio'
                   ),
                 ].map((feat, i) => (
@@ -710,7 +694,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 3: Studio Business */}
-          <div className="rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-studio" tabIndex={-1} data-selected={plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-mono text-xs uppercase font-semibold text-[#1F6F4A] tracking-wider">
@@ -1053,7 +1037,7 @@ export const PricingPage: React.FC = () => {
                     value={customerEmail}
                     onChange={(e) => setCustomEmail(e.target.value)}
                     helperText={t(
-                      'Pastikan sesuai dengan email akun login Anda.',
+                      'Pastikan sesuai dengan email akun kamu.',
                       'Make sure it matches your logged-in account email.'
                     )}
                   />
@@ -1099,7 +1083,7 @@ export const PricingPage: React.FC = () => {
                   </Button>
                   <p className="text-xs text-ink-secondary text-center">
                     {t(
-                      'Anda akan diarahkan ke laman pembayaran resmi Duitku.',
+                      'Kamu akan diarahkan ke laman pembayaran resmi Duitku.',
                       'You will be redirected to the official Duitku checkout portal.'
                     )}
                   </p>
@@ -1245,7 +1229,7 @@ export const PricingPage: React.FC = () => {
 
                         <div className="p-2.5 rounded-lg bg-[#EBF5F0] border border-[#C6E4D4] text-xs text-[#1F6F4A]">
                           {t(
-                            'Pastikan nama penerima di aplikasi Anda tertulis "Fixprom, Service" sebelum konfirmasi PIN.',
+                            'Pastikan nama penerima di aplikasi kamu tertulis "Fixprom, Service" sebelum konfirmasi PIN.',
                             'Verify that recipient name reads "Fixprom, Service" before entering your PIN.'
                           )}
                         </div>

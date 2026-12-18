@@ -145,7 +145,7 @@ function buildHomepageSemanticShell() {
       <h1>Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Visual 8/9 Panel</h1>
       <p>Studio pembuatan ide konten viral, kunci konsistensi wajah karakter (IMAGE_A), dan compiler prompt JSON siap tempel untuk Google Veo 3.1 (Google Flow), Kling 3.0 Omni, ByteDance Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.</p>
       <nav aria-label="Navigasi Utama">
-        <a href="/katalog-kategori">24 Kategori Ide Konten Viral &amp; 27 Gaya Visual</a> |
+        <a href="/katalog-kategori">Kategori Ide Konten Viral &amp; 27 Gaya Visual</a> |
         <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a> |
         <a href="/panduan/konsistensi-karakter-ai">Cara Konsisten Wajah di Video AI</a> |
         <a href="/panduan/prompt-time-travel-sejarah-ai">Prompt AI Time Travel Sejarah</a> |
@@ -204,7 +204,7 @@ function buildGuideSemanticShell(guide) {
 
   return `<main data-seo-prerender-shell="1" style="max-width:920px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
     <article>
-      <nav><a href="/">Beranda Fixprom</a> / <a href="/katalog-kategori">24 Kategori Viral</a> / <span>${escapeHtml(guide.slug)}</span></nav>
+      <nav><a href="/">Beranda Fixprom</a> / <a href="/katalog-kategori">Kategori Viral</a> / <span>${escapeHtml(guide.slug)}</span></nav>
       <header>
         <p><small>Diperbarui: ${SEO_LAST_UPDATED} • ${escapeHtml(guide.clusterBadgeId)}</small></p>
         <h1>${escapeHtml(guide.titleId)}</h1>
@@ -232,7 +232,7 @@ function buildGuideSemanticShell(guide) {
       </section>
       <nav aria-label="Panduan Terkait">
         <h2>Panduan Prompt Video AI Terkait</h2>
-        <ul>${otherLinks}<li><a href="/katalog-kategori">Direktori Lengkap 24 Kategori Viral &amp; 27 Gaya Visual</a></li></ul>
+        <ul>${otherLinks}<li><a href="/katalog-kategori">Direktori Lengkap Kategori Viral &amp; 27 Gaya Visual</a></li></ul>
       </nav>
     </article>
   </main>`;
@@ -270,7 +270,7 @@ function buildGuideJsonLd(guide, canonicalUrl) {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Fixprom', item: `${SITE_ORIGIN}/` },
-          { '@type': 'ListItem', position: 2, name: '24 Kategori & Panduan', item: `${SITE_ORIGIN}/katalog-kategori` },
+          { '@type': 'ListItem', position: 2, name: 'Kategori & Panduan', item: `${SITE_ORIGIN}/katalog-kategori` },
           { '@type': 'ListItem', position: 3, name: guide.metaTitleId, item: canonicalUrl },
         ],
       },
@@ -312,11 +312,11 @@ function buildCatalogSemanticShell() {
   ).join('');
 
   return `<main data-seo-prerender-shell="1" style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
-    <nav><a href="/">Beranda Fixprom</a> / <span>Katalog 24 Kategori &amp; 27 Gaya Visual</span></nav>
-    <h1>24 Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + 27 Gaya Visual Video AI</h1>
+    <nav><a href="/">Beranda Fixprom</a> / <span>Katalog Kategori &amp; 27 Gaya Visual</span></nav>
+    <h1>Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + 27 Gaya Visual Video AI</h1>
     <p>Direktori resmi Fixprom Studio: setiap kategori memiliki struktur hook 0–3 detik, pengunci wajah karakter IMAGE_A, dan output JSON untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, serta OpenAI Sora 2.</p>
     <section>
-      <h2>Daftar Lengkap 24 Kategori Ide Konten Viral</h2>
+      <h2>Daftar Lengkap Kategori Ide Konten Viral</h2>
       <ol>${catItems}</ol>
     </section>
     <section>
@@ -396,7 +396,7 @@ function run() {
       path: '/pricing',
       heading: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
       summary:
-        'Mulai gratis atau pilih paket Creator Pro & Studio Business untuk akses penuh 24 kategori konten viral, kunci wajah IMAGE_A, render storyboard visual 8/9 panel, 77 AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+        'Mulai gratis atau pilih paket Creator Pro & Studio Business untuk akses penuh kategori konten viral, kunci wajah IMAGE_A, render storyboard visual 8/9 panel, AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
     },
     {
       path: '/help',
@@ -418,7 +418,7 @@ function run() {
       <nav><a href="/">Beranda Fixprom</a> / <span>${escapeHtml(r.path.slice(1))}</span></nav>
       <h1>${escapeHtml(r.heading)}</h1>
       <p>${escapeHtml(r.summary)}</p>
-      <p><a href="/katalog-kategori">Lihat 24 Kategori Viral</a> | <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a></p>
+      <p><a href="/katalog-kategori">Lihat Kategori Viral</a> | <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a></p>
     </main>`;
     const pageHtml = injectSemanticRootHtml(applyHeadMeta(rawTemplate, meta), shell);
     writeRouteHtml(r.path, pageHtml);

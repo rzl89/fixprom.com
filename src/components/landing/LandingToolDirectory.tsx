@@ -52,7 +52,7 @@ export const LandingToolDirectory: React.FC<LandingToolDirectoryProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="text-xs font-bold uppercase tracking-wider text-cinema-accent">
-              {lang === 'en' ? 'Active Tool Directory · Grouped by Category' : 'Direktori Tool Aktif · Dikelompokkan per Kategori'}
+              {lang === 'en' ? 'Active Tool Directory · Grouped by Category' : 'Galeri gambar'}
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               {visibilityStatus === 'ready'
@@ -64,7 +64,7 @@ export const LandingToolDirectory: React.FC<LandingToolDirectoryProps> = ({
             <p className="text-sm text-ink-secondary leading-relaxed">
               {lang === 'en'
                 ? 'Open a category to see only the tools mapped to it. Tools can appear in their primary category and related categories, while the total above counts each active tool once.'
-                : 'Buka kategori untuk melihat tool yang benar-benar dipetakan ke sana. Satu tool dapat tampil di kategori utama dan kategori terkait, sedangkan total di atas menghitung setiap tool aktif satu kali.'}
+                : 'Pilih kategori untuk melihat contoh hasil. Satu alat bisa muncul di beberapa kategori.'}
             </p>
           </div>
         </div>

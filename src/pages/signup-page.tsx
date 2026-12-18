@@ -1,3 +1,4 @@
+import { useAdminStore } from '@/stores/admin-store';
 import React, { useState } from 'react';
 import { NavLink, Navigate, useNavigate } from 'react-router-dom';
 import {
@@ -24,6 +25,7 @@ import { isTurnstileEnabled, verifyTurnstileToken } from '@/lib/turnstile';
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
   const { signUp, signInWithGoogle, loading, user, initialized } = useAuthStore();
+  const hours = useAdminStore(s => s.settings.trialDurationHours || 24);
   const { language, t } = useLanguageStore();
 
   const [fullName, setFullName] = useState('');
@@ -215,7 +217,7 @@ export const SignupPage: React.FC = () => {
           </div>
           <div className="space-y-2">
             <h1 className="font-display text-2xl font-bold text-ink">
-              {t('Cek Email Anda', 'Check Your Email')}
+              {t('Cek email kamu', 'Check Your Email')}
             </h1>
             <p className="text-sm text-ink-secondary leading-relaxed">
               {t('Tautan konfirmasi telah dikirim ke', 'Confirmation link sent to')}{' '}
@@ -235,7 +237,7 @@ export const SignupPage: React.FC = () => {
               </div>
               <p className="leading-relaxed text-ink-secondary">
                 {t(
-                  'Akun Anda berhasil didaftarkan. Karena perangkat atau jaringan ini sebelumnya telah mengklaim kuota Free Trial, akun ini memerlukan upgrade ke paket Creator Pro untuk mulai menggunakan studio.',
+                  'Akun kamu berhasil didaftarkan. Karena perangkat atau jaringan ini sebelumnya telah mengklaim kuota Free Trial, akun ini memerlukan upgrade ke paket Creator Pro untuk mulai menggunakan studio.',
                   'Your account has been registered. Because this device or network previously claimed a Free Trial, an upgrade to Creator Pro is required to use studio features.'
                 )}
               </p>
@@ -520,8 +522,8 @@ export const SignupPage: React.FC = () => {
 
         <p className="text-center text-xs text-ink-secondary">
           {t(
-            'Trial 24 jam gratis (25 Kredit AI · semua fitur terbuka) setelah email dikonfirmasi. Tanpa kartu kredit.',
-            '24-hour free trial (25 AI Credits · all features unlocked) after email confirmation. No credit card required.'
+            `Uji coba gratis untuk akun yang memenuhi syarat. 25 kredit selama ${hours} jam sejak aktivasi. Riwayat uji coba perangkat dan jaringan diperiksa. Tanpa kartu kredit.`,
+            `Eligible accounts get 25 credits for ${hours} hours from activation. Device and network trial history is checked. No credit card required.`
           )}
         </p>
       </div>

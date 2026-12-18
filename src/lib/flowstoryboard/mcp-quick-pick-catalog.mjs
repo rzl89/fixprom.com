@@ -349,7 +349,15 @@ export function resolveMcpCategorySmartDefaults(categoryId = 'time-travel', prod
   };
 }
 
-export function buildGroupedCategoriesCatalog(categories = []) {
+export function visibleMcpGroups(categories) {
+  const visible = new Set(categories.map(c => c.id));
+  return MCP_CATEGORY_GROUPS.map(group => ({
+    ...group, categoryIds: group.categoryIds.filter(id => visible.has(id)),
+  })).filter(group => group.categoryIds.length);
+}
+
+export function buildGroupedCategoriesCatalog(categories = [], visibleOnly = false) {
+  const visible = visibleOnly ? new Set(categories.map(c => c.id)) : null;
   const catLookup = new Map();
   for (const base of MCP_ALL_24_CATEGORIES) {
     catLookup.set(base.id, base);
@@ -369,7 +377,7 @@ export function buildGroupedCategoriesCatalog(categories = []) {
     shortDesc: grp.shortDesc,
     isCommercialGroup: grp.isCommercialGroup,
     productSubcategories: grp.isCommercialGroup ? MCP_PRODUCT_AD_SUBCATEGORIES : [],
-    categories: grp.categoryIds.map((cid) => {
+    categories: grp.categoryIds.filter(id => !visible || visible.has(id)).map((cid) => {
       const meta = catLookup.get(cid);
       const smart = resolveMcpCategorySmartDefaults(cid);
       const num = runningNumber++;
@@ -382,7 +390,7 @@ export function buildGroupedCategoriesCatalog(categories = []) {
         highlight: meta?.highlight || null,
       };
     }),
-  }));
+  })).filter(group => group.categories.length);
 }
 
 /**
@@ -394,6 +402,7 @@ export function buildGuidedQuickPickStepText({
   categoryId = '',
   productCategory = '',
   categories = [],
+  visibleOnly = false,
 } = {}) {
   const catLookup = new Map(MCP_ALL_24_CATEGORIES.map((c) => [c.id, c]));
   for (const c of Array.isArray(categories) ? categories : []) {
@@ -426,14 +435,15 @@ export function buildGuidedQuickPickStepText({
       `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (15 Kredit)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
       `3. **💡 Carikan 3 Ide Konten Viral Dulu (3 Kredit)**\n` +
       `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
-      `5. **🔄 Ganti ke Salah Satu dari 24 Kategori Lainnya**\n\n` +
+      `5. **🔄 Pilih kategori lain**\n\n` +
       `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
     );
   }
 
   // STEP 1 (Category Selection): ALWAYS show ALL 24 categories grouped cleanly by their 6 groups!
   // If `groupId` was clicked (e.g. user clicked "Storytelling"), highlight that group at the very top AND keep all remaining groups visible right below so all 24 categories remain accessible!
-  const groupedCatalog = buildGroupedCategoriesCatalog(categories);
+  const groupedCatalog = buildGroupedCategoriesCatalog(categories, visibleOnly);
+  const count = groupedCatalog.reduce((total, group) => total + group.categories.length, 0);
   const cleanGroup = String(groupId || '').trim().toLowerCase();
   const focusedGroup = cleanGroup
     ? groupedCatalog.find(
@@ -488,14 +498,14 @@ export function buildGuidedQuickPickStepText({
     .join('\n\n');
 
   const headingTitle = focusedGroup
-    ? `# ${focusedGroup.icon} Pilih 1 Kategori Spesifik (${focusedGroup.title} + Seluruh 24 Kategori Fixprom)`
-    : `# ⚡ FlowStoryboard-Pro — Pilih 1 dari 24 Kategori Konten (Dikelompokkan per Grup)`;
+    ? `# ${focusedGroup.icon} Pilih 1 Kategori Spesifik (${focusedGroup.title} + Seluruh ${count} Kategori Fixprom)`
+    : `# ⚡ FlowStoryboard-Pro — Pilih 1 dari ${count} Kategori Konten (Dikelompokkan per Grup)`;
 
   return (
     `${headingTitle}\n\n` +
-    `Klik atau sebutkan **1 kategori** dari **24 kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
+    `Klik atau sebutkan **1 kategori** dari **${count} kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
     `${highlightBannerMd}${sectionsMd}\n\n` +
     `---\n` +
-    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh 24 kategori yang dikelompokkan dalam 6 grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
+    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh ${count} kategori dalam grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
   );
 }

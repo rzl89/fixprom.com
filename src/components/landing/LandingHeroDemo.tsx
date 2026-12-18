@@ -162,8 +162,8 @@ export const LandingHeroDemo: React.FC<LandingHeroDemoProps> = ({
             <ImageIcon className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="font-semibold text-ink">{lang === 'en' ? 'Live Tool Matcher' : 'Pencocok Tool Langsung'}</div>
-            <div className="text-[11px] text-ink-secondary">{lang === 'en' ? 'Real categories, real tools from the active catalog.' : 'Kategori nyata, tool nyata dari katalog yang aktif.'}</div>
+            <div className="font-semibold text-ink">{lang === 'en' ? 'Live Tool Matcher' : 'Alat gambar AI'}</div>
+            <div className="text-[11px] text-ink-secondary">{lang === 'en' ? 'Real categories, real tools from the active catalog.' : 'Temukan alat sesuai jenis kontenmu.'}</div>
           </div>
         </div>
         <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-md border border-paper-line bg-white px-2.5 py-1 text-[11px] font-mono text-ink-secondary tabular-nums">
@@ -185,7 +185,7 @@ export const LandingHeroDemo: React.FC<LandingHeroDemoProps> = ({
               <p className="max-w-md text-sm text-ink-secondary">
                 {lang === 'en'
                   ? 'Tool availability could not be verified, so unverified tools are not shown.'
-                  : 'Status tool belum diverifikasi, jadi tool yang belum terverifikasi tidak ditampilkan.'}
+                  : 'Daftar alat belum bisa dimuat. Coba lagi sebentar.'}
               </p>
               <button
                 type="button"
@@ -205,7 +205,7 @@ export const LandingHeroDemo: React.FC<LandingHeroDemoProps> = ({
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-cinema-accent">{lang === 'en' ? 'Step 1 · Choose a category' : 'Langkah 1 · Pilih kategori'}</div>
                 <h2 className="mt-1 font-display text-lg sm:text-xl font-bold text-ink leading-snug">
-                  {lang === 'en' ? 'Pick a category, see the tools that actually fit.' : 'Pilih kategori, lihat tool yang benar-benar cocok.'}
+                  {lang === 'en' ? 'Pick a category, see the tools that actually fit.' : 'Konten apa yang ingin kamu buat?'}
                 </h2>
               </div>
               <label className="shrink-0 sm:w-56">
