@@ -24,6 +24,9 @@ export interface GeneratedIdeaStructureReport {
 }
 
 export function resolveIdeaCategoryFamily(categoryId?: string): IdeaCategoryFamily;
+export function buildTimeTravelDialogueDirective(categoryId?: string, stage?: 'ideas' | 'story'): string;
+export function parseTimeTravelSpokenBeat(text?: string):
+  { visualDesc: string; speakerLabel: string; spokenLine: string } | null;
 export function getIdeaResultPresentation(categoryId?: string, language?: string): IdeaResultPresentation;
 export function buildCategoryQualityDirective(categoryId?: string): string;
 export function validateGeneratedIdeaStructure(

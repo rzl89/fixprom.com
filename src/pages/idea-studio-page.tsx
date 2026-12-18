@@ -108,7 +108,7 @@ import {
   MICRODRAMA_STORY_TYPES,
   normalizeMicrodramaStoryType,
 } from '@/lib/flowstoryboard/microdrama-studio-rules.mjs';
-import { getIdeaResultPresentation } from '@/lib/flowstoryboard/category-experience-engine.mjs';
+import { getIdeaResultPresentation, parseTimeTravelSpokenBeat } from '@/lib/flowstoryboard/category-experience-engine.mjs';
 import {
   getCategoryNarrativeTaxonomy,
   getCategoryViralPreset,
@@ -182,7 +182,7 @@ import {
   Flame,
 } from 'lucide-react';
 
-function parseStoryBeatForDisplay(rawBeat: string): {
+function parseStoryBeatForDisplay(rawBeat: string, isTimeTravel = false): {
   timeBadge: string;
   visualDesc: string;
   speakerLabel: string;
@@ -194,6 +194,11 @@ function parseStoryBeatForDisplay(rawBeat: string): {
   if (timeMatch) {
     timeBadge = timeMatch[1].trim();
     text = timeMatch[2].trim();
+  }
+
+  if (isTimeTravel) {
+    const namedBeat = parseTimeTravelSpokenBeat(text);
+    if (namedBeat) return { timeBadge, ...namedBeat };
   }
 
   let visualDesc = text;
@@ -5056,7 +5061,7 @@ export const IdeaStudioPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {idea.storyBeats.map((beat, bIdx) => {
-                      const parsedBeat = parseStoryBeatForDisplay(beat);
+                      const parsedBeat = parseStoryBeatForDisplay(beat, resultPresentation.family === 'time_travel');
                       if (idea.categoryId === 'affiliate-marketing') {
                         const cleanVoLine =
                           parsedBeat.spokenLine ||

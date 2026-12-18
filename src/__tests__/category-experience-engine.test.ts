@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCategoryQualityDirective,
+  buildTimeTravelDialogueDirective,
   getIdeaResultPresentation,
+  parseTimeTravelSpokenBeat,
   resolveIdeaCategoryFamily,
   validateGeneratedIdeaStructure,
 } from '../lib/flowstoryboard/category-experience-engine.mjs';
@@ -41,6 +43,53 @@ describe('Category-adaptive idea result presentation', () => {
     expect(timeTravelRules).toContain('NATURAL SPOKEN INDONESIAN');
     expect(timeTravelRules).toContain('STORY CAUSE AND EFFECT');
     expect(timeTravelRules).toContain('MOON ENVIRONMENT RULE');
+  });
+
+  it('uses linked dialogue and optional silent scenes only for Time Travel', () => {
+    const directive = buildTimeTravelDialogueDirective('time-travel-historical');
+    expect(directive).toContain('answer, question, or deliberately dodge');
+    expect(directive).toContain('Plant evidence before a reveal');
+    expect(directive).toContain('not every scene should speak');
+    expect(directive).toContain('no empty speaker label');
+    expect(buildTimeTravelDialogueDirective('time-travel', 'story')).toContain('leave dialogue, narration, voiceoverLine, and voiceTag empty');
+    expect(buildTimeTravelDialogueDirective('microdrama')).toBe('');
+  });
+
+  it('separates the named Time Travel speaker and leaves visual-only beats alone', () => {
+    expect(parseTimeTravelSpokenBeat('Pembeli membalik kain — Pembeli: “Ini motif di kain saya?”')).toEqual({
+      visualDesc: 'Pembeli membalik kain',
+      speakerLabel: 'Pembeli',
+      spokenLine: 'Ini motif di kain saya?',
+    });
+    expect(parseTimeTravelSpokenBeat('Nara mundur saat canting terangkat.')).toBeNull();
+    expect(parseTimeTravelSpokenBeat('Nara mundur — Nara: ""')).toBeNull();
+  });
+
+  it('accepts a mix of dialogue and visual reactions without removing the voiced-mode minimum', () => {
+    const visualBeats = [
+      'Panel 1: Nara keluar dari lorong dan melihat gerobak melintas.',
+      'Panel 2: Siti menutup sudut kain dengan telapak tangan.',
+      'Panel 3: Nara mundur saat canting bergerak sendiri.',
+      'Panel 4: Canting meninggalkan motif daun di sudut kain.',
+      'Panel 5: Pembeli membuka lipatan kain lama dan mendekatkannya.',
+      'Panel 6: Siti menunjuk motif daun di kedua kain.',
+      'Panel 7: Siti menunjukkan buku berisi pola aslinya.',
+      'Panel 8: Pembeli meletakkan kain pesanannya di depan Siti.',
+    ];
+    const idea = {
+      title: 'Batik yang Membocorkan Rahasia',
+      hook: 'Nara keluar dari lorong dan tiba di sebuah pasar lama.',
+      premise: 'Siti menyembunyikan bahwa dialah pembuat motif yang dicari pembeli.',
+      conflict: 'Siti takut mengaku kalau dia yang menggambar dan membatik motif itu.',
+      ending: 'Pembeli mengenali motif Siti dan memesan langsung kepadanya.',
+      storyBeats: visualBeats.map((beat, i) => i === 4
+        ? beat + ' — Pembeli: "Ini motif di kain saya?"'
+        : i === 5 ? beat + ' — Siti: "Iya, Bu. Yang itu saya yang bikin."' : beat),
+    };
+    expect(validateGeneratedIdeaStructure(idea, 'time-travel', 8, { requireSpokenLines: true }).valid).toBe(true);
+    expect(validateGeneratedIdeaStructure(idea, 'microdrama', 8, { requireSpokenLines: true }).issues).toContain('spoken_dialogue_coverage_low');
+    expect(validateGeneratedIdeaStructure({ ...idea, storyBeats: visualBeats }, 'time-travel', 8, { requireSpokenLines: true }).issues).toContain('spoken_dialogue_coverage_low');
+    expect(validateGeneratedIdeaStructure({ ...idea, storyBeats: visualBeats }, 'time-travel', 8).valid).toBe(true);
   });
 
   it('rejects Moon scenes that incorrectly attribute movement to wind', () => {

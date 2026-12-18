@@ -364,6 +364,25 @@ export function resolveIdeaCategoryFamily(categoryId = '') {
   return resolveFamily(categoryId);
 }
 
+export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas') {
+  if (resolveFamily(categoryId) !== 'time_travel') return '';
+  return [
+    'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode and dialogue language):',
+    'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
+    'A reply must answer, question, or deliberately dodge what the other person just said, or react to a new event shown on screen. Do not have a character answer a different question or narrate an action the viewer just saw. A visitor can speak casually; locals speak according to their roles and what they could plausibly know. Avoid forced slang or fake archaic language.',
+    'Even when audio is enabled, not every scene should speak. Let a look, hesitation, or physical reaction stand on its own when a line would just repeat the image. Keep spoken lines short enough to say in the time slot after allowing room for the physical action.',
+    stage === 'story'
+      ? 'Preserve who said what and what each speaker knows from the idea. On intentionally wordless scenes leave dialogue, narration, voiceoverLine, and voiceTag empty; do not add replacement narration.'
+      : 'For a spoken preview beat, write visual action followed by an em dash and one speaker (use Narator only for voiceover), e.g. Pembeli membalik kain — Pembeli: "Ini motif di kain saya?" The next beat can respond to that question, e.g. Siti berhenti membatik — Siti: "Iya, Bu. Yang itu saya yang bikin." For a wordless beat, give the action only, no empty speaker label or placeholder quote.',
+  ].join('\n');
+}
+
+export function parseTimeTravelSpokenBeat(text = '') {
+  const match = text.match(/^(.*?)\s+[—–]\s+([\p{L}][\p{L}\p{M}.'’ -]{0,47}):\s*["“]([^"”]+)["”]\s*$/u);
+  if (!match || !match[1].trim() || !match[3].trim()) return null;
+  return { visualDesc: match[1].trim(), speakerLabel: match[2].trim(), spokenLine: match[3].trim() };
+}
+
 export function getIdeaResultPresentation(categoryId = '', language = 'id') {
   const family = resolveFamily(categoryId);
   const config = PRESENTATION[family] || PRESENTATION.generic;
@@ -450,7 +469,7 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
 
   const spokenLines = beats.flatMap(extractQuotedSpeech);
   if (requireSpokenLines && family !== 'affiliate' && family !== 'product') {
-    const minimumSpokenBeats = Math.max(1, Math.ceil(expected * 0.4));
+    const minimumSpokenBeats = family === 'time_travel' ? 1 : Math.max(1, Math.ceil(expected * 0.4));
     const spokenBeatCount = beats.filter((beat) => extractQuotedSpeech(beat).length > 0).length;
     if (spokenBeatCount < minimumSpokenBeats) issues.push('spoken_dialogue_coverage_low');
 
