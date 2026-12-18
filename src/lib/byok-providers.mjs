@@ -289,8 +289,56 @@ export const ALLOWED_PROVIDER_ORIGINS_MAP = Object.fromEntries(
  * Capabilities are declared per provider; no model is hardcoded as a default.
  */
 export const BYOK_DYNAMIC_CAPABILITIES = Object.freeze({
+  google_veo: Object.freeze(['text-to-video']),
+  kling: Object.freeze(['text-to-video']),
+  runway: Object.freeze(['text-to-video']),
+  seedance: Object.freeze(['text-to-video']),
+  luma: Object.freeze(['text-to-video']),
+  wan: Object.freeze(['text-to-video']),
+  minimax: Object.freeze(['text-to-video']),
+  openai: Object.freeze(['text-to-video']),
+  pika: Object.freeze(['text-to-video']),
+  pixverse: Object.freeze(['text-to-video']),
+  tencent_hunyuan: Object.freeze(['text-to-video']),
   renderful: Object.freeze(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale']),
 });
+
+const BYOK_COMPATIBILITY_MODELS = Object.freeze({
+  google_veo: Object.freeze([{ id: 'veo-3.1-generate-preview', name: 'Google Veo 3.1' }]),
+  kling: Object.freeze([{ id: 'kling-v2-1-master', name: 'Kling Master' }]),
+  runway: Object.freeze([{ id: 'gen4_turbo', name: 'Runway Gen-4 Turbo' }]),
+  seedance: Object.freeze([{ id: 'seedance-1-0-pro-250528', name: 'Seedance Pro' }]),
+  luma: Object.freeze([{ id: 'ray-2', name: 'Luma Ray 2' }]),
+  wan: Object.freeze([{ id: 'wan2.2-t2v-plus', name: 'Wan 2.2 T2V Plus' }]),
+  minimax: Object.freeze([{ id: 'MiniMax-Hailuo-02', name: 'MiniMax Hailuo 02' }]),
+  openai: Object.freeze([{ id: 'sora-2', name: 'OpenAI Sora 2' }]),
+  pika: Object.freeze([{ id: 'fal-ai/pika/v2.2/text-to-video', name: 'Pika 2.2 Text-to-Video' }]),
+  pixverse: Object.freeze([
+    { id: 'v7', name: 'PixVerse V7' },
+    { id: 'v6-max', name: 'PixVerse V6 Max' },
+    { id: 'c1', name: 'PixVerse C1' },
+    { id: 'v6', name: 'PixVerse V6' },
+    { id: 'v5.6', name: 'PixVerse V5.6' },
+    { id: 'v5.5', name: 'PixVerse V5.5' },
+    { id: 'v5-fast', name: 'PixVerse V5 Fast' },
+    { id: 'v5', name: 'PixVerse V5' },
+    { id: 'v4.5', name: 'PixVerse V4.5 Pro' },
+    { id: 'v4', name: 'PixVerse V4' },
+    { id: 'v3.5', name: 'PixVerse V3.5' },
+  ]),
+  tencent_hunyuan: Object.freeze([{ id: 'hunyuan-video', name: 'Tencent Hunyuan Video' }]),
+});
+
+export function getByokCompatibilityModels(providerId, service) {
+  const spec = getByokProviderSpec(providerId);
+  if (!spec || !BYOK_DYNAMIC_CAPABILITIES[spec.id]?.includes(String(service || ''))) return [];
+  if (spec.id === 'renderful') return [];
+  const configured = BYOK_COMPATIBILITY_MODELS[spec.id];
+  if (configured) return configured.map((model) => ({ ...model }));
+  return spec.defaultRemoteModel
+    ? [{ id: spec.defaultRemoteModel, name: spec.name }]
+    : [];
+}
 
 export const BYOK_SERVICE_LABELS = Object.freeze({
   'text-to-image': 'Text to Image',
