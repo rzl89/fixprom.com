@@ -72,7 +72,7 @@ describe('Renderful BYOK provider contract', () => {
     expect(studio).toContain('BYOK Studio Dinamis');
     expect(studio).toContain('dynamic_submit');
     expect(studio).toContain('BYOK_DYNAMIC_CAPABILITIES');
-    expect(studio).toContain('tanpa model default hardcoded');
+    expect(studio).toContain('Tidak ada model default otomatis maupun fallback ke API key platform.');
     expect(studio).not.toContain('flux-schnell');
     expect(studio).not.toContain('flux-dev');
     expect(studio).not.toContain('kling-v2-6-i2v');
