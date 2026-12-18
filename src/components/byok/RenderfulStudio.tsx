@@ -21,9 +21,9 @@ function readFileAsDataUrl(file: File): Promise<string> {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Unified BYOK studio. Providers come only from verified stored credentials that declare
- * dynamic catalog capabilities. Services are filtered by provider capability and models come
- * from the provider catalog. No provider/model is hardcoded as a default or fallback.
+ * Unified BYOK studio. Stored provider credentials are shown with their verification status;
+ * only verified credentials can be selected. Services are filtered by provider capability and
+ * models come from the provider API or a provider-specific compatibility catalog.
  */
 export const UnifiedByokStudio: React.FC = () => {
   const { showToast } = useToast();
@@ -58,7 +58,6 @@ export const UnifiedByokStudio: React.FC = () => {
   const effectiveProviderId = readyProviders.some((item) => item.providerId === selectedProviderId)
     ? selectedProviderId
     : '';
-  const selectedProvider = availableProviders.find((item) => item.providerId === selectedProviderId) || null;
   const capabilities = useMemo(() => [...(BYOK_DYNAMIC_CAPABILITIES[effectiveProviderId] || [])], [effectiveProviderId]);
   const effectiveService = capabilities.includes(selectedService) ? selectedService : '';
   const effectiveModel = models.some((item) => item.id === selectedModel) ? selectedModel : '';
