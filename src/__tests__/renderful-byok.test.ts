@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BYOK_DYNAMIC_CAPABILITIES, getByokCompatibilityModels, getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
+import { dispatchByokVideoJob } from '../lib/byok-server-engine.mjs';
 import {
   verifyRenderfulKey,
   listRenderfulModels,
@@ -84,11 +85,13 @@ describe('Renderful BYOK provider contract', () => {
 
 describe('Unified dynamic BYOK catalogs', () => {
   it('exposes each registered native video provider only for its implemented text-to-video flow', () => {
-    for (const providerId of ['google_veo', 'kling', 'runway', 'seedance', 'luma', 'wan', 'minimax', 'openai', 'pika', 'pixverse', 'tencent_hunyuan']) {
+    for (const providerId of ['google_veo', 'kling', 'runway', 'seedance', 'luma', 'wan', 'minimax', 'openai', 'pika', 'tencent_hunyuan']) {
       expect(BYOK_DYNAMIC_CAPABILITIES[providerId]).toEqual(['text-to-video']);
       expect(getByokCompatibilityModels(providerId, 'text-to-video').length).toBeGreaterThan(0);
       expect(getByokCompatibilityModels(providerId, 'image-to-video')).toEqual([]);
     }
+    expect(BYOK_DYNAMIC_CAPABILITIES.pixverse).toEqual(['text-to-video', 'image-to-video']);
+    expect(getByokCompatibilityModels('pixverse', 'image-to-video').length).toBeGreaterThan(0);
   });
 
   it('uses the PixVerse compatibility catalog for its documented text-to-video model ids', () => {
@@ -101,5 +104,31 @@ describe('Unified dynamic BYOK catalogs', () => {
   it('keeps Renderful model discovery live and never fabricates a compatibility fallback', () => {
     expect(getByokCompatibilityModels('renderful', 'text-to-video')).toEqual([]);
     expect(BYOK_DYNAMIC_CAPABILITIES.renderful).toContain('text-to-video');
+  });
+});
+
+
+describe('PixVerse image-to-video adapter', () => {
+  it('uploads an image ID into the PixVerse video request with the user-selected model', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(200, { ErrCode: 0, Resp: { video_id: 'video_pixverse_123' } }));
+    const result = await dispatchByokVideoJob({
+      providerId: 'pixverse',
+      creds: { apiKey: 'pixverse_user_key' },
+      prompt: 'A slow camera push toward the product.',
+      imageId: '123456789',
+      modelId: 'v4.5',
+      fetchImpl: fetchMock,
+    });
+
+    expect(result).toMatchObject({ providerJobId: 'video_pixverse_123', status: 'submitted' });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://app-api.pixverse.ai/openapi/v2/video/img/generate');
+    expect(fetchMock.mock.calls[0][1].headers['API-KEY']).toBe('pixverse_user_key');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      model: 'v4.5',
+      prompt: 'A slow camera push toward the product.',
+      img_id: 123456789,
+      duration: 5,
+      quality: '1080p',
+    });
   });
 });
