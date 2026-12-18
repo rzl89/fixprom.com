@@ -28,6 +28,23 @@ import {
 import { getIdeaEnhancementDirection } from '@/lib/diversity-engine';
 
 describe('Category Prompt Integration and Production Rules', () => {
+  it('carries the new Time Travel dialogue rules into both Studio generation stages only', () => {
+    const ideas = buildStaticFirstIdeasSystemPrompt({ categoryId: 'time-travel' });
+    const storyboard = buildStaticFirstStorySystemPrompt({ categoryId: 'time-travel' });
+    const silentStoryboard = buildStaticFirstStorySystemPrompt({ categoryId: 'time-travel', includeVoiceover: false });
+    const other = buildStaticFirstIdeasSystemPrompt({ categoryId: 'what-if' });
+
+    expect(ideas.systemPrompt).toContain('TIME TRAVEL DIALOGUE CONTINUITY');
+    expect(ideas.systemPrompt).toContain('timeTravelDialogueLinks');
+    expect(ideas.systemPrompt).toContain('immediately preceding spoken line');
+    expect(ideas.systemPrompt).toContain('no empty speaker label');
+    expect(storyboard.systemPrompt).toContain('Preserve who said what');
+    expect(storyboard.systemPrompt).toContain('A silent scene never resets the chain');
+    expect(storyboard.systemPrompt).not.toContain('timeTravelDialogueLinks');
+    expect(silentStoryboard.systemPrompt).toContain('Voiceover is disabled');
+    expect(other.systemPrompt).not.toContain('TIME TRAVEL DIALOGUE CONTINUITY');
+  });
+
   it('supports A1 hybrid preset blending when Time Travel locationId is selected, and 100% creative user epoch lock without rigid research constraints when locationId is empty', () => {
     const blended = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',

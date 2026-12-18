@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCategoryQualityDirective,
+  buildTimeTravelDialogueDirective,
   getIdeaResultPresentation,
+  getTimeTravelDialogueReviewCandidates,
+  keepReviewedTimeTravelIdeas,
+  parseTimeTravelSpokenBeat,
   resolveIdeaCategoryFamily,
   validateGeneratedIdeaStructure,
 } from '../lib/flowstoryboard/category-experience-engine.mjs';
@@ -41,6 +45,122 @@ describe('Category-adaptive idea result presentation', () => {
     expect(timeTravelRules).toContain('NATURAL SPOKEN INDONESIAN');
     expect(timeTravelRules).toContain('STORY CAUSE AND EFFECT');
     expect(timeTravelRules).toContain('MOON ENVIRONMENT RULE');
+  });
+
+  it('uses linked dialogue and optional silent scenes only for Time Travel', () => {
+    const directive = buildTimeTravelDialogueDirective('time-travel-historical');
+    expect(directive).toContain('immediately preceding spoken line');
+    expect(directive).toContain('A silent scene never resets the chain');
+    expect(directive).toContain('reaction only to a new visual event does not count');
+    expect(directive).toContain('Plant evidence before a reveal');
+    expect(directive).toContain('not every scene should speak');
+    expect(directive).toContain('no empty speaker label');
+    expect(buildTimeTravelDialogueDirective('time-travel', 'story')).toContain('leave dialogue, narration, voiceoverLine, and voiceTag empty');
+    expect(buildTimeTravelDialogueDirective('microdrama')).toBe('');
+  });
+
+  it('separates the named Time Travel speaker and leaves visual-only beats alone', () => {
+    expect(parseTimeTravelSpokenBeat('Pembeli membalik kain — Pembeli: “Ini motif di kain saya?”')).toEqual({
+      visualDesc: 'Pembeli membalik kain',
+      speakerLabel: 'Pembeli',
+      spokenLine: 'Ini motif di kain saya?',
+    });
+    expect(parseTimeTravelSpokenBeat('Nara mundur saat canting terangkat.')).toBeNull();
+    expect(parseTimeTravelSpokenBeat('Nara mundur — Nara: ""')).toBeNull();
+  });
+
+  it('accepts a mix of dialogue and visual reactions without removing the voiced-mode minimum', () => {
+    const visualBeats = [
+      'Panel 1: Nara keluar dari lorong dan melihat gerobak melintas.',
+      'Panel 2: Siti menutup sudut kain dengan telapak tangan.',
+      'Panel 3: Nara mundur saat canting bergerak sendiri.',
+      'Panel 4: Canting meninggalkan motif daun di sudut kain.',
+      'Panel 5: Pembeli membuka lipatan kain lama dan mendekatkannya.',
+      'Panel 6: Siti menunjuk motif daun di kedua kain.',
+      'Panel 7: Siti menunjukkan buku berisi pola aslinya.',
+      'Panel 8: Pembeli meletakkan kain pesanannya di depan Siti.',
+    ];
+    const idea = {
+      title: 'Batik yang Membocorkan Rahasia',
+      hook: 'Nara keluar dari lorong dan tiba di sebuah pasar lama.',
+      premise: 'Siti menyembunyikan bahwa dialah pembuat motif yang dicari pembeli.',
+      conflict: 'Siti takut mengaku kalau dia yang menggambar dan membatik motif itu.',
+      ending: 'Pembeli mengenali motif Siti dan memesan langsung kepadanya.',
+      storyBeats: visualBeats.map((beat, i) => i === 4
+        ? beat + ' — Pembeli: "Ini motif di kain saya?"'
+        : i === 5 ? beat + ' — Siti: "Iya, Bu. Yang itu saya yang bikin."' : beat),
+    };
+    expect(validateGeneratedIdeaStructure(idea, 'time-travel', 8, { requireSpokenLines: true }).valid).toBe(true);
+    expect(validateGeneratedIdeaStructure(idea, 'microdrama', 8, { requireSpokenLines: true }).issues).toContain('spoken_dialogue_coverage_low');
+    expect(validateGeneratedIdeaStructure({ ...idea, storyBeats: visualBeats }, 'time-travel', 8, { requireSpokenLines: true }).issues).toContain('spoken_dialogue_coverage_low');
+    expect(validateGeneratedIdeaStructure({ ...idea, storyBeats: visualBeats }, 'time-travel', 8).valid).toBe(true);
+  });
+
+  it('enforces the immediate prior spoken beat across silence without touching other categories', () => {
+    const idea = {
+      title: 'Siapa yang Menyusun Lontar Raja?',
+      hook: 'Vlogger melihat Wira dihentikan di depan pendapa.',
+      premise: 'Wira harus menunjukkan cara mengenali urutan daun lontar.',
+      conflict: 'Petugas menahan Wira setelah tali bundelnya terlepas.',
+      ending: 'Petugas melihat tanda urutan dan mengizinkan Wira masuk.',
+      storyBeats: [
+        'Panel 1: Vlogger menunjuk bundel — Vlogger: "Daunnya masih urut, Mas?"',
+        'Panel 2: Wira membuka bundel di hadapan petugas.',
+        'Panel 3: Wira membalik dua daun — Wira: "Ada dua yang tertukar. Lihat tandanya."',
+        'Panel 4: Petugas mendekat — Petugas: "Tanda ini yang duluan?"',
+      ],
+      timeTravelDialogueLinks: [
+        { beat: 3, previousBeat: 1, anchor: 'daunnya masih urut', relation: 'answer' },
+        { beat: 4, previousBeat: 3, anchor: 'lihat tandanya', relation: 'clarify' },
+      ],
+    };
+    const verify = (candidate = idea, category = 'time-travel') =>
+      validateGeneratedIdeaStructure(candidate, category, 4, { requireSpokenLines: true, requireDialogueChain: true });
+    expect(verify().valid).toBe(true);
+    const [first, second] = idea.timeTravelDialogueLinks;
+    for (const badLinks of [
+      [],
+      [first],
+      [{ ...first, previousBeat: 2 }, second],
+      [first, { ...second, previousBeat: 1, anchor: 'daunnya masih urut' }],
+      [{ ...first, anchor: 'pendapa kerajaan' }, second],
+      [first, { ...second, relation: 'same_topic' }],
+    ]) {
+      expect(verify({ ...idea, timeTravelDialogueLinks: badLinks }).issues)
+        .toContain('time_travel_dialogue_chain_invalid');
+    }
+    expect(verify({ ...idea, timeTravelDialogueLinks: [] }, 'microdrama').valid).toBe(true);
+    expect(verify({ ...idea, storyBeats: idea.storyBeats.map((beat, i) => i === 2 ? beat.replace(' — Wira:', '. Wira:') : beat) }).issues)
+      .toContain('time_travel_dialogue_chain_invalid');
+    expect(validateGeneratedIdeaStructure({
+      ...idea,
+      storyBeats: idea.storyBeats.map((beat) => beat.split(' — ')[0]),
+      timeTravelDialogueLinks: undefined,
+    }, 'time-travel', 4, { requireSpokenLines: false, requireDialogueChain: true }).valid).toBe(true);
+  });
+
+  it('sends only speech in order to the reviewer and does not approve a missing or ambiguous verdict', () => {
+    const first = { storyBeats: [
+      'Vlogger menunjukkan lontar — Vlogger: "Daunnya masih urut, Mas?"',
+      'Wira meratakan daun di meja.',
+      'Wira menunjuk nomor — Wira: "Saya harus segera ke pendapa."',
+    ] };
+    const second = { storyBeats: [
+      first.storyBeats[0], first.storyBeats[1],
+      'Wira menunjuk nomor — Wira: "Ada dua yang tertukar."',
+    ] };
+    const solo = { storyBeats: ['Wira mengangkat lontar — Wira: "Ini dia."'] };
+    const ideas = [first, second, solo];
+    const candidates = getTimeTravelDialogueReviewCandidates(ideas);
+    expect(candidates.map(({ index, lines }) => [index, lines.map(({ beat }) => beat)])).toEqual([[0, [1, 3]], [1, [1, 3]]]);
+    expect(candidates[1].lines[1]).toEqual({ beat: 3, speaker: 'Wira', line: 'Ada dua yang tertukar.' });
+    expect(keepReviewedTimeTravelIdeas(ideas, candidates, { verdicts: [
+      { index: 0, connected: false }, { index: 1, connected: true },
+    ] })).toEqual([second, solo]);
+    expect(keepReviewedTimeTravelIdeas(ideas, candidates, { verdicts: [
+      { index: 1, connected: true }, { index: 1, connected: true },
+    ] })).toEqual([solo]);
+    expect(keepReviewedTimeTravelIdeas(ideas, candidates)).toEqual([solo]);
   });
 
   it('rejects Moon scenes that incorrectly attribute movement to wind', () => {
