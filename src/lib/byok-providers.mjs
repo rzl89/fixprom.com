@@ -298,7 +298,7 @@ export const BYOK_DYNAMIC_CAPABILITIES = Object.freeze({
   minimax: Object.freeze(['text-to-video']),
   openai: Object.freeze(['text-to-video']),
   pika: Object.freeze(['text-to-video']),
-  pixverse: Object.freeze(['text-to-video']),
+  pixverse: Object.freeze(['text-to-video', 'image-to-video']),
   tencent_hunyuan: Object.freeze(['text-to-video']),
   renderful: Object.freeze(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale']),
 });
