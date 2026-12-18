@@ -157,7 +157,7 @@ export const UnifiedByokStudio: React.FC = () => {
           <h2 className="mt-1 font-display text-xl font-bold text-ink">Pilih Penyedia, Layanan, lalu Model dari Katalog Aktual</h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">Layanan disaring otomatis sesuai kemampuan provider yang key-nya sudah Anda simpan. Katalog model diambil langsung dari API provider, tanpa model default hardcoded dan tanpa fallback ke key platform.</p>
         </div>
-        <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ' + (connectedProviders.length ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>
+        <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ' + (readyProviders.length ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>
           <span className={'h-1.5 w-1.5 rounded-full ' + (readyProviders.length ? 'bg-emerald-600' : 'bg-amber-600')} />{readyProviders.length ? `${readyProviders.length} provider siap` : availableProviders.length ? 'Provider perlu verifikasi' : 'Belum ada provider dinamis'}
         </span>
       </div>
