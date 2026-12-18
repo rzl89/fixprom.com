@@ -116,13 +116,17 @@ export const UnifiedByokStudio: React.FC = () => {
     if (needsMedia && !mediaFile) { showToast({ type: 'warning', title: 'Media Sumber Wajib', message: 'Pilih gambar atau video sumber terlebih dahulu.' }); return; }
     setBusy(true); setError(''); setOutputs([]); setStatusText('Menyiapkan tugas...');
     try {
-      let mediaUrl = ''; let mediaKind = '';
+      let mediaUrl = ''; let mediaId = ''; let mediaKind = '';
       if (mediaFile) {
         const dataUrl = await readFileAsDataUrl(mediaFile);
-        setStatusText('Mengunggah media sumber ke URL sementara...');
+        setStatusText('Mengunggah media sumber ke provider...');
         const uploaded = await renderfulInvoke({ byokAction: 'dynamic_upload_input', providerId: effectiveProviderId, dataUrl });
-        mediaUrl = String(uploaded.data?.url || ''); mediaKind = String(uploaded.data?.mediaKind || '');
-        if (!uploaded.ok || !/^https:\/\//i.test(mediaUrl)) throw new Error(uploaded.message || 'Gagal menyiapkan URL publik media sumber.');
+        mediaUrl = String(uploaded.data?.url || '');
+        mediaId = String(uploaded.data?.imgId || '');
+        mediaKind = String(uploaded.data?.mediaKind || '');
+        if (!uploaded.ok || (!/^https:\/\//i.test(mediaUrl) && !mediaId)) {
+          throw new Error(uploaded.message || 'Gagal mengunggah media sumber ke provider.');
+        }
       }
       const submitted = await renderfulInvoke({
         byokAction: 'dynamic_submit',
@@ -131,6 +135,7 @@ export const UnifiedByokStudio: React.FC = () => {
         model: effectiveModel,
         prompt: prompt.trim(),
         ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
+        ...(mediaId ? { mediaId, mediaKind } : {}),
       });
       if (!submitted.ok) throw new Error(submitted.message || 'Provider menolak permintaan.');
       const taskId = String(submitted.data?.task?.id || '');
