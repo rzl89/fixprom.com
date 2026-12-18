@@ -453,6 +453,7 @@ export async function dispatchByokVideoJob({
   aspectRatio = '9:16',
   durationSec = 8,
   imageUrl = '',
+  imageId = '',
   modelId = '',
   fetchImpl = globalThis.fetch,
 }) {
@@ -731,27 +732,30 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'pixverse') {
-    const url = 'https://app-api.pixverse.ai/openapi/v2/video/text/generate';
-    const res = await safeFetchAllowlisted(
-      spec.id,
-      url,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'API-KEY': creds.apiKey,
-          'Ai-trace-id': crypto.randomUUID(),
-        },
-        body: JSON.stringify({
-          prompt: cleanPrompt,
-          aspect_ratio: normRatio,
-          duration: 5,
-          model: modelId || spec.defaultRemoteModel,
-          quality: '1080p',
-        }),
+    const sourceImageId = String(imageId || '').trim();
+    const imageToVideo = Boolean(sourceImageId);
+    if (imageToVideo && (!/^\\d+$/.test(sourceImageId) || !Number.isSafeInteger(Number(sourceImageId)))) {
+      throw new Error('ID gambar PixVerse tidak valid. Unggah ulang gambar sumber.');
+    }
+    const url = imageToVideo
+      ? 'https://app-api.pixverse.ai/openapi/v2/video/img/generate'
+      : 'https://app-api.pixverse.ai/openapi/v2/video/text/generate';
+    const payload = {
+      model: modelId || spec.defaultRemoteModel,
+      prompt: cleanPrompt,
+      ...(imageToVideo ? { img_id: Number(sourceImageId) } : { aspect_ratio: normRatio }),
+      duration: 5,
+      quality: '1080p',
+    };
+    const res = await safeFetchAllowlisted(spec.id, url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'API-KEY': creds.apiKey,
+        'Ai-trace-id': crypto.randomUUID(),
       },
-      fetchImpl
-    );
+      body: JSON.stringify(payload),
+    }, fetchImpl);
     const data = await res.json().catch(() => ({}));
     const videoId = data?.Resp?.video_id;
     if (!res.ok || !videoId) {
@@ -1144,7 +1148,12 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
           }
           created = await createRenderfulGeneration(credentials.apiKey, payload);
         } else {
-          if (service !== 'text-to-video') throw credentialError('Adapter generasi untuk layanan ini belum tersedia.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
+          const pixverseImageToVideo = spec.id === 'pixverse' && service === 'image-to-video';
+          if (service !== 'text-to-video' && !pixverseImageToVideo) {
+            throw credentialError('Adapter generasi untuk layanan ini belum tersedia.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
+          }
+          const imageId = String(req.body?.mediaId || '').trim();
+          if (pixverseImageToVideo && !imageId) throw credentialError('Upload gambar PixVerse diperlukan sebelum image-to-video.', 400, 'MEDIA_REQUIRED');
           const compatibilityModels = getByokCompatibilityModels(spec.id, service);
           if (!compatibilityModels.some((item) => item.id === model)) throw credentialError('Model tidak termasuk katalog kompatibilitas provider ini.', 400, 'MODEL_NOT_IN_PROVIDER_CATALOG');
           const dispatched = await dispatchByokVideoJob({
@@ -1152,6 +1161,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
             creds: credentials,
             prompt,
             modelId: model,
+            ...(imageId ? { imageId } : {}),
             aspectRatio: String(req.body?.aspectRatio || '9:16'),
             durationSec: Number(req.body?.durationSec) || 8,
           });
@@ -1181,8 +1191,34 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       }
 
       if (byokAction === 'dynamic_upload_input') {
-        if (spec.id !== 'renderful') throw credentialError('Upload input dinamis belum didukung oleh provider ini.', 400, 'UPLOAD_NOT_SUPPORTED');
         const raw = String(req.body?.dataUrl || '');
+        if (spec.id === 'pixverse') {
+          const imageMatch = /^data:image\\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+          if (!imageMatch) throw credentialError('PixVerse image-to-video memerlukan gambar PNG, JPG, atau WEBP.', 400, 'INVALID_UPLOAD');
+          const bytes = Buffer.from(imageMatch[2], 'base64');
+          if (bytes.length === 0 || bytes.length > 20 * 1024 * 1024) throw credentialError('Ukuran gambar PixVerse maksimal 20 MB.', 413, 'UPLOAD_TOO_LARGE');
+          const mimeType = `image/${imageMatch[1]}`;
+          const extension = imageMatch[1] === 'jpeg' ? 'jpg' : imageMatch[1];
+          const formData = new FormData();
+          formData.append('image', new Blob([bytes], { type: mimeType }), `fixprom-source.${extension}`);
+          const uploadRes = await safeFetchAllowlisted(
+            spec.id,
+            'https://app-api.pixverse.ai/openapi/v2/image/upload',
+            {
+              method: 'POST',
+              headers: { 'API-KEY': credentials.apiKey, 'Ai-trace-id': crypto.randomUUID() },
+              body: formData,
+            }
+          );
+          const uploadData = await uploadRes.json().catch(() => ({}));
+          const imgId = uploadData?.Resp?.img_id;
+          if (!uploadRes.ok || uploadData?.ErrCode !== 0 || !imgId) {
+            throw credentialError(uploadData?.ErrMsg || `PixVerse menolak unggahan gambar (HTTP ${uploadRes.status}).`, uploadRes.status || 502, 'PIXVERSE_IMAGE_UPLOAD_FAILED');
+          }
+          await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+          return res.status(200).json({ success: true, imgId: String(imgId), mediaKind: 'image' });
+        }
+        if (spec.id !== 'renderful') throw credentialError('Upload input dinamis belum didukung oleh provider ini.', 400, 'UPLOAD_NOT_SUPPORTED');
         const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
         const videoMatch = /^data:video\/(mp4|webm|quicktime);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
         const match = imageMatch || videoMatch;
