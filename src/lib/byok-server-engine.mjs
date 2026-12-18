@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import {
   BYOK_PROVIDERS,
+  BYOK_DYNAMIC_CAPABILITIES,
+  getByokCompatibilityModels,
   getByokProviderSpec,
   isUrlAllowlistedForProvider,
 } from './byok-providers.mjs';
@@ -13,6 +15,29 @@ import {
 } from './renderful-client.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const VERIFICATION_STATUS_KEY = '__fixpromVerificationStatus';
+const VERIFICATION_MESSAGE_KEY = '__fixpromVerificationMessage';
+
+function readCredentialVerification(row) {
+  try {
+    const decrypted = decryptEnvelopePayload(row);
+    const savedStatus = String(decrypted?.[VERIFICATION_STATUS_KEY] || '');
+    const status = ['active', 'unverified', 'failed'].includes(savedStatus) ? savedStatus : 'active';
+    return { status, verificationMessage: String(decrypted?.[VERIFICATION_MESSAGE_KEY] || '').slice(0, 400) };
+  } catch {
+    return {
+      status: 'unverified',
+      verificationMessage: 'Kredensial tersimpan tetapi belum dapat dibaca oleh Vault. Periksa konfigurasi Vault atau simpan ulang API key.',
+    };
+  }
+}
+
+function credentialError(message, status = 400, code = 'BYOK_CREDENTIAL_ERROR') {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  return error;
+}
 
 function base64UrlEncode(input) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
@@ -456,7 +481,7 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'google_veo') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${spec.defaultRemoteModel}:predictLongRunning`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId || spec.defaultRemoteModel}:predictLongRunning`;
     const res = await safeFetchAllowlisted(
       spec.id,
       url,
@@ -497,7 +522,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${jwt}`,
         },
         body: JSON.stringify({
-          model_name: spec.defaultRemoteModel,
+          model_name: modelId || spec.defaultRemoteModel,
           prompt: cleanPrompt,
           aspect_ratio: normRatio,
           duration: durationSec >= 10 ? '10' : '5',
@@ -527,7 +552,7 @@ export async function dispatchByokVideoJob({
           'X-Runway-Version': '2024-11-06',
         },
         body: JSON.stringify({
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           promptText: cleanPrompt.slice(0, 1000),
           ratio: runwayRatio,
           duration: durationSec >= 10 ? 10 : 5,
@@ -554,7 +579,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: creds.endpointId || spec.defaultRemoteModel,
+          model: modelId || creds.endpointId || spec.defaultRemoteModel,
           content: [{ type: 'text', text: `${cleanPrompt} --ratio ${normRatio}` }],
         }),
       },
@@ -580,7 +605,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           prompt: cleanPrompt,
           aspect_ratio: normRatio,
         }),
@@ -608,7 +633,7 @@ export async function dispatchByokVideoJob({
           'X-DashScope-Async': 'enable',
         },
         body: JSON.stringify({
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           input: { prompt: cleanPrompt },
           parameters: { size, duration: 5, prompt_extend: true },
         }),
@@ -635,7 +660,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           prompt: cleanPrompt,
           duration: 6,
           resolution: '1080P',
@@ -664,7 +689,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           prompt: cleanPrompt,
           size,
           seconds: durationSec >= 10 ? '12' : '8',
@@ -721,7 +746,7 @@ export async function dispatchByokVideoJob({
           prompt: cleanPrompt,
           aspect_ratio: normRatio,
           duration: 5,
-          model: spec.defaultRemoteModel,
+          model: modelId || spec.defaultRemoteModel,
           quality: '1080p',
         }),
       },
@@ -975,7 +1000,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
   if (req.method === 'GET' || byokAction === 'status') {
     const { data: rows } = await adminSupabase
       .from('provider_credentials')
-      .select('id, provider, masked_suffix, created_at, last_used_at')
+      .select('id, provider, masked_suffix, created_at, last_used_at, iv, auth_tag, encrypted_data, encrypted_data_key')
       .eq('user_id', sessionUser.id);
 
     const { data: jobRows } = await adminSupabase
@@ -995,7 +1020,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         provider: spec.name,
         vendor: spec.vendor,
         maskedKey: row ? row.masked_suffix : 'Belum dikonfigurasi',
-        status: row ? 'active' : 'unconfigured',
+        ...(row ? readCredentialVerification(row) : { status: 'unconfigured', verificationMessage: '' }),
         createdAt: row?.created_at || new Date().toISOString(),
         lastUsedAt: row?.last_used_at || undefined,
       };
@@ -1037,20 +1062,153 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     });
   }
 
-  // Renderful BYOK: the decrypted key is used only inside this server handler and never returned.
-  const loadRenderfulKey = async () => {
-    const { data: row } = await adminSupabase
+  // Resolve encrypted credentials from the signed-in user's own Vault row only.
+  const loadUserProviderCredential = async (providerId) => {
+    const spec = getByokProviderSpec(providerId);
+    if (!spec) throw credentialError('Provider tidak dikenal.', 400, 'UNKNOWN_PROVIDER');
+    const { data: row, error } = await adminSupabase
       .from('provider_credentials')
       .select('*')
       .eq('user_id', sessionUser.id)
-      .eq('provider', 'renderful')
+      .eq('provider', spec.id)
       .maybeSingle();
-    if (!row) throw new RenderfulApiError('API key Renderful belum dihubungkan. Simpan terlebih dahulu di BYOK Video Connect.', 400, 'RENDERFUL_KEY_NOT_CONNECTED');
+    if (error) throw credentialError('Gagal membaca kredensial provider dari Vault.', 500, 'VAULT_READ_FAILED');
+    if (!row) throw credentialError(`API key ${spec.name} belum disimpan pada akun Anda.`, 400, 'CREDENTIAL_NOT_CONNECTED');
     const decrypted = decryptEnvelopePayload(row);
-    const apiKey = String(decrypted?.apiKey || '').trim();
-    if (!apiKey) throw new RenderfulApiError('API key Renderful tidak dapat dibaca dari vault.', 400, 'RENDERFUL_KEY_UNREADABLE');
-    return { apiKey, rowId: row.id };
+    const verification = readCredentialVerification(row);
+    if (verification.status !== 'active') {
+      throw credentialError(
+        verification.verificationMessage || 'API key provider belum terverifikasi. Perbarui kredensial sebelum generasi.',
+        403,
+        verification.status === 'failed' ? 'PROVIDER_KEY_REJECTED' : 'PROVIDER_NOT_VERIFIED'
+      );
+    }
+    const credentials = { ...decrypted };
+    delete credentials[VERIFICATION_STATUS_KEY];
+    delete credentials[VERIFICATION_MESSAGE_KEY];
+    return { spec, credentials, rowId: row.id };
   };
+
+  const loadRenderfulKey = async () => {
+    const { credentials, rowId } = await loadUserProviderCredential('renderful');
+    const apiKey = String(credentials?.apiKey || '').trim();
+    if (!apiKey) throw new RenderfulApiError('API key Renderful tidak dapat dibaca dari vault.', 400, 'RENDERFUL_KEY_UNREADABLE');
+    return { apiKey, rowId };
+  };
+
+  // Shared dynamic studio actions. Renderful uses its live API catalog; native video
+  // integrations use provider-specific compatibility catalogs until their list APIs exist.
+  const dynamicActions = new Set(['dynamic_models', 'dynamic_submit', 'dynamic_task', 'dynamic_upload_input']);
+  if (dynamicActions.has(byokAction)) {
+    try {
+      const providerId = String(req.body?.providerId || '').trim();
+      const spec = getByokProviderSpec(providerId);
+      if (!spec) throw credentialError('Pilih provider BYOK yang valid.', 400, 'UNKNOWN_PROVIDER');
+      const { credentials, rowId } = await loadUserProviderCredential(spec.id);
+      const service = String(req.body?.service || '').trim();
+      const capabilities = BYOK_DYNAMIC_CAPABILITIES[spec.id] || [];
+
+      if (byokAction === 'dynamic_models') {
+        if (!capabilities.includes(service)) throw credentialError('Layanan ini tidak didukung oleh provider yang dipilih.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
+        const models = spec.id === 'renderful'
+          ? await listRenderfulModels(credentials.apiKey, service)
+          : getByokCompatibilityModels(spec.id, service);
+        await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+        return res.status(200).json({
+          success: true, providerId: spec.id, service, models,
+          catalogSource: spec.id === 'renderful' ? 'provider_api' : 'compatibility',
+        });
+      }
+
+      if (byokAction === 'dynamic_submit') {
+        if (!capabilities.includes(service)) throw credentialError('Layanan ini tidak didukung oleh provider yang dipilih.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
+        const model = String(req.body?.model || '').trim();
+        if (!model) throw credentialError('Pilih model dari katalog provider terlebih dahulu.', 400, 'MODEL_REQUIRED');
+        const prompt = String(req.body?.prompt || '').trim();
+        const mediaUrl = String(req.body?.mediaUrl || '').trim();
+        const mediaKind = String(req.body?.mediaKind || '').trim();
+        if (prompt.length > 8000) throw credentialError('Prompt melebihi 8.000 karakter.', 400, 'PROMPT_TOO_LONG');
+
+        let created;
+        if (spec.id === 'renderful') {
+          const promptRequired = service === 'text-to-image' || service === 'text-to-video' || service === 'image-to-video';
+          if (promptRequired && !prompt) throw credentialError('Prompt wajib diisi untuk layanan ini.', 400, 'PROMPT_REQUIRED');
+          if (['image-to-image', 'image-to-video', 'upscale'].includes(service) && !mediaUrl) throw credentialError('Layanan ini membutuhkan gambar atau video sumber.', 400, 'MEDIA_REQUIRED');
+          if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) throw credentialError('URL media sumber harus HTTPS.', 400, 'INVALID_MEDIA_URL');
+          const liveModels = await listRenderfulModels(credentials.apiKey, service);
+          if (!liveModels.some((item) => item.id === model)) throw credentialError('Model tidak ditemukan pada katalog terbaru provider.', 400, 'MODEL_NOT_IN_PROVIDER_CATALOG');
+          const payload = { type: service, model, ...(prompt ? { prompt } : {}) };
+          if (mediaUrl) {
+            if (service === 'upscale' && mediaKind === 'video') payload.video_url = mediaUrl;
+            else payload.image_url = mediaUrl;
+          }
+          created = await createRenderfulGeneration(credentials.apiKey, payload);
+        } else {
+          if (service !== 'text-to-video') throw credentialError('Adapter generasi untuk layanan ini belum tersedia.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
+          const compatibilityModels = getByokCompatibilityModels(spec.id, service);
+          if (!compatibilityModels.some((item) => item.id === model)) throw credentialError('Model tidak termasuk katalog kompatibilitas provider ini.', 400, 'MODEL_NOT_IN_PROVIDER_CATALOG');
+          const dispatched = await dispatchByokVideoJob({
+            providerId: spec.id,
+            creds: credentials,
+            prompt,
+            modelId: model,
+            aspectRatio: String(req.body?.aspectRatio || '9:16'),
+            durationSec: Number(req.body?.durationSec) || 8,
+          });
+          created = { id: dispatched.providerJobId, status: dispatched.status };
+        }
+        await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
+        return res.status(200).json({ success: true, task: { id: created.id, status: created.status, type: service, model } });
+      }
+
+      if (byokAction === 'dynamic_task') {
+        const taskId = String(req.body?.taskId || '').trim();
+        if (!taskId) throw credentialError('ID tugas tidak ditemukan.', 400, 'TASK_ID_REQUIRED');
+        if (spec.id === 'renderful') {
+          const task = await getRenderfulGeneration(credentials.apiKey, taskId);
+          return res.status(200).json({ success: true, task });
+        }
+        const polled = await pollByokVideoJob({ providerId: spec.id, creds: credentials, providerJobId: taskId });
+        return res.status(200).json({
+          success: true,
+          task: {
+            id: taskId,
+            status: polled.status === 'succeeded' ? 'completed' : polled.status === 'failed' ? 'failed' : 'processing',
+            outputs: polled.outputUrl ? [polled.outputUrl] : [],
+            error: polled.error || null,
+          },
+        });
+      }
+
+      if (byokAction === 'dynamic_upload_input') {
+        if (spec.id !== 'renderful') throw credentialError('Upload input dinamis belum didukung oleh provider ini.', 400, 'UPLOAD_NOT_SUPPORTED');
+        const raw = String(req.body?.dataUrl || '');
+        const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+        const videoMatch = /^data:video\/(mp4|webm|quicktime);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+        const match = imageMatch || videoMatch;
+        if (!match) throw credentialError('File sumber harus gambar PNG/JPG/WEBP atau video MP4/WEBM/MOV yang valid.', 400, 'INVALID_UPLOAD');
+        const isVideo = Boolean(videoMatch);
+        const bytes = Buffer.from(match[2], 'base64');
+        if (bytes.length === 0 || bytes.length > (isVideo ? 40 : 8) * 1024 * 1024) throw credentialError(isVideo ? 'Ukuran video sumber maksimal 40 MB.' : 'Ukuran gambar referensi maksimal 8 MB.', 413, 'UPLOAD_TOO_LARGE');
+        const ext = match[1] === 'jpeg' ? 'jpg' : match[1] === 'quicktime' ? 'mov' : match[1];
+        const bucket = 'renderful-temp-inputs';
+        const path = `${sessionUser.id}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+        try { await adminSupabase.storage.createBucket(bucket, { public: false }); } catch { /* bucket may already exist */ }
+        const contentType = `${isVideo ? 'video' : 'image'}/${match[1]}`;
+        const { error: uploadError } = await adminSupabase.storage.from(bucket).upload(path, bytes, { contentType, upsert: false });
+        if (uploadError) throw credentialError('Gagal mengunggah file sumber ke penyimpanan sementara.', 500, 'UPLOAD_FAILED');
+        const { data: signed, error: signError } = await adminSupabase.storage.from(bucket).createSignedUrl(path, 1800);
+        if (signError || !signed?.signedUrl) throw credentialError('Gagal membuat URL sementara untuk provider.', 500, 'SIGNED_URL_FAILED');
+        return res.status(200).json({ success: true, url: signed.signedUrl, bucket, path, mediaKind: isVideo ? 'video' : 'image', expiresInSec: 1800 });
+      }
+    } catch (error) {
+      return res.status(Number(error?.status) || 502).json({
+        success: false,
+        error: error?.code || 'BYOK_PROVIDER_REQUEST_FAILED',
+        message: error?.message || 'Permintaan BYOK gagal diproses.',
+      });
+    }
+  }
   const renderfulFailure = (res, error) => res.status(Number(error?.status) || 502).json({
     success: false,
     error: error?.code || 'RENDERFUL_REQUEST_FAILED',
@@ -1149,15 +1307,19 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     }
 
     const handshake = await verifyByokProviderHandshake(spec.id, fieldCheck.cleaned);
-    if (!handshake.ok) {
-      return res.status(handshake.status || 400).json({
-        success: false,
-        error: 'HANDSHAKE_FAILED',
-        message: handshake.message,
-      });
-    }
+    const verificationStatus = handshake.ok
+      ? 'active'
+      : ([401, 403].includes(Number(handshake.status)) ? 'failed' : 'unverified');
+    const verificationMessage = handshake.ok
+      ? ''
+      : String(handshake.message || 'Provider belum dapat memverifikasi API key.').slice(0, 400);
 
-    const encrypted = encryptEnvelopePayload(fieldCheck.cleaned);
+    // Verification state is encrypted with the key in the existing vault row; no schema change.
+    const encrypted = encryptEnvelopePayload({
+      ...fieldCheck.cleaned,
+      [VERIFICATION_STATUS_KEY]: verificationStatus,
+      [VERIFICATION_MESSAGE_KEY]: verificationMessage,
+    });
     const { error: upsertErr } = await adminSupabase
       .from('provider_credentials')
       .upsert(
@@ -1187,7 +1349,11 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       providerId: spec.id,
       maskedKey: encrypted.masked_suffix,
       verifiedEndpoint: handshake.verifiedEndpoint,
-      message: `${spec.name} berhasil diverifikasi & dienkripsi (AES-256-GCM Envelope Vault).`,
+      verificationStatus,
+      verificationMessage,
+      message: handshake.ok
+        ? `${spec.name} berhasil diverifikasi & dienkripsi (AES-256-GCM Envelope Vault).`
+        : `API key ${spec.name} sudah disimpan secara terenkripsi, tetapi belum dapat digunakan. ${verificationMessage}`,
     });
   }
 
@@ -1255,6 +1421,16 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     let decryptedCreds = null;
     try {
       decryptedCreds = decryptEnvelopePayload(credRow);
+      const verification = readCredentialVerification(credRow);
+      if (verification.status !== 'active') {
+        throw credentialError(
+          verification.verificationMessage || 'API key provider belum terverifikasi. Perbarui kredensial sebelum generasi.',
+          403,
+          verification.status === 'failed' ? 'PROVIDER_KEY_REJECTED' : 'PROVIDER_NOT_VERIFIED'
+        );
+      }
+      delete decryptedCreds[VERIFICATION_STATUS_KEY];
+      delete decryptedCreds[VERIFICATION_MESSAGE_KEY];
       const dispatched = await dispatchByokVideoJob({
         providerId: spec.id,
         creds: decryptedCreds,
