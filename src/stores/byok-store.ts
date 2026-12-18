@@ -17,7 +17,7 @@ interface ByokState {
   saveServerCredential: (
     providerId: string,
     fieldValues: Record<string, string>
-  ) => Promise<{ ok: boolean; message: string; verifiedEndpoint?: string }>;
+  ) => Promise<{ ok: boolean; message: string; verifiedEndpoint?: string; verificationStatus?: 'active' | 'unverified' | 'failed' }>;
   removeServerCredential: (providerIdOrName: string) => Promise<{ ok: boolean; message?: string }>;
   purgeAllServerCredentials: () => Promise<{ ok: boolean }>;
   dispatchVideoSceneJob: (params: {
@@ -159,7 +159,8 @@ export const useByokStore = create<ByokState>((set, get) => ({
         ? {
             ...c,
             maskedKey: String(data.maskedKey || '••••'),
-            status: 'active' as const,
+            status: (data.verificationStatus || 'active') as ProviderCredential['status'],
+            verificationMessage: data.verificationMessage ? String(data.verificationMessage) : undefined,
             lastUsedAt: new Date().toISOString(),
           }
         : c
@@ -169,6 +170,7 @@ export const useByokStore = create<ByokState>((set, get) => ({
       ok: true,
       message: data.message || 'Kredensial terverifikasi & dienkripsi di Vault.',
       verifiedEndpoint: data.verifiedEndpoint,
+      verificationStatus: data.verificationStatus || 'active',
     };
   },
 
@@ -299,11 +301,11 @@ export const useByokStore = create<ByokState>((set, get) => ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
-        return { ok: false, status: res.status, data, message: data?.message || 'Permintaan Renderful gagal.' };
+        return { ok: false, status: res.status, data, message: data?.message || 'Permintaan BYOK gagal.' };
       }
       return { ok: true, status: res.status, data };
     } catch (error) {
-      return { ok: false, status: 0, message: error instanceof Error ? error.message : 'Kesalahan jaringan saat menghubungi Renderful.' };
+      return { ok: false, status: 0, message: error instanceof Error ? error.message : 'Kesalahan jaringan saat menghubungi provider BYOK.' };
     }
   },
 
