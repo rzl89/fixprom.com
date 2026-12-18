@@ -369,18 +369,42 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
   return [
     'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode and dialogue language):',
     'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
-    'A reply must answer, question, or deliberately dodge what the other person just said, or react to a new event shown on screen. Do not have a character answer a different question or narrate an action the viewer just saw. A visitor can speak casually; locals speak according to their roles and what they could plausibly know. Avoid forced slang or fake archaic language.',
+    'STRICT SPOKEN CHAIN: Only the first spoken line can introduce a topic. Every later line must directly answer, challenge, clarify, or carry forward a specific question, request, or claim in the immediately preceding spoken line. A shared topic, common location, or reaction only to a new visual event does not count. A silent scene never resets the chain: connect to the last line actually spoken, not to the preceding panel. If two adjacent lines could be swapped or the reply could follow any generic line, rewrite the pair. If an interruption matters, address the outstanding question first or make the interruption wordless.',
+    'Answer the actual question with a complete thought before introducing a new subject. For example, after "Daunnya masih urut, Mas?" use "Ada dua yang tertukar. Lihat tandanya." A follow-up can be "Tanda ini yang duluan?" Do not simulate continuity by repeating a keyword without answering. A visitor can speak casually; locals speak according to their roles and what they could plausibly know.',
     'Even when audio is enabled, not every scene should speak. Let a look, hesitation, or physical reaction stand on its own when a line would just repeat the image. Keep spoken lines short enough to say in the time slot after allowing room for the physical action.',
     stage === 'story'
-      ? 'Preserve who said what and what each speaker knows from the idea. On intentionally wordless scenes leave dialogue, narration, voiceoverLine, and voiceTag empty; do not add replacement narration.'
+      ? 'Preserve who said what and what each speaker knows from the idea. Re-read all spoken lines in order without the visuals and repair any disconnected pair, including any new line added during expansion. On intentionally wordless scenes leave dialogue, narration, voiceoverLine, and voiceTag empty; do not add replacement narration.'
       : 'For a spoken preview beat, write visual action followed by an em dash and one speaker (use Narator only for voiceover), e.g. Pembeli membalik kain — Pembeli: "Ini motif di kain saya?" The next beat can respond to that question, e.g. Siti berhenti membatik — Siti: "Iya, Bu. Yang itu saya yang bikin." For a wordless beat, give the action only, no empty speaker label or placeholder quote.',
-  ].join('\n');
+    stage === 'ideas'
+      ? 'PREVIEW CONTINUITY CHECK: After revising for meaning, include timeTravelDialogueLinks on each idea. One entry for every spoken beat after the first, in speaking order: { "beat": 1-based storyBeats array position, "previousBeat": array position of the immediately preceding spoken beat, "anchor": exact meaningful phrase quoted from that previous line, "relation": "answer" | "challenge" | "clarify" | "follow_up" }. Do not add entries for the opener or silent beats. Example: if beats 2 and 4 speak with beat 3 silent, the only entry can be {"beat":4,"previousBeat":2,"anchor":"daunnya masih urut","relation":"answer"}. Return [] for zero or one spoken line. Do not change a natural reply merely to repeat the anchor in it.'
+      : '',
+  ].filter(Boolean).join('\n');
 }
 
 export function parseTimeTravelSpokenBeat(text = '') {
   const match = text.match(/^(.*?)\s+[—–]\s+([\p{L}][\p{L}\p{M}.'’ -]{0,47}):\s*["“]([^"”]+)["”]\s*$/u);
   if (!match || !match[1].trim() || !match[3].trim()) return null;
   return { visualDesc: match[1].trim(), speakerLabel: match[2].trim(), spokenLine: match[3].trim() };
+}
+
+export function getTimeTravelDialogueReviewCandidates(ideas = []) {
+  return ideas.flatMap((idea, index) => {
+    const lines = (idea.storyBeats || []).flatMap((beat, i) => {
+      const spoken = parseTimeTravelSpokenBeat(String(beat || '').trim());
+      return spoken ? [{ beat: i + 1, speaker: spoken.speakerLabel, line: spoken.spokenLine }] : [];
+    });
+    return lines.length > 1 ? [{ index, lines }] : [];
+  });
+}
+
+export function keepReviewedTimeTravelIdeas(ideas, candidates, review) {
+  const verdicts = Array.isArray(review?.verdicts) ? review.verdicts : [];
+  const toReview = new Set(candidates.map((candidate) => candidate.index));
+  return ideas.filter((_, index) => {
+    if (!toReview.has(index)) return true;
+    const matches = verdicts.filter((verdict) => verdict?.index === index);
+    return matches.length === 1 && matches[0].connected === true;
+  });
 }
 
 export function getIdeaResultPresentation(categoryId = '', language = 'id') {
@@ -442,6 +466,37 @@ function normalizeQualityText(value) {
     .trim();
 }
 
+function normalizeDialogueAnchor(value) {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim()
+    : '';
+}
+
+function hasTimeTravelDialogueChain(beats, links) {
+  const spoken = [];
+  for (const [index, beat] of beats.entries()) {
+    const text = String(beat || '').trim();
+    const line = parseTimeTravelSpokenBeat(text);
+    const quotes = extractQuotedSpeech(text);
+    if (!line) {
+      if (/["“”]/u.test(text)) return false;
+      continue;
+    }
+    if (quotes.length !== 1 || quotes[0] !== line.spokenLine) return false;
+    spoken.push({ beat: index + 1, line: line.spokenLine });
+  }
+  if (!Array.isArray(links) || links.length !== Math.max(0, spoken.length - 1)) return false;
+  const relations = new Set(['answer', 'challenge', 'clarify', 'follow_up']);
+  return spoken.slice(1).every((current, index) => {
+    const previous = spoken[index];
+    const link = links[index];
+    const anchor = normalizeDialogueAnchor(link?.anchor);
+    return link?.beat === current.beat && link.previousBeat === previous.beat &&
+      relations.has(link.relation) && anchor.length >= 3 &&
+      (' ' + normalizeDialogueAnchor(previous.line) + ' ').includes(' ' + anchor + ' ');
+  });
+}
+
 /**
  * Deterministic quality gate for completeness, dialogue coverage, repeated beats,
  * and a small set of hard factual contradictions. Semantic review remains in the prompt.
@@ -491,6 +546,10 @@ export function validateGeneratedIdeaStructure(idea = {}, categoryId = '', expec
   }
 
   if (family === 'time_travel') {
+    if (requireSpokenLines && options?.requireDialogueChain === true &&
+      !hasTimeTravelDialogueChain(beats, idea.timeTravelDialogueLinks)) {
+      issues.push('time_travel_dialogue_chain_invalid');
+    }
     const fullText = [
       idea.title, idea.hook, idea.premise, idea.synopsis, idea.conflict, idea.ending,
       ...beats,

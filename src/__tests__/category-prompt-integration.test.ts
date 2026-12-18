@@ -35,8 +35,12 @@ describe('Category Prompt Integration and Production Rules', () => {
     const other = buildStaticFirstIdeasSystemPrompt({ categoryId: 'what-if' });
 
     expect(ideas.systemPrompt).toContain('TIME TRAVEL DIALOGUE CONTINUITY');
+    expect(ideas.systemPrompt).toContain('timeTravelDialogueLinks');
+    expect(ideas.systemPrompt).toContain('immediately preceding spoken line');
     expect(ideas.systemPrompt).toContain('no empty speaker label');
     expect(storyboard.systemPrompt).toContain('Preserve who said what');
+    expect(storyboard.systemPrompt).toContain('A silent scene never resets the chain');
+    expect(storyboard.systemPrompt).not.toContain('timeTravelDialogueLinks');
     expect(silentStoryboard.systemPrompt).toContain('Voiceover is disabled');
     expect(other.systemPrompt).not.toContain('TIME TRAVEL DIALOGUE CONTINUITY');
   });

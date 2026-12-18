@@ -27,11 +27,16 @@ export function resolveIdeaCategoryFamily(categoryId?: string): IdeaCategoryFami
 export function buildTimeTravelDialogueDirective(categoryId?: string, stage?: 'ideas' | 'story'): string;
 export function parseTimeTravelSpokenBeat(text?: string):
   { visualDesc: string; speakerLabel: string; spokenLine: string } | null;
+export function getTimeTravelDialogueReviewCandidates(ideas?: Array<{ storyBeats?: string[] }>):
+  Array<{ index: number; lines: Array<{ beat: number; speaker: string; line: string }> }>;
+export function keepReviewedTimeTravelIdeas<T>(
+  ideas: T[], candidates: Array<{ index: number }>, review?: { verdicts?: Array<{ index: number; connected: boolean }> }
+): T[];
 export function getIdeaResultPresentation(categoryId?: string, language?: string): IdeaResultPresentation;
 export function buildCategoryQualityDirective(categoryId?: string): string;
 export function validateGeneratedIdeaStructure(
   idea?: Record<string, unknown>,
   categoryId?: string,
   expectedPanelCount?: number,
-  options?: { requireVoiceover?: boolean; requireSpokenLines?: boolean }
+  options?: { requireVoiceover?: boolean; requireSpokenLines?: boolean; requireDialogueChain?: boolean }
 ): GeneratedIdeaStructureReport;
