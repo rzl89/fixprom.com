@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
+import { BYOK_DYNAMIC_CAPABILITIES, getByokCompatibilityModels, getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
 import {
   verifyRenderfulKey,
   listRenderfulModels,
@@ -69,7 +69,7 @@ describe('Renderful BYOK provider contract', () => {
     expect(engine).toContain("byokAction === 'submit_job'");
     const studio = fs.readFileSync(path.resolve(process.cwd(), 'src/components/byok/RenderfulStudio.tsx'), 'utf8');
     expect(studio).toContain('BYOK Studio Dinamis');
-    expect(studio).toContain('renderful_submit');
+    expect(studio).toContain('dynamic_submit');
     expect(studio).toContain('BYOK_DYNAMIC_CAPABILITIES');
     expect(studio).toContain('tanpa model default hardcoded');
     expect(studio).not.toContain('flux-schnell');
@@ -78,5 +78,28 @@ describe('Renderful BYOK provider contract', () => {
     expect(engine).toContain("'upscale'");
     expect(engine).toContain("renderfulAction === 'renderful_submit'");
     expect(engine).toContain("if (!requestedModel) return res.status(400)");
+  });
+});
+
+
+describe('Unified dynamic BYOK catalogs', () => {
+  it('exposes each registered native video provider only for its implemented text-to-video flow', () => {
+    for (const providerId of ['google_veo', 'kling', 'runway', 'seedance', 'luma', 'wan', 'minimax', 'openai', 'pika', 'pixverse', 'tencent_hunyuan']) {
+      expect(BYOK_DYNAMIC_CAPABILITIES[providerId]).toEqual(['text-to-video']);
+      expect(getByokCompatibilityModels(providerId, 'text-to-video').length).toBeGreaterThan(0);
+      expect(getByokCompatibilityModels(providerId, 'image-to-video')).toEqual([]);
+    }
+  });
+
+  it('uses the PixVerse compatibility catalog for its documented text-to-video model ids', () => {
+    const models = getByokCompatibilityModels('pixverse', 'text-to-video');
+    expect(models.map((model) => model.id)).toEqual([
+      'v7', 'v6-max', 'c1', 'v6', 'v5.6', 'v5.5', 'v5-fast', 'v5', 'v4.5', 'v4', 'v3.5',
+    ]);
+  });
+
+  it('keeps Renderful model discovery live and never fabricates a compatibility fallback', () => {
+    expect(getByokCompatibilityModels('renderful', 'text-to-video')).toEqual([]);
+    expect(BYOK_DYNAMIC_CAPABILITIES.renderful).toContain('text-to-video');
   });
 });
