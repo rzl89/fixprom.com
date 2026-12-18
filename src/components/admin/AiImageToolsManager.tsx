@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  PencilLine,
   Power,
   RefreshCw,
   Search,
@@ -18,13 +19,17 @@ import { getAiImageCategoryMeta, getAiImageToolDisplay, getAiImageToolPreview } 
 import { getAdminAuthHeaders } from '@/stores/admin-store';
 import { useToast } from '@/components/ui/toast';
 import {
+  canEditAiImagePrompt,
   canPermanentlyDeleteAiImageTool,
   getAiImageBulkTargets,
   isAiImageToolInactive,
   summarizeAiImageAction,
   type AiImageAdminActionResult,
+  type AiImagePromptBlocks,
+  type AiImagePromptOverrides,
   type AiImageToolStatus,
 } from '@/lib/ai-image-tools-admin';
+import { AiImagePromptDrawer } from './AiImagePromptDrawer';
 
 type ToolStatus = AiImageToolStatus;
 type ViewTab = 'all' | 'active' | 'inactive' | 'permanently_deleted' | 'activity';
@@ -126,6 +131,7 @@ const TABS: Array<{ id: ViewTab; label: string }> = [
 const ACTION_BUTTON =
   'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9';
 const ACTION_NEUTRAL = ACTION_BUTTON + ' border-white/10 bg-white/5 text-zinc-200 hover:border-white/20 hover:bg-white/10';
+const ACTION_ACCENT = ACTION_BUTTON + ' border-amber-400/30 bg-amber-400/10 text-amber-100 hover:border-amber-400/45 hover:bg-amber-400/15';
 const ACTION_POSITIVE = ACTION_BUTTON + ' border-emerald-400/25 bg-emerald-400/10 text-emerald-200 hover:border-emerald-400/40 hover:bg-emerald-400/15';
 const ACTION_PERMANENT = ACTION_BUTTON + ' border-rose-500/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/55 hover:bg-rose-500/25';
 const ACTION_QUIET =
@@ -234,6 +240,8 @@ export const AiImageToolsManager: React.FC = () => {
   const { showToast } = useToast();
   const [tools, setTools] = useState<ToolRow[]>([]);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
+  const [promptOverrides, setPromptOverrides] = useState<AiImagePromptOverrides>({});
+  const [editingToolId, setEditingToolId] = useState<string | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [tab, setTab] = useState<ViewTab>('active');
   const [query, setQuery] = useState('');
@@ -253,6 +261,11 @@ export const AiImageToolsManager: React.FC = () => {
       setTools(Array.isArray(listResult.tools) ? listResult.tools : []);
       setActivity(Array.isArray(activityResult.activity) ? activityResult.activity : []);
       setIsSuperAdmin(Boolean(listResult.isSuperAdmin));
+      setPromptOverrides(
+        listResult.isSuperAdmin && listResult.promptOverrides && typeof listResult.promptOverrides === 'object'
+          ? listResult.promptOverrides as AiImagePromptOverrides
+          : {}
+      );
       setLoadError(null);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Periksa sesi admin dan koneksi database.';
@@ -274,6 +287,15 @@ export const AiImageToolsManager: React.FC = () => {
     permanently_deleted: tools.filter((item) => item.status === 'permanently_deleted').length,
   }), [tools]);
   const presentations = useMemo(() => new Map(tools.map((item) => [item.tool_id, getPresentation(item)])), [tools]);
+  const editingToolCandidate = useMemo(
+    () => (editingToolId ? tools.find((item) => item.tool_id === editingToolId) || null : null),
+    [tools, editingToolId]
+  );
+  const editingTool = editingToolCandidate && canEditAiImagePrompt(editingToolCandidate, isSuperAdmin)
+    ? editingToolCandidate
+    : null;
+  const editingPresentation = editingTool ? presentations.get(editingTool.tool_id) || null : null;
+
   const statusTools = useMemo(() => tools.filter((item) => {
     if (tab === 'all') return true;
     if (tab === 'active') return item.status === 'active';
@@ -361,8 +383,54 @@ export const AiImageToolsManager: React.FC = () => {
     void perform('ai_image_tools_permanent_delete', { toolId: tool.tool_id }, deleteConfirm([tool]));
   };
 
+  const savePromptOverride = async (toolId: string, blocks: AiImagePromptBlocks): Promise<AiImagePromptBlocks> => {
+    try {
+      const result = await requestAdminApi('', 'POST', { action: 'ai_image_tools_save_prompt', toolId, prompt: blocks });
+      const saved = result.promptOverride as AiImagePromptBlocks | undefined;
+      if (!saved || typeof saved !== 'object') throw new Error('Server tidak mengembalikan prompt yang tersimpan.');
+      setPromptOverrides((current) => ({ ...current, [toolId]: saved }));
+      showToast({
+        type: 'success',
+        title: 'Prompt Default Disimpan',
+        message: 'Berlaku untuk semua varian tool ini pada permintaan berikutnya.',
+      });
+      return saved;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Prompt default gagal disimpan.';
+      showToast({ type: 'error', title: 'Gagal Menyimpan Prompt', message });
+      throw error;
+    }
+  };
+
+  const resetPromptOverride = async (toolId: string): Promise<void> => {
+    try {
+      await requestAdminApi('', 'POST', { action: 'ai_image_tools_reset_prompt', toolId });
+      setPromptOverrides((current) => {
+        const next = { ...current };
+        delete next[toolId];
+        return next;
+      });
+      showToast({
+        type: 'success',
+        title: 'Prompt Dikembalikan ke Default',
+        message: 'Tool ini memakai prompt bawaan dari kode pada permintaan berikutnya.',
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Prompt default gagal dikembalikan ke bawaan.';
+      showToast({ type: 'error', title: 'Gagal Mereset Prompt', message });
+      throw error;
+    }
+  };
+
   const renderActionButtons = (tool: ToolRow) => {
     const buttons: React.ReactNode[] = [];
+    if (canEditAiImagePrompt(tool, isSuperAdmin)) {
+      buttons.push(
+        <button key="edit-prompt" type="button" disabled={busy} onClick={() => setEditingToolId(tool.tool_id)} className={ACTION_ACCENT}>
+          <PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> Edit Prompt
+        </button>
+      );
+    }
     if (tool.status === 'active') {
       buttons.push(
         <button key="deactivate" type="button" disabled={busy} onClick={() => void perform('ai_image_tools_change_status', { toolId: tool.tool_id, status: 'inactive' })} className={ACTION_NEUTRAL}>
@@ -425,6 +493,9 @@ export const AiImageToolsManager: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="mr-1 text-sm font-semibold leading-snug text-zinc-100">{item.title}</h3>
               <span className={'rounded-md border px-2 py-0.5 text-[10px] font-semibold ' + statusBadgeClass(tool.status)}>{statusLabel(tool.status)}</span>
+              {promptOverrides[tool.tool_id] && (
+                <span className="rounded-md border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">Prompt kustom</span>
+              )}
               {tool.tool_type === 'studio' && (
                 <span className="rounded-md border border-violet-400/20 bg-violet-400/10 px-2 py-0.5 text-[10px] font-medium text-violet-200">Studio khusus</span>
               )}
@@ -465,7 +536,7 @@ export const AiImageToolsManager: React.FC = () => {
             </div>
             <h2 className="mt-2 font-display text-xl font-bold text-white">Kelola AI Image Tools</h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Atur tool yang tampil di katalog publik atau hapus permanen langsung dari daftar. Penghapusan permanen hanya tersedia untuk Super Admin dan tidak dapat dibatalkan.
+              Atur tool yang tampil di katalog publik, sunting prompt default tool Nano Banana yang aktif, atau hapus permanen langsung dari daftar. Edit prompt dan penghapusan permanen hanya tersedia untuk Super Admin.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -653,6 +724,19 @@ export const AiImageToolsManager: React.FC = () => {
           Hapus permanen langsung membersihkan tool dari katalog tanpa memindahkannya ke Trash. Tindakan ini hanya tersedia bagi Super Admin, tidak dapat dibatalkan, dan tidak berlaku untuk studio yang dilindungi. Klaim Copy Prompt tool dibersihkan; riwayat audit, transaksi kredit, dan aset gambar tetap disimpan.
         </span>
       </p>
+
+      {editingTool && editingPresentation && (
+        <AiImagePromptDrawer
+          key={editingTool.tool_id}
+          toolId={editingTool.tool_id}
+          toolName={editingPresentation.title}
+          categoryLabel={getAiImageCategoryMeta(editingPresentation.category).labelId}
+          savedOverride={promptOverrides[editingTool.tool_id] || null}
+          onClose={() => setEditingToolId(null)}
+          onSave={savePromptOverride}
+          onReset={resetPromptOverride}
+        />
+      )}
 
       {busy && (
         <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-white/10 bg-[#111115] px-4 py-3 text-xs text-zinc-200 shadow-2xl">

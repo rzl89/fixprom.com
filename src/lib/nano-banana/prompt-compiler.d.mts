@@ -11,6 +11,7 @@ export interface NanoBananaPromptOptions {
     name?: string;
     dataUrl?: string;
   }>;
+  promptOverride?: Partial<Record<'system' | 'template' | 'reference' | 'final', string>> | null;
 }
 
 export declare function buildNanoBananaPrompt(options?: NanoBananaPromptOptions): string;

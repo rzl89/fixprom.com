@@ -80,6 +80,7 @@ import {
   NANO_BANANA_CREDIT_COSTS,
   generateNanoBananaImage,
 } from '../src/lib/flowstoryboard/nano-banana-engine.mjs';
+import { promptOverrideFromRow } from '../src/lib/nano-banana/prompt-overrides.mjs';
 import {
   IMAGE_TO_PROMPT_CREDIT_COSTS,
   checkDecoderRateLimit,
@@ -681,6 +682,26 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
   );
+  async function getAiImagePromptOverride(toolId) {
+    try {
+      const { data, error } = await vaultSupabase
+        .from('ai_image_tool_prompt_overrides')
+        .select('tool_id,system_prompt,template_prompt,reference_prompt,final_prompt')
+        .eq('tool_id', String(toolId || ''))
+        .maybeSingle();
+      if (error) {
+        const code = String(error.code || '');
+        if (code !== '42P01' && code !== 'PGRST205') {
+          console.error('[generate] AI Image prompt override lookup failed:', error.message);
+        }
+        return null;
+      }
+      return promptOverrideFromRow(data);
+    } catch (error) {
+      console.error('[generate] AI Image prompt override lookup failed:', error instanceof Error ? error.message : 'unknown_error');
+      return null;
+    }
+  }
   let requestLlmConfig = await fetchLlmConfig(vaultSupabase);
   const configuredProvider = resolveLlmProviderFromModel(requestLlmConfig?.defaultModel);
   const useGeminiPlatform = hasProvidedCustomKey
@@ -3425,6 +3446,7 @@ RULES:
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, toolId, res))) return;
 
       const llmConfig = await getRequestLlmConfig();
+      const promptOverride = await getAiImagePromptOverride(toolId);
       const result = await runToolWithKeyFailover('image', (key) =>
         generateNanoBananaImage({
           toolId,
@@ -3435,6 +3457,7 @@ RULES:
           aspectRatio,
           llmConfig,
           apiKey: key,
+          promptOverride,
         })
       );
 

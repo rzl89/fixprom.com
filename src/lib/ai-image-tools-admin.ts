@@ -1,7 +1,12 @@
+import type { NanoBananaPromptBlocks } from './nano-banana/prompt-overrides.mjs';
+
 export type AiImageToolStatus = 'active' | 'inactive' | 'trash' | 'permanently_deleted';
+export type AiImagePromptBlocks = NanoBananaPromptBlocks;
+export type AiImagePromptOverrides = Record<string, AiImagePromptBlocks>;
 
 export interface AiImageAdminTool {
   tool_id: string;
+  tool_type?: string;
   status: AiImageToolStatus;
   is_protected?: boolean;
 }
@@ -44,6 +49,17 @@ export function canPermanentlyDeleteAiImageTool(
   isSuperAdmin: boolean
 ): boolean {
   return Boolean(isSuperAdmin && tool.status !== 'permanently_deleted' && !tool.is_protected);
+}
+
+/**
+ * Default prompts can only be edited by a verified Super Admin and only while the Nano Banana
+ * tool is active. Studio prompts are assembled from their own preset engines and are out of scope.
+ */
+export function canEditAiImagePrompt(
+  tool: Pick<AiImageAdminTool, 'status' | 'tool_type'>,
+  isSuperAdmin: boolean
+): boolean {
+  return Boolean(isSuperAdmin && tool.status === 'active' && tool.tool_type === 'nano_banana');
 }
 
 /**

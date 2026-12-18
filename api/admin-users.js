@@ -24,6 +24,10 @@ import {
 import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { NANO_BANANA_TOOLS } from '../src/data/nano-banana-tools.mjs';
 import {
+  promptOverrideFromRow,
+  validateNanoBananaPromptOverride,
+} from '../src/lib/nano-banana/prompt-overrides.mjs';
+import {
   AI_MODEL_GALLERY_SETTINGS_KEY,
   normalizeGalleryOverrides,
   clearGalleryModelsCache,
@@ -64,6 +68,8 @@ const MANUAL_INVITE_TABLE = 'manual_subscription_invitations';
 const AI_IMAGE_REGISTRY_TABLE = 'ai_image_tool_registry';
 const AI_IMAGE_AUDIT_TABLE = 'ai_image_tool_audit_log';
 const AI_IMAGE_PROMPT_COPIES_TABLE = 'ai_image_tool_prompt_copies';
+const AI_IMAGE_PROMPT_OVERRIDES_TABLE = 'ai_image_tool_prompt_overrides';
+const AI_IMAGE_PROMPT_OVERRIDE_COLUMNS = 'tool_id,system_prompt,template_prompt,reference_prompt,final_prompt';
 const AI_IMAGE_SYSTEM_STUDIOS = [
   { tool_id: 'outfit-3-quarter-view', tool_name: 'Outfit 3 Quarter View Studio', category: 'Photography' },
   { tool_id: 'product-packshot-studio-v3', tool_name: 'Product Packshot Studio v3', category: 'Product & Brand' },
@@ -143,6 +149,121 @@ async function aiImageGetTool(toolId) {
   return data || null;
 }
 
+function aiImagePromptTableMissing(error) {
+  const code = String(error?.code || '');
+  return code === '42P01' || code === 'PGRST205';
+}
+
+function aiImagePromptStoreError(error, code, message) {
+  if (aiImagePromptTableMissing(error)) {
+    return aiImageAdminError(
+      'Penyimpanan prompt default belum tersedia. Jalankan migrasi database terbaru lalu coba kembali.',
+      503,
+      'AI_IMAGE_PROMPT_STORE_UNAVAILABLE'
+    );
+  }
+  console.error('[admin-users API] AI Image prompt store error:', error?.code || 'unknown_error');
+  return aiImageAdminError(message, 500, code);
+}
+
+function aiImageMapPromptOverrideRows(rows) {
+  const result = {};
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const toolId = String(row?.tool_id || '');
+    if (!toolId) continue;
+    const blocks = promptOverrideFromRow(row);
+    if (blocks) result[toolId] = blocks;
+  }
+  return result;
+}
+
+async function aiImageReadAllPromptOverrides() {
+  const { data, error } = await supabase.from(AI_IMAGE_PROMPT_OVERRIDES_TABLE)
+    .select(AI_IMAGE_PROMPT_OVERRIDE_COLUMNS);
+  if (error) {
+    if (aiImagePromptTableMissing(error)) return {};
+    throw aiImagePromptStoreError(error, 'AI_IMAGE_PROMPT_READ_FAILED', 'Prompt default gagal dimuat.');
+  }
+  return aiImageMapPromptOverrideRows(data);
+}
+
+async function aiImageReadActivePublicPromptOverrides() {
+  const { data: activeRows, error: activeError } = await supabase.from(AI_IMAGE_REGISTRY_TABLE)
+    .select('tool_id').eq('status', 'active');
+  if (activeError) throw aiImageAdminError(activeError.message, 500, 'AI_IMAGE_PROMPT_ACTIVE_LOOKUP_FAILED');
+  const nanoIds = new Set(NANO_BANANA_TOOLS.map((tool) => tool.id));
+  const activeIds = (activeRows || []).map((row) => String(row.tool_id || '')).filter((id) => nanoIds.has(id));
+  if (!activeIds.length) return {};
+  const { data, error } = await supabase.from(AI_IMAGE_PROMPT_OVERRIDES_TABLE)
+    .select(AI_IMAGE_PROMPT_OVERRIDE_COLUMNS).in('tool_id', activeIds);
+  if (error) {
+    if (aiImagePromptTableMissing(error)) return {};
+    throw aiImagePromptStoreError(error, 'AI_IMAGE_PROMPT_READ_FAILED', 'Prompt default gagal dimuat.');
+  }
+  const activeSet = new Set(activeIds);
+  const mapped = aiImageMapPromptOverrideRows(data);
+  return Object.fromEntries(Object.entries(mapped).filter(([toolId]) => activeSet.has(toolId)));
+}
+
+function aiImageRequirePromptSuperAdmin(actor) {
+  if (!actor?.isSuperAdmin || !actor?.userId) {
+    throw aiImageAdminError(
+      'Hanya Super Admin terverifikasi yang dapat mengubah prompt default.',
+      403,
+      'AI_IMAGE_PROMPT_SUPERADMIN_REQUIRED'
+    );
+  }
+}
+
+async function aiImageGetActiveNanoToolForPrompt(toolId) {
+  const id = String(toolId || '').trim();
+  const tool = id ? await aiImageGetTool(id) : null;
+  if (!tool || tool.status === 'permanently_deleted') {
+    throw aiImageAdminError('Tool tidak ditemukan.', 404, 'AI_IMAGE_TOOL_NOT_FOUND');
+  }
+  if (tool.tool_type !== 'nano_banana' || !NANO_BANANA_TOOLS.some((item) => item.id === id)) {
+    throw aiImageAdminError('Prompt default hanya tersedia untuk tool Nano Banana.', 400, 'AI_IMAGE_PROMPT_TOOL_UNSUPPORTED');
+  }
+  if (tool.status !== 'active') {
+    throw aiImageAdminError('Hanya tool berstatus Aktif yang prompt defaultnya dapat diubah.', 409, 'AI_IMAGE_PROMPT_TOOL_INACTIVE');
+  }
+  return tool;
+}
+
+async function aiImageSavePromptOverride(tool, actor, input) {
+  const validation = validateNanoBananaPromptOverride(input);
+  if (!validation.ok) {
+    const first = validation.errors[0];
+    const error = aiImageAdminError(first?.message || 'Prompt default tidak valid.', 400, 'AI_IMAGE_PROMPT_INVALID');
+    error.field = first?.field || '';
+    throw error;
+  }
+  const blocks = validation.blocks;
+  const now = new Date().toISOString();
+  const { data, error } = await supabase.from(AI_IMAGE_PROMPT_OVERRIDES_TABLE)
+    .upsert({
+      tool_id: tool.tool_id,
+      system_prompt: blocks.system,
+      template_prompt: blocks.template,
+      reference_prompt: blocks.reference,
+      final_prompt: blocks.final,
+      updated_at: now,
+      updated_by: actor.userId,
+    }, { onConflict: 'tool_id' })
+    .select(AI_IMAGE_PROMPT_OVERRIDE_COLUMNS)
+    .maybeSingle();
+  if (error) throw aiImagePromptStoreError(error, 'AI_IMAGE_PROMPT_SAVE_FAILED', 'Prompt default gagal disimpan.');
+  const saved = promptOverrideFromRow(data);
+  if (!saved) throw aiImageAdminError('Prompt default gagal diverifikasi setelah disimpan. Muat ulang daftar tool.', 500, 'AI_IMAGE_PROMPT_SAVE_UNVERIFIED');
+  return saved;
+}
+
+async function aiImageResetPromptOverride(tool) {
+  const { error } = await supabase.from(AI_IMAGE_PROMPT_OVERRIDES_TABLE)
+    .delete().eq('tool_id', tool.tool_id);
+  if (error) throw aiImagePromptStoreError(error, 'AI_IMAGE_PROMPT_RESET_FAILED', 'Prompt default gagal dikembalikan ke bawaan.');
+}
+
 async function aiImageWriteAudit(tool, action, actor, details = {}) {
   const { error } = await supabase.from(AI_IMAGE_AUDIT_TABLE).insert({
     tool_id: tool.tool_id, tool_name: tool.tool_name, action,
@@ -216,6 +337,12 @@ async function aiImagePermanentlyDeleteTool(tool, actor) {
     .select('tool_id');
   if (copiesError) throw deleteFailure(copiesError, 'prompt_copy_cleanup');
   deletedPromptCopyRows = Array.isArray(deletedCopies) ? deletedCopies.length : 0;
+
+  const { error: promptOverrideError } = await supabase.from(AI_IMAGE_PROMPT_OVERRIDES_TABLE)
+    .delete().eq('tool_id', tool.tool_id);
+  if (promptOverrideError && !aiImagePromptTableMissing(promptOverrideError)) {
+    throw deleteFailure(promptOverrideError, 'prompt_override_cleanup');
+  }
 
   const { data: updated, error: updateError } = await supabase
     .from(AI_IMAGE_REGISTRY_TABLE)
@@ -754,6 +881,15 @@ export default async function handler(req, res) {
       }
     }
 
+    if (action === 'ai_image_tools_public_prompts') {
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      try {
+        return res.status(200).json({ ok: true, prompts: await aiImageReadActivePublicPromptOverrides() });
+      } catch (error) {
+        return aiImageRespondError(res, error);
+      }
+    }
+
     if (action === 'get_manual_activation_status') {
       res.setHeader('Cache-Control', 'no-store');
       const rawToken = String(req.query?.token || '').trim();
@@ -1035,7 +1171,14 @@ export default async function handler(req, res) {
               .select('tool_id,tool_name,tool_type,category,status,is_protected,created_at,updated_at,deleted_at')
               .order('category', { ascending: true }).order('tool_name', { ascending: true });
             if (error) throw error;
-            return res.status(200).json({ ok: true, tools: data || [], role: actor.role, isSuperAdmin: actor.isSuperAdmin });
+            const promptOverrides = actor.isSuperAdmin ? await aiImageReadAllPromptOverrides() : {};
+            return res.status(200).json({
+              ok: true,
+              tools: data || [],
+              role: actor.role,
+              isSuperAdmin: actor.isSuperAdmin,
+              ...(actor.isSuperAdmin ? { promptOverrides } : {}),
+            });
           }
           const { data, error } = await supabase.from(AI_IMAGE_AUDIT_TABLE)
             .select('id,tool_id,tool_name,action,actor_email,actor_role,details,created_at')
@@ -1324,6 +1467,20 @@ export default async function handler(req, res) {
             const tool = await aiImageGetTool(String(body.toolId || '').trim());
             if (!tool) return res.status(404).json({ ok: false, success: false, error: 'AI_IMAGE_TOOL_NOT_FOUND', message: 'Tool tidak ditemukan.' });
             return res.status(200).json({ ok: true, success: true, tool: await aiImageUpdateStatus(tool, String(body.status || ''), actor) });
+          }
+
+          if (action === 'ai_image_tools_save_prompt') {
+            aiImageRequirePromptSuperAdmin(actor);
+            const tool = await aiImageGetActiveNanoToolForPrompt(body.toolId);
+            const promptOverride = await aiImageSavePromptOverride(tool, actor, body.prompt);
+            return res.status(200).json({ ok: true, success: true, toolId: tool.tool_id, promptOverride });
+          }
+
+          if (action === 'ai_image_tools_reset_prompt') {
+            aiImageRequirePromptSuperAdmin(actor);
+            const tool = await aiImageGetActiveNanoToolForPrompt(body.toolId);
+            await aiImageResetPromptOverride(tool);
+            return res.status(200).json({ ok: true, success: true, toolId: tool.tool_id, promptOverride: null, reset: true });
           }
 
           if (action === 'ai_image_tools_restore' || action === 'ai_image_tools_permanent_delete') {

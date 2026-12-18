@@ -80,7 +80,7 @@ export function validateNanoBananaInput({ tool, userBrief = '', referenceImages 
 export async function generateNanoBananaImage({
   toolId = '', variantId = '', userBrief = '', referenceImages = [], quality = 'medium', aspectRatio = '4:5',
   llmConfig = DEFAULT_LLM_CONFIG, apiKey = process.env.OPENAI_API_KEY || '',
-  fetchImpl = globalThis.fetch, timeoutMs = 55_000, renderfulByok = null,
+  fetchImpl = globalThis.fetch, timeoutMs = 55_000, renderfulByok = null, promptOverride = null,
 } = {}) {
   const tool = getNanoBananaTool(toolId);
   const validated = validateNanoBananaInput({ tool, userBrief, referenceImages });
@@ -89,7 +89,7 @@ export async function generateNanoBananaImage({
   const resolvedQuality = quality === 'high' ? 'high' : 'medium';
   const ratio = OUTPUT_SIZES[aspectRatio] ? aspectRatio : '4:5';
   const imageUrls = validated.referenceImages.map((item) => item.dataUrl);
-  const promptUsed = buildNanoBananaPrompt({ tool, variantId, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages });
+  const promptUsed = buildNanoBananaPrompt({ tool, variantId, userBrief, aspectRatio: ratio, referenceImages: validated.referenceImages, promptOverride });
   const renderfulConfig = renderfulByok;
   if (renderfulConfig) {
     const { createRenderfulGeneration, getRenderfulGeneration } = await import('../renderful-client.mjs');

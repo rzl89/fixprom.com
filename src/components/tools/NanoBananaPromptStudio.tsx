@@ -25,6 +25,7 @@ import { copyAiImageToolPromptOnce } from '@/lib/ai-image-tool-prompt-copy';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
+import { useAiImagePromptOverrides } from '@/hooks/useAiImagePromptOverrides';
 import { useByokStore } from '@/stores/byok-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import {
@@ -210,6 +211,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const { hiddenToolIds, status: visibilityStatus, retry: retryVisibility } = useAiImageToolsVisibility();
+  const { overrides: promptOverrides, refresh: refreshPromptOverrides } = useAiImagePromptOverrides();
   const selectedContentCategoryId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const requested = params.get('contentCategory');
@@ -318,9 +320,10 @@ export const NanoBananaPromptStudio: React.FC = () => {
           userBrief,
           variantId: activeVariant?.id || '',
           aspectRatio,
+          promptOverride: (promptOverrides[selectedTool.id] as Record<string, string> | undefined) || null,
         })
       : '',
-    [selectedTool, userBrief, activeVariant, aspectRatio]
+    [selectedTool, userBrief, activeVariant, aspectRatio, promptOverrides]
   );
 
   const allCatalogItems = useMemo<CatalogCatalogItem[]>(() => [
@@ -642,13 +645,25 @@ export const NanoBananaPromptStudio: React.FC = () => {
     const toolName = item.kind === 'flagship'
       ? item.titleEn
       : getAiImageToolDisplay(item.tool, 'en').title;
-    const prompt = buildAiImageToolExternalPrompt(toolId);
+    const freshOverrides = await refreshPromptOverrides();
+    const latestOverrides = freshOverrides || promptOverrides;
+    const prompt = buildAiImageToolExternalPrompt(toolId, {
+      promptOverride: (latestOverrides[toolId] as Record<string, string> | undefined) || null,
+    });
     await handleCopyToolPrompt(toolId, toolName, prompt);
   };
 
   const handleCopyPrompt = async () => {
     if (!selectedTool || !selectedExternalPrompt) return;
-    await handleCopyToolPrompt(selectedTool.id, getAiImageToolDisplay(selectedTool, 'en').title, selectedExternalPrompt);
+    const freshOverrides = await refreshPromptOverrides();
+    const latestOverrides = freshOverrides || promptOverrides;
+    const latestPrompt = buildAiImageToolExternalPrompt(selectedTool.id, {
+      userBrief,
+      variantId: activeVariant?.id || '',
+      aspectRatio,
+      promptOverride: (latestOverrides[selectedTool.id] as Record<string, string> | undefined) || null,
+    });
+    await handleCopyToolPrompt(selectedTool.id, getAiImageToolDisplay(selectedTool, 'en').title, latestPrompt);
   };
 
   const renderImageEngineSelector = (perTool: boolean) => (

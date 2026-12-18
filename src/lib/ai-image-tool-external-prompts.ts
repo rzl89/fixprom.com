@@ -12,6 +12,7 @@ type ToolPromptOptions = {
   fashion?: Record<string, unknown>;
   packshot?: Record<string, unknown>;
   character?: Record<string, unknown>;
+  promptOverride?: Record<string, string> | null;
 };
 
 function withAttachmentGuide(title: string, slots: string[], prompt: string): string {
@@ -112,5 +113,6 @@ export function buildAiImageToolExternalPrompt(toolId: string, options: ToolProm
     variantId,
     userBrief,
     aspectRatio,
+    promptOverride: options.promptOverride || null,
   });
 }
