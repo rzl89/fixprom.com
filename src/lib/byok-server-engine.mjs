@@ -1196,7 +1196,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
           const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
           if (!imageMatch) throw credentialError('PixVerse image-to-video memerlukan gambar PNG, JPG, atau WEBP.', 400, 'INVALID_UPLOAD');
           const bytes = Buffer.from(imageMatch[2], 'base64');
-          if (bytes.length === 0 || bytes.length > 20 * 1024 * 1024) throw credentialError('Ukuran gambar PixVerse maksimal 20 MB.', 413, 'UPLOAD_TOO_LARGE');
+          if (bytes.length === 0 || bytes.length > 3 * 1024 * 1024) throw credentialError('Ukuran gambar PixVerse maksimal 3 MB pada endpoint preview ini.', 413, 'UPLOAD_TOO_LARGE');
           const mimeType = `image/${imageMatch[1]}`;
           const extension = imageMatch[1] === 'jpeg' ? 'jpg' : imageMatch[1];
           const formData = new FormData();
