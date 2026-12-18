@@ -181,7 +181,7 @@ export const UnifiedByokStudio: React.FC = () => {
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-ink">2. Layanan</span>
               <select value={effectiveService} onChange={(event) => changeService(event.target.value)} disabled={busy || !effectiveProviderId} aria-label="Pilih layanan BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
-                {capabilities.length !== 1 && <option value="">Pilih layanan...</option>}
+                <option value="">Pilih layanan...</option>
                 {capabilities.map((service) => <option key={service} value={service}>{BYOK_SERVICE_LABELS[service] || service}</option>)}
               </select>
             </label>
@@ -189,7 +189,7 @@ export const UnifiedByokStudio: React.FC = () => {
               <span className="mb-1 block text-xs font-semibold text-ink">3. Model</span>
               <div className="flex gap-2">
                 <select value={effectiveModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={busy || modelsLoading || !models.length} aria-label="Pilih model BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
-                  {models.length !== 1 && <option value="">{modelsLoading ? 'Memuat katalog...' : models.length ? 'Pilih model...' : 'Katalog belum tersedia'}</option>}
+                  <option value="">{modelsLoading ? 'Memuat katalog...' : models.length ? 'Pilih model...' : 'Katalog belum tersedia'}</option>
                   {models.map((item) => <option key={item.id} value={item.id}>{item.name || item.id}{item.provider ? ` · ${item.provider}` : ''}</option>)}
                 </select>
                 <button type="button" onClick={() => void loadModels()} disabled={busy || modelsLoading || !effectiveService} aria-label="Muat ulang katalog model" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-paper-line bg-paper text-ink-secondary hover:text-ink disabled:opacity-50"><RefreshCw className={'h-3.5 w-3.5 ' + (modelsLoading ? 'animate-spin' : '')} /></button>
