@@ -8,6 +8,7 @@ type RemoteModel = { id: string; name?: string; provider?: string; type?: string
 const MEDIA_SERVICES = new Set(['image-to-image', 'image-to-video', 'upscale']);
 const PROMPT_REQUIRED_SERVICES = new Set(['text-to-image', 'text-to-video', 'image-to-video']);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_PIXVERSE_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -64,6 +65,7 @@ export const UnifiedByokStudio: React.FC = () => {
   const needsMedia = MEDIA_SERVICES.has(effectiveService);
   const needsPrompt = PROMPT_REQUIRED_SERVICES.has(effectiveService);
   const acceptsVideo = effectiveService === 'upscale';
+  const maxImageBytes = effectiveProviderId === 'pixverse' ? MAX_PIXVERSE_IMAGE_BYTES : MAX_IMAGE_BYTES;
 
   const loadModels = useCallback(async () => {
     if (!effectiveProviderId || !effectiveService) { setModels([]); setModelsError(''); return; }
@@ -221,16 +223,21 @@ export const UnifiedByokStudio: React.FC = () => {
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-ink">{acceptsVideo ? 'Gambar atau video sumber (wajib)' : 'Gambar sumber (wajib)'}</span>
                     <span className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-paper-line bg-paper px-3 py-2 text-xs text-ink-secondary hover:border-cinema-accent">
-                      <Upload className="h-3.5 w-3.5 shrink-0 text-cinema-accent" /><span className="truncate">{mediaFile ? mediaFile.name : acceptsVideo ? 'Pilih PNG, JPG, WEBP, MP4, WEBM, atau MOV' : 'Pilih PNG, JPG, atau WEBP (maks. 8 MB)'}</span>
+                      <Upload className="h-3.5 w-3.5 shrink-0 text-cinema-accent" /><span className="truncate">{mediaFile ? mediaFile.name : acceptsVideo ? 'Pilih PNG, JPG, WEBP, MP4, WEBM, atau MOV' : effectiveProviderId === 'pixverse' ? 'Pilih PNG, JPG, atau WEBP (maks. 3 MB)' : 'Pilih PNG, JPG, atau WEBP (maks. 8 MB)'}</span>
                       <input type="file" accept={acceptsVideo ? 'image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp'} className="sr-only" disabled={busy} onChange={(event) => {
                         const file = event.target.files?.[0] || null;
-                        if (file && file.size > (/^video\//.test(file.type) ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
-                          setMediaFile(null); showToast({ type: 'warning', title: 'File Terlalu Besar', message: /^video\//.test(file.type) ? 'Ukuran video maksimal 40 MB.' : 'Ukuran gambar maksimal 8 MB.' }); return;
+                        if (file && file.size > (/^video\//.test(file.type) ? MAX_VIDEO_BYTES : maxImageBytes)) {
+                          setMediaFile(null);
+                          const imageLimitMessage = effectiveProviderId === 'pixverse'
+                            ? 'Ukuran gambar PixVerse maksimal 3 MB pada preview ini agar request tetap di bawah batas payload Vercel.'
+                            : 'Ukuran gambar maksimal 8 MB.';
+                          showToast({ type: 'warning', title: 'File Terlalu Besar', message: /^video\//.test(file.type) ? 'Ukuran video maksimal 40 MB.' : imageLimitMessage });
+                          return;
                         }
                         setMediaFile(file);
                       }} />
                     </span>
-                    <span className="mt-1 block text-[11px] text-ink-muted">Media diunggah ke penyimpanan sementara privat sebelum diteruskan ke provider yang dipilih. Data URI/base64 tidak dikirim langsung ke API provider.</span>
+                    <span className="mt-1 block text-[11px] text-ink-muted">{effectiveProviderId === 'pixverse' ? 'Gambar diunggah ke endpoint privat PixVerse. Batas preview 3 MB menjaga request tetap di bawah batas payload standar Vercel.' : 'Media diunggah ke penyimpanan sementara privat sebelum diteruskan ke provider yang dipilih. Data URI/base64 tidak dikirim langsung ke API provider.'}</span>
                   </label>
                 )}
                 {(needsPrompt || effectiveService === 'image-to-image') && (
