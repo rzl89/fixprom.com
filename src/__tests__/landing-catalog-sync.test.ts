@@ -9,13 +9,7 @@ import {
   getPublicToolsForCategory,
   getVisiblePublicAiImageToolCount,
 } from '@/lib/ai-image-tools-public';
-import {
-  HERO_AUTOPLAY_MS,
-  HERO_TOOL_STEPS_PER_CATEGORY,
-  advanceLandingHeroAutoplay,
-  type LandingHeroAutoState,
-} from '@/lib/landing-hero-autoplay';
-
+import { SLIDE_INTERVAL_MS, orderGallery, slideIndex } from '@/lib/landing-hero-autoplay';
 const read = (relativePath: string) => fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf-8').replace(/\r\n/g, '\n');
 
 describe('Public AI Image Tools catalog is the single source of truth for counts', () => {
@@ -52,58 +46,27 @@ describe('Public AI Image Tools catalog is the single source of truth for counts
   });
 });
 
-describe('Landing hero autoplay cadence', () => {
-  const tools = getActivePublicAiImageTools('id', new Set());
-  const categories = CONTENT_CATEGORIES.slice(0, 3).map((category) => ({ id: category.id, name: category.name }));
-
-  it('uses a 4 second slide interval and three tool steps per category before rotating category', () => {
-    expect(HERO_AUTOPLAY_MS).toBe(4000);
-    expect(HERO_TOOL_STEPS_PER_CATEGORY).toBe(3);
-    const firstCategoryId = categories[0].id;
-    const secondCategoryId = categories[1].id;
-    const tick1 = advanceLandingHeroAutoplay({ categoryId: null, step: 0 }, categories, tools);
-    expect(tick1).toEqual({ categoryId: firstCategoryId, step: 1 });
-    const tick2 = advanceLandingHeroAutoplay(tick1, categories, tools);
-    expect(tick2).toEqual({ categoryId: firstCategoryId, step: 2 });
-    const tick3 = advanceLandingHeroAutoplay(tick2, categories, tools);
-    expect(tick3).toEqual({ categoryId: secondCategoryId, step: 0 });
-    const tick4 = advanceLandingHeroAutoplay(tick3, categories, tools);
-    expect(tick4).toEqual({ categoryId: secondCategoryId, step: 1 });
+describe('Independent public carousels', () => {
+  it('advances one card per four seconds in either direction and wraps', () => {
+    expect(SLIDE_INTERVAL_MS).toBe(4000);
+    expect(slideIndex(-1, 29)).toBe(28);
+    expect(slideIndex(21, 21)).toBe(0);
+    expect(slideIndex(1, 0)).toBe(0);
+    expect(slideIndex(1, 1)).toBe(0);
   });
-
-  it('wraps to the first playable category and skips categories with no active tools', () => {
-    const playable = categories.slice(0, 2);
-    let state: LandingHeroAutoState = { categoryId: null, step: 0 };
-    for (let index = 0; index < HERO_TOOL_STEPS_PER_CATEGORY * 2; index += 1) {
-      state = advanceLandingHeroAutoplay(state, playable, tools);
+  it('keeps admin category priority and shows each mapped tool exactly once', () => {
+    const first = {id:'a',contentCategoryIds:['food']};
+    const shared = {id:'b',contentCategoryIds:['food','drama']};
+    const hidden = {id:'c',contentCategoryIds:['hidden']};
+    expect(orderGallery([first,shared,shared,hidden],[{id:'drama'},{id:'food'}])).toEqual([shared,first]);
+    expect(orderGallery([first,shared,hidden],[])).toEqual([]);
+  });
+  it('cycles through all active items once per loop including narrow catalogs', () => {
+    for (const n of [1,2,4,5,21,29]) {
+      const seen = Array.from({length:n},(_,i)=>slideIndex(i+3,n));
+      expect(new Set(seen).size).toBe(n);
+      expect(slideIndex(n+3,n)).toBe(seen[0]);
     }
-    expect(state).toEqual({ categoryId: playable[0].id, step: 0 });
-    const onlyProductTools = tools.filter((tool) => tool.id === 'product-packshot-studio-v3');
-    const skipped = advanceLandingHeroAutoplay(
-      { categoryId: null, step: 0 },
-      [categories[0], { id: 'product-story', name: 'Product Story' }],
-      onlyProductTools
-    );
-    expect(skipped).toEqual({ categoryId: 'product-story', step: 0 });
-  });
-
-  it('ships slide transition, indicators, arrows, swipe handling, pause/play, reduced motion, and stop-on-touch controls', () => {
-    const hero = read('src/components/landing/LandingHeroDemo.tsx');
-    expect(read('src/lib/landing-hero-autoplay.ts')).toContain('HERO_AUTOPLAY_MS = 4000');
-    expect(hero).toContain('HERO_AUTOPLAY_MS');
-    expect(hero).toContain('window.setInterval');
-    expect(hero).toContain('transition-transform duration-700');
-    expect(hero).toContain("style={{ transform: `translateX(-${activeOffset * (100 / visibleCount)}%)` }}");
-    expect(hero).toContain('data-autoplay-toggle');
-    expect(hero).toContain('aria-label={lang === \'en\' ? \'Previous tool\' : \'Tool sebelumnya\'}');
-    expect(hero).toContain('onPointerDown={handlePointerDown}');
-    expect(hero).toContain('onPointerUp={finishSwipe}');
-    expect(hero).toContain('SWIPE_THRESHOLD_PX = 36');
-    expect(hero).toContain('const stopAutoplay = () => setIsPlaying(false)');
-    expect(hero).toContain('prefers-reduced-motion: reduce');
-    expect(hero).toContain('const visibleCount = isDesktop ? 3 : 1');
-    expect(hero).toContain('data-hero-carousel');
-    expect(hero).toContain('role="tablist"');
   });
 });
 
@@ -148,16 +111,12 @@ describe('Landing categories and tools are mapped consistently', () => {
     expect(landing).toContain('useAiImageToolsVisibility()');
     expect(landing).toContain('displayAiToolCount');
     expect(landing).toContain('activeCategoryCount');
-    expect(landing).toContain('categoryTabCounts.storytelling');
-    expect(landing).toContain('categoryTabCounts.visual');
-    expect(landing).toContain('categoryTabCounts.social');
-    expect(landing).toContain('categoryTabCounts.knowledge');
     expect(landing).not.toContain('Cerita & Hiburan (6)');
     expect(landing).not.toContain('Sosial & Komersial (7)');
     expect(landing).not.toContain('Edukasi, Sains & How-To (12)');
     expect(landing).toContain('<LandingHeroDemo');
     expect(landing).toContain('<LandingToolDirectory');
-    expect(landing).toContain('getPublicToolsForCategory(activePublicTools, cat.id)');
+    expect(landing).toContain('orderGallery(activePublicTools, orderedAvailableCategories)');
     expect(landing).not.toContain('QuarksMotionCanvas');
     expect(landing).not.toContain('LANDING_SHOWCASE_ITEMS');
     expect(pricing).toContain('useAiImageToolsVisibility()');
@@ -170,19 +129,17 @@ describe('Landing categories and tools are mapped consistently', () => {
     expect(catalog).toContain('${categories.length}');
   });
 
-  it('landing hero is an interactive matcher using real previews and both landings follow admin order', () => {
-    const hero = read('src/components/landing/LandingHeroDemo.tsx');
-    const directory = read('src/components/landing/LandingToolDirectory.tsx');
-    const landing = read('src/pages/landing-page.tsx');
-    expect(hero).toContain('getPublicToolsForCategory(tools, activeCategory.id)');
-    expect(hero).toContain('onShowAll(activeCategory.id)');
-    expect(hero).toContain("tool.previewUrl");
-    expect(hero).toContain("onRetryVisibility");
-    expect(directory).toContain('getPublicToolsForCategory(tools, category.id)');
-    expect(directory).toContain('data-tool-id={tool.id}');
-    expect(directory).toContain('data-directory-category={category.id}');
-    expect(directory).toContain('aria-expanded={isOpen}');
-    expect(landing).toContain('categories={toolCategories}');
-    expect(landing).toContain('const showDirectoryCategory = (categoryId: string)');
+  it('uses independent carousels with details instead of the old matching UI', () => {
+    const ideas = read('src/components/landing/LandingHeroDemo.tsx');
+    const tools = read('src/components/landing/LandingToolDirectory.tsx');
+    const gallery = read('src/components/landing/CatalogCarousel.tsx');
+    expect(ideas).toContain('kind="kategori"');
+    expect(ideas).not.toContain('<select');
+    expect(tools).toContain('kind="galeri-visual"');
+    expect(tools).not.toContain('<details');
+    expect(gallery).toContain('prefers-reduced-motion: reduce');
+    expect(gallery).toContain('onTouchEnd');
+    expect(gallery).toContain('node.showModal()');
+    expect(gallery).toContain('data-autoplay-toggle');
   });
 });

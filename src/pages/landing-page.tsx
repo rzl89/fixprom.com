@@ -18,7 +18,6 @@ import {
   Grid3X3,
   BookOpen,
   ChevronDown,
-  Flame,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
@@ -30,8 +29,8 @@ import {
 } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
-import { getActivePublicAiImageTools, getPublicToolsForCategory, type PublicAiImageTool } from '@/lib/ai-image-tools-public';
-import { CONTENT_CATEGORIES } from '@/context-engine';
+import { getActivePublicAiImageTools, type PublicAiImageTool } from '@/lib/ai-image-tools-public';
+import { orderGallery } from '@/lib/landing-hero-autoplay';
 import { shouldRedirectAuthenticatedLanding } from '@/lib/studio-ux-guards';
 import {
   LANDING_FAQ_ITEMS,
@@ -42,14 +41,6 @@ import {
 interface LandingPageProps {
   scrollToSection?: string;
 }
-
-type CategoryTabId =
-  | 'featured'
-  | 'Storytelling & Entertainment'
-  | 'Visual & AI Creativity'
-  | 'Social & Short-form Formats'
-  | 'knowledge'
-  | 'all';
 
 export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => {
   const navigate = useNavigate();
@@ -87,15 +78,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const { language, setLanguage, t } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [directoryCategoryId, setDirectoryCategoryId] = useState<string | null>(null);
-  const [categoryTab, setCategoryTab] = useState<CategoryTabId>('featured');
-
-  const availableCategories = useMemo(() => {
-    const rawGroupById = new Map(CONTENT_CATEGORIES.map(c => [c.id, c.group || 'General']));
-    return publicCategories(language, catalog).map(cat => ({
-      ...cat, canonicalGroup: rawGroupById.get(cat.id) || cat.group || 'General',
-    }));
-  }, [language, catalog]);
+  const availableCategories = useMemo(() => publicCategories(language, catalog), [language,catalog]);
   const activeCategoryCount = catalog ? availableCategories.length : '';
   const visibilityReady = Boolean(catalog && aiImageVisibilityStatus === 'ready' && activeToolIds);
   const activePublicTools = useMemo(() => mappedActiveTools(
@@ -109,49 +92,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   );
 
   const example = chooseExample(orderedAvailableCategories, activePublicTools);
-  const toolCategories = orderedAvailableCategories.filter(c => getPublicToolsForCategory(activePublicTools, c.id).length);
+  const orderedTools = orderGallery(activePublicTools, orderedAvailableCategories);
   const visibleGuides = LONGTAIL_SEO_GUIDES.filter(g => availableCategories.some(c=>c.id===g.recommendedCategoryId));
-  const filteredCategories = useMemo(() => {
-    if (categoryTab === 'featured') return orderedAvailableCategories.slice(0, 8);
-    if (categoryTab === 'all') return orderedAvailableCategories;
-    if (categoryTab === 'knowledge') {
-      return orderedAvailableCategories.filter(
-        (c) =>
-          c.canonicalGroup === 'Education, Facts & Mystery' ||
-          c.canonicalGroup === 'How-To & Viral Knowledge'
-      );
-    }
-    return orderedAvailableCategories.filter((c) => c.canonicalGroup === categoryTab);
-  }, [orderedAvailableCategories, categoryTab]);
-
-  const categoryTabCounts = useMemo(() => ({
-    featured: Math.min(8, orderedAvailableCategories.length),
-    storytelling: orderedAvailableCategories.filter((category) => category.canonicalGroup === 'Storytelling & Entertainment').length,
-    visual: orderedAvailableCategories.filter((category) => category.canonicalGroup === 'Visual & AI Creativity').length,
-    social: orderedAvailableCategories.filter((category) => category.canonicalGroup === 'Social & Short-form Formats').length,
-    knowledge: orderedAvailableCategories.filter((category) =>
-      category.canonicalGroup === 'Education, Facts & Mystery' ||
-      category.canonicalGroup === 'How-To & Viral Knowledge'
-    ).length,
-  }), [orderedAvailableCategories]);
+  const startCategory = (categoryId: string) => {
+    if (!user) rememberChoice({categoryId});
+    navigate(user ? '/studio' : '/signup', {state: {categoryId}});
+  };
 
   const handleOpenPublicTool = (tool: PublicAiImageTool) => {
     if (!user) rememberChoice({toolsQuery: tool.toolsQuery});
     navigate(user ? `/tools${tool.toolsQuery}` : '/signup');
   };
 
-  const showDirectoryCategory = (categoryId: string) => {
-    setDirectoryCategoryId(categoryId);
-    window.setTimeout(() => scrollTo('galeri-visual'), 50);
-  };
-
-
-
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
     const target = document.getElementById(id);
-    if (target instanceof HTMLDetailsElement) target.open = true;
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   };
 
   useEffect(() => {
@@ -161,7 +117,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
       }, 150);
       return () => clearTimeout(timer);
     }
-  }, [scrollToSection]);
+  }, [scrollToSection, Boolean(catalog), visibilityReady]);
 
   if (shouldAutoRedirectToStudio) {
     return (
@@ -194,7 +150,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
     <div className="min-h-screen theme-editorial bg-paper text-ink selection:bg-cinema-accent/15 selection:text-ink overflow-x-clip [&_section]:scroll-mt-20 [&_details]:scroll-mt-20">
       {/* Editorial Top Bar */}
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <NavLink to="/?home=1" className="flex items-center gap-2.5 group min-w-0">
             <FixpromLogo className="w-8 h-8 sm:w-9 sm:h-9 transition-transform duration-150 ease-out group-hover:scale-[1.03]" />
             <div className="min-w-0">
@@ -208,39 +164,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </NavLink>
 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-ink-secondary">
-            <button
-              type="button"
-              onClick={() => scrollTo('galeri-visual')} hidden={!activePublicTools.length}
-              className="text-ink hover:text-cinema-accent font-semibold transition-colors duration-150 cursor-pointer"
-            >
-              {t(`Galeri alat`, `${displayAiToolCount} Visual Tools`)}
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('demo')}
-              className="hover:text-ink transition-colors duration-150 cursor-pointer"
-            >
+            <button type="button" className="hover:text-cinema-accent cursor-pointer" onClick={() => scrollTo('demo')}>
               {t('Demo', 'Demo')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('fitur')}
-              className="hover:text-ink transition-colors duration-150 cursor-pointer"
-            >
+            <button type="button" className="hover:text-cinema-accent cursor-pointer" onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}>
+              {t('Ide Konten', 'Content Ideas')}
+            </button>
+            <button type="button" className="hover:text-cinema-accent cursor-pointer" onClick={() => scrollTo('galeri-visual')} hidden={!orderedTools.length}>
+              {t('Alat Gambar', 'Image Tools')}
+            </button>
+            <button type="button" className="hover:text-cinema-accent cursor-pointer" onClick={() => scrollTo('fitur')}>
               {t('Cara Kerja', 'How it works')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}
-              className="hover:text-ink transition-colors duration-150 cursor-pointer tabular-nums"
-            >
-              {t(`${activeCategoryCount} Kategori`, `${activeCategoryCount} Categories`)}
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('harga')}
-              className="hover:text-ink transition-colors duration-150 cursor-pointer"
-            >
+            <button type="button" className="hover:text-cinema-accent cursor-pointer" onClick={() => scrollTo('harga')}>
               {t('Harga', 'Pricing')}
             </button>
             <NavLink
@@ -326,40 +262,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
         {mobileMenuOpen && (
           <div className="lg:hidden mt-3 pt-3 border-t border-paper-line space-y-1 animate-fade-in">
-            <button
-              type="button"
-              onClick={() => scrollTo('galeri-visual')} hidden={!activePublicTools.length}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-ink hover:bg-paper-subtle transition-colors"
-            >
-              {t('Galeri alat', 'Image tools')}
+            <button type="button" className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle" onClick={() => scrollTo('demo')}>
+              {t('Demo', 'Demo')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('demo')}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle hover:text-ink transition-colors"
-            >
-              {t('Demo', 'Demoification')}
+            <button type="button" className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle" onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}>
+              {t('Ide Konten', 'Content Ideas')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('fitur')}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle hover:text-ink transition-colors"
-            >
-              {t('Cara Kerja', 'Studio How it works')}
+            <button type="button" className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle" onClick={() => scrollTo('galeri-visual')} hidden={!orderedTools.length}>
+              {t('Alat Gambar', 'Image Tools')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('kategori')} hidden={!availableCategories.length}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle hover:text-ink transition-colors"
-            >
-              {t(`${activeCategoryCount} Kategori Konten`, `${activeCategoryCount} Content Categories`)}
+            <button type="button" className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle" onClick={() => scrollTo('fitur')}>
+              {t('Cara Kerja', 'How it works')}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('harga')}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle hover:text-ink transition-colors"
-            >
-              {t('Harga & Paket', 'Plans & Pricing')}
+            <button type="button" className="w-full text-left px-3 py-2 rounded-lg text-xs text-ink-secondary hover:bg-paper-subtle" onClick={() => scrollTo('harga')}>
+              {t('Harga', 'Pricing')}
             </button>
             <NavLink
               to="/help"
@@ -381,16 +297,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
         )}
       </header>
 
-      <section id="demo" className="max-w-6xl mx-auto px-4 sm:px-6 py-8 lg:py-16 grid lg:grid-cols-[.92fr_1.08fr] items-center gap-8 lg:gap-12">
+      <section id="demo" className="max-w-7xl mx-auto px-4 sm:px-8 py-7 lg:py-12 grid lg:grid-cols-[.82fr_1.18fr] items-center gap-6 lg:gap-10">
         <div>
           <p className="text-xs text-cinema-accent font-bold tracking-widest uppercase mb-4 flex gap-3 items-center"><span className="w-8 h-px bg-current"/>{t('Studio kreator AI','AI creator studio')}</p>
           <h1 className="font-display text-[clamp(2.15rem,4.3vw,3.9rem)] leading-[1.03] tracking-[-0.045em] font-bold text-balance">
             {t('Dari satu ide jadi storyboard dan ', 'Turn one idea into a storyboard and ')}<span className="text-[#aa4b0b]">{t('prompt video AI.', 'AI video prompts.')}</span>
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-ink-secondary max-w-lg">{t('Susun adegan, buat gambar karakter, lalu salin instruksi untuk membuat video di Veo, Kling, atau Sora. Cocok untuk TikTok, Reels, dan Shorts, bahkan kalau kamu baru mulai.', 'Plan scenes, create character images and copy prompts for Veo, Kling or Sora. Make your first TikTok, Reel or Short with step-by-step guidance.')}</p>
+          <p className="mt-5 text-base leading-relaxed text-ink-secondary max-w-lg">{t('Temukan ide cerita, buat gambar karakter, dan susun adegan untuk TikTok, Reels, atau Shorts. Salin prompt tiap adegan ke Veo, Kling, atau Sora.', 'Plan scenes, create character images and copy prompts for Veo, Kling or Sora. Make your first TikTok, Reel or Short with step-by-step guidance.')}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button variant="ink" onClick={()=>{if (example) { if (!user) rememberChoice({categoryId:example.category.id}); navigate(user?'/studio':'/signup', {state:{categoryId:example.category.id}}); } else {clearChoice();navigate(user?'/studio':'/signup')}}}>{user?t('Buka Studio','Open Studio'):t('Coba Gratis','Try Free')} <ArrowRight className="inline ml-1" size={16}/></Button>
-            <Button variant="editorial-secondary" onClick={()=>scrollTo('harga')}>{t('Lihat Paket','See plans')}</Button>
+            <Button variant="ink" size="lg" onClick={()=>{
+              if (example) return startCategory(example.category.id);
+              clearChoice();
+              navigate(user?'/studio':'/signup');
+            }}>{user?t('Buka Studio','Open Studio'):t('Coba Gratis','Try Free')} <ArrowRight className="inline ml-1" size={16}/></Button>
+            <Button variant="editorial-secondary" size="lg" onClick={()=>scrollTo('harga')}>{t('Lihat Paket','See plans')}</Button>
           </div>
           {catalog?.pricing && <p className="mt-3 text-xs text-ink-secondary">{t(`${FREE_TRIAL_DEFAULT_CREDITS} kredit · Uji coba ${trialDurationHours} jam untuk akun yang memenuhi syarat. Tanpa kartu kredit.`,`${FREE_TRIAL_DEFAULT_CREDITS} credits · ${trialDurationHours}-hour trial for eligible accounts. No credit card required.`)}</p>}
         </div>
@@ -402,233 +322,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
               <p role="status">{t('Memuat contoh…','Loading example…')}</p>}
           </div>}
       </section>
+      {catalog && (
+        <dl className="bg-white border-y border-paper-line flex flex-wrap justify-center py-5 gap-y-4">
+          {[
+            [t('Kategori konten','Content categories'), activeCategoryCount],
+            [t('Subkategori','Subcategories'), availableCategories.reduce((sum,c)=>sum+c.subcategories.length,0)],
+            ...(visibilityReady ? [[t('Alat gambar AI','AI image tools'),displayAiToolCount]] : []),
+            [t('Gaya visual','Visual styles'),VISUAL_STYLES.length],
+            [t('Format model video','Video model formats'),modelCount],
+          ].map(([label,n])=><div key={label} className="flex flex-col-reverse items-center w-1/3 sm:w-1/5 max-w-56 sm:border-r last:border-none border-paper-line">
+            <dt className="text-xs sm:text-sm text-ink-secondary text-center">{label}</dt>
+            <dd className="font-display text-2xl sm:text-3xl font-bold">{n}</dd>
+          </div>)}
+        </dl>
+      )}
+      {!!orderedAvailableCategories.length && <LandingHeroDemo categories={orderedAvailableCategories} highlights={categoryHighlights} onStart={startCategory}/>}
+      {!!orderedTools.length && <LandingToolDirectory tools={orderedTools} onOpenTool={handleOpenPublicTool}/>}
+      {catalog && !visibilityReady && aiImageVisibilityStatus !== 'loading' && (
+        <button className="block mx-auto p-6 underline" onClick={retry}>{t('Muat ulang alat gambar','Reload image tools')}</button>
+      )}
       <section id="fitur" className="border-y border-paper-line bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-9 grid sm:grid-cols-3 gap-6">
           {[
             [t('Temukan ide','Find an idea'),t('Pilih kategori yang tersedia. Tentukan topik dan siapa yang akan menonton.', 'Choose an available category, then define the topic and audience.')],
             [t('Susun adegan','Plan your scenes'),t('Gunakan foto referensi untuk membantu menjaga tampilan karakter atau produk dalam storyboard hingga 9 panel.', 'Use reference photos to guide character or product consistency across up to nine panels.')],
-            [t('Buat video','Make a video'),t('Salin prompt ke layanan video AI pilihanmu. Biaya dari penyedia video bisa berlaku.', 'Copy prompts to your video service. Provider fees may apply.')],
+            [t('Gunakan prompt video','Use your prompts'),t('Salin prompt ke layanan video AI pilihanmu. Biaya dari penyedia video bisa berlaku.', 'Copy prompts to your video service. Provider fees may apply.')],
           ].map(([title,copy],i)=><div key={title}><h2 className="font-display font-bold text-xl"><span className="text-cinema-accent text-sm font-mono mr-3">0{i+1}</span>{title}</h2><p className="mt-2 text-sm leading-relaxed text-ink-secondary">{copy}</p></div>)}
         </div>
       </section>
-      {catalog && <section id="contoh" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid lg:grid-cols-2 gap-8 items-center">
-        <div>
-          <h2 className="font-display text-3xl font-bold tracking-tight mb-3">{t('Apa yang ingin kamu buat?', 'What will you create?')}</h2>
-          <p className="text-ink-secondary leading-relaxed mb-5">{t('Pilih kategori untuk melihat alat gambar yang cocok. Angka model menunjukkan pilihan format prompt di Studio.', 'Select a category to find image tools. The model count covers Studio prompt formats.')}</p>
-          <dl className="grid grid-cols-2 gap-4">
-            {[
-              [t('Kategori','Categories'), activeCategoryCount],
-              [t('Subkategori','Subcategories'), availableCategories.reduce((sum,c)=>sum+c.subcategories.length,0)],
-              [t('Gaya visual','Visual styles'),VISUAL_STYLES.length],
-              [t('Model video','Video models'),modelCount],
-              ...(visibilityReady ? [[t('Alat gambar','Image tools'),displayAiToolCount]] : []),
-            ].map(([label,n])=><div key={label} className="border-t border-paper-line pt-2"><dt className="text-sm text-ink-secondary">{label}</dt><dd className="text-3xl font-display font-bold">{n}</dd></div>)}
-          </dl>
-        </div>
-        <div className="min-w-0">
-            <LandingHeroDemo
-              categories={toolCategories}
-              tools={activePublicTools}
-              visibilityStatus={aiImageVisibilityStatus === 'ready' && !activeToolIds ? 'error' : aiImageVisibilityStatus}
-              lang={language}
-              onOpenTool={handleOpenPublicTool}
-              onShowAll={showDirectoryCategory}
-              onRetryVisibility={retryAiImageVisibility}
-            />
-        </div>
-      </section>}
-      {catalog && availableCategories.length > 0 && (
-      <section id="kategori" className="px-4 sm:px-6 py-14 sm:py-20 bg-[#EFECE4] border-y border-paper-line">
-        <div className="max-w-6xl mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight tabular-nums">
-                {t(
-                  `${activeCategoryCount} kategori untuk ide kontenmu`,
-                  `${activeCategoryCount} High-Retention Short-Form Categories`
-                )}
-              </h2>
-              <p className="text-sm text-ink-secondary">
-                {t(
-                  'Jelajahi format berdasarkan kelompok produksi atau buka langsung di Studio.',
-                  'Browse validated narrative formats by production group or launch directly in Studio.'
-                )}
-              </p>
-            </div>
-            <Button
-              variant="editorial-secondary"
-              size="sm"
-              onClick={() => { clearChoice(); navigate(user ? '/studio' : '/signup'); }}
-              icon={<ArrowRight className="w-3.5 h-3.5" />}
-              className="self-start sm:self-auto"
-            >
-              {t('Buka Semua di Studio', 'Open All in Studio')}
-            </Button>
-          </div>
-
-          {/* Interactive Category Group Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {[
-              { id: 'featured' as const, labelId: `Unggulan (${categoryTabCounts.featured})`, labelEn: `Featured (${categoryTabCounts.featured})` },
-              {
-                id: 'Storytelling & Entertainment' as const,
-                labelId: `Cerita & Hiburan (${categoryTabCounts.storytelling})`,
-                labelEn: `Storytelling (${categoryTabCounts.storytelling})`,
-              },
-              {
-                id: 'Visual & AI Creativity' as const,
-                labelId: `Kreativitas Visual & AI (${categoryTabCounts.visual})`,
-                labelEn: `Visual & AI (${categoryTabCounts.visual})`,
-              },
-              {
-                id: 'Social & Short-form Formats' as const,
-                labelId: `Sosial & Komersial (${categoryTabCounts.social})`,
-                labelEn: `Social & Commercial (${categoryTabCounts.social})`,
-              },
-              {
-                id: 'knowledge' as const,
-                labelId: `Edukasi, Sains & How-To (${categoryTabCounts.knowledge})`,
-                labelEn: `Education & How-To (${categoryTabCounts.knowledge})`,
-              },
-              {
-                id: 'all' as const,
-                labelId: `Semua (${activeCategoryCount})`,
-                labelEn: `All (${activeCategoryCount})`,
-              },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategoryTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors duration-150 active:scale-[0.98] cursor-pointer tabular-nums ${categoryTab === tab.id
-                  ? 'bg-ink text-paper border-ink font-semibold'
-                  : 'bg-white text-ink-secondary border-paper-line hover:border-[#B8B0A0] hover:text-ink'
-                  }`}
-              >
-                {language === 'en' ? tab.labelEn : tab.labelId}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {filteredCategories.map((cat) => {
-              const highlightRule = categoryHighlights[cat.id];
-              const isHighlighted = Boolean(highlightRule?.enabled);
-              const mappedTools = getPublicToolsForCategory(activePublicTools, cat.id);
-              return (
-                <div
-                  key={cat.id}
-                  data-category-id={cat.id}
-                  onClick={() => {
-                    if (!user) { rememberChoice({categoryId: cat.id}); navigate('/signup'); return; }
-                    navigate('/studio', { state: { categoryId: cat.id } });
-                  }}
-                  className={`p-3.5 rounded-xl border transition-colors duration-150 flex flex-col justify-between overflow-hidden ${isHighlighted
-                    ? 'bg-[#fffaf0] border-amber-400 ring-1 ring-amber-400/35 hover:border-amber-500 cursor-pointer group'
-                    : 'bg-white border-paper-line hover:border-cinema-accent cursor-pointer group'
-                    }`}
-                >
-                  <div>
-                    {cat.thumbnailUrl && (
-                      <div className="relative aspect-video rounded-lg overflow-hidden mb-3 bg-paper-subtle border border-[#E5DFD3]">
-                        <img
-                          src={cat.thumbnailUrl}
-                          alt={cat.name}
-                          loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                        />
-                        {isHighlighted && (
-                          <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-xs">
-                            <Flame className="w-3 h-3 fill-current" />
-                            <span>{highlightRule.badgeText}</span>
-                          </span>
-                        )}
-
-                      </div>
-                    )}
-
-                    <div className="space-y-1">
-                      <h3 className="font-display text-sm font-bold text-ink group-hover:text-cinema-accent transition-colors line-clamp-1">
-                        {cat.name}
-                      </h3>
-                      <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                        {cat.description}
-                      </p>
-                      <div className="flex items-center gap-2 pt-1.5">
-                        {mappedTools.length > 0 ? (
-                          <>
-                            <span className="flex -space-x-1.5" aria-hidden="true">
-                              {mappedTools.slice(0, 3).map((tool) => (
-                                <img
-                                  key={tool.id}
-                                  src={tool.previewUrl}
-                                  alt=""
-                                  width={28}
-                                  height={28}
-                                  loading="lazy"
-                                  onError={(event) => {
-                                    if (event.currentTarget.dataset.fallbackApplied === 'true') return;
-                                    event.currentTarget.dataset.fallbackApplied = 'true';
-                                    event.currentTarget.src = tool.fallbackUrl;
-                                  }}
-                                  className="h-7 w-7 rounded-md border-2 border-white bg-paper-subtle object-cover"
-                                />
-                              ))}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                showDirectoryCategory(cat.id);
-                              }}
-                              aria-label={t(`Lihat ${mappedTools.length} AI Image Tools untuk ${cat.name}`, `View ${mappedTools.length} AI Image Tools for ${cat.name}`)}
-                              className="min-h-8 cursor-pointer rounded-md text-left text-[11px] font-semibold text-ink-secondary underline decoration-paper-line underline-offset-2 transition-colors hover:text-cinema-accent hover:decoration-cinema-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinema-accent/50"
-                            >
-                              {mappedTools.length} {t('AI Image Tools terkait', 'related AI Image Tools')}
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-[11px] text-ink-muted">
-                            {aiImageVisibilityStatus === 'loading'
-                              ? t('Memuat tool terkait...', 'Loading related tools...')
-                              : !visibilityReady
-                                ? t('Status tool belum tersedia', 'Tool status unavailable')
-                                : t('Belum ada tool aktif untuk kategori ini', 'No active tools for this category yet')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-2.5 mt-3 border-t border-[#E5DFD3] flex items-center justify-between text-xs font-mono tabular-nums">
-                    <span className="text-ink-secondary">{cat.suggestedDuration?.[0] || '15–60s'}</span>
-                    <span className="text-cinema-accent font-sans font-semibold inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform duration-150">
-                        <span>{t('Susun Ide', 'Build')}</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </span>
-
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>)}
-
-      {visibilityReady && activePublicTools.length > 0 && <details id="galeri-visual" className="border-b border-paper-line">
-        <summary className="cursor-pointer max-w-6xl mx-auto p-6 font-display font-bold text-xl">{t(`Jelajahi ${displayAiToolCount} alat gambar AI`, `Explore ${displayAiToolCount} AI image tools`)}</summary>
-      <LandingToolDirectory
-        id="daftar-alat"
-        categories={toolCategories}
-        tools={activePublicTools}
-        visibilityStatus={aiImageVisibilityStatus === 'ready' && !activeToolIds ? 'error' : aiImageVisibilityStatus}
-        lang={language}
-        activeCategoryId={directoryCategoryId}
-        onSelectCategory={setDirectoryCategoryId}
-        onOpenTool={handleOpenPublicTool}
-        onRetryVisibility={retryAiImageVisibility}
-      />
-      </details>}
       {catalog?.pricing ? (
       <section id="harga" className="px-4 sm:px-6 py-14 sm:py-20 max-w-6xl mx-auto space-y-10">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">

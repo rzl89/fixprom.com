@@ -34,7 +34,7 @@ export function useAiImageToolsVisibility() {
     const controller = new AbortController();
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) setStatus('loading');
+      if (!cancelled) setStatus(current => current === 'ready' ? current : 'loading');
     });
 
     void fetch(`${AI_IMAGE_TOOLS_PUBLIC_STATUS_URL}&_t=${Date.now()}`, {
