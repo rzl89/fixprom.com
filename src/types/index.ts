@@ -990,7 +990,8 @@ export interface ProviderCredential {
   modelId?: string;
   provider: string;
   maskedKey: string;
-  status: 'active' | 'inactive' | 'unconfigured';
+  status: 'active' | 'inactive' | 'unconfigured' | 'unverified' | 'failed';
+  verificationMessage?: string;
   createdAt: string; // ISO-8601
   lastUsedAt?: string; // ISO-8601
 }
