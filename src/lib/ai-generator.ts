@@ -1,3 +1,4 @@
+import { compileBrief } from './creative-brief.mjs';
 import type {
   ContentIdea,
   IdeaGenerationConfig,
@@ -126,9 +127,9 @@ export async function generateContentIdeas(
   }
 
   const subcat =
-    category.subcategories.find((s) => s.id === config.subcategoryId) ||
-    category.subcategories[0];
+    category.subcategories.find((s) => s.id === config.subcategoryId);
 
+  const resolvedBrief = compileBrief(category.id,config.creativeBrief,config.additionalTheme).text;
   const targetCount = config.ideaCount || 5;
 
   // 1. Retrieve historical idea memory to avoid repeating past ideas
@@ -162,7 +163,7 @@ export async function generateContentIdeas(
           model: admin?.defaultModel || 'gpt-6.1-terra',
           temperature: admin?.temperature || 0.9,
           categoryId: config.categoryId || category.id,
-          subcategoryId: config.subcategoryId || subcat?.id,
+          subcategoryId: subcat?.id,
           categoryName: category.name,
           categoryDescription: category.description,
           subcatName: subcat?.name,
@@ -180,6 +181,7 @@ export async function generateContentIdeas(
           trendApproach: config.trendApproach || 'trend_first',
           storyboardType: config.storyboardType || 'clip',
           productBrandName: config.productBrandName || '',
+          creativeBrief: config.creativeBrief,
           additionalTheme: config.additionalTheme,
           topic: config.additionalTheme,
           episodeComplexityBrief: [config.additionalTheme, subcat?.name, subcat?.description, category.name, category.description].filter(Boolean).join(' '),
@@ -295,19 +297,7 @@ export async function generateContentIdeas(
           synopsis: raw.synopsis || (category.id === 'product-story' ? productStoryFallbackSynopsis : raw.premise || ''),
           storyBeats: Array.isArray(raw.storyBeats) && raw.storyBeats.length > 0
             ? raw.storyBeats
-            : category.id === 'affiliate-marketing'
-              ? [
-                  '[0-2d · Hook Produk]: "Lihat deh tampilan aslinya, cakep dan rapi banget pas dipakai."',
-                  '[2-4d · Warna & Siluet]: "Warnanya elegan banget dan potongannya langsung bikin siluet kelihatan jenjang."',
-                  '[4-6d · Detail Bahan]: "Bahannya lembut, adem di kulit, dan sama sekali nggak menerawang."',
-                  '[6-8d · Motif & Jahitan]: "Detail motif sama jahitannya rapi banget sampai ke bagian terkecil."',
-                  '[8-10d · Fitur Praktis]: "Dipakainya juga praktis dan nyaman buat gerak bebas seharian."',
-                  '[10-12d · Bukti Jatuh Bahan]: "Pas dipakai jalan gini, jatuhnya ringan dan nggak gampang kusut."',
-                  '[12-13d · Cocok Untuk Acara]: "Dipakai ke acara resmi ataupun santai sama-sama kelihatan berkelas."',
-                  '[13-14d · Nilai Plus]: "Kualitas aslinya beneran sepadan banget sama harganya, gak bikin kecewa."',
-                  '[14-15d · Ajakan Checkout]: "Mumpung stoknya masih aman, langsung cek keranjang kuning sekarang ya."',
-                ]
-              : category.id === 'product-story'
+            : ['affiliate-marketing','product-story'].includes(category.id)
                 ? productStoryFallbackBeats
                 : [
                   'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
@@ -348,8 +338,8 @@ export async function generateContentIdeas(
             : undefined,
           categoryId: category.id,
           storyDNA: raw.storyDNA || buildStoryDNA(raw, { storyFormat: config.episodicConfig?.storyFormat, totalEpisodes: raw.seriesBible?.totalEpisodes || config.episodicConfig?.totalEpisodes }),
-          ...((config.additionalTheme?.trim() || raw?.userBrief)
-            ? { userBrief: (config.additionalTheme?.trim() || String(raw.userBrief)).trim() }
+          ...((resolvedBrief || raw?.userBrief)
+            ? { userBrief: (resolvedBrief || String(raw.userBrief)).trim() }
             : {}),
           ...(category.id === 'time-travel' && config.timeTravelLocationId
             ? {
@@ -417,7 +407,7 @@ export async function generateContentIdeas(
           const padNeed = targetCount - diverseAccepted.length;
           for (let p = 1; p <= padNeed; p++) {
             const angle = assignedAngles[(diverseAccepted.length + p - 1) % assignedAngles.length];
-            const subcatItem = category.subcategories[(diverseAccepted.length + p) % category.subcategories.length] || subcat;
+            const subcatItem = subcat || {name:category.name,id:undefined};
             const topicPrefix = config.additionalTheme ? `${config.additionalTheme}: ` : '';
             diverseAccepted.push({
               id: `idea_div_${Date.now()}_${p}_${Math.random().toString(36).substring(2, 6)}`,
@@ -449,8 +439,8 @@ export async function generateContentIdeas(
                 config.globalGuidance ||
                 category.globalGuidance,
               categoryId: category.id,
-              ...(config.additionalTheme?.trim()
-                ? { userBrief: config.additionalTheme.trim() }
+              ...(resolvedBrief
+                ? { userBrief: resolvedBrief }
                 : {}),
               ...(category.id === 'time-travel' && config.timeTravelLocationId
                 ? {
@@ -503,10 +493,7 @@ export async function generateContentIdeas(
 
   for (let i = 0; i < targetCount; i++) {
     const angle = assignedAngles[i % assignedAngles.length] || CREATIVE_DIMENSIONS[i % CREATIVE_DIMENSIONS.length];
-    const subcatItem =
-      config.subcategoryId && subcat
-        ? subcat
-        : category.subcategories[i % category.subcategories.length] || subcat;
+    const subcatItem = subcat || {name:category.name,description:category.description,id:undefined};
     const setting = settingsPool[i % settingsPool.length];
     const topicHeading = config.additionalTheme ? `[${config.additionalTheme}] ` : '';
 
@@ -520,26 +507,16 @@ export async function generateContentIdeas(
         ? `${topicHeading}Naskah Voiceover Promosi Produk #${i + 1}`
         : `${topicHeading}${category.name}: Sudut ${angle.name} #${i + 1}`,
       hook: isAffiliateCat
-        ? `Serius, baru nemu ${cleanFocusTopic} yang detail aslinya serapi dan senyaman ini pas dipakai.`
+        ? 'Apa yang perlu diperiksa sebelum memilih produk ini?'
         : `[Detik 0-3] "${angle.hookPattern}"`,
       premise: isAffiliateCat
-        ? `Penjelasan detail keunggulan bahan, tampilan asli, kenyamanan pakai, dan alasan wajib punya ${cleanFocusTopic}.`
+        ? `Perlihatkan detail yang dapat diperiksa dari ${cleanFocusTopic}.`
         : `Pendekatan ${angle.angleDescription.toLowerCase()} menguji ${angle.conflictType.toLowerCase()}`,
       synopsis: isAffiliateCat
-        ? `Serius, lihat dulu deh detail asli ${cleanFocusTopic} ini dari dekat. Warnanya elegan, bahannya terasa halus dan adem saat dipakai seharian tanpa terasa gerah. Bagian detail dan jahitannya dikerjakan rapi banget, jadi kelihatan mewah waktu dipakai ke acara spesial maupun aktivitas harian. Potongannya juga jatuh manis dan bikin tampilan makin percaya diri. Kalau lagi cari produk yang kualitasnya beneran rapi dan awet dipakai lama, langsung cek keranjang kuning sebelum kehabisan ya.`
-        : `Di ${setting.toLowerCase()}, tokoh utama terlibat dalam situasi tak terduga. ${category.creativeFramework.split('.')[0]}. Keadaan berkembang cepat menuju resolusi tak terduga yang memuaskan penonton.`,
+        ? 'Bandingkan spesifikasi yang diberikan dengan kebutuhan pembeli.'
+        : `Di ${setting.toLowerCase()}, tokoh utama terlibat dalam situasi tak terduga. ${category.creativeFramework.split('.')[0]}.`,
       storyBeats: isAffiliateCat
-        ? [
-            `[0-2d · Hook Produk]: "Serius, baru nemu ${cleanFocusTopic} yang detailnya serapi ini."`,
-            '[2-4d · Warna & Kesan Pertama]: "Warnanya elegan dan tampilan aslinya beneran kelihatan mewah."',
-            '[4-6d · Detail Bahan]: "Bahannya lembut, adem di kulit, dan nyaman banget dipakai lama."',
-            '[6-8d · Kerapian Detail]: "Lihat deh bagian motif sama jahitannya, semuanya dikerjakan rapi banget."',
-            '[8-10d · Potongan & Fitur]: "Potongannya pas di badan dan fungsional dipakai gerak seharian."',
-            '[10-12d · Bukti Pemakaian]: "Begitu dipakai langsung terasa ringan, jatuh rapi, dan bikin makin pede."',
-            '[12-13d · Fleksibilitas Acara]: "Cocok banget dipakai untuk kondangan, kerja, atau acara keluarga."',
-            '[13-14d · Jawaban Ragu]: "Aslinya beneran worth it dan gak mengecewakan dibanding fotonya."',
-            '[14-15d · Ajakan Checkout]: "Yuk langsung cek keranjang kuning sekarang sebelum stoknya habis."',
-          ]
+        ? ['Tampilkan produk.', 'Periksa detail berdasarkan spesifikasi.', 'Arahkan ke informasi produk.']
         : [
             `Panel 1 [Hook 0-3d]: ${angle.hookPattern}`,
             `Panel 2 [Eksplorasi Latar]: Suasana ${setting.toLowerCase()} diperlihatkan hidup.`,
@@ -731,8 +708,7 @@ export async function developStoryFromIdea(
     const storyCatObj = getCategoryById(idea.categoryId, 'id') || getCategoryById(idea.categoryId);
     const resolvedSubcatId = options?.subcategoryId || idea?.subcategoryId || '';
     const resolvedSubcatObj =
-      storyCatObj?.subcategories?.find((s) => s.id === resolvedSubcatId) ||
-      storyCatObj?.subcategories?.[0];
+      storyCatObj?.subcategories?.find((s) => s.id === resolvedSubcatId);
     const resolvedSubcatName = options?.subcatName || idea?.subcatName || resolvedSubcatObj?.name || '';
     const resolvedSubcatDesc =
       options?.subcatDescription || idea?.subcatDescription || resolvedSubcatObj?.description || '';

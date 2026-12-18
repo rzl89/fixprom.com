@@ -1,3 +1,4 @@
+import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
 /**
  * Vercel Serverless Function — Secure AI Gateway
  * Protected backend endpoint: reads process.env.OPENAI_API_KEY securely.
@@ -1199,7 +1200,7 @@ export default async function handler(req, res) {
         visualStyle = 'cinematic_realistic',
         contextName: _contextName = 'Universal',
         targetMarket: _targetMarket = 'Indonesia',
-        targetAudience = 'General digital audience',
+        targetAudience: requestedAudience,
         dialogLanguage = 'indonesian',
         dialogueMode = 'auto',
         dialoguePsychology = 'auto',
@@ -1250,10 +1251,13 @@ export default async function handler(req, res) {
       const maxIdeaCount = 5; // Match UI dropdown (1–5 ide)
       const defaultIdeaCount = 1;
       const count = Math.min(Math.max(Number(rawCount) || defaultIdeaCount, 1), maxIdeaCount);
-      const effectiveTopic = (additionalTheme || topic || '').trim();
+      const rawTopic = (additionalTheme || topic || '').trim();
+      const creative = compileBrief(categoryId,payload?.creativeBrief,rawTopic);
+      const effectiveTopic = creative.text;
+      const targetAudience = creative.values.Audiens || requestedAudience || creative.audience;
       const isProductAd = storyboardType === 'ad';
 
-      const inputWordCount = String(effectiveTopic || '').trim().split(/\s+/).filter(Boolean).length;
+      const inputWordCount = rawTopic.split(/\s+/).filter(Boolean).length;
       const extraIdeaCredits = inputWordCount > 1000 ? Math.ceil((inputWordCount - 1000) / 500) : 0;
       const requiredIdeaCredits = count + extraIdeaCredits;
       const adminSbForEngine = createClient(
@@ -1495,8 +1499,10 @@ export default async function handler(req, res) {
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
       const userTopicContextBlock = [
+        directionGuide,
         '=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===',
         JSON.stringify({
+          creativeBrief: {values:creative.values,locks:creative.locks},
           userTopic: effectiveTopic || '',
           categoryId,
           subcategory: {
@@ -2267,6 +2273,7 @@ ${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? (isMicrodramaStory
             ? `- Short Drama Studio series mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'NOT the finale — cut on a clear event before the reply, with a new cliffhanger of a different kind than the previous episode' : 'FINALE — enemies fall from smallest to biggest, the goal is resolved on screen, the last shot mirrors the first, plus one honest twist toward the future'})`
             : `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})`) : ''}
 
+${directionGuide}
 === USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===\n=== STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
 Hook: ${idea.hook}

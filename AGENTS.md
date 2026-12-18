@@ -19,3 +19,8 @@ Rules applied:
 - Jangan memberikan pertanyaan konfirmasi di setiap akhir sesi/perintah secara rutin.
 - Ajukan konfirmasi hanya jika terdapat keputusan penting, berisiko tinggi, atau ambigu yang memerlukan arahan pengguna (dalam format pilihan terstruktur/klik).
 - Untuk keputusan teknis yang rasional, aman, dan berisiko rendah: putuskan dan eksekusi langsung secara mandiri.
+
+## Rilis Fixprom
+- Lakukan perubahan di cabang kerja dan uji secara lokal. Sampaikan hasil serta minta konfirmasi sebelum menggabungkan ke `main`, kecuali pengguna sudah menyetujui rilis tersebut.
+- Hanya `main` yang memicu deployment otomatis. Buat preview secara manual hanya jika diminta.
+- Setelah penggabungan, verifikasi commit produksi di Vercel dan domain publik. Pertahankan riwayat produksi untuk rollback.
