@@ -6,6 +6,7 @@
  * Connects to Fixprom Public Gateway API (https://www.fixprom.com/api/v1-tools).
  */
 
+import { connectRemote } from './remote.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_GATEWAY_URL, validateFixpromGatewayUrl, buildSafeStdioToolPayload } from './payload-utils.mjs';
@@ -16,6 +17,14 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
+
+export async function gatewayResult(res) {
+  const json = await res.json();
+  return {
+    isError: !res.ok || json?.success === false,
+    content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
+  };
+}
 
 const FIXPROM_BASE_URL = process.env.FIXPROM_BASE_URL || DEFAULT_GATEWAY_URL;
 const FIXPROM_API_KEY = process.env.FIXPROM_API_KEY || '';
@@ -180,12 +189,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               description: 'Jumlah panel adegan storyboard (default 9 panel)',
               default: 9,
             },
-            dialogueLanguage: {
-              type: 'string',
-              description:
-                'Bahasa dialog karakter (misal: "Bahasa Indonesia santai", "Bahasa Jawa", "English")',
-              default: 'Bahasa Indonesia santai',
-            },
           },
           required: ['ideaTitle', 'premise'],
         },
@@ -215,10 +218,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const url = new URL(safeGatewayBase);
       url.searchParams.set('action', 'list_categories');
       const res = await fetch(url.toString(), { headers });
-      const json = await res.json();
-      return {
-        content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
-      };
+      return await gatewayResult(res);
     }
 
     // ── Tool 2: List Visual Styles
@@ -226,10 +226,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const url = new URL(safeGatewayBase);
       url.searchParams.set('action', 'list_visual_styles');
       const res = await fetch(url.toString(), { headers });
-      const json = await res.json();
-      return {
-        content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
-      };
+      return await gatewayResult(res);
     }
 
     // ── Tool 3 & 4: Generate Ideas / Storyboard (strictly allowlisted args, non-overridable action)
@@ -242,10 +239,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         headers,
         body: JSON.stringify(safeBody),
       });
-      const json = await res.json();
-      return {
-        content: [{ type: 'text', text: JSON.stringify(json, null, 2) }],
-      };
+      return await gatewayResult(res);
     }
 
     throw new Error(`Tool tidak dikenal: ${name}`);
@@ -260,6 +254,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 // Jalankan transport stdio hanya ketika dieksekusi langsung sebagai CLI
 async function run() {
   const transport = new StdioServerTransport();
+  if (process.env.FIXPROM_MCP_MODE === 'remote') {
+    return connectRemote(transport, FIXPROM_API_KEY);
+  }
   await server.connect(transport);
   console.error('Fixprom MCP Server running on stdio');
 }
