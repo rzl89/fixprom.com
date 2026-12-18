@@ -178,8 +178,10 @@ export const ByokPage: React.FC = () => {
       }
 
       showToast({
-        type: 'success',
-        title: t('Handshake & Enkripsi Vault Berhasil!', 'Vault Encrypted & Verified!'),
+        type: result.verificationStatus === 'active' ? 'success' : 'warning',
+        title: result.verificationStatus === 'active'
+          ? t('Handshake & Enkripsi Vault Berhasil!', 'Vault Encrypted & Verified!')
+          : 'API Key Tersimpan, Perlu Verifikasi',
         message: result.message,
       });
 
@@ -333,6 +335,12 @@ export const ByokPage: React.FC = () => {
               (c) => c.providerId === spec.id || c.id === spec.credId
             );
             const isConfigured = cred?.status === 'active';
+            const hasCredential = Boolean(cred && cred.status !== 'unconfigured');
+            const verificationLabel = cred?.status === 'failed'
+              ? 'Verifikasi gagal'
+              : cred?.status === 'unverified'
+                ? 'Belum terverifikasi'
+                : 'Siap dihubungkan';
             return (
               <BentoTile
                 key={spec.id}
@@ -344,8 +352,8 @@ export const ByokPage: React.FC = () => {
                       <h4 className="font-display text-base font-bold text-ink">{spec.name}</h4>
                       <span className="text-xs text-ink-muted">{spec.vendor}</span>
                     </div>
-                    <Badge variant={isConfigured ? 'emerald' : 'zinc'}>
-                      {isConfigured ? 'Connected' : 'Belum dikonfigurasi'}
+                    <Badge variant={isConfigured ? 'emerald' : hasCredential ? 'amber' : 'zinc'}>
+                      {isConfigured ? 'Connected' : hasCredential ? verificationLabel : 'Belum dikonfigurasi'}
                     </Badge>
                   </div>
 
@@ -363,13 +371,16 @@ export const ByokPage: React.FC = () => {
                       </a>
                     </div>
                     <div className="font-mono text-ink text-xs">
-                      {isConfigured ? cred?.maskedKey : 'Belum terhubung'}
+                      {hasCredential ? cred?.maskedKey : 'Belum terhubung'}
                     </div>
+                    {hasCredential && !isConfigured && cred?.verificationMessage && (
+                      <p className="text-[11px] leading-relaxed text-amber-800">{cred.verificationMessage}</p>
+                    )}
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-paper-line flex items-center justify-between">
-                  {isConfigured ? (
+                  {hasCredential ? (
                     <div className="flex items-center gap-2">
                       <Button
                         variant="danger"
@@ -400,7 +411,7 @@ export const ByokPage: React.FC = () => {
                   )}
 
                   <span className="text-xs text-ink-muted">
-                    {isConfigured ? 'Aktif' : 'Siap dihubungkan'}
+                    {isConfigured ? 'Aktif' : hasCredential ? 'Perlu perbaikan' : 'Siap dihubungkan'}
                   </span>
                 </div>
               </BentoTile>

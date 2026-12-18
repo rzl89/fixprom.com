@@ -34,6 +34,9 @@ export function dispatchByokVideoJob(opts: {
   prompt: string;
   aspectRatio?: string;
   durationSec?: number;
+  imageUrl?: string;
+  imageId?: string;
+  modelId?: string;
   fetchImpl?: typeof fetch;
 }): Promise<{ providerJobId: string; status: string }>;
 

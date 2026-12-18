@@ -36,3 +36,5 @@ export const BYOK_SERVICE_LABELS: Readonly<Record<string, string>>;
 
 export function getByokProviderSpec(idOrModelOrName?: string): ByokProviderSpec | null;
 export function isUrlAllowlistedForProvider(providerId: string, targetUrl: string): boolean;
+
+export function getByokCompatibilityModels(providerId: string, service: string): Array<{ id: string; name: string; provider?: string; type?: string }>;
