@@ -25,16 +25,20 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * dynamic catalog capabilities. Services are filtered by provider capability and models come
  * from the provider catalog. No provider/model is hardcoded as a default or fallback.
  */
-export const RenderfulStudio: React.FC = () => {
+export const UnifiedByokStudio: React.FC = () => {
   const { showToast } = useToast();
   const credentials = useByokStore((s) => s.credentials);
   const renderfulInvoke = useByokStore((s) => s.renderfulInvoke);
-  const connectedProviders = useMemo(
+  const availableProviders = useMemo(
     () => credentials.filter((credential) => {
       const providerId = String(credential.providerId || '');
-      return credential.status === 'active' && (BYOK_DYNAMIC_CAPABILITIES[providerId]?.length || 0) > 0;
+      return credential.status !== 'unconfigured' && (BYOK_DYNAMIC_CAPABILITIES[providerId]?.length || 0) > 0;
     }),
     [credentials]
+  );
+  const readyProviders = useMemo(
+    () => availableProviders.filter((credential) => credential.status === 'active'),
+    [availableProviders]
   );
   const [selectedProviderId, setSelectedProviderId] = useState('');
   const [selectedService, setSelectedService] = useState('');
@@ -51,12 +55,13 @@ export const RenderfulStudio: React.FC = () => {
   const cancelledRef = useRef(false);
   useEffect(() => () => { cancelledRef.current = true; }, []);
 
-  const effectiveProviderId = connectedProviders.some((item) => item.providerId === selectedProviderId)
+  const effectiveProviderId = readyProviders.some((item) => item.providerId === selectedProviderId)
     ? selectedProviderId
-    : connectedProviders.length === 1 ? String(connectedProviders[0]?.providerId || '') : '';
+    : '';
+  const selectedProvider = availableProviders.find((item) => item.providerId === selectedProviderId) || null;
   const capabilities = useMemo(() => [...(BYOK_DYNAMIC_CAPABILITIES[effectiveProviderId] || [])], [effectiveProviderId]);
-  const effectiveService = capabilities.includes(selectedService) ? selectedService : capabilities.length === 1 ? String(capabilities[0] || '') : '';
-  const effectiveModel = models.some((item) => item.id === selectedModel) ? selectedModel : models.length === 1 ? String(models[0]?.id || '') : '';
+  const effectiveService = capabilities.includes(selectedService) ? selectedService : '';
+  const effectiveModel = models.some((item) => item.id === selectedModel) ? selectedModel : '';
   const needsMedia = MEDIA_SERVICES.has(effectiveService);
   const needsPrompt = PROMPT_REQUIRED_SERVICES.has(effectiveService);
   const acceptsVideo = effectiveService === 'upscale';
@@ -65,7 +70,7 @@ export const RenderfulStudio: React.FC = () => {
     if (!effectiveProviderId || !effectiveService) { setModels([]); setModelsError(''); return; }
     setModelsLoading(true); setModelsError(''); setSelectedModel('');
     try {
-      const result = await renderfulInvoke({ byokAction: 'renderful_models', type: effectiveService });
+      const result = await renderfulInvoke({ byokAction: 'dynamic_models', providerId: effectiveProviderId, service: effectiveService });
       if (cancelledRef.current) return;
       if (!result.ok) { setModels([]); setModelsError(result.message || 'Katalog model provider gagal dimuat.'); return; }
       const loaded = Array.isArray(result.data?.models) ? result.data.models as RemoteModel[] : [];
@@ -88,11 +93,11 @@ export const RenderfulStudio: React.FC = () => {
     setSelectedService(service); setSelectedModel(''); setModels([]); setModelsError(''); setMediaFile(null); setOutputs([]); setError('');
   };
 
-  const waitForTask = async (taskId: string): Promise<{ status: string; outputs: string[] }> => {
+  const waitForTask = async (taskId: string, providerId: string): Promise<{ status: string; outputs: string[] }> => {
     for (let attempt = 0; attempt < 120; attempt += 1) {
       if (cancelledRef.current) throw new Error('Proses dibatalkan.');
       await sleep(attempt === 0 ? 1500 : 2500);
-      const polled = await renderfulInvoke({ byokAction: 'renderful_task', taskId });
+      const polled = await renderfulInvoke({ byokAction: 'dynamic_task', providerId, taskId });
       if (!polled.ok) throw new Error(polled.message || 'Gagal memeriksa status tugas provider.');
       const task = polled.data?.task;
       if (task?.status === 'completed') return { status: 'completed', outputs: Array.isArray(task.outputs) ? task.outputs : [] };
@@ -115,19 +120,23 @@ export const RenderfulStudio: React.FC = () => {
       if (mediaFile) {
         const dataUrl = await readFileAsDataUrl(mediaFile);
         setStatusText('Mengunggah media sumber ke URL sementara...');
-        const uploaded = await renderfulInvoke({ byokAction: 'renderful_upload_input', dataUrl });
+        const uploaded = await renderfulInvoke({ byokAction: 'dynamic_upload_input', providerId: effectiveProviderId, dataUrl });
         mediaUrl = String(uploaded.data?.url || ''); mediaKind = String(uploaded.data?.mediaKind || '');
         if (!uploaded.ok || !/^https:\/\//i.test(mediaUrl)) throw new Error(uploaded.message || 'Gagal menyiapkan URL publik media sumber.');
       }
       const submitted = await renderfulInvoke({
-        byokAction: 'renderful_submit', service: effectiveService, model: effectiveModel,
-        prompt: prompt.trim(), ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
+        byokAction: 'dynamic_submit',
+        providerId: effectiveProviderId,
+        service: effectiveService,
+        model: effectiveModel,
+        prompt: prompt.trim(),
+        ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
       });
       if (!submitted.ok) throw new Error(submitted.message || 'Provider menolak permintaan.');
       const taskId = String(submitted.data?.task?.id || '');
       if (!taskId) throw new Error('ID tugas provider tidak ditemukan.');
       setStatusText('Tugas dikirim. Menunggu provider...');
-      const result = await waitForTask(taskId);
+      const result = await waitForTask(taskId, effectiveProviderId);
       if (!result.outputs.length) throw new Error('Provider selesai tetapi tidak mengembalikan URL hasil.');
       setOutputs(result.outputs); setStatusText('Selesai.');
       showToast({ type: 'success', title: 'Proses Selesai', message: 'Hasil dibuat memakai kuota API key provider pilihan Anda.' });
@@ -149,20 +158,24 @@ export const RenderfulStudio: React.FC = () => {
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">Layanan disaring otomatis sesuai kemampuan provider yang key-nya sudah Anda simpan. Katalog model diambil langsung dari API provider, tanpa model default hardcoded dan tanpa fallback ke key platform.</p>
         </div>
         <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ' + (connectedProviders.length ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>
-          <span className={'h-1.5 w-1.5 rounded-full ' + (connectedProviders.length ? 'bg-emerald-600' : 'bg-amber-600')} />{connectedProviders.length ? `${connectedProviders.length} provider siap` : 'Belum ada provider dinamis'}
+          <span className={'h-1.5 w-1.5 rounded-full ' + (readyProviders.length ? 'bg-emerald-600' : 'bg-amber-600')} />{readyProviders.length ? `${readyProviders.length} provider siap` : availableProviders.length ? 'Provider perlu verifikasi' : 'Belum ada provider dinamis'}
         </span>
       </div>
 
-      {!connectedProviders.length ? (
-        <p className="rounded-xl border border-dashed border-paper-line bg-paper p-4 text-xs leading-relaxed text-ink-secondary">Hubungkan API key provider terlebih dahulu melalui kartu konektor di bawah. Untuk saat ini katalog model dinamis lima layanan inti tersedia melalui provider <strong className="text-ink">Renderful</strong>. Key provider video native tetap dapat dipakai pada alur video BYOK yang sudah ada.</p>
+      {!availableProviders.length ? (
+        <p className="rounded-xl border border-dashed border-paper-line bg-paper p-4 text-xs leading-relaxed text-ink-secondary">Hubungkan API key salah satu provider melalui kartu konektor di bawah. Setelah tersimpan dan terverifikasi, provider, layanan, dan model yang kompatibel akan muncul di studio ini. Tidak ada provider default maupun fallback ke API key platform.</p>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-ink">1. Penyedia</span>
               <select value={effectiveProviderId} onChange={(event) => changeProvider(event.target.value)} disabled={busy} aria-label="Pilih penyedia BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent sm:text-sm">
-                {connectedProviders.length !== 1 && <option value="">Pilih penyedia...</option>}
-                {connectedProviders.map((credential) => <option key={credential.providerId} value={credential.providerId}>{credential.provider}</option>)}
+                <option value="">Pilih penyedia...</option>
+                {availableProviders.map((credential) => (
+                  <option key={credential.providerId} value={credential.providerId} disabled={credential.status !== 'active'}>
+                    {credential.provider} · {credential.status === 'active' ? 'Siap' : credential.status === 'failed' ? 'Verifikasi gagal' : 'Belum terverifikasi'}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="block">
@@ -183,6 +196,12 @@ export const RenderfulStudio: React.FC = () => {
               </div>
             </label>
           </div>
+
+          {availableProviders.some((credential) => credential.status !== 'active') && (
+            <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+              Beberapa API key yang tersimpan belum berhasil diverifikasi. Provider tersebut tetap tercantum, tetapi tidak dapat dipilih untuk generasi sampai kredensial diperbaiki.
+            </div>
+          )}
 
           {modelsError && (
             <div role="alert" className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 sm:flex-row sm:items-center sm:justify-between">
@@ -207,7 +226,7 @@ export const RenderfulStudio: React.FC = () => {
                         setMediaFile(file);
                       }} />
                     </span>
-                    <span className="mt-1 block text-[11px] text-ink-muted">Media diunggah ke URL sementara privat agar dapat dibaca Renderful. Tidak ada data URI/base64 yang dikirim ke API.</span>
+                    <span className="mt-1 block text-[11px] text-ink-muted">Media diunggah ke penyimpanan sementara privat sebelum diteruskan ke provider yang dipilih. Data URI/base64 tidak dikirim langsung ke API provider.</span>
                   </label>
                 )}
                 {(needsPrompt || effectiveService === 'image-to-image') && (
@@ -226,7 +245,7 @@ export const RenderfulStudio: React.FC = () => {
               <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-xl border border-paper-line bg-paper p-4">
                 {busy && <><Loader2 className="h-6 w-6 animate-spin text-cinema-accent" /><p className="text-center text-xs text-ink-secondary">{statusText || 'Sedang memproses...'}</p></>}
                 {!busy && error && <div className="space-y-2 text-center"><p className="text-sm font-semibold text-red-700">Permintaan gagal tanpa fallback ke key admin</p><p className="max-w-md break-words text-xs leading-relaxed text-ink-secondary">{error}</p></div>}
-                {!busy && !error && outputs.length === 0 && <><ImageIcon className="h-7 w-7 text-ink-muted" /><p className="max-w-xs text-center text-xs leading-relaxed text-ink-secondary">Hasil akan tampil di sini. Biaya pemakaian ditagihkan langsung ke akun API key {connectedProviders.find((item) => item.providerId === effectiveProviderId)?.provider || 'yang dipilih'}.</p></>}
+                {!busy && !error && outputs.length === 0 && <><ImageIcon className="h-7 w-7 text-ink-muted" /><p className="max-w-xs text-center text-xs leading-relaxed text-ink-secondary">Hasil akan tampil di sini. Biaya pemakaian ditagihkan langsung ke akun API key {readyProviders.find((item) => item.providerId === effectiveProviderId)?.provider || 'yang Anda pilih'}.</p></>}
                 {!busy && outputs.map((url) => {
                   const videoOutput = /\.(mp4|webm|mov)(\?|$)/i.test(url) || effectiveService === 'text-to-video' || effectiveService === 'image-to-video';
                   return <div key={url} className="w-full space-y-2">{videoOutput ? <video src={url} controls playsInline className="max-h-96 w-full rounded-lg border border-paper-line bg-black" /> : <img src={url} alt="Hasil generate BYOK" className="max-h-96 w-full rounded-lg border border-paper-line bg-white object-contain" />}<a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh hasil</a></div>;
@@ -239,3 +258,6 @@ export const RenderfulStudio: React.FC = () => {
     </section>
   );
 };
+
+// Keep the original export name for existing page imports during the migration.
+export const RenderfulStudio = UnifiedByokStudio;
