@@ -8,7 +8,7 @@ PUBLIC = ROOT / "public"
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
 THIN_SKILL_MD = """---
 name: flowstoryboard-pro
-description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Admin Viral Highlights 🔥, Unified User-Brief + Parameter Lock, Google Flow <= 8s Auto-Segmentation, and 3-Credit JSON vs 15-Credit Visual Bundle.
+description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Admin Viral Highlights 🔥, Unified User-Brief + Parameter Lock, Google Flow <= 8s Auto-Segmentation, and JSON and image rendering with no Fixprom credits via remote MCP.
 ---
 
 # FlowStoryboard-Pro v2.8 (Authenticated Fixprom Hybrid 3-Click MCP Plugin)
@@ -21,9 +21,9 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
    - `start_flowstoryboard` / `start_product_ad` *(opens the interactive 3-Click Quick Studio MCP App Widget + returns concise 2-level guided step choices)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
-   - `generate_viral_ideas` *(1-5 ideas per batch; strictly 1 idea = 1 credit)*
-   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(3 Credits JSON-only across all 31 categories, or 15 Credits with Reference+Model Lock & Visual Render Bundle)*
-   - `render_storyboard_image` *(15 Credits direct storyboard visual contact-sheet renderer with candid mid-dialogue acting)*
+   - `generate_viral_ideas` *(1–5 ideas per batch; 0 Fixprom credits via remote MCP)*
+   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(JSON-only or Reference+Model Lock & Visual Render Bundle; both 0 Fixprom credits via remote MCP)*
+   - `render_storyboard_image` *(direct storyboard visual contact-sheet renderer; 0 Fixprom credits via remote MCP)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -58,7 +58,7 @@ plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
     "version": "2.8.0",
-    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Recommended Visual Styles + 3 vs 15 Credit Modes). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Recommended Visual Styles + JSON and image rendering with no Fixprom credits via remote MCP). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
         "url": "https://www.fixprom.com"
@@ -74,7 +74,7 @@ plugin_manifest = {
     "interface": {
         "displayName": "FlowStoryboard Pro",
         "shortDescription": "3-click interactive studio widget + smart auto-defaults + storyboard JSON & visual",
-        "longDescription": "Authenticated Fixprom MCP plugin v2.8 for ChatGPT, Claude, and Gemini featuring Admin Viral Highlights 🔥, Unified User-Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation, auto-recommended visual styles (+2 matched alternatives), 3-Credit JSON vs 15-Credit Reference+Model Visual Bundle, and 12 Dec 2026 AI video engines.",
+        "longDescription": "Authenticated Fixprom MCP plugin v2.8 for ChatGPT, Claude, and Gemini featuring Admin Viral Highlights 🔥, Unified User-Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation, auto-recommended visual styles (+2 matched alternatives), JSON and image rendering with no Fixprom credits via remote MCP, and 12 Dec 2026 AI video engines.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
@@ -135,7 +135,7 @@ def main():
 
 ## 3. Alur Hybrid 3-Klik + Auto-Default Cerdas
 - **Kartu Tombol Interaktif (MCP App Widget) & Pilihan Cepat Bertahap:** Cukup klik **Kelompok Kategori -> Kategori Spesifik -> Generate** (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
-- **Mode Kredit:** Default **3 Kredit** (Prompt JSON di semua kategori) atau **15 Kredit** (Foto Referensi+Model + Render Gambar Visual).
+- **Kredit Fixprom:** Semua tool di MCP remote memakai 0 kredit Fixprom selama Creator Pro atau Studio Business aktif. Ini tidak mengubah tarif Web Studio atau Developer API langsung.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
         "SKILL.md": THIN_SKILL_MD,

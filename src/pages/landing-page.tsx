@@ -497,7 +497,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   t(`Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`, `All ${activeCategoryCount} Content Categories Unlocked`),
                   ...(visibilityReady && activePublicTools.length ? [t(`${displayAiToolCount} alat gambar aktif`, `${displayAiToolCount} active image tools`)] : []),
                   ...(activePublicTools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
-                  t('Hubungkan studio lewat MCP ke ChatGPT, Claude & Gemini + API Key', 'Official MCP for ChatGPT, Claude & Gemini + API Key'),
+                  t('MCP tanpa potong kredit Fixprom di ChatGPT, Claude & Gemini, termasuk render gambar', 'MCP in ChatGPT, Claude & Gemini uses no Fixprom credits, including image rendering'),
+                  t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   ...(catalog.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <li key={i} className="flex items-start gap-2">
@@ -571,7 +572,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                   t(`${studioCredits} kredit per bulan · hingga ${Math.floor(studioCredits / bundleCost)} paket storyboard bergambar`, `${studioCredits} monthly credits · up to ${Math.floor(studioCredits / bundleCost)} storyboard bundles`),
                   t('Seluruh fitur Creator Pro dengan kuota lebih besar', 'All Creator Pro features with more credits'),
                   t('Kelola produksi konten untuk beberapa merek', 'Manage multi-brand productions'),
-                  t('Akses penuh API Key, MCP Server & REST API eksternal', 'Full API Key, MCP Server & external REST API'),
+                  t('MCP tanpa potong kredit Fixprom, termasuk render gambar', 'MCP uses no Fixprom credits, including image rendering'),
+                  t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   t('Jalur Dukungan Prioritas Studio Business', 'Dedicated Studio Business Priority Support'),
                 ].map((feat, i) => (
                   <li key={i} className="flex items-start gap-2">
@@ -593,6 +595,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
             </Button>
           </div>
         </div>
+        <p className="mt-4 text-center text-xs text-ink-secondary">
+          {t('Tanpa potong kredit hanya lewat MCP remote untuk paket aktif. Web Studio dan Developer API langsung tetap memakai kredit sesuai fitur; batas aplikasi chat mengikuti paket masing-masing.', 'No Fixprom credits only through remote MCP on an active plan. Web Studio and direct Developer API still use credits where applicable; chat app limits depend on your own plan.')}
+        </p>
         <CreditExample/>
       </section>) : <section id="harga" className="text-center p-6"><button onClick={retry}>{t('Muat harga terbaru','Load latest prices')}</button></section>}
       {catalog && <details className="border-y border-paper-line"><summary className="max-w-6xl mx-auto p-6 font-semibold cursor-pointer">{t('Panduan dan contoh prompt video', 'Guides and video prompt examples')}</summary>

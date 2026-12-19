@@ -172,7 +172,7 @@ function buildWithNodeFallback() {
     name: 'flowstoryboard-pro',
     version: '2.6.0',
     description:
-      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (24 isolated categories, 26 visual styles, optional Reference+Model Toggle: 3 Credits JSON vs 15 Credits Visual Bundle, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
+      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (24 isolated categories, 26 visual styles, optional Reference+Model Toggle: JSON and image rendering with no Fixprom credits via remote MCP, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
     author: {
       name: 'Fixprom Creative Engine',
       url: 'https://www.fixprom.com',

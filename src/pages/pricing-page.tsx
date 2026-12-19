@@ -658,9 +658,10 @@ export const PricingPage: React.FC = () => {
                   ...(displayAiToolCount ? [t(`${displayAiToolCount} alat gambar aktif`,`${displayAiToolCount} active image tools`)] : []),
                   ...(tools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
                   t(
-                    'Integrasi MCP Resmi ke ChatGPT, Claude & Gemini + API Key',
-                    'Official MCP Integration for ChatGPT, Claude & Gemini + API Key'
+                    'MCP tanpa potong kredit Fixprom di ChatGPT, Claude & Gemini, termasuk render gambar',
+                    'MCP in ChatGPT, Claude & Gemini uses no Fixprom credits, including image rendering'
                   ),
+                  t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   ...(catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-start gap-2 text-xs text-ink">
@@ -750,9 +751,10 @@ export const PricingPage: React.FC = () => {
                     'Manage multi-brand productions'
                   ),
                   t(
-                    'Akses penuh API Key, MCP Server & REST API eksternal',
-                    'Full API Key, MCP Server & REST API access'
+                    'MCP tanpa potong kredit Fixprom, termasuk render gambar',
+                    'MCP uses no Fixprom credits, including image rendering'
                   ),
+                  t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   t(
                     'Jalur Dukungan Prioritas Studio Business di Pusat Bantuan',
                     'Dedicated Studio Business Priority Support Queue'
@@ -785,6 +787,10 @@ export const PricingPage: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        <p className="mt-4 px-4 text-center text-xs text-ink-secondary">
+            {t('Tanpa potong kredit hanya lewat MCP remote untuk paket aktif. Web Studio dan Developer API langsung tetap memakai kredit sesuai fitur; batas aplikasi chat mengikuti paket masing-masing.', 'No Fixprom credits only through remote MCP on an active plan. Web Studio and direct Developer API still use credits where applicable; chat app limits depend on your own plan.')}
+        </p>
 
         {/* Top-Up Credit Boosters */}
         <section className="max-w-4xl mx-auto space-y-5 pt-4">
