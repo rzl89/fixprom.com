@@ -441,10 +441,10 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
 
     it('enforces the click-first two-project flow and automated defaults in spec.json', () => {
       const q1 = spec.sections.intake_step1_questions;
-      expect(q1).toContain('Click-First Project Wizard');
+      expect(q1).toContain('Chat Project Guide');
       expect(q1).toContain('Proyek Produk Iklan');
       expect(q1).toContain('Cinematic Storyboard');
-      expect(q1).toContain('clickable');
+      expect(q1).toContain('numbered list in chat');
       expect(q1).toContain('Never ask the user to pick a named AI model');
       expect(q1).not.toContain('ONE single quick-pick message');
       expect(spec.sections.intake_step2_path_inputs).toContain('flowstoryboard_prepare_blueprint');
@@ -819,10 +819,10 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain("name: 'list_visual_styles'");
       expect(mcpSource).toContain("name: 'list_time_travel_locations'");
       expect(mcpSource).toContain("name: 'render_storyboard_image'");
-      expect(mcpSource).toContain("version: '2.8.2'");
+      expect(mcpSource).toContain("version: '2.8.3'");
       expect(mcpSource).toContain('useReferenceBundle');
-      expect(mcpSource).toContain('MCP_QUICK_STUDIO_URI');
-      expect(mcpSource).toContain('buildMcpQuickStudioHtml');
+      expect(mcpSource).not.toContain('MCP_QUICK_STUDIO_URI');
+      expect(mcpSource).not.toContain('buildMcpQuickStudioHtml');
       expect(mcpSource).toContain('buildGuidedQuickPickStepText');
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
       expect(mcpSource).toContain("'4:5'");

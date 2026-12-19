@@ -381,11 +381,11 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
           </div>
         </Step>
 
-        <Step n={3} title='Mulai lewat Kartu Tombol 3-Klik Interaktif & Auto-Default Cerdas'>
+        <Step n={3} title='Mulai langsung lewat chat'>
           <p className="text-xs text-ink-secondary">
             Ketik di ChatGPT:{' '}
             <em className="text-ink">"Buka Studio FlowStoryboard Pro"</em>
-            {' '}— ChatGPT akan menampilkan <strong className="text-ink">Widget Kartu Tombol 3-Klik</strong> (<code className="bg-paper-subtle px-1 rounded text-cinema-accent border border-paper-line font-mono">start_flowstoryboard</code>): cukup klik <strong className="text-ink">Kelompok Konten → Kategori → Generate</strong>. Gaya Visual terbaik (+ 2 alternatif cocok), Durasi 15s, Rasio 9:16, dan Mode Kamera langsung terisi otomatis tanpa perlu mengetik kode manual.
+            {' '}— Fixprom akan menampilkan pilihan kategori sebagai daftar di chat. Balas nomor atau nama kategorinya, lalu minta ide, storyboard JSON, atau storyboard dengan render gambar. Durasi, rasio, gaya, dan kamera juga bisa diubah lewat chat.
           </p>
 
           <div className="mt-3 p-3 rounded-lg bg-paper border border-paper-line text-xs text-ink-secondary space-y-1">

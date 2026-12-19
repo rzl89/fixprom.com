@@ -11,14 +11,14 @@ name: flowstoryboard-pro
 description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Admin Viral Highlights 🔥, Unified User-Brief + Parameter Lock, Google Flow <= 8s Auto-Segmentation, and JSON and image rendering with no Fixprom credits via remote MCP.
 ---
 
-# FlowStoryboard-Pro v2.8 (Authenticated Fixprom Hybrid 3-Click MCP Plugin)
+# FlowStoryboard-Pro v2.8 (Authenticated Fixprom Chat MCP Plugin)
 
 ## Strict Authorization & Fail-Closed Security Policy
 
 **CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
 1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL and never embeds a shared customer API key.
 2. You **MUST** execute every workflow step by calling Fixprom's authenticated MCP server tools:
-   - `start_flowstoryboard` / `start_product_ad` *(opens the interactive 3-Click Quick Studio MCP App Widget + returns concise 2-level guided step choices)*
+   - `start_flowstoryboard` / `start_product_ad` *(returns guided choices in chat)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
    - `generate_viral_ideas` *(1–5 ideas per batch; 0 Fixprom credits via remote MCP)*
@@ -30,10 +30,9 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
    - Ask the user to complete the Fixprom OAuth 2.1 authorization using their own active Creator Pro Developer Tools API Key `fxp_...` at `https://www.fixprom.com/#/developer-tools` (if forgotten or rejected, click **Rotasi Key Baru** in Developer Tools → API Key).
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
-## Complete 31-Category Grouped Picker UX Rules (ChatGPT & Claude — Never Auto-Skip!)
-- **MODE A — INTERACTIVE MCP APP WIDGET (`ui://widget/flowstoryboard-quick-studio.html`):** Always call `start_flowstoryboard` (or `start_product_ad` if the user specifically asks for a product ad). The widget displays **ALL 31 official Fixprom categories grouped cleanly under 6 category groups** with 1-click filter pills and search. Write only a 1–2 sentence invitation so the user clicks their chosen category directly in the widget.
-- **MODE B — GROUPED 31-CATEGORY GENERATIVE UI / CHAT PICKER (WHEN WIDGET IS NOT RENDERED):**
-  1. **Tampilkan Seluruh 31 Kategori (Dikelompokkan dalam 6 Grup + Highlight Viral Admin 🔥):** Present **ALL 31 official Fixprom categories** organized cleanly under their 6 category groups (`A` Iklan Produk & Affiliate, `B` Storytelling & Hiburan Viral, `C` Visual AI, Restorasi & Animasi, `D` Edukasi, Fakta & Misteri, `E` Sosial, Komedi, Hewan & Kuliner, `F` Tutorial & How-To Praktis) — surfacing any Admin-highlighted (`🔥`) or `pinToTop` trending categories at the top.
+## Chat workflow
+- Call `start_flowstoryboard` (or `start_product_ad` for product ads). Show available categories as a numbered chat list, preserving the returned groups and highlights. Accept replies by name, number, or plain language. Do not render an interactive widget.
+- Do not re-ask a category or preference the user already supplied. For an open-ended request, offer the category and the next action in chat before generating.
   2. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Whenever the user selects `subcategoryId` / `subcatName`, `tropeArchetype`, `cliffhangerStyle`, and/or types a custom description (`premise` / `topic`), forward ALL of them intact to `generate_viral_ideas` and `flowstoryboard_pro` (and forward `dialoguePsychology` — `auto`, `escalating_curious_to_panic`, `panic_urgent`, `fear_dread`, `awe_wonder`, `curious_puzzled` — to `flowstoryboard_pro` for `time-travel`, `mystery-horror`, `what-if`, and `microdrama`) so user choices and typed description fuse seamlessly as Priority #1.
   3. **CATEGORY ENGINE RULES SYNC (DEC 2026):**
      - `what-if`: Unlimited Infinite-Probability & immersive lived-in scenes with real humans (zero textbook physics/molecule diagrams).
@@ -41,8 +40,8 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
      - **Education / Restoration / How-To**: Enrich visually using verified scientific facts & latest research while keeping spoken Bahasa Indonesia conversational.
      - `stickman`: Default to zero-dialogue expressive visual pantomime (`dialogueMode: "none"`) unless the user requests voiceover.
      - `affiliate-marketing`: Focus strictly on honest product proof, features, creator voiceover, and conversion CTA (no fictional storytelling subplots).
-  4. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely!
-  5. **Auto-Default Cerdas + Google Flow `<= 8s` Auto-Segmentation:** Once the user clicks 1 of the 31 categories, call `start_flowstoryboard({ categoryId })` to load its **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**. When user picks **30s / 60s / 90s+** or `google-veo-3-1`, display the automatically generated `<= 8s` continuous clip segments (`Ingredients`/`Frames` + `Scene Builder` / `Extend`) alongside natural sentence-complete voiceover scripts.
+  4. **STRICT NO-AUTO-SKIP RULE:** If the user only chose a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely!
+  5. **Auto-Default Cerdas + Google Flow `<= 8s` Auto-Segmentation:** Once the user names a specific category, call `start_flowstoryboard({ categoryId })` to load its **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**. When user picks **30s / 60s / 90s+** or `google-veo-3-1`, display the automatically generated `<= 8s` continuous clip segments (`Ingredients`/`Frames` + `Scene Builder` / `Extend`) alongside natural sentence-complete voiceover scripts.
 - **NATIVE VISION & FASHION `OUTFIT 3 QUARTER VIEW` IN CODE BLOCK 1:** Inspect any uploaded chat photos (`IMAGE_B` Product / `IMAGE_A` Model) automatically. Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"`) — embed `REF_OUTFIT_3QV_01` directly inside **CODE BLOCK 1 (`image_json`)** without creating a separate `KODE BLOK 0`.
 - **DETERMINISTIC VALIDATOR & CANONICAL ANCHOR SYNC (`0 Gagal, 0 Peringatan`):**
   - Always copy `global_consistency.anchor_description` **verbatim** at the beginning of all 9 `image_json.panels[].description` entries, into `video_json.consistency_lock`, and at the beginning of all 9 `video_json.timeline[].action` entries.
@@ -58,7 +57,7 @@ plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
     "version": "2.8.0",
-    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Hybrid 3-Click Interactive Widget + 2-Level Category Groups + Auto-Recommended Visual Styles + JSON and image rendering with no Fixprom credits via remote MCP). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Numbered Chat Menu + Category Groups + Auto-Recommended Visual Styles + JSON and image rendering with no Fixprom credits via remote MCP). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
     "author": {
         "name": "Fixprom Creative Engine",
         "url": "https://www.fixprom.com"
@@ -73,7 +72,7 @@ plugin_manifest = {
     "mcpServers": "./.mcp.json",
     "interface": {
         "displayName": "FlowStoryboard Pro",
-        "shortDescription": "3-click interactive studio widget + smart auto-defaults + storyboard JSON & visual",
+        "shortDescription": "Chat workflow + recommended settings + storyboard JSON and visual",
         "longDescription": "Authenticated Fixprom MCP plugin v2.8 for ChatGPT, Claude, and Gemini featuring Admin Viral Highlights 🔥, Unified User-Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation, auto-recommended visual styles (+2 matched alternatives), JSON and image rendering with no Fixprom credits via remote MCP, and 12 Dec 2026 AI video engines.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
@@ -81,7 +80,7 @@ plugin_manifest = {
         "websiteURL": "https://www.fixprom.com",
         "privacyPolicyURL": "https://www.fixprom.com/#/privacy",
         "defaultPrompt": [
-            "Buka Studio 3-Klik FlowStoryboard Pro",
+            "Buka FlowStoryboard Pro lewat chat",
             "Buatkan iklan produk dengan rekomendasi gaya otomatis",
             "Buat storyboard viral — pilih kategori lewat tombol klik"
         ]
@@ -133,8 +132,8 @@ def main():
    `https://www.fixprom.com/api/mcp`
 3. Klik **Connect** lalu selesaikan login OAuth 2.1 menggunakan akun Fixprom Creator Pro atau API Key (`fxp_...`).
 
-## 3. Alur Hybrid 3-Klik + Auto-Default Cerdas
-- **Kartu Tombol Interaktif (MCP App Widget) & Pilihan Cepat Bertahap:** Cukup klik **Kelompok Kategori -> Kategori Spesifik -> Generate** (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
+## 3. Pilihan di chat dan pengaturan awal
+- **Pilihan lewat chat:** Sebutkan kategori, lalu pilih ide, storyboard JSON, atau render gambar (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
 - **Kredit Fixprom:** Semua tool di MCP remote memakai 0 kredit Fixprom selama Creator Pro atau Studio Business aktif. Ini tidak mengubah tarif Web Studio atau Developer API langsung.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
