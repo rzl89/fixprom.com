@@ -17,13 +17,13 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
 
 **CRITICAL RULE — NEVER BYPASS SERVER AUTHENTICATION:**
 1. This skill is strictly a **connector client** for Fixprom (`https://www.fixprom.com/api/mcp`). It does **NOT** include or permit offline/local storyboard generation. The ZIP contains only the MCP endpoint URL and never embeds a shared customer API key.
-2. You **MUST** execute every workflow step by calling Fixprom's authenticated MCP server tools:
+2. Use Fixprom’s authenticated MCP tools for catalog, creative instructions and validation. The chat app itself writes ideas and storyboards and attempts to generate images. Follow these tool roles:
    - `start_flowstoryboard` / `start_product_ad` *(returns guided choices in chat)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
    - `generate_viral_ideas` *(1–5 ideas per batch; 0 Fixprom credits via remote MCP)*
-   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(JSON-only or Reference+Model Lock & Visual Render Bundle; both 0 Fixprom credits via remote MCP)*
-   - `render_storyboard_image` *(direct storyboard visual contact-sheet renderer; 0 Fixprom credits via remote MCP)*
+   - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(Fixprom blueprint; chat host creates JSON and handles native rendering)*
+   - `render_storyboard_image` *(optional Fixprom fallback if the host cannot render; 15 credits after explicit approval)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -134,7 +134,7 @@ def main():
 
 ## 3. Pilihan di chat dan pengaturan awal
 - **Pilihan lewat chat:** Sebutkan kategori, lalu pilih ide, storyboard JSON, atau render gambar (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
-- **Kredit Fixprom:** Semua tool di MCP remote memakai 0 kredit Fixprom selama Creator Pro atau Studio Business aktif. Ini tidak mengubah tarif Web Studio atau Developer API langsung.
+- **Kredit Fixprom:** AI aplikasi chat dipakai untuk ide, storyboard, dan render awal dengan 0 kredit Fixprom. Jika host tidak bisa render, tawarkan render Fixprom 15 kredit dan tunggu persetujuan. Tarif Web Studio dan Developer API langsung tidak berubah.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
         "SKILL.md": THIN_SKILL_MD,

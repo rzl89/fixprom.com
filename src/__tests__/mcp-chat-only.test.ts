@@ -97,21 +97,20 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(menu.content[0].text).toContain('Balas nomor atau namanya di chat');
   });
 
-  it('still routes the explicit idea and storyboard choices through the existing tools', async () => {
-    vi.stubEnv('OAUTH_SIGNING_SECRET', 'mcp-chat-test-secret-long-for-local-fixtures');
-    const call = vi.fn(async (url) => {
-      if (String(url).endsWith('generate_viral_ideas')) return Response.json({ success: true, ideas: [{ title: 'Ide chat' }], creditsCharged: 0 });
-      return Response.json({
-        success: true, storyboard: { projectTitle: 'Storyboard chat', panels: [] },
-        flowstoryboard: { imageJson: {}, videoJson: {} }, meta: { creditsCharged: 0 },
-      });
-    });
+  it('hands ideas, storyboard and vision off to host AI without backend AI requests', async () => {
+    const call = vi.fn(async () => Response.json([]));
     vi.stubGlobal('fetch', call);
-    const idea = await executeTool('generate_viral_ideas', { category: 'time-travel', timeTravelLocationId: 'world_hell_creek_dinosaurs' }, { userId: 'paid-fixture' });
-    expect(idea.structuredContent.ideas[0].title).toBe('Ide chat');
-    expect(JSON.parse(call.mock.calls[0][1].body).timeTravelLocationId).toBe('world_hell_creek_dinosaurs');
-    const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true }, { userId: 'paid-fixture' });
-    expect(story.structuredContent.creditsCharged).toBe(0);
-    expect(JSON.parse(call.mock.calls[1][1].body).renderImage).toBe(true);
+    const auth = { userId: 'paid-fixture' };
+    const idea = await executeTool('generate_viral_ideas', { category: 'time-travel', timeTravelLocationId: 'world_hell_creek_dinosaurs' }, auth);
+    expect(idea.structuredContent).toMatchObject({ task: 'ideas', execution: 'chat_host', creditsCharged: 0 });
+    expect(idea.structuredContent.directives.join(' ')).toContain('Hell Creek');
+    const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true }, auth);
+    expect(story.structuredContent).toMatchObject({ task: 'storyboard', execution: 'chat_host', creditsCharged: 0, inputs: { renderImage: true } });
+    expect(story.structuredContent.blueprint.templates.image_json).toBeDefined();
+    const vision = await executeTool('analyze_vision_assets', { imageADataUrl: 'private-photo', productImage: 'private-reference' }, auth);
+    expect(vision.structuredContent).toMatchObject({ execution: 'chat_host', creditsCharged: 0, task: 'vision' });
+    expect(JSON.stringify(vision)).not.toContain('private-photo');
+    expect(JSON.stringify(vision)).not.toContain('private-reference');
+    expect(call.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('ai_model_gallery_overrides')]);
   });
 });
