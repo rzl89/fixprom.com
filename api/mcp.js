@@ -61,6 +61,7 @@ import {
   TIME_TRAVEL_LOCATIONS,
   TIME_TRAVEL_LOCATION_GROUPS,
   getTimeTravelLocationById,
+  buildTimeTravelLocationDirective,
 } from '../src/data/time-travel-locations.mjs';
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import {
@@ -77,6 +78,9 @@ import {
   getMcpQuickStudioToolMeta,
   buildMcpQuickStudioHtml,
 } from '../src/lib/flowstoryboard/mcp-quick-studio-widget.mjs';
+
+import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
+import { buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -427,7 +431,7 @@ const TOOLS = [
         voiceoverLanguage: {
           type: 'string',
           enum: ['ID', 'EN', 'NONE'],
-          description: 'Bahasa voiceover: ID (default untuk storytelling, time-travel VLOG/POV, relatable-animated, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
+          description: 'Bahasa voiceover: untuk Time Travel gunakan ID atau NONE. ID (default untuk storytelling, time-travel VLOG/POV, relatable-animated, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
         },
         cameraMode: {
           type: 'string',
@@ -548,6 +552,7 @@ const TOOLS = [
         voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi dari list_time_travel_locations.' },
+        cameraMode: { type: 'string', enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'] },
         ctaText: { type: 'string' },
         visionNotes: { type: 'string', description: 'Ringkasan hasil analisis AI Vision untuk IMAGE_A/IMAGE_B.' },
       },
@@ -666,7 +671,7 @@ async function authenticateMcpRequest(authHeader, req) {
   };
 }
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
-async function executeTool(toolName, args, auth) {
+export async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
   const allowedStoryboardRatios = ['16:9', '9:16', '4:5', '1:1'];
   if (
@@ -1248,9 +1253,9 @@ async function executeTool(toolName, args, auth) {
     const durKey = String(args?.duration || '15s').toLowerCase().trim();
     const durations = DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
     const timeline = buildTimeline(durations);
-    const voLang = ['ID', 'EN', 'NONE'].includes(String(args?.voiceoverLanguage || '').toUpperCase())
-      ? String(args.voiceoverLanguage).toUpperCase()
-      : 'ID';
+    const isTimeTravelBlueprint = args?.categoryId === 'time-travel';
+    const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
+    const voLang = requestedVoice === 'NONE' ? 'NONE' : requestedVoice === 'EN' && !isTimeTravelBlueprint ? 'EN' : 'ID';
     const rawStyleId = String(args?.visualStyleId || '01_cinematic_realistic');
     const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
     const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
@@ -1456,6 +1461,13 @@ async function executeTool(toolName, args, auth) {
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
+      ...(isTimeTravelBlueprint ? {
+        timeTravelCreativeRules: [
+          buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, stage: 'storyboard' }),
+          buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode)),
+          buildTimeTravelDialogueDirective('time-travel', 'story'),
+        ].filter(Boolean).join('\n\n'),
+      } : {}),
       ingredientsReferences: resolvedRefs,
       anchorHint: resolvedAnchorHint,
       templates: {
@@ -1512,7 +1524,7 @@ async function executeTool(toolName, args, auth) {
           `${idx + 1}. **${loc.titleId}** (\`id: "${loc.id}"\` · ${loc.eraBadge})\n` +
           `   - **Kelompok:** ${loc.group}\n` +
           `   - **Riset / Fakta:** ${loc.researchFactId}\n` +
-          `   - **Visual Cue:** ${loc.visualPromptCueEn}`
+          `   - **Visual Cue:** ${loc.englishSettingAnchor}`
       )
       .join('\n\n');
     return {
@@ -1608,7 +1620,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.0',
+      version: '2.8.1',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1661,7 +1673,7 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.0',
+          version: '2.8.1',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
@@ -1672,6 +1684,7 @@ export default async function handler(req, res) {
   3. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name without selecting a specific \`categoryId\` yet, NEVER guess or auto-pick a single category — show the clickable categories and WAIT.
   Keep creativeBrief.values, locks, subcategoryId and episode context from ideas through storyboard. Read creativeFields from list_categories. Leave automatic fields empty.
   4. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Forward user-chosen \`subcategoryId\`/\`subcatName\`, \`tropeArchetype\`, \`cliffhangerStyle\`, \`cameraMode\`, and custom \`premise\`/\`topic\` intact to \`generate_viral_ideas\` & \`flowstoryboard_pro\`.
+- TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
