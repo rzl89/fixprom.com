@@ -1,3 +1,4 @@
+import { COMMERCIAL_STORY } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
 /**
  * Vercel Serverless Function — Secure AI Gateway
@@ -315,11 +316,11 @@ export function buildStaticFirstStorySystemPrompt({
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
     isAdOrAffiliate,
     staticPrefixFriendly: true,
-    panelCount: categoryId === 'time-travel' ? activeSlotCount : undefined,
+    panelCount: isAdOrAffiliate || categoryId === 'time-travel' ? activeSlotCount : undefined,
   });
   const staticBlueprintContract = `OUTPUT SCHEMA CONTRACT (TECHNICAL — NOT AN ADDITIONAL CREATIVE ENGINE):
 - Return only a valid JSON object matching the canonical storyboard schema below.
-- Include exactly ${categoryId === 'time-travel' ? activeSlotCount : expectedPanelCount} sequential scene items unless the session explicitly selects a supported panel count.
+- Include exactly ${isAdOrAffiliate || categoryId === 'time-travel' ? activeSlotCount : expectedPanelCount} sequential scene items unless the session explicitly selects a supported panel count.
 - Keep creator-facing explanations natural in Bahasa Indonesia and visual execution fields 100% pure English.
 - Do not add a generic story, advertising, tutorial, science, or other global template. The selected category System Prompt above is the sole creative instruction source.
 - Do not output duplicate image/video JSON blocks; the deterministic compiler creates them from the canonical scenes.
@@ -328,6 +329,7 @@ ${staticBlueprintSchema}`;
 
   const categoryStaticBlock = [
     resolvedCategoryPrompt,
+    isAdOrAffiliate ? COMMERCIAL_STORY : null,
     staticBlueprintContract,
     storyLiveTrendBlock ? storyLiveTrendBlock.trim() : null,
   ].filter(Boolean).join('\n\n').trim();

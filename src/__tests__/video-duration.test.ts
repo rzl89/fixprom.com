@@ -199,8 +199,9 @@ describe('Universal Video Duration Engine & CODE BLOCK 2 Accuracy', () => {
     expect(videoJson.timeline).toHaveLength(9);
     expect(videoJson.timeline[0].time).toBe('0.0s-3.3s');
     expect(videoJson.timeline[8].time).toBe('26.6s-30.0s');
-    expect(videoJson.on_screen_text?.placements[0].appears_at).toBe('0.0s-3.3s');
-    expect(videoJson.on_screen_text?.placements[1].appears_at).toBe('26.6s-30.0s');
+    expect(imageJson.on_screen_text.placements).toEqual([]);
+    expect(videoJson.on_screen_text.placements).toEqual([]);
+    expect(videoJson.source_image).toContain('clean full-screen');
     expect(validation.timingTotal10s).toBe(true);
 
     // Toggling VO off and back on keeps 30s timing intact

@@ -1,3 +1,4 @@
+import { commercialImage, commercialVideo, isCommercialCategory, PRODUCT_CONTINUITY } from './flowstoryboard/commercial-continuity.mjs';
 import type {
   Scene,
   Project,
@@ -684,6 +685,11 @@ function buildProjectIngredientsReferences(
 }
 
 export function generateStoryboardImageJson(project: Project): StoryboardImagePromptJSON {
+  const image = compileImage(project);
+  return isCommercialCategory(project.categoryId) ? commercialImage(image) : image;
+}
+
+function compileImage(project: Project): StoryboardImagePromptJSON {
   const charAnchor = getProjectAnchorDescription(project);
   const rawStyle = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
   const styleSpec = getVisualStyleById(rawStyle);
@@ -1080,15 +1086,25 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
 
   // 9-panel commercial grid
   return [
-    `9-panel sequential storyboard contact sheet, single image, 3x3 grid layout (3 columns across by 3 rows down, panels numbered 1 to 9).`,
+    `9-panel sequential storyboard contact sheet, single image, 3x3 grid layout (3 columns across by 3 rows down, no visible numbers).`,
     `Style: ${cleanStyle}, 35mm cinematic lens, high production commercial still frame, thin white gutters separating panels. Aspect ratio ${ratioOrientationLabel}.`,
     `Consistent Protagonist/Product: ${charAnchor} consistent across all 9 panels.`,
-    `Panels 1-9: Hook, Pain Point, Product Reveal, Feature Demo, Benefit, Social Proof, Offer, Urgency, End-Card.`,
-    `STRICT: exactly 9 panels visible, no missing panels, minimal premium typography on panel 1 and 9 only. --ar ${resolvedAspectRatio} --v 6.1 --no missing panels, watermark${noSuffix ? `, ${noSuffix}` : ''}`
+    PRODUCT_CONTINUITY,
+    project.scenes.map((scene) => scene.englishAction || scene.action || scene.beatTitle).filter(Boolean).join(' → '),
+    `STRICT: exactly 9 panels visible, no missing panels, no overlay text or corner badges. --ar ${resolvedAspectRatio} --v 6.1 --no missing panels, watermark${noSuffix ? `, ${noSuffix}` : ''}`
   ].join('\n\n');
 }
 
 export function generateStoryboardVideoJson(
+  project: Project,
+  imageJson?: StoryboardImagePromptJSON,
+  options?: { includeVoiceover?: boolean; durationOverride?: DurationRange | number }
+): StoryboardVideoPromptJSON {
+  const video = compileVideo(project, imageJson, options);
+  return isCommercialCategory(project.categoryId) ? commercialVideo(video) : video;
+}
+
+function compileVideo(
   project: Project,
   imageJson?: StoryboardImagePromptJSON,
   options?: { includeVoiceover?: boolean; durationOverride?: DurationRange | number }
@@ -1373,8 +1389,8 @@ export function generateStoryboardVideoJson(
     project.scenes?.[1]?.voiceoverLine || project.scenes?.[1]?.dialogue || defaultCommercialLine1;
   const rawCommercialLine2 =
     project.scenes?.[6]?.voiceoverLine || project.scenes?.[6]?.dialogue || defaultCommercialLine2;
-  const voLine1 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine1, adWordCap) : '';
-  const voLine2 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine2, adWordCap) : '';
+  const voLine1 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine1, adWordCap, { commercial: isAdOrAffiliate }) : '';
+  const voLine2 = includeVo ? sanitizeVoiceoverLine(rawCommercialLine2, adWordCap, { commercial: isAdOrAffiliate }) : '';
   const voTag1 = includeVo
     ? normalizeSceneVoiceTag(project.scenes?.[1]?.voiceTag || extractLeadingVoiceTag(rawCommercialLine1).voiceTag, {
         hasSpeech: Boolean(voLine1),

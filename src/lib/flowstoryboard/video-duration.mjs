@@ -1,3 +1,4 @@
+import { isCommercialCategory } from './commercial-continuity.mjs';
 /**
  * Fixprom — Universal Video Duration & Timeline Synchronizer (Browser + Node Serverless)
  *
@@ -508,6 +509,7 @@ function buildStandardPanelTimelineSpec(totalSecondsInput = 15, panelCountInput 
 export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = null, options = {}) {
   const preserveSpeakerPrefix = Boolean(options?.preserveSpeakerPrefix);
   const preserveFullLine = Boolean(options?.preserveFullLine);
+  const commercial = Boolean(options?.commercial);
   const panelCount = panelCandidates.length || 8;
   const spec = specInput || buildPanelTimelineSpec(15, panelCount);
   const {
@@ -546,7 +548,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       // A generous cap prevents truncation while preserving the safety filters.
       line: preserveFullLine
         ? sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix })
-        : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix }),
+        : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix, commercial }),
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
       faceVisible,
       effectiveCap,
@@ -621,7 +623,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     if (remainingBudget < 2) return '';
 
     const panelCap = Math.min(entry.effectiveCap, remainingBudget);
-    const fitted = sanitizeVoiceoverLine(entry.line, panelCap, { preserveSpeakerPrefix });
+    const fitted = sanitizeVoiceoverLine(entry.line, panelCap, { preserveSpeakerPrefix, commercial });
     const spokenOnly = stripSpeakerPrefix(fitted);
     const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
     const origWords = stripSpeakerPrefix(entry.line).split(/\s+/).filter(Boolean).length;
@@ -726,6 +728,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
   let nextAudioDesign = videoJson.audio_design;
   if (nextAudioDesign && nextAudioDesign.voiceover) {
     const isCharDialogue = videoJson.dialogue_mode === 'character_dialogue';
+    const commercial = isCommercialCategory(videoJson.category_id);
     const isMicrodrama = String(videoJson.category_id || '').toLowerCase() === 'microdrama';
     const rawLines = Array.isArray(nextAudioDesign.voiceover.lines)
       ? nextAudioDesign.voiceover.lines
@@ -737,15 +740,16 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       syncedLines = [
         {
           ...rawLines[0],
-          time: spec.commercialVoWindows[0],
-          line: sanitizeVoiceoverLine(rawLines[0]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue }),
+          time: commercial && rawLines.length === 1 && rawLines[0].time === spec.commercialVoWindows[1]
+            ? spec.commercialVoWindows[1] : spec.commercialVoWindows[0],
+          line: sanitizeVoiceoverLine(rawLines[0]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue, commercial }),
         },
         ...(rawLines[1]
           ? [
               {
                 ...rawLines[1],
                 time: spec.commercialVoWindows[1],
-                line: sanitizeVoiceoverLine(rawLines[1]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue }),
+                line: sanitizeVoiceoverLine(rawLines[1]?.line || '', cap, { preserveSpeakerPrefix: isCharDialogue, commercial }),
               },
             ]
           : []),
@@ -804,7 +808,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
           faceVisible: panelDeliveries[idx].faceVisible,
         })),
         spec,
-        { preserveSpeakerPrefix: isCharDialogue, preserveFullLine: isMicrodrama }
+        { preserveSpeakerPrefix: isCharDialogue, preserveFullLine: isMicrodrama, commercial }
       );
 
       syncedLines = allocated.voTimelineLines;

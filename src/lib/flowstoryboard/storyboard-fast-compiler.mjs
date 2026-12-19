@@ -1,3 +1,4 @@
+import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Single-Pass Canonical Storyboard Blueprint & Deterministic Server Compiler
@@ -252,7 +253,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
     return `{
   "planSummary": [
     "Gaya Visual & Rasio: <Sesuai Gaya Visual & Rasio Aspek Sesi Aktif> (Bahasa Indonesia)",
-    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
+    "${isAdOrAffiliate ? `Alur Komersial: Grid ${panelTotal}-panel berurutan (Hook hingga CTA)` : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
     "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
     "Durasi & Rencana Suara: <Sesuai Durasi Detik & Mode Suara Sesi Aktif> ... (Bahasa Indonesia)"
   ],
@@ -282,10 +283,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   },
   "audioMood": {
     "musicMood": "concise 100% English background score mood",
-    "sfxLayers": "concise 100% English Foley & ambient SFX layers"${isAdOrAffiliate ? `,
-    "hookText": "short 3-5 word hook overlay",
-    "featureText": "short 3-5 word feature callout",
-    "ctaText": "short 3-5 word brand CTA"` : ''}
+    "sfxLayers": "concise 100% English Foley & ambient SFX layers"
   },
   "scenes": [
     {
@@ -350,7 +348,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   return `{
   "planSummary": [
     "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
-    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
+    "${isAdOrAffiliate ? `Alur Komersial: Grid ${panelTotal}-panel berurutan (Hook hingga CTA)` : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
     "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
     "Durasi & Rencana Suara: Tepat ${totalSec}.0 detik ... (Bahasa Indonesia)"
   ],
@@ -380,10 +378,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   },
   "audioMood": {
     "musicMood": "concise 100% English background score mood",
-    "sfxLayers": "concise 100% English Foley & ambient SFX layers"${isAdOrAffiliate ? `,
-    "hookText": "short 3-5 word hook overlay",
-    "featureText": "short 3-5 word feature callout",
-    "ctaText": "short 3-5 word brand CTA"` : ''}
+    "sfxLayers": "concise 100% English Foley & ambient SFX layers"
   },
   "scenes": [
     {
@@ -762,6 +757,32 @@ export function compileCanonicalStoryboardBlueprint(
     };
   });
 
+  // Keep the two short-ad speech windows aligned even when some scenes are silent.
+  const shortAd = isCommercialNineGrid && totalSec < 25 && !isCharacterDialogueMode;
+  if (shortAd && includeVoiceover) {
+    const candidates = preparedPanels.map(({ rawVo, voiceTag }) => ({ rawVo, voiceTag }));
+    const opening = candidates.slice(0, 5);
+    const closing = candidates.slice(5);
+    const cta = closing.findLast(({ rawVo }) => /\b(?:keranjang|checkout|cekout|beli|pesan|order|shop now)\b/i.test(rawVo));
+    for (const panel of preparedPanels) {
+      panel.rawVo = '';
+      panel.voiceTag = '';
+    }
+    const assignWindow = (index, options) => {
+      const seconds = timelineSpec.panelSeconds[index] + timelineSpec.panelSeconds[index + 1];
+      const cap = Math.max(2, Math.floor(seconds * 2.1));
+      for (const candidate of options) {
+        const line = sanitizeVoiceoverLine(candidate.rawVo, cap, { commercial: true });
+        if (!line) continue;
+        preparedPanels[index].rawVo = line;
+        preparedPanels[index].voiceTag = candidate.voiceTag;
+        break;
+      }
+    };
+    assignWindow(1, opening);
+    assignWindow(6, cta ? [cta, ...closing] : closing);
+  }
+
   const playbookVoAllocation =
     includeVoiceover && !isCommercialNineGrid
       ? allocateVoiceoverAcrossPanels(
@@ -771,7 +792,7 @@ export function compileCanonicalStoryboardBlueprint(
             voiceTag: p.voiceTag,
           })),
           timelineSpec,
-          { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: isMicrodrama }
+          { preserveSpeakerPrefix: isCharacterDialogueMode, preserveFullLine: isMicrodrama, commercial: isAdOrAffiliate }
         )
       : {
           panelLines: Array(expectedPanelCount).fill(''),
@@ -806,7 +827,7 @@ export function compileCanonicalStoryboardBlueprint(
     const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
     let cleanVo = includeVoiceover
       ? isCommercialNineGrid
-        ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode })
+        ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode, commercial: true })
         : playbookVoAllocation.panelLines[idx] || ''
       : '';
     if (isCharacterDialogueMode && String(categoryId || '').trim().toLowerCase() === 'microdrama') {
@@ -829,7 +850,7 @@ export function compileCanonicalStoryboardBlueprint(
     const cleanDialogue = includeVoiceover && !isNarrationMode ? cleanVo : '';
     const cleanNarration =
       includeVoiceover && !isCharacterDialogueMode
-        ? isNarrationMode
+        ? isNarrationMode || shortAd
           ? cleanVo
           : sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
         : '';
@@ -844,7 +865,7 @@ export function compileCanonicalStoryboardBlueprint(
         : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${visibleSubject}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
 
     const videoPrompt =
-      !isTimeTravelVlog && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
+      !isTimeTravelVlog && !isAdOrAffiliate && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
         ? rawScene.videoPrompt.trim()
         : formatVendorVideoPrompt({
             targetModel: effectiveTargetModel,
@@ -911,8 +932,8 @@ export function compileCanonicalStoryboardBlueprint(
         Array.isArray(rawScene?.continuityAnchors) && rawScene.continuityAnchors.length > 0
           ? rawScene.continuityAnchors
           : normalizedCharacters[0].consistencyAnchors,
-      imagePrompt,
-      videoPrompt,
+      imagePrompt: isAdOrAffiliate ? `${imagePrompt} ${PRODUCT_CONTINUITY} No added labels or panel numbers.` : imagePrompt,
+      videoPrompt: isAdOrAffiliate ? `One full-screen shot. ${videoPrompt} ${PRODUCT_CONTINUITY} No grid or overlay text.` : videoPrompt,
       negativePrompt,
     });
 
@@ -923,6 +944,7 @@ export function compileCanonicalStoryboardBlueprint(
         beat: englishBeat,
         shot_type: shot,
         camera: cameraSummary,
+        action: englishAction,
         description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
       });
     } else {
@@ -951,22 +973,10 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'low'
         : 'medium';
 
-    const commercialActiveVoIndices = isAffiliateDirectCompiler
-      ? expectedPanelCount <= 4
-        ? new Set([0, 1, 2, 3])
-        : expectedPanelCount <= 6
-        ? new Set([0, 1, 2, 3, 4, 5])
-        : totalSec >= 25
-        ? new Set([0, 1, 3, 5, 6, 8])
-        : new Set([0, 2, 4, 6, 8])
-      : totalSec >= 50
-      ? new Set([0, 1, 3, 4, 6, 7])
-      : totalSec >= 25
-      ? new Set([0, 1, 4, 6])
-      : new Set([1, 6]);
-    const attachVoHere = Boolean(
-      includeVoiceover && cleanVo && (!isCommercialNineGrid || isAffiliateDirectCompiler || commercialActiveVoIndices.has(idx))
-    );
+    const attachVoHere = Boolean(includeVoiceover && cleanVo && (
+      !isCommercialNineGrid || shortAd || isAffiliateDirectCompiler ||
+      timelineSpec.recommendedSpokenPanels.includes(panelNum)
+    ));
     const isMacroProductOrSleeveCloseup =
       /\b(wrist|cuff|sleeve|fabric|lace|brocade|stitching|button|bottle|packaging|macro|close-?up of\b|hands?\b)\b/i.test(
         englishAction
@@ -1025,7 +1035,7 @@ export function compileCanonicalStoryboardBlueprint(
         : expectedPanelCount === 2
         ? 'continuous keyframe morph transition'
         : isAdOrAffiliate
-        ? 'hard cut'
+        ? 'Match on action, preserving product state'
         : 'natural motion cut',
       audio: attachVoHere
         ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${isCharacterDialogueMode ? cleanVo.replace(/^[^:]{1,64}:\s+/, '') : cleanVo}"`
@@ -1034,9 +1044,9 @@ export function compileCanonicalStoryboardBlueprint(
         : `SFX: ${englishSfx} (no spoken voiceover)`,
     });
 
-    if (includeVoiceover && cleanVo) {
+    if (attachVoHere) {
       voLinesForPlaybook.push({
-        time: timelineSpec.slots[idx],
+        time: shortAd ? timelineSpec.commercialVoWindows[idx === 1 ? 0 : 1] : timelineSpec.slots[idx],
         line: cleanVo,
         ...(voiceTag ? { voice_tag: voiceTag } : {}),
       });
@@ -1077,42 +1087,6 @@ export function compileCanonicalStoryboardBlueprint(
 
   // 5. Build or Merge CODE BLOCK 1 (`imagePromptJson`)
   const audioMood = pkg.audioMood && typeof pkg.audioMood === 'object' ? pkg.audioMood : {};
-  const hookOverlayWords = String(
-    audioMood.hookText || (idea?.hook || compiledScenes[0]?.beatTitle || 'Watch closely').split(/\s+/).slice(0, 4).join(' ')
-  ).trim();
-  const featureOverlayWords = String(
-    audioMood.featureText || (productBrandName || 'Precision Craft • Proven Quality').split(/\s+/).slice(0, 4).join(' ')
-  ).trim();
-  const ctaOverlayWords = String(
-    audioMood.ctaText ||
-      (isAffiliateDirectCompiler
-        ? (productBrandName || idea?.title || 'Detail Asli Produk').split(/\s+/).slice(0, 4).join(' ')
-        : `${(productBrandName || idea?.title || 'Fixprom').split(/\s+/).slice(0, 3).join(' ')} — Official`)
-  ).trim();
-
-  const midTextPanel = Math.max(1, Math.ceil(expectedPanelCount / 2));
-  const adPlacements = isAffiliateDirectCompiler
-    ? expectedPanelCount === 1
-      ? [{ panel: 1, text: featureOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
-      : expectedPanelCount === 2
-      ? [{ panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
-      : [
-          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
-          { panel: midTextPanel, text: featureOverlayWords, style: 'tiny clean label chips' },
-        ]
-    : expectedPanelCount === 1
-      ? [{ panel: 1, text: ctaOverlayWords, style: 'tiny clean sans-serif, bottom corner' }]
-      : expectedPanelCount === 2
-      ? [
-          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
-          { panel: 2, text: ctaOverlayWords, style: 'clean end-card typography' },
-        ]
-      : [
-          { panel: 1, text: hookOverlayWords, style: 'tiny clean sans-serif, bottom corner' },
-          { panel: midTextPanel, text: featureOverlayWords, style: 'tiny elegant label chips' },
-          { panel: expectedPanelCount, text: ctaOverlayWords, style: 'clean end-card typography' },
-        ];
-
   const imagePromptJson =
     pkg.imagePromptJson && Array.isArray(pkg.imagePromptJson.panels) && pkg.imagePromptJson.panels.length === expectedPanelCount
       ? pkg.imagePromptJson
@@ -1127,10 +1101,6 @@ export function compileCanonicalStoryboardBlueprint(
             color_palette: paletteList.join(', '),
             lighting: compiledScenes[0]?.lighting || 'Balanced commercial studio & natural rim lighting',
             environment: englishEnv,
-          },
-          on_screen_text: {
-            rule: `MINIMAL premium typography — maximum ${adPlacements.length} text placements across all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'frame' : 'panels'}`,
-            placements: adPlacements,
           },
           ingredients_references: ingredientsReferences,
           panels: compiledPanels,
@@ -1158,38 +1128,7 @@ export function compileCanonicalStoryboardBlueprint(
 
   // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
   const isLongMultiClipDuration = totalSec >= 25 && expectedPanelCount > 1;
-  const commercialVoLines =
-    includeVoiceover && voLinesForPlaybook.length > 0
-      ? !isCommercialNineGrid || isAffiliateDirectCompiler
-        ? voLinesForPlaybook
-        : totalSec >= 25
-        ? voLinesForPlaybook
-            .filter((_, idx) => idx < expectedPanelCount - 1)
-            .slice(0, totalSec >= 50 ? 6 : 4)
-        : [
-            {
-              time: timelineSpec.commercialVoWindows[0],
-              line: voLinesForPlaybook[1]?.line || voLinesForPlaybook[0]?.line,
-              ...((voLinesForPlaybook[1]?.voice_tag || voLinesForPlaybook[0]?.voice_tag)
-                ? { voice_tag: voLinesForPlaybook[1]?.voice_tag || voLinesForPlaybook[0]?.voice_tag }
-                : {}),
-            },
-            ...(voLinesForPlaybook.length >= 2
-              ? [
-                  (() => {
-                    const secondItem =
-                      voLinesForPlaybook[Math.min(6, voLinesForPlaybook.length - 1)] ||
-                      voLinesForPlaybook[voLinesForPlaybook.length - 1];
-                    return {
-                      time: timelineSpec.commercialVoWindows[1],
-                      line: secondItem?.line,
-                      ...(secondItem?.voice_tag ? { voice_tag: secondItem.voice_tag } : {}),
-                    };
-                  })(),
-                ]
-              : []),
-          ].filter((item) => Boolean(item.line))
-      : [];
+  const commercialVoLines = includeVoiceover ? voLinesForPlaybook : [];
 
   const continuousShotSpec =
     expectedPanelCount === 1
@@ -1230,10 +1169,6 @@ export function compileCanonicalStoryboardBlueprint(
       ? `image-to-video, ${totalSec}-second Start-Frame to End-Frame keyframe transition built from the 2-panel keyframe pair, optimized for ${effectiveTargetModel}`
       : isLongMultiClipDuration
       ? `image-to-video, sequential ${expectedPanelCount}-clip ${isAdOrAffiliate ? 'commercial ' : ''}video assembly (${totalSec}-second total runtime across ${expectedPanelCount} storyboard panels, ~${(totalSec / expectedPanelCount).toFixed(1)}s per clip), optimized for ${effectiveTargetModel}`
-      : isAffiliateDirectCompiler
-      ? `image-to-video, single continuous ${totalSec}-second viral affiliate product-showcase video built from ONE storyboard grid image used only as a visual sequence reference; expand its ${expectedPanelCount} panels in reading order into consecutive full-screen scenes, opening immediately on the hero product, optimized for ${effectiveTargetModel}`
-      : isAdOrAffiliate
-      ? `image-to-video, single continuous ${totalSec}-second video built from the ${expectedPanelCount}-panel storyboard grid, panels become sequential scenes`
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
 
   const rawBaseVideoPromptJson =
@@ -1256,26 +1191,6 @@ export function compileCanonicalStoryboardBlueprint(
           dialogue_language: effectiveDialogLanguage,
           dialogue_mode: includeVoiceover ? dialogueMode : 'none',
           ingredients_references: ingredientsReferences.map((r) => r.id),
-          on_screen_text: {
-            rule: isAffiliateDirectCompiler
-              ? 'minimal clean product-highlight overlays only; each text animates smoothly in during its panel time slot'
-              : 'same minimal placements as the image JSON; each text animates in only during its panel time slot',
-            placements: isAffiliateDirectCompiler
-              ? expectedPanelCount === 1
-                ? [{ appears_at: timelineSpec.hookWindow, text: featureOverlayWords, animation: 'clean reveal' }]
-                : [
-                    { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
-                    ...(expectedPanelCount >= 3
-                      ? [{ appears_at: compiledTimeline[Math.max(0, midTextPanel - 1)]?.time || timelineSpec.endWindow, text: featureOverlayWords, animation: 'crisp callout slide' }]
-                      : []),
-                  ]
-              : expectedPanelCount === 1
-              ? [{ appears_at: timelineSpec.hookWindow, text: ctaOverlayWords, animation: 'clean reveal' }]
-              : [
-                  { appears_at: timelineSpec.hookWindow, text: hookOverlayWords, animation: 'soft fade-in, hold, fade-out' },
-                  { appears_at: timelineSpec.endWindow, text: ctaOverlayWords, animation: 'clean end-card reveal' },
-                ],
-          },
           timeline: compiledTimeline,
           ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
           ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
@@ -1366,46 +1281,8 @@ export function compileCanonicalStoryboardBlueprint(
             'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
         };
 
-  // Affiliate videos keep ONE complete storyboard grid image as the sole visual source.
-  // The grid is a shot-list reference only; it must never be rendered as a visible frame.
-  const affiliateStoryboardReferenceRule = [
-    'ONE-IMAGE INPUT: Use the ONE attached complete storyboard-grid image as the only storyboard source. Do not request, require, or assume separate cropped panel uploads.',
-    'REFERENCE-ONLY RULE: The full grid is a visual shot-list reference, NOT the first frame, NOT footage, and must NEVER appear on screen at any moment. Do not animate, zoom, pan, or transition while the contact sheet itself is visible.',
-    'READING ORDER: Read the panels in normal row-major order (left to right, then top to bottom). Each panel maps to the matching consecutive scene in the timeline.',
-    'FULL-SCREEN RECONSTRUCTION: At 0.0s, immediately reconstruct panel 1 as one independent edge-to-edge full-screen camera shot at the requested aspect ratio. Then transition sequentially to panel 2, panel 3, and every remaining panel. Each scene must fill 100% of the video canvas; never show multiple storyboard panels simultaneously.',
-    'CONTINUITY: Recreate the subject, product details, pose, environment, and camera intent from the active panel while preserving the same product and presenter identity across all scenes.',
-    'NEVER VISIBLE: storyboard sheet, contact sheet, collage, multi-panel grid, split-screen, picture-in-picture, thumbnail strip, tiled panels, panel gutters, grid borders, corner numbers, panel labels, or a first-frame flash of the entire grid.',
-  ].join(' ');
-
-  const baseVideoPromptJson = isAffiliateDirectCompiler && expectedPanelCount > 1
-    ? (() => {
-        const prompt = { ...rawBaseVideoPromptJson };
-        // Remove any legacy instruction that tells the user to upload cropped panels.
-        delete prompt.single_frame_i2v_rule;
-        const existingNegativePrompt = Array.isArray(prompt.negative_prompt)
-          ? prompt.negative_prompt.join(', ')
-          : String(prompt.negative_prompt || '');
-        return {
-          ...prompt,
-          task: videoTaskDescription,
-          source_image: 'ONE single complete storyboard-grid image (the only storyboard image input); use it as a non-rendered scene-sequence reference, never as visible footage or the opening frame.',
-          storyboard_reference_rule: affiliateStoryboardReferenceRule,
-          negative_prompt: [
-            existingNegativePrompt,
-            'visible storyboard grid',
-            'visible contact sheet',
-            'storyboard sheet shown in video',
-            'multi-panel frame',
-            'collage layout',
-            'split-screen composition',
-            'picture-in-picture panels',
-            'thumbnail strip',
-            'panel gutters and grid borders',
-            'corner panel numbers and labels',
-            'opening frame displaying the full storyboard grid',
-          ].filter(Boolean).join(', '),
-        };
-      })()
+  const baseVideoPromptJson = isAdOrAffiliate
+    ? commercialVideo({ ...rawBaseVideoPromptJson, duration_seconds: totalSec })
     : rawBaseVideoPromptJson;
 
   const gridReferenceOnlyRule = 'The complete storyboard grid is a visual shot-list reference only, never footage or the opening frame. Read panels in row-major order and reconstruct each as a consecutive edge-to-edge full-screen scene. Show only ONE scene at a time. NEVER display the grid/contact sheet, multiple panels, collage, split-screen, picture-in-picture, thumbnails, white gutters, borders, corner numbers, panel labels, or a first-frame flash of the source grid.';
@@ -1513,7 +1390,7 @@ export function compileCanonicalStoryboardBlueprint(
     characters: normalizedCharacters,
     worldBible: normalizedWorldBible,
     scenes: compiledScenes,
-    imagePromptJson,
+    imagePromptJson: isAdOrAffiliate ? commercialImage(imagePromptJson) : imagePromptJson,
     videoPromptJson: synchronizedVideoJson,
     validationReport: {
       timingTotal10s: true,

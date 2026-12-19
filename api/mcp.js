@@ -1,3 +1,5 @@
+import { computeAutoClipSegmentationSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
+import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
@@ -538,6 +540,7 @@ const TOOLS = [
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi dari list_time_travel_locations.' },
         cameraMode: { type: 'string', enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'] },
         ctaText: { type: 'string' },
+        targetModel: { type: 'string' },
         visionNotes: { type: 'string', description: 'Ringkasan hasil analisis AI Vision untuk IMAGE_A/IMAGE_B.' },
       },
     },
@@ -739,7 +742,7 @@ export async function executeTool(toolName, args) {
           include_voiceover: args.include_voiceover,
           panel_durations: durations,
           voiceover_windows: args.voiceover_windows,
-          category_id: args.category_id || '',
+          category_id: args.category_id || (args.project_type === 'ad' ? 'product-story' : ''),
           user_dialogue_supplied: args.user_dialogue_supplied,
         })
       : null;
@@ -755,7 +758,7 @@ export async function executeTool(toolName, args) {
       voiceover_language: args.voiceover_language || synced?.voiceover_language,
       include_voiceover: args.include_voiceover,
       voice_profile: targetVoiceProfile,
-      project_type: args.project_type,
+      project_type: isCommercialCategory(args.category_id) ? 'ad' : args.project_type,
       user_dialogue_supplied: args.user_dialogue_supplied,
       allowed_terms: args.allowed_terms,
       strict_word_limit: Boolean(args.strict_word_limit),
@@ -923,6 +926,9 @@ export async function executeTool(toolName, args) {
       'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
       'Pertahankan bahasa, format dialog, referensi, dan parameter yang dikonfirmasi. Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
+      blueprint.structuredContent.projectType === 'ad'
+        ? 'Gunakan satu frame bersih per klip. Jangan unggah grid ke generator video. Jika ada clipPlan, berikan prompt terpisah per klip sesuai daftar panelnya. Untuk klip lanjutan gunakan Extend atau frame terakhir. Sertakan setiap aksi perantara dan kondisi produk saat perpindahan klip. Periksa logo, jumlah komponen, klaim, dan pelafalan kode produk secara utuh. Tambahkan teks promosi di editor saja.'
+        : '',
       inputs.renderImage
         ? 'Setelah kode terlihat, gunakan fitur gambar bawaan aplikasi chat pengguna. '+hostGuide
         : 'Kembalikan JSON dan prompt per panel; jangan merender gambar kecuali diminta.',
@@ -954,6 +960,7 @@ export async function executeTool(toolName, args) {
     const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
     const directives = [
       buildCategoryQualityDirective(category),
+      isCommercialCategory(category) ? COMMERCIAL_STORY : '',
       buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
       buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode)),
       buildTimeTravelDialogueDirective(category, 'ideas'),
@@ -1186,7 +1193,19 @@ export async function executeTool(toolName, args) {
       ? null
       : inferVoiceProfile(resolvedAnchorHint || '', voiceoverTemplate?.voice_match_rule || '');
 
+    const clips = computeAutoClipSegmentationSpec(timeline.total_seconds, args.targetModel);
     const blueprint = {
+      ...(isAd && clips.shouldSegment ? {
+        clipPlan: groupShots(9, clips.segmentCount).map((shots, i) => ({
+          clip: i + 1,
+          time: clips.slots[i],
+          panels: shots.map((index) => index + 1),
+          input: i === 0 ? 'Clean standalone shot 1' : 'Extend or use the previous final frame',
+          instruction: shots.length
+            ? 'Include each listed action in order, preserve all transfers and finish speech before the cut.'
+            : 'Continue natural motion from the preceding shot without repeating its action or speech.',
+        })),
+      } : {}),
       projectType: isAd ? 'ad' : 'cinematic',
       mediaRule,
       aspectRatio: selectedAspectRatio,
@@ -1210,7 +1229,7 @@ export async function executeTool(toolName, args) {
           : []),
       ],
       outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
-      productAdDirective: isAd ? (adDir.directiveText || '') : '',
+      productAdDirective: isAd ? [adDir.directiveText, COMMERCIAL_STORY, FRAME_RULE].filter(Boolean).join('\n') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
@@ -1224,8 +1243,8 @@ export async function executeTool(toolName, args) {
       ingredientsReferences: resolvedRefs,
       anchorHint: resolvedAnchorHint,
       templates: {
-        image_json: imageJsonTemplate,
-        video_json: videoJsonTemplate,
+        image_json: isAd ? commercialImage(imageJsonTemplate) : imageJsonTemplate,
+        video_json: isAd ? commercialVideo(videoJsonTemplate) : videoJsonTemplate,
       },
     };
     return {
@@ -1387,6 +1406,7 @@ export default async function handler(req, res) {
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
   - \`affiliate-marketing\`: Focus strictly on direct creator VO & I2V product showcase without fictional storytelling.
+  - For both commercial categories follow productAdDirective. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
   - Long durations (>= 30s) & Google Flow (\`google-veo-3-1\` > 8s): Auto-segments into continuous <= 8s clips with natural sentence-complete VO scripts.
   - Deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
       },

@@ -106,7 +106,7 @@ declare module '@/lib/flowstoryboard/category-defaults.mjs' {
   export function sanitizeVoiceoverLine(
     rawText?: string,
     maxWords?: number,
-    options?: { preserveSpeakerPrefix?: boolean }
+    options?: { preserveSpeakerPrefix?: boolean; commercial?: boolean }
   ): string;
   export function classifyPanelVoiceoverDelivery(params?: {
     shot?: string;
@@ -205,7 +205,7 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
   export function allocateVoiceoverAcrossPanels(
     panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean; voiceTag?: string }>,
     specInput?: PanelTimelineSpec | null,
-    options?: { preserveSpeakerPrefix?: boolean }
+    options?: { preserveSpeakerPrefix?: boolean; commercial?: boolean }
   ): {
     panelLines: string[];
     panelVoiceTags: string[];
@@ -1078,6 +1078,7 @@ declare module '@/lib/flowstoryboard/video-generator-tutorials.mjs' {
     totalSeconds?: number;
     panelCount?: number;
     isAffiliateCategory?: boolean;
+    isProductAd?: boolean;
     isKeyframeMorph?: boolean;
     isSingleContinuous?: boolean;
     includeVo?: boolean;

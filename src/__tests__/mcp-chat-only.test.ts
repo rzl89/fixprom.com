@@ -122,9 +122,17 @@ describe('Fixprom remote MCP chat flow', () => {
     const idea = await executeTool('generate_viral_ideas', { category: 'time-travel', timeTravelLocationId: 'world_hell_creek_dinosaurs' }, auth);
     expect(idea.structuredContent).toMatchObject({ task: 'ideas', execution: 'chat_host' });
     expect(idea.structuredContent.directives.join(' ')).toContain('Hell Creek');
-    const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true }, auth);
+    const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true, duration: '15s', targetModel: 'google-veo-3-1' }, auth);
     expect(story.structuredContent).toMatchObject({ task: 'storyboard', execution: 'chat_host', inputs: { renderImage: true } });
-    expect(story.structuredContent.blueprint.templates.image_json).toBeDefined();
+    const { templates, productAdDirective } = story.structuredContent.blueprint;
+    expect(story.structuredContent.blueprint.clipPlan.map((clip) => clip.panels)).toEqual([[1,2,3,4,5], [6,7,8,9]]);
+    expect(templates.video_json.timeline[5].start_from).toContain('End state of shot 5');
+    expect(templates.image_json.grid_layout.panel_numbers).toContain('zero panel numbers');
+    expect(templates.image_json.on_screen_text.placements).toEqual([]);
+    expect(templates.video_json.source_image).toContain('clean full-screen');
+    expect(templates.video_json.on_screen_text.placements).toEqual([]);
+    expect(productAdDirective).toContain('one verified benefit');
+    expect(story.structuredContent.instructions).toContain('Extend atau frame terakhir');
     expect(story.structuredContent.delivery).toEqual({
       textBeforeImageRender: true,
       textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],

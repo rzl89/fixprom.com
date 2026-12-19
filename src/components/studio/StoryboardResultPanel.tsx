@@ -1,3 +1,4 @@
+import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
@@ -211,7 +212,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     getCategoryById(currentProject.categoryId, language) ||
     getCategoryById(currentProject.categoryId);
 
-  const rawImageJson: StoryboardImagePromptJSON =
+  const commercial = isCommercialCategory(currentProject.categoryId);
+  const sourceImageJson: StoryboardImagePromptJSON =
     typeof currentProject.masterStoryboardImagePrompt === 'object' &&
     currentProject.masterStoryboardImagePrompt &&
     Array.isArray(currentProject.masterStoryboardImagePrompt.panels) &&
@@ -219,6 +221,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       ? currentProject.masterStoryboardImagePrompt
       : generateStoryboardImageJson(currentProject);
 
+  const rawImageJson = commercial ? commercialImage(sourceImageJson) : sourceImageJson;
   const panelCount = rawImageJson.grid_layout?.total_panels || scenes.length || 8;
   const isPlaybook = panelCount !== 9;
   const expectedDurationSec = parseDurationSeconds(
@@ -259,7 +262,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         : generateStoryboardVideoJson(currentProject, masterImageJson);
 
   const masterVideoJson: StoryboardVideoPromptJSON = synchronizeVideoJsonDuration(
-    rawVideoJson,
+    commercial ? commercialVideo({ ...rawVideoJson, category_id: currentProject.categoryId }) : rawVideoJson,
     expectedDurationSec,
     panelCount
   );
@@ -512,7 +515,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           type: 'success',
           title: 'Panel 1 Full-Frame Terunduh (0 Kredit)',
           message:
-            'Garis putih & tepi grid sudah dipotong bersih. Unggah Panel 1 ini sebagai Start Frame di Google Flow / Veo / Kling (jangan unggah gambar grid utuh!).',
+            'Periksa tepi dan angka panel. Gunakan gambar bersih ini sebagai Start Frame, lalu lanjutkan dari frame terakhir setiap klip.',
         });
       } else {
         showToast({
@@ -1361,7 +1364,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     categoryId: currentProject.categoryId,
     culturalStylePreset: activeCulturalPreset,
     visualStyleKeywords: activeStyleMeta.promptKeywords,
-    targetModel: currentProject.targetModel || 'universal-neutral',
+    targetModel: masterVideoJson.model_target || currentProject.targetModel || 'universal-neutral',
     includeVoiceover: includeVo,
     dialogueMode: currentProject.dialogueMode || currentProject.selectedIdea?.dialogueMode || 'auto',
     hasModelImg: Boolean(activeModelRefImg),
@@ -1381,6 +1384,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     totalSeconds: expectedDurationSec,
     panelCount,
     isAffiliateCategory,
+    isProductAd: currentProject.categoryId === 'product-story',
     isKeyframeMorph: Boolean(masterVideoJson.keyframe_interpolation_spec),
     isSingleContinuous: Boolean(masterVideoJson.continuous_shot_spec),
     includeVo,
@@ -1733,7 +1737,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </Button>
                   </div>
 
-                  {panelCount >= 4 && !isAffiliateCategory && (
+                  {panelCount >= 4 && (
                     <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 text-xs">
                       <div className="space-y-1">
                         <p className="font-semibold text-amber-950 flex items-center gap-1.5">
@@ -1741,7 +1745,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                           <span>Potong Panel Tunggal untuk Image-to-Video (0 Kredit)</span>
                         </p>
                         <p className="text-[11px] text-amber-900/90 leading-relaxed">
-                          Agar Veo / Kling / Runway tidak meng-animate kotak kolase {panelCount}-panel atau angka sudut, potong panelnya di sini lalu unggah <strong>1 frame penuh</strong> ke generator video:
+                          Gunakan <strong>satu panel bersih</strong> sebagai frame awal. Periksa tepi dan angka sebelum mengunggah. Jangan unggah grid utuh ke generator video.
                         </p>
                       </div>
 
@@ -2335,7 +2339,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                               </Badge>
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {panelCount >= 4 && activeStoryboardImage && (
+                              {panelCount >= 4 && activeStoryboardImage && !(commercial && seg.bridgeFromPrevLastFrame) && (
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -2373,6 +2377,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                             </div>
                           </div>
 
+                          {commercial && <p className="text-xs text-ink">{seg.flowUploadGuideId}</p>}
                           {includeVo && seg.voiceoverText && (
                             <div className="p-2 rounded-md bg-[#fbf7f2] border border-cinema-accent/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div className="text-[11px] text-ink leading-snug">

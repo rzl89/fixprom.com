@@ -137,3 +137,46 @@ describe('Google Flow Auto-Tuning, <= 8s Multi-Clip Segmentation & Anti-Slop Nat
     expect(silentPack.fullContinuousVoiceoverScript).toBe('');
   });
 });
+
+describe('Commercial handoff and spoken specifications', () => {
+  it.each(['affiliate-marketing', 'product-story'])('retains the whole demo and carries the last state into clip two for %s', (categoryId) => {
+    const actions = [
+      'Show case', 'Open lid', 'Touch right earbud', 'Lift from right slot', 'Hold at ear',
+      'Insert earbud', 'Tap once', 'Listen to translation', 'Set case on table',
+    ];
+    const scenes = actions.map((englishAction, i) => ({
+      englishAction, voiceoverLine: i === 7 ? 'Daya tahan IPX7.' : i === 8 ? 'Cek keranjang sekarang.' : '',
+    }));
+    const pack = buildContinuousClipSegmentsPack({
+      categoryId, scenes, panelCount: 9, totalSeconds: 15, targetModel: 'google-veo-3-1',
+    });
+    const [first, second] = pack.items;
+    expect(first.coveredPanels).toEqual([1, 2, 3, 4, 5]);
+    expect(second.coveredPanels).toEqual([6, 7, 8, 9]);
+    for (const item of pack.items) {
+      let last = -1;
+      for (const n of item.coveredPanels) {
+        const index = item.promptText.indexOf(actions[n - 1]);
+        expect(index).toBeGreaterThan(last);
+        last = index;
+      }
+      expect(item.promptText).toContain('both slots must be empty');
+      expect(item.promptText).toContain('zero on-screen text');
+    }
+    expect(second.bridgeFromPrevLastFrame).toBe(true);
+    expect(second.promptText).toContain('Prior action already completed: Hold at ear');
+    expect(second.promptText).not.toContain('Show case');
+    expect(second.flowUploadGuideId).toContain('frame terakhir');
+    expect(second.voiceoverText).toContain('I P X 7');
+    expect(second.voiceoverText).toContain('Cek keranjang sekarang.');
+    expect(second.breathingBufferSeconds).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('does not leave half a rating or model code at the cut', () => {
+    const fit = (text, cap) => sanitizeVoiceoverLine(text, cap, { commercial: true });
+    expect(fit('Pakai XT80.', 5)).toBe('Pakai X T 8 0.');
+    expect(fit('Baterai 40 jam, IPX7. Cek keranjang sekarang.', 7)).toBe('Cek keranjang sekarang.');
+    expect(fit('Tahan air IPX7.', 5)).toBe('');
+    expect(fit('IPX cek keranjang sekarang.', 4)).toBe('cek keranjang sekarang.');
+  });
+});
