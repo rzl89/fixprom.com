@@ -347,10 +347,15 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Smart Auto-Defaults)
   {
     name: 'start_flowstoryboard',
-    description: 'Menampilkan katalog kategori FlowStoryboard-Pro dalam chat. Jika user baru menyebut grup, jangan pilih kategorinya sendiri. Tunggu kategori spesifik sebelum memuat pilihan dan pengaturan awal (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan pilihan Prompt JSON atau Render Visual tanpa potong kredit Fixprom).',
+    description: 'Mulai dari dua jalur lewat chat: Affiliate & Iklan Produk, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, langsung muat tindakan berikutnya.',
     inputSchema: {
       type: 'object',
       properties: {
+        entryPoint: {
+          type: 'string',
+          enum: ['commercial', 'viral'],
+          description: 'Isi hanya saat pengguna sudah memilih Affiliate & Iklan Produk (commercial) atau Kategori Ide Konten Viral (viral). Kosongkan untuk menu awal.',
+        },
         groupId: {
           type: 'string',
           enum: ['commercial_ad', 'storytelling', 'visual_ai', 'education_mystery', 'social_life', 'howto', 'A', 'B', 'C', 'D', 'E', 'F'],
@@ -660,6 +665,15 @@ async function authenticateMcpRequest(authHeader, req) {
   };
 }
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
+function chatActionChoices(categoryId, productCategory = '') {
+  const storyboardArgs = { categoryId, ...(productCategory ? { productCategory } : {}) };
+  return [
+    { id: 'ideas', label: 'Cari 3 Ide', next: { tool: 'generate_viral_ideas', arguments: { category: categoryId, count: 3 } } },
+    { id: 'storyboard', label: 'Susun Storyboard JSON', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: false, useReferenceBundle: false } } },
+    { id: 'render', label: 'Susun Storyboard + Render Gambar', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: true } } },
+  ];
+}
+
 export async function executeTool(toolName, args, auth) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
   const allowedStoryboardRatios = ['16:9', '9:16', '4:5', '1:1'];
@@ -821,6 +835,14 @@ export async function executeTool(toolName, args, auth) {
       content: [{ type: 'text', text: prodStepText }],
       structuredContent: {
         view: 'chat_product_ad',
+        stage: productCategory ? 'action' : 'product_category',
+        choices: productCategory
+          ? chatActionChoices('product-story', productCategory)
+          : MCP_PRODUCT_AD_SUBCATEGORIES.map((item) => ({
+              id: item.id,
+              label: item.name,
+              next: { tool: 'start_product_ad', arguments: { ...args, productCategory: item.id } },
+            })),
         awaitingProductCategory: !productCategory,
         initialGroupId: 'commercial_ad',
         defaultBrandName: args?.brandName || '',
@@ -907,26 +929,67 @@ export async function executeTool(toolName, args, auth) {
     if (!categories.length) return { isError: true, content: [{ type: 'text', text: 'Katalog kategori belum tersedia. Coba lagi nanti.' }] };
     if (args?.categoryId && !categories.some(c => c.id === args.categoryId))
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
-    const guidedText = buildGuidedQuickPickStepText({
-      groupId: args?.groupId || '',
-      categoryId: args?.categoryId || '',
-      productCategory: args?.productCategory || '',
-      categories,
-      visibleOnly: true,
+    const categoryId = args?.categoryId || (args?.productCategory ? 'product-story' : '');
+    const productCategory = String(args?.productCategory || '').trim();
+    const commercialIds = new Set(['affiliate-marketing', 'product-story']);
+    const commercial = categories.filter(({ id }) => commercialIds.has(id));
+    const viral = categories.filter(({ id }) => !commercialIds.has(id));
+    const group = String(args?.groupId || '').toLowerCase();
+    const entryPoint = args?.entryPoint || (group ? (group === 'commercial_ad' || group === 'a' ? 'commercial' : 'viral') : '');
+    const select = (id, label, next) => ({ id, label, next });
+    const start = (arguments_) => ({ tool: 'start_flowstoryboard', arguments: arguments_ });
+    const menu = (stage, question, choices, extra = {}) => ({
+      content: [{ type: 'text', text: [question, '', ...choices.map(({ label }, i) => `${i + 1}. ${label}`)].join('\n') }],
+      structuredContent: {
+        view: 'chat_category_picker', stage, question, choices, awaitingCategorySelection: true, smartDefaults: null, ...extra,
+      },
     });
-    const smartDefaults = args?.categoryId || args?.productCategory
-      ? resolveMcpCategorySmartDefaults(args?.categoryId || 'product-story', args?.productCategory || '')
-      : null;
+
+    if (!categoryId && !entryPoint) {
+      return menu('entry', 'Mau mulai dari mana?', [
+        select('commercial', 'Affiliate & Iklan Produk', start({ entryPoint: 'commercial' })),
+        select('viral', `${viral.length} Kategori Ide Konten Viral`, start({ entryPoint: 'viral' })),
+      ], { viralCategoryCount: viral.length });
+    }
+
+    if (!categoryId) {
+      const isCommercial = entryPoint === 'commercial';
+      const focused = !isCommercial && group ? visibleMcpGroups(viral).find((g) => g.id === group || g.code.toLowerCase() === group) : null;
+      const visible = isCommercial ? commercial : focused ? viral.filter((c) => focused.categoryIds.includes(c.id)) : viral;
+      const choices = visible.map(({ id, name }) => select(
+        id,
+        id === 'affiliate-marketing' ? 'Affiliate' : id === 'product-story' ? 'Iklan Produk' : name || id,
+        id === 'product-story' ? { tool: 'start_product_ad', arguments: {} } : start({ entryPoint, categoryId: id }),
+      ));
+      if (!choices.length) {
+        return { isError: true, content: [{ type: 'text', text: 'Belum ada kategori aktif di pilihan ini. Pilih jalur yang lain.' }] };
+      }
+      return menu(
+        isCommercial ? 'commercial_category' : 'viral_category',
+        isCommercial ? 'Mau buat konten Affiliate atau Iklan Produk?' : focused ? `Pilih kategori: ${focused.title}` : 'Mau cari ide untuk kategori apa?',
+        choices,
+        { viralCategoryCount: viral.length },
+      );
+    }
+
+    if (!categories.some((c) => c.id === categoryId)) {
+      return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
+    }
+    const guidedText = buildGuidedQuickPickStepText({ categoryId, productCategory, categories, visibleOnly: true });
+    const smartDefaults = resolveMcpCategorySmartDefaults(categoryId, productCategory);
     const groupedCategories = buildGroupedCategoriesCatalog(categories, true);
-    const awaitingCategorySelection = !args?.categoryId && !args?.productCategory;
+    const awaitingCategorySelection = false;
+    const actionChoices = chatActionChoices(categoryId, productCategory);
 
     return {
       content: [{ type: 'text', text: guidedText }],
       structuredContent: {
         view: 'chat_category_picker',
+        stage: 'action',
+        choices: actionChoices,
         awaitingCategorySelection,
         initialGroupId: args?.groupId || '',
-        selectedCategoryId: args?.categoryId || '',
+        selectedCategoryId: categoryId,
         // Legacy key names are kept for MCP client compatibility.
         grouped31Categories: groupedCategories,
         all31Categories: categories,
@@ -1590,7 +1653,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.3',
+      version: '2.8.4',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1642,15 +1705,15 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.3',
+          version: '2.8.4',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
-  1. Mulai dengan \`start_flowstoryboard\`, atau \`start_product_ad\` untuk iklan produk. Gunakan daftar teks bernomor, bukan widget atau kartu interaktif. Terima balasan berupa nomor, nama, atau permintaan biasa.
-  2. Jika user baru memilih grup, tampilkan pilihan kategori yang tersedia dan tunggu pilihan spesifik. Jika kategori atau preferensi sudah jelas, teruskan nilainya; jangan tanyakan ulang. Ikuti highlight kategori dari katalog.
-  3. Setelah kategori dipilih, tawarkan cari ide, storyboard JSON, atau storyboard dengan render. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
+  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
+  2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` bila tipe produk masih perlu dipilih.
+  3. Setelah kategori dipilih, tampilkan tindakan dari choices; biarkan pengaturan yang tidak disebut memakai default. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
   4. Teruskan creativeBrief.values, locks, subcategoryId/subcatName, tropeArchetype, cliffhangerStyle, cameraMode, konteks episode, dan deskripsi user ke tool ide/storyboard; jangan ganti isian yang sudah user pilih. Untuk galeri model, gunakan product_ad_list_models dan tampilkan pilihan lewat chat.
 - KREDIT MCP: semua tool di konektor remote ini memakai 0 kredit Fixprom untuk Creator Pro atau Studio Business aktif. Ini tidak mengubah kredit Web Studio, Developer API langsung, atau kuota aplikasi host.
 - TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.

@@ -431,11 +431,11 @@ export function buildGuidedQuickPickStepText({
       `- 🎥 **Kamera & Rasio:** Kamera \`Otomatis Sesuai Kategori\` • Durasi \`15s\` • Rasio \`9:16\`\n` +
       `- 🎙️ **Suara & Engine:** Voiceover \`${defaults.voiceoverLanguage}\` • Engine Video \`Universal AI\`\n\n` +
       `### Balas nomor atau sebutkan pilihan di chat:\n` +
-      `1. **⚡ Langsung Buat Storyboard (Prompt JSON Cepat · 0 kredit Fixprom)** *(atau sertakan topik singkat Anda)*\n` +
-      `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (0 kredit Fixprom)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
-      `3. **💡 Carikan 3 Ide Konten Viral Dulu (0 kredit Fixprom)**\n` +
-      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, ${defaults.categoryId === 'time-travel' ? 'Bahasa Indonesia atau tanpa dialog' : 'Bahasa atau mode tanpa dialog'}, atau 12 Engine Video AI)*\n` +
-      `5. **🔄 Pilih kategori lain**\n\n` +
+      `1. **Cari 3 Ide**\n` +
+      `2. **Susun Storyboard JSON**\n` +
+      `3. **Susun Storyboard + Render Gambar**\n` +
+      `Semua pilihan memakai **0 kredit Fixprom** melalui MCP.\n` +
+      `Pengaturan bisa diubah kalau diperlukan. ${defaults.categoryId === 'time-travel' ? 'Suara: Bahasa Indonesia atau tanpa dialog.' : ''}\n\n` +
       `*(Panduan Asisten: Terima nomor atau permintaan dalam bahasa biasa. Jangan tanyakan pengaturan yang sudah disebut user.)*`
     );
   }
