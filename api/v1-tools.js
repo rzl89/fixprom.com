@@ -299,6 +299,18 @@ const CONTENT_CATEGORIES = [
 const FREE_TRIAL_DEFAULT_CREDITS = 25;
 const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
+// The source comes only from successful gateway authentication, never from the request body.
+export function gatewayCreditCost(auth, standardCost) {
+  return auth?.authSource === 'internal_mcp' || auth?.isByok || auth?.isDemo || auth?.isAdmin
+    ? 0
+    : standardCost;
+}
+
+function hasGatewayCredits(auth, standardCost) {
+  const due = gatewayCreditCost(auth, standardCost);
+  return due === 0 || Number(auth.credits || 0) >= due;
+}
+
 async function deductGatewayCredits(userId, creditsCharged, actionName, reason) {
   if (!userId || creditsCharged <= 0) return { ok: true, charged: 0 };
   const { data: deductRes, error: deductErr } = await supabase.rpc('deduct_user_credits', {
@@ -347,7 +359,6 @@ export async function authenticateUser(authHeader, req, options = {}) {
       (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
       userProfile.subscription_status !== 'expired' &&
       (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
-    const hasCredits = (userProfile.credits_balance || 0) > 0;
     if (!isPro) {
       return {
         ok: false,
@@ -355,9 +366,6 @@ export async function authenticateUser(authHeader, req, options = {}) {
         error: 'CREATOR_PRO_REQUIRED',
         message: 'Akses MCP dan Developer API membutuhkan langganan Creator Pro atau Studio Business aktif.',
       };
-    }
-    if (!hasCredits && !hasCustomKey) {
-      return { ok: false, status: 402, error: 'SUBSCRIPTION_REQUIRED', message: 'Kredit Fixprom habis. Silakan top up kredit terlebih dahulu.' };
     }
     return {
       ok: true,
@@ -711,7 +719,7 @@ export default async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
-    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < 1) {
+    if (!hasGatewayCredits(auth, 1)) {
       return res.status(402).json({
         success: false,
         error: 'INSUFFICIENT_CREDITS',
@@ -751,7 +759,7 @@ export default async function handler(req, res) {
     });
 
     const creditsCharged =
-      vision.used && auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? 1 : 0;
+      vision.used && auth.user ? gatewayCreditCost(auth, 1) : 0;
     if (creditsCharged > 0) {
       const chargeRes = await deductGatewayCredits(
         auth.user.id,
@@ -782,7 +790,7 @@ export default async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
-    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < STORYBOARD_BUNDLE_CREDIT_COST) {
+    if (!hasGatewayCredits(auth, STORYBOARD_BUNDLE_CREDIT_COST)) {
       return res.status(402).json({
         success: false,
         error: 'INSUFFICIENT_CREDITS',
@@ -866,7 +874,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const creditsCharged = auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? STORYBOARD_BUNDLE_CREDIT_COST : 0;
+    const creditsCharged = auth.user ? gatewayCreditCost(auth, STORYBOARD_BUNDLE_CREDIT_COST) : 0;
     if (creditsCharged > 0) {
       const chargeRes = await deductGatewayCredits(
         auth.user.id,
@@ -964,7 +972,7 @@ export default async function handler(req, res) {
     const defaultCount = 1;
     const safeCount = Math.min(Math.max(parseInt(rawCount, 10) || defaultCount, 1), maxCount);
 
-    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < safeCount) {
+    if (!hasGatewayCredits(auth, safeCount)) {
       return res.status(402).json({
         success: false,
         error: 'INSUFFICIENT_CREDITS',
@@ -1285,9 +1293,7 @@ Target Durasi: ${duration}`;
         finalIdeasArray = finalIdeasArray.map(({ timeTravelDialogueLinks, ...idea }) => idea);
       }
       const creditsCharged =
-        auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin
-          ? Math.min(safeCount, Math.max(1, finalIdeasArray.length))
-          : 0;
+        auth.user ? gatewayCreditCost(auth, Math.min(safeCount, Math.max(1, finalIdeasArray.length))) : 0;
 
       if (creditsCharged > 0) {
         const chargeRes = await deductGatewayCredits(
@@ -1929,7 +1935,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
     const isReferenceBundleActive = Boolean(useReferenceBundle || renderImage || hasVisionImages);
     const storyboardCreditCost = isReferenceBundleActive ? STORYBOARD_BUNDLE_CREDIT_COST : 3;
 
-    if (!auth.isByok && !auth.isDemo && !auth.isAdmin && Number(auth.credits || 0) < storyboardCreditCost) {
+    if (!hasGatewayCredits(auth, storyboardCreditCost)) {
       return res.status(402).json({
         success: false,
         error: 'INSUFFICIENT_CREDITS',
@@ -2348,11 +2354,11 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       }
 
-      // Deduct 3 credits (Toggle OFF: JSON-only across all 24 categories) or 15 credits (Toggle ON: Reference+Model + Visual Bundle)
-      if (auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin) {
+      const creditsCharged = auth.user ? gatewayCreditCost(auth, storyboardCreditCost) : 0;
+      if (creditsCharged > 0) {
         const chargeRes = await deductGatewayCredits(
           auth.user.id,
-          storyboardCreditCost,
+          creditsCharged,
           'generate_storyboard',
           isReferenceBundleActive
             ? 'Penggunaan FlowStoryboard Pro (Bundel Foto Referensi+Model / Render Visual 15 Kredit) via MCP/API'
@@ -2424,7 +2430,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           visionApiUsed: hasVisionImages,
           imageRendered: Boolean(renderedStoryboardImage),
           tokenUsage: extractOpenAIUsageWithCacheMetrics(storyUsageMetrics),
-          creditsCharged: auth.user && !auth.isByok && !auth.isDemo && !auth.isAdmin ? storyboardCreditCost : 0,
+          creditsCharged,
           tier: auth.plan || (auth.isPro ? 'pro' : 'free'),
         },
       });

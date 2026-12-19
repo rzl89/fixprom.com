@@ -8,7 +8,7 @@ import { choices, profiles, fallback, common, persistent, episodeOptions } from 
  *   - Screen 1: Displays ALL 24 Official Fixprom Categories neatly grouped under 6 Category Groups
  *               (with quick group filter pills + "Semua Kategori" default view + search box — NEVER auto-skips to 1 category!)
  *   - Screen 2: Opens ONLY after user clicks 1 of the 24 categories -> pre-fills Smart Auto-Defaults
- *               (Best Visual Style + 2 1-click Matched Alternatives, 15s, 9:16, Auto Camera, ID/NONE Voice, 3 vs 15 Credits)
+ *               (Best Visual Style + 2 1-click Matched Alternatives, 15s, 9:16, Auto Camera, ID/NONE Voice, no Fixprom credits)
  *               + Optional Expandable Drawer ("⚙️ Ubah Parameter") + 1-click Generate!
  */
 
@@ -549,19 +549,19 @@ ${buildMcpAppBridgeSnippet()}
       );
     }
 
-    // Mode Kredit 1-Klik (3 Kredit vs 15 Kredit)
+    // Pilih format output
     var creditWrap = el('div', 'grid-2');
     var c3 = el('button', 'card-btn');
     c3.type = 'button';
     c3.setAttribute('aria-pressed', String(!state.useReferenceBundle));
-    c3.appendChild(el('strong', '', '⚡ 3 Kredit — Prompt JSON Cepat'));
+    c3.appendChild(el('strong', '', '⚡ Prompt JSON Cepat · 0 kredit'));
     c3.appendChild(el('small', '', 'Semua kategori • Naskah + Image JSON + Video JSON siap copy-paste'));
     c3.addEventListener('click', function(){ state.useReferenceBundle = false; render(); });
 
     var c15 = el('button', 'card-btn');
     c15.type = 'button';
     c15.setAttribute('aria-pressed', String(state.useReferenceBundle));
-    c15.appendChild(el('strong', '', '🖼️ 15 Kredit — Foto Referensi + Render Visual'));
+    c15.appendChild(el('strong', '', '🖼️ Foto Referensi + Render Visual · 0 kredit'));
     c15.appendChild(el('small', '', 'Kunci foto model/produk di chat + render gambar storyboard otomatis'));
     c15.addEventListener('click', function(){ state.useReferenceBundle = true; render(); });
     creditWrap.appendChild(c3);
@@ -677,11 +677,11 @@ ${buildMcpAppBridgeSnippet()}
         ], state.dialogueMode, function(v){ state.dialogueMode = v; });
       }
 
-      addPillGroup(drawer, 'Jumlah Ide AI (1 Ide = 1 Kredit)', [
-        { value: 1, label: '1 Ide (1 Kredit)' },
-        { value: 2, label: '2 Ide (2 Kredit)' },
-        { value: 3, label: '3 Ide (3 Kredit)' },
-        { value: 5, label: '5 Ide (5 Kredit)' }
+      addPillGroup(drawer, 'Jumlah Ide AI · 0 kredit Fixprom', [
+        { value: 1, label: '1 Ide' },
+        { value: 2, label: '2 Ide' },
+        { value: 3, label: '3 Ide' },
+        { value: 5, label: '5 Ide' }
       ], state.ideaCount, function(v){ state.ideaCount = Number(v); });
 
       addPillGroup(drawer, 'Target Model AI Video (12 Engine)', DATA.videoModels.map(function(m){
@@ -731,13 +731,13 @@ ${buildMcpAppBridgeSnippet()}
     }
 
     var actRow = el('div', 'actions');
-    var genSbBtn = el('button', 'btn-primary', state.useReferenceBundle ? '🚀 Susun Storyboard + Render Visual (15 Kredit)' : '🚀 Susun Storyboard Sekarang (3 Kredit)');
+    var genSbBtn = el('button', 'btn-primary', state.useReferenceBundle ? '🚀 Susun Storyboard + Render Visual (0 kredit)' : '🚀 Susun Storyboard Sekarang (0 kredit)');
     genSbBtn.type = 'button';
     genSbBtn.disabled = state.busy;
     genSbBtn.addEventListener('click', function(){ submitStoryboard(null); });
     actRow.appendChild(genSbBtn);
 
-    var genIdeasBtn = el('button', 'btn-secondary', '💡 Cari ' + state.ideaCount + ' Ide Konten Dulu (' + state.ideaCount + ' Kredit)');
+    var genIdeasBtn = el('button', 'btn-secondary', '💡 Cari ' + state.ideaCount + ' Ide Konten Dulu (0 kredit)');
     genIdeasBtn.type = 'button';
     genIdeasBtn.disabled = state.busy;
     genIdeasBtn.addEventListener('click', fetchIdeasInsideWidget);

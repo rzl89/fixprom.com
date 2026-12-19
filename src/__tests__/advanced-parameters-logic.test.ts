@@ -307,7 +307,7 @@ describe('Advanced Parameters End-to-End Logic (Language, Dialogue Format, Idea 
 
     expect(generateSrc).toContain('const requiredIdeaCredits = count + extraIdeaCredits;');
     expect(generateSrc).toContain("effectiveIdeaDialogLanguage === 'mixed'");
-    expect(v1ToolsSrc).toContain('Number(auth.credits || 0) < safeCount');
+    expect(v1ToolsSrc).toContain('!hasGatewayCredits(auth, safeCount)');
     expect(v1ToolsSrc).toContain('grant_amount: -creditsCharged');
   });
 });

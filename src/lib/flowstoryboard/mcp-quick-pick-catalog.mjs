@@ -431,9 +431,9 @@ export function buildGuidedQuickPickStepText({
       `- 🎥 **Kamera & Rasio:** Kamera \`Otomatis Sesuai Kategori\` • Durasi \`15s\` • Rasio \`9:16\`\n` +
       `- 🎙️ **Suara & Engine:** Voiceover \`${defaults.voiceoverLanguage}\` • Engine Video \`Universal AI\`\n\n` +
       `### Pilih 1 Aksi Cepat Berikut:\n` +
-      `1. **⚡ Langsung Buat Storyboard (3 Kredit — Prompt JSON Cepat)** *(atau sertakan topik singkat Anda)*\n` +
-      `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (15 Kredit)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
-      `3. **💡 Carikan 3 Ide Konten Viral Dulu (3 Kredit)**\n` +
+      `1. **⚡ Langsung Buat Storyboard (Prompt JSON Cepat · 0 kredit Fixprom)** *(atau sertakan topik singkat Anda)*\n` +
+      `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (0 kredit Fixprom)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
+      `3. **💡 Carikan 3 Ide Konten Viral Dulu (0 kredit Fixprom)**\n` +
       `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
       `5. **🔄 Pilih kategori lain**\n\n` +
       `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
