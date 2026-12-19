@@ -46,6 +46,62 @@ export const TIME_TRAVEL_LOCATIONS = [
       'Authentic 14th-century Javanese Nusantara traveler attire with woven batik kain, natural cotton tunic, leather satchel, and wind-touched hair bathed in warm tropical morning dust and sunlight',
   },
   {
+    id: 'tumapel_ken_arok_ken_dedes',
+    group: 'nusantara_history',
+    region: 'Indonesia',
+    eraBadge: 'Awal abad ke-13 · Tumapel, Jawa Timur',
+    titleId: 'Ken Arok dan Ken Dedes di Tumapel',
+    titleEn: 'Ken Arok and Ken Dedes in Tumapel',
+    researchFactId:
+      'Tumapel menjadi latar kisah Ken Arok dan Ken Dedes dalam Pararaton. Gunakan perubahan kekuasaan sebagai konteks. Percakapan istana, motif pribadi, dan unsur gaib dari tradisi bukan fakta yang terverifikasi.',
+    englishSettingAnchor:
+      'Dramatized early thirteenth-century Tumapel in East Java, timber audience pavilion with woven screens, clay lamps and a shaded courtyard at the foot of green uplands, palace attendants going about their duties',
+    eraWardrobeHint:
+      'Plain woven Javanese cotton wrap and handwoven shoulder cloth for an early thirteenth-century visitor',
+  },
+  {
+    id: 'majapahit_sumpah_palapa',
+    group: 'nusantara_history',
+    region: 'Indonesia',
+    eraBadge: 'Abad ke-14 · Majapahit, Jawa Timur',
+    titleId: 'Gajah Mada dan Sumpah Palapa',
+    titleEn: 'Gajah Mada and the Palapa Oath',
+    researchFactId:
+      'Pararaton mengisahkan Sumpah Palapa Gajah Mada di lingkungan istana Majapahit. Jangan menetapkan ruang, tanggal, urutan reaksi, atau ucapan persis bila tidak pasti; interaksi vlogger dengan saksi rekaan adalah dramatisasi.',
+    englishSettingAnchor:
+      'Dramatized fourteenth-century Majapahit court gathering, shaded timber pavilion by a red-brick courtyard, officials and attendants waiting quietly on woven mats before a court announcement',
+    eraWardrobeHint:
+      'Fourteenth-century East Javanese woven cloth and modest shoulder wrap suitable for a palace visitor',
+  },
+  {
+    id: 'pakuan_pajajaran_siliwangi',
+    group: 'nusantara_history',
+    region: 'Indonesia',
+    eraBadge: 'Sekitar 1500 M · Pakuan Pajajaran, Bogor',
+    titleId: 'Pakuan Pajajaran di Masa Prabu Siliwangi',
+    titleEn: 'Pakuan Pajajaran in the Time of Prabu Siliwangi',
+    researchFactId:
+      'Prasasti Batutulis menyebut Sri Baduga Maharaja dan Pakuan Pajajaran. Tradisi Sunda mengaitkan Sri Baduga dengan nama Prabu Siliwangi; jangan perlakukan kisah gaib atau detail istana yang direka sebagai catatan prasasti.',
+    englishSettingAnchor:
+      'Dramatized late fifteenth- to early sixteenth-century Pakuan Pajajaran in the Bogor uplands of West Java, humid foothills, a timber market shelter at the edge of a court settlement, woven baskets and damp earthen paths',
+    eraWardrobeHint:
+      'Period-inspired Sundanese woven wrap and practical layered cloth for the cool, wet uplands',
+  },
+  {
+    id: 'demak_wali_songo',
+    group: 'nusantara_history',
+    region: 'Indonesia',
+    eraBadge: 'Awal abad ke-16 · Demak, Jawa Tengah',
+    titleId: 'Demak dan Tradisi Wali Songo',
+    titleEn: 'Demak and the Wali Songo Tradition',
+    researchFactId:
+      'Masjid Agung Demak terkait dengan sejarah penyebaran Islam di Jawa dan tradisi Wali Songo. Gunakan kehidupan warga, perajin, atau pengunjung sebagai sudut pandang. Jangan mengklaim kesembilan wali hadir bersama atau menaruh ucapan rekaan sebagai ajaran asli.',
+    englishSettingAnchor:
+      'Early sixteenth-century Demak town in coastal Central Java, a wooden Javanese mosque with a tiered roof and an open courtyard, cloth merchants and timber artisans moving along a nearby lane',
+    eraWardrobeHint:
+      'Modest early sixteenth-century Javanese coastal woven clothing suitable for the area around a place of worship',
+  },
+  {
     id: 'borobudur_construction_825',
     group: 'nusantara_history',
     region: 'Indonesia',
@@ -266,12 +322,12 @@ export const TIME_TRAVEL_LOCATIONS = [
     group: 'world_history_future',
     region: 'Dunia',
     eraBadge: '14 Apr 1912 · Atlantik Utara',
-    titleId: '15 Menit Sebelum Titanic Menabrak Gunung Es',
-    titleEn: '15 Minutes Before RMS Titanic Hits the Iceberg (1912)',
+    titleId: 'Malam di Titanic, Atlantik Utara',
+    titleEn: 'A Night Aboard the RMS Titanic (1912)',
     researchFactId:
-      'Kontras bikin merinding di atas kapal "anti-tenggelam" termegah dunia: penumpang masih menikmati musik dan lampu kristal di dek mewah tanpa menyadari bayangan gunung es raksasa tepat di depan haluan.',
+      'Titanic menabrak gunung es di Atlantik Utara pada 14 April 1912 dalam pelayaran perdananya. Tata ruang dan pakaian mengikuti era; adegan penumpang, percakapan, dan reaksi vlogger adalah dramatisasi. Jangan menampilkan korban sebagai tontonan.',
     englishSettingAnchor:
-      'April 14, 1912 night on the grand deck and glowing promenade of RMS Titanic in the icy North Atlantic, golden chandelier light reflecting off polished wood and brass, well-dressed passengers laughing in crisp cold night air while a colossal shadowy iceberg looms eerily in the dark ocean ahead',
+      'April 14, 1912, RMS Titanic in the North Atlantic, freezing night air on a timber promenade deck, warm ship lights reflecting on brass and windows as fictional passengers pass by in Edwardian wool coats',
     eraWardrobeHint:
       '1912 Edwardian wool overcoat, scarf, and maritime deck attire under crisp starlit Atlantic frost',
   },
@@ -332,6 +388,20 @@ export const TIME_TRAVEL_LOCATIONS = [
       'Rugged Roman spectator tunic or traveler cloak lit by dramatic underground torchlight and arena sunbeams',
   },
   {
+    id: 'world_hell_creek_dinosaurs',
+    group: 'world_history_future',
+    region: 'Dunia',
+    eraBadge: 'Kapur Akhir · Amerika Utara',
+    titleId: 'Jejak Triceratops di Dataran Sungai Hell Creek',
+    titleEn: 'Triceratops on the Hell Creek Floodplain',
+    researchFactId:
+      'Fosil Triceratops ditemukan di Formasi Hell Creek. Lanskap dan gerakan hewan merupakan rekonstruksi prasejarah, bukan rekaman kejadian. Penjelajah waktu adalah satu-satunya manusia; jangan campurkan spesies dari kala atau wilayah yang tidak cocok.',
+    englishSettingAnchor:
+      'Science-informed Late Cretaceous Hell Creek floodplain in what is now western North America, muddy riverbank and broadleaf trees, a Triceratops crossing a shallow channel, no human settlement or constructed scenery',
+    eraWardrobeHint:
+      'Only the time traveler wears practical modern field clothes; no other humans or modern objects in the landscape',
+  },
+  {
     id: 'world_cretaceous_66m',
     group: 'world_history_future',
     region: 'Dunia',
@@ -383,19 +453,26 @@ export function buildTimeTravelLocationDirective({
     const hybridBlendNote = cleanUserBrief
       ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`
       : '';
+    const provenanceRule = chosen.group === 'nusantara_folklore'
+      ? 'LEGENDA: Ceritakan sebagai versi cerita rakyat, bukan kejadian sejarah atau penjelasan ilmiah. Jangan menambahkan tahun pasti tanpa dasar.'
+      : chosen.group === 'indonesia_future'
+        ? 'SPEKULASI: Gambarkan masa depan sebagai kemungkinan, bukan peristiwa yang sudah terjadi.'
+        : 'REKONSTRUKSI: Bedakan konteks yang diketahui dari dramatisasi. Jangan sajikan percakapan, detail yang belum pasti, atau aksi vlogger sebagai fakta sejarah.';
     if (stage === 'ideas') {
       return `=== LOKASI & PERISTIWA TIME TRAVEL PILIHAN USER (WAJIB DIPATUHI 100%) ===
 - Lokasi / Peristiwa Terpilih: "${chosen.titleId}" (${chosen.eraBadge})
 - Konteks Latar / Cerita Rakyat: ${chosen.researchFactId}
-- INSTRUKSI MUTLAK: Berlatar langsung di "${chosen.titleId}" dengan atmosfer era, arsitektur, pakaian, dan momen visual yang kuat — bebaskan alur cerita menjadi pengalaman "wow... tidak disangka seperti itu!" dengan hiperbola dramatis & kejutan dopamin tinggi tanpa terikat aturan riset kaku!${hybridBlendNote}
+- ${provenanceRule}
+- INSTRUKSI MUTLAK: Berlatar langsung di "${chosen.titleId}" dengan atmosfer era, arsitektur, pakaian, dan momen visual yang kuat — bebaskan alur cerita menjadi pengalaman "wow... tidak disangka seperti itu!" dengan kejutan visual yang sesuai konteks tanpa menyamarkan rekaan sebagai fakta!${hybridBlendNote}
 === AKHIR LOKASI TERPILIH ===`;
     }
     return `=== MANDATORY SELECTED TIME-TRAVEL LOCATION & CREATIVE SETTING ANCHOR ===
 - Selected Destination: "${chosen.titleEn}" (${chosen.eraBadge})
 - Setting & Cultural Context: ${chosen.researchFactId}
+- ${provenanceRule}
 - Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all panels): ${chosen.englishSettingAnchor}
 - Traveler Wardrobe Integration Cue (when adaptive attire is active): ${chosen.eraWardrobeHint}
-- STRICT RULE: Stage ALL panels inside this iconic era/location while preserving 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, dramatic hyperbole, and "wow" payoff!
+- STRICT RULE: Stage ALL panels inside this iconic era/location while preserving 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, and a payoff that follows from the scene!
 === END SELECTED LOCATION ===`;
   }
 
@@ -419,13 +496,14 @@ export function buildTimeTravelLocationDirective({
   if (stage === 'ideas') {
     return `=== ATURAN RISET LOKASI TIME TRAVEL (PRIORITAS INDONESIA 70% + DUNIA 30%) ===
 Jika user tidak mengetik nama negara asing secara spesifik, WAJIB pilih lokasi berdasarkan riset fakta sejarah besar, cerita rakyat/legenda Nusantara, atau probabilitas sains masa depan dengan komposisi:
-- UTAMAKAN INDONESIA (~70% ide): Kejayaan Majapahit Trowulan 1350 M, Pembangunan Candi Borobudur 825 M, Pelabuhan Sunda Kelapa 1527 M, Kedatuan Sriwijaya Palembang, Pagi Proklamasi 17 Agustus 1945, Letusan Krakatau 1883, Batavia 1925, Legenda Cerita Rakyat Nusantara (Asal-Usul Danau Toba, Kapal Malin Kundang Padang, Malam Seribu Candi Roro Jonggrang Prambanan, Sangkuriang Danau Bandung Purba, Timun Mas, Api Biru Kawah Ijen), atau Masa Depan Indonesia berbasis sains (Nusantara Bio-Smart Forest Megacity 2075, Jakarta Giant Sea Wall 2090, Bandar Antariksa Khatulistiwa Biak 2115).
-- PERISTIWA IKONIK DUNIA & MASA DEPAN GLOBAL (~30% ide): Konstruksi Piramida Giza 2560 SM, Hari Terakhir Pompeii 79 M, Baitul Hikmah Baghdad 820 M, Era Kapur Dinosaurus 66 Juta SM, atau Koloni Kubah Mars 2140.
+- UTAMAKAN INDONESIA (~70% ide): Tumapel (Ken Arok dan Ken Dedes), Gajah Mada dan Sumpah Palapa, Pakuan Pajajaran (Prabu Siliwangi), Demak dan tradisi Wali Songo, Pembangunan Candi Borobudur 825 M, Pelabuhan Sunda Kelapa 1527 M, Kedatuan Sriwijaya Palembang, Pagi Proklamasi 17 Agustus 1945, Letusan Krakatau 1883, Batavia 1925, Legenda Cerita Rakyat Nusantara (Asal-Usul Danau Toba, Kapal Malin Kundang Padang, Malam Seribu Candi Roro Jonggrang Prambanan, Sangkuriang Danau Bandung Purba, Timun Mas, Api Biru Kawah Ijen), atau Masa Depan Indonesia berbasis sains (Nusantara Bio-Smart Forest Megacity 2075, Jakarta Giant Sea Wall 2090, Bandar Antariksa Khatulistiwa Biak 2115).
+- PERISTIWA IKONIK DUNIA & MASA DEPAN GLOBAL (~30% ide): Konstruksi Piramida Giza 2560 SM, Hari Terakhir Pompeii 79 M, Titanic di Atlantik Utara 1912, Baitul Hikmah Baghdad 820 M, Hell Creek pada Kapur Akhir, atau Koloni Kubah Mars 2140.
+- Bedakan sejarah, tradisi lisan, dan rekonstruksi prasejarah. Boleh menciptakan interaksi vlogger; jangan mengklaim detail rekaan sebagai fakta.
 - DILARANG menggunakan latar Eropa acak yang generik tanpa peristiwa sejarah luar biasa yang jelas!
 === AKHIR ATURAN LOKASI TIME TRAVEL ===`;
   }
 
   return `=== TIME-TRAVEL LOCATION AUTHENTICITY RULE ===
-Ground all 8 panels in accurate historical research, authentic Indonesian Nusantara heritage/folklore, or science-backed future architecture matching the selected idea's exact location and epoch. Ensure period-accurate props, architecture, weather, and local inhabitants—zero anachronistic modern clutter in the background.
+Ground every panel in the selected idea's exact place and era. Keep documented history, oral traditions, scientific reconstructions, and speculative futures distinct. Fictional conversations and encounters must not be presented as documented events. Ensure period-accurate props, architecture, weather, and local inhabitants—zero anachronistic modern clutter in the background.
 === END LOCATION AUTHENTICITY ===`;
 }

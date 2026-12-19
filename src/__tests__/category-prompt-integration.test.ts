@@ -67,6 +67,31 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(customEpoch).not.toContain('paleontological');
   });
 
+  it('offers event-led Time Travel presets and distinguishes legends from documented context', () => {
+    const entries = [
+      ['tumapel_ken_arok_ken_dedes', 'Tumapel'],
+      ['majapahit_sumpah_palapa', 'Sumpah Palapa'],
+      ['pakuan_pajajaran_siliwangi', 'Pakuan Pajajaran'],
+      ['demak_wali_songo', 'Wali Songo'],
+      ['world_hell_creek_dinosaurs', 'Triceratops'],
+      ['world_titanic_1912', 'Atlantik Utara'],
+    ];
+    expect(new Set(TIME_TRAVEL_LOCATIONS.map((location) => location.id)).size).toBe(TIME_TRAVEL_LOCATIONS.length);
+    for (const [locationId, anchor] of entries) {
+      const args = { categoryId: 'time-travel', locationId };
+      expect(buildTimeTravelLocationDirective(args)).toContain(anchor);
+      expect(buildTimeTravelLocationDirective({ ...args, stage: 'storyboard' })).toContain('REKONSTRUKSI:');
+      expect(buildTimeTravelLocationDirective({ ...args, categoryId: 'what-if' })).toBe('');
+    }
+    for (const fragment of ['sangkuriang', 'malin_kundang']) {
+      const locationId = TIME_TRAVEL_LOCATIONS.find((location) => location.id.includes(fragment)).id;
+      expect(buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId })).toContain('LEGENDA:');
+    }
+    const automatic = buildTimeTravelLocationDirective({ categoryId: 'time-travel' });
+    expect(automatic).toContain('Ken Arok dan Ken Dedes');
+    expect(automatic).toContain('Titanic');
+  });
+
   it('uses the selected category prompt as the creative source for ideas and storyboards', () => {
     const sciIdeasA = buildStaticFirstIdeasSystemPrompt({ categoryId: 'howto-science' });
     const sciIdeasB = buildStaticFirstIdeasSystemPrompt({
