@@ -156,20 +156,6 @@ export function isAllowedRedirect(uri) {
   return COMPILED_ALLOWED_REDIRECTS.some((re) => re.test(candidateWithoutQuery));
 }
 
-/**
- * Origin of an already allowlisted redirect_uri, or '' when the URI is not allowlisted.
- * Extends the consent page CSP form-action so the browser may follow the
- * post-verification 302 to the connector callback.
- */
-function getAllowedRedirectOrigin(uri) {
-  if (!isAllowedRedirect(uri)) return '';
-  try {
-    return new URL(uri).origin;
-  } catch {
-    return '';
-  }
-}
-
 function looksLikeRegisteredClientJwt(clientId) {
   return typeof clientId === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(clientId.trim());
 }
@@ -230,18 +216,14 @@ function cors(req, res) {
   }
 }
 
-function setConsentSecurityHeaders(res, nonce = '', formActionOrigin = '') {
+function setConsentSecurityHeaders(res, nonce = '') {
   const scriptPolicy = nonce ? `'nonce-${nonce}'` : "'none'";
-  // Chromium enforces form-action on the whole redirect chain of a form submission. The consent
-  // form POSTs to /api/oauth/authorize and the server answers with a 302 to the connector callback
-  // (ChatGPT / Claude), so that allowlisted origin must be present or the browser silently blocks
-  // the redirect and the page stays on "Memverifikasi API Key...".
-  const formAction = formActionOrigin ? `'self' ${formActionOrigin}` : "'self'";
+  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; style-src 'unsafe-inline'; script-src ${scriptPolicy}; frame-ancestors 'none'; form-action ${formAction}; base-uri 'none'`
+    `default-src 'self'; style-src 'unsafe-inline'; script-src ${scriptPolicy}; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`
   );
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
@@ -358,133 +340,66 @@ async function verifyDeveloperApiKeyById(keyId) {
   }
 }
 
-export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '') {
-  let redirectHost = '';
-  try {
-    if (params.redirect_uri) {
-      redirectHost = new URL(params.redirect_uri).host;
-    }
-  } catch {
-    redirectHost = '';
-  }
-  const clientName = String(clientMeta?.clientName || '').trim();
+function appLabel(uri) {
+  if (!isAllowedRedirect(uri)) return 'aplikasi Anda';
+  if (GEMINI_CALLBACK.test(uri)) return 'Gemini';
+  const url = new URL(uri);
+  if (url.hostname === 'chatgpt.com') return 'ChatGPT';
+  if (url.hostname === 'claude.ai' || url.hostname === 'claude.com') return 'Claude';
+  return url.host;
+}
 
+function consentPage(title, content) {
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fixprom — Otorisasi MCP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)} · Fixprom</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
-      background: #09090c;
-      color: #e4e4e7;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-    .card {
-      background: #111115;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 20px;
-      padding: 32px;
-      max-width: 440px;
-      width: 100%;
-      box-shadow: 0 20px 40px -15px rgba(0,0,0,0.7);
-    }
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    .logo-icon {
-      width: 42px; height: 42px;
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-      box-shadow: 0 4px 12px rgba(245,158,11,0.25);
-    }
-    .logo-text h1 { font-size: 18px; font-weight: 700; color: #fff; }
-    .logo-text p { font-size: 12px; color: #71717a; margin-top: 1px; }
-    h2 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #f4f4f5; }
-    .desc { font-size: 13px; color: #a1a1aa; margin-bottom: 18px; line-height: 1.6; }
-    .client-badge {
-      background: rgba(245,158,11,0.08);
-      border: 1px solid rgba(245,158,11,0.24);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 11.5px;
-      color: #fde68a;
-      margin-bottom: 18px;
-      line-height: 1.5;
-    }
-    label { display: block; font-size: 12px; font-weight: 500; color: #a1a1aa; margin-bottom: 8px; }
-    .error {
-      background: rgba(239,68,68,0.12);
-      border: 1px solid rgba(239,68,68,0.3);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 12px;
-      color: #fca5a5;
-      margin-bottom: 18px;
-      line-height: 1.5;
-    }
-    .help { font-size: 11px; color: #71717a; margin-top: 8px; }
-    .help a { color: #f59e0b; text-decoration: none; font-weight: 500; }
-    .help a:hover { text-decoration: underline; }
-    button {
-      width: 100%;
-      margin-top: 22px;
-      padding: 13px;
-      background: #f59e0b;
-      border: none;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #000;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    button:hover { background: #fbbf24; }
-    button:disabled { opacity: .78; cursor: wait; }
-    .form-status { color: #fde68a; font-size: 12px; line-height: 1.5; margin-top: 12px; min-height: 18px; }
-    .form-status:empty { display: none; }
-    .divider { border-top: 1px solid rgba(255,255,255,0.06); margin: 24px 0; }
-    .footnote { font-size: 11px; color: #52525b; text-align: center; line-height: 1.6; }
+    * {box-sizing:border-box}
+    body {margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center; padding:16px;
+      background:#0b0b0e; color:#fafafa; font:15px/1.55 system-ui,sans-serif; color-scheme:dark}
+    main {width:min(100%,420px); min-width:0; padding:clamp(22px,6vw,34px); background:#151518;
+      border:1px solid #2b2b31; border-radius:20px; box-shadow:0 16px 48px #0003}
+    header {display:flex; align-items:center; gap:9px; font-size:19px; font-weight:700; letter-spacing:-.5px}
+    img {border-radius:8px}
+    h1 {font-size:24px; line-height:1.25; letter-spacing:-.7px; margin:26px 0 10px; overflow-wrap:anywhere}
+    p {margin:0; color:#bababf}
+    .row {display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; gap:6px; margin:24px 0 8px}
+    label {font-weight:600; font-size:14px}
+    a {font-size:13px; color:#f7bc58; text-decoration:none}
+    a:hover {text-decoration:underline}
+    input {display:block; background:#0b0b0e; border:1px solid #48484f; color:inherit; font-size:16px; padding:13px}
+    input,.primary {width:100%; border-radius:10px; min-height:48px}
+    .primary {display:grid; place-items:center; margin-top:20px; padding:12px; background:#ffb338; color:#1b1101;
+      font:inherit; font-weight:650; border:none; cursor:pointer}
+    .primary:hover {background:#ffc35e; text-decoration:none}
+    .primary:disabled {cursor:wait}
+    :focus-visible {outline:2px solid #ffbc4c; outline-offset:3px}
+    .cancel {display:block; width:fit-content; margin:16px auto 0; color:#c7c7cd; font-size:14px}
+    .error,[role=status]:not(:empty) {color:#ffb0a8; margin-top:12px; font-size:14px}
   </style>
 </head>
-<body>
-  <div class="card">
-    <div class="logo">
-      <div class="logo-icon">⚡</div>
-      <div class="logo-text">
-        <h1>Fixprom</h1>
-        <p>FlowStoryboard-Pro MCP Connector</p>
-      </div>
-    </div>
+<body><main>
+  <header><img src="/fixprom-icon-2026.png" alt="" width="32" height="32">Fixprom</header>
+  <h1>${escapeHtml(title)}</h1>
+  ${content}
+</main></body></html>`;
+}
 
-    <h2>Otorisasi FlowStoryboard Pro — Gemini, ChatGPT &amp; Claude</h2>
-    <p class="desc">
-      Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. Server Fixprom akan memeriksa API Key dan status langganan Creator Pro sebelum mengizinkan koneksi.
-    </p>
-
-    ${
-      redirectHost || clientName
-        ? `<div class="client-badge">Aplikasi Peminta: <strong>${escapeHtml(clientName || redirectHost)}</strong>${
-            redirectHost ? ` &middot; Tujuan Callback: <code>${escapeHtml(redirectHost)}</code>` : ''
-          } &middot; Scope: <code>mcp</code></div>`
-        : ''
-    }
-
-    ${error ? `<div class="error" role="alert" aria-live="assertive">⚠ ${escapeHtml(error)}</div>` : ''}
-
+export function renderForm(params = {}, error = '', _clientMeta = {}, nonce = '') {
+  const app = appLabel(params.redirect_uri);
+  const cancel = isAllowedRedirect(params.redirect_uri) ? new URL(params.redirect_uri) : null;
+  if (cancel) {
+    cancel.searchParams.set('error', 'access_denied');
+    if (params.state) cancel.searchParams.set('state', params.state);
+    cancel.searchParams.set('iss', ISSUER);
+  }
+  return consentPage('Hubungkan ke ' + app, `
+    <p>Izinkan ${escapeHtml(app)} menggunakan FlowStoryboard Pro untuk membuat ide dan storyboard.</p>
     <form method="POST" action="/api/oauth/authorize" id="oauth-form">
+      <input type="hidden" name="handoff" value="page">
       <input type="hidden" name="client_id" value="${escapeHtml(params.client_id || '')}">
       <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirect_uri || '')}">
       <input type="hidden" name="state" value="${escapeHtml(params.state || '')}">
@@ -493,116 +408,70 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
       <input type="hidden" name="scope" value="${escapeHtml(params.scope || DEFAULT_OAUTH_SCOPE)}">
       <input type="hidden" name="resource" value="${escapeHtml(params.resource || RESOURCE)}">
       <input type="hidden" name="auth_mode" value="apikey">
-
-      <label for="api_key">Fixprom Developer API Key (Format: fxp_...)</label>
-      <input
-        type="password"
-        id="api_key"
-        name="api_key"
-        placeholder="fxp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        autocomplete="off"
-        spellcheck="false"
-        required
-        autofocus
-        style="width:100%;background:#09090c;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;font-size:13px;color:#f4f4f5;outline:none;margin-bottom:12px;"
-      >
-      <p class="help">
-        Gunakan key aktif dari integrasi Developer Tools Anda. API Key hanya ditampilkan <strong>1× saat dibuat</strong> — jika lupa atau gagal verifikasi, buka <a href="https://www.fixprom.com/#/developer-tools" target="_blank" rel="noopener noreferrer">Developer Tools Fixprom → API Key</a> lalu klik <strong>Rotasi Key Baru</strong>.
-      </p>
-
-      <button id="oauth-submit" type="submit">Verifikasi &amp; Izinkan Akses</button>
-      <p id="oauth-submit-status" class="form-status" role="status" aria-live="polite"></p>
+      <div class="row">
+        <label for="api_key">API Key Fixprom</label>
+        <a href="/#/developer-tools" target="_blank" rel="noopener noreferrer">Dapatkan API Key</a>
+      </div>
+      <input type="password" id="api_key" name="api_key" placeholder="fxp_…"
+        autocomplete="off" spellcheck="false" required>
+      ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
+      <p id="oauth-submit-status" role="status" aria-live="polite"></p>
+      <button class="primary" id="oauth-submit" type="submit">Izinkan akses</button>
+      ${cancel ? `<a class="cancel" href="${escapeHtml(cancel.href)}">Batal</a>` : ''}
     </form>
     <script nonce="${escapeHtml(nonce)}">
-      (function () {
-        const form = document.getElementById('oauth-form');
-        const button = document.getElementById('oauth-submit');
-        const status = document.getElementById('oauth-submit-status');
-        if (!form || !button || !status) return;
-        const IDLE_LABEL = 'Verifikasi & Izinkan Akses';
-        const timers = [];
-        function clearTimers() {
-          while (timers.length) window.clearTimeout(timers.pop());
+      const form = document.getElementById('oauth-form');
+      const key = document.getElementById('api_key');
+      const button = document.getElementById('oauth-submit');
+      const status = document.getElementById('oauth-submit-status');
+      let timer;
+      function resetForm(message = '') {
+        clearTimeout(timer);
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = message ? 'Coba lagi' : 'Izinkan akses';
+        status.textContent = message;
+      }
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+          key.value = '';
+          resetForm();
         }
-        function resetForm(label, message) {
-          clearTimers();
-          form.dataset.submitting = 'false';
-          button.disabled = false;
-          button.removeAttribute('aria-busy');
-          button.textContent = label || IDLE_LABEL;
-          status.textContent = message || '';
-        }
-        // Returning via back/forward cache must not leave the button stuck in the loading state.
-        window.addEventListener('pageshow', function (event) {
-          if (event.persisted) resetForm();
-        });
-        form.addEventListener('submit', function (event) {
-          if (!form.reportValidity()) {
-            event.preventDefault();
-            return;
-          }
-          if (form.dataset.submitting === 'true') {
-            event.preventDefault();
-            return;
-          }
-          form.dataset.submitting = 'true';
-          button.disabled = true;
-          button.setAttribute('aria-busy', 'true');
-          button.textContent = 'Memverifikasi API Key...';
-          status.textContent = 'Sedang memeriksa API Key dan status langganan. Jangan tutup halaman ini.';
-          timers.push(window.setTimeout(function () {
-            if (form.dataset.submitting !== 'true') return;
-            status.textContent = 'Masih menunggu respons server atau pengalihan ke aplikasi. Jika halaman tidak berpindah, tunggu sebentar.';
-          }, 12000));
-          timers.push(window.setTimeout(function () {
-            if (form.dataset.submitting !== 'true') return;
-            resetForm('Coba Lagi', 'Halaman belum berpindah otomatis. Tekan Coba Lagi untuk mengirim ulang, atau mulai ulang koneksi dari aplikasi AI Anda.');
-          }, 25000));
-        });
-      })();
-    </script>
-
-    <div class="divider"></div>
-    <p class="footnote">
-      Otentikasi aman berbasis OAuth 2.1 + PKCE S256.<br>
-      Kunci Anda diverifikasi langsung via SHA-256 tanpa disimpan mentah.
-    </p>
-  </div>
-</body>
-</html>`;
+      });
+      form.addEventListener('submit', (event) => {
+        if (button.disabled) return event.preventDefault();
+        key.value = key.value.trim();
+        if (!key.reportValidity()) return event.preventDefault();
+        form.querySelector('[role=alert]')?.remove();
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.textContent = 'Menghubungkan…';
+        status.textContent = '';
+        timer = setTimeout(() => resetForm('Verifikasi belum selesai. Silakan coba lagi.'), 32000);
+      });
+    </script>`);
 }
 
+function sendHandoff(res, callback) {
+  const nonce = randomId();
+  setConsentSecurityHeaders(res, nonce);
+  const app = appLabel(callback.origin + callback.pathname);
+  return res.status(200).end(consentPage('API Key terverifikasi', `
+    <p>Mengalihkan ke ${escapeHtml(app)}…</p>
+    <a id="continue" class="primary" href="${escapeHtml(callback.href)}">Lanjut ke ${escapeHtml(app)}</a>
+    <script nonce="${nonce}">window.location.replace(document.getElementById('continue').href)</script>`));
+}
 
 function sendConsentForm(res, params = {}, error = '', clientMeta = {}, status = 200) {
   const nonce = randomId();
-  setConsentSecurityHeaders(res, nonce, getAllowedRedirectOrigin(params.redirect_uri));
+  setConsentSecurityHeaders(res, nonce);
   return res.status(status).end(renderForm(params, error, clientMeta, nonce));
 }
 
 function renderOAuthErrorPage(title, message) {
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fixprom — Otorisasi MCP</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #09090c; color: #e4e4e7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-    main { width: 100%; max-width: 440px; padding: 28px; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; background: #111115; }
-    h1 { font-size: 19px; margin: 0 0 12px; color: #fff; }
-    p { font-size: 13px; line-height: 1.65; color: #a1a1aa; }
-    a { color: #fbbf24; text-decoration: none; }
-    .status { margin-top: 18px; padding: 12px; border-radius: 10px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.28); color: #fecaca; font-size: 12px; }
-  </style>
-</head>
-<body><main>
-  <h1>${escapeHtml(title)}</h1>
-  <p>${escapeHtml(message)}</p>
-  <div class="status">Kode respons: layanan otorisasi tidak dapat menyelesaikan permintaan.</div>
-  <p>Anda dapat kembali ke <a href="https://www.fixprom.com/#/developer-tools">Developer Tools Fixprom</a> untuk memeriksa API Key dan status layanan.</p>
-</main></body></html>`;
+  return consentPage(title, `<p role="alert">${escapeHtml(message)}</p>`);
 }
+
 
 function sendOAuthErrorPage(res, status, title, message) {
   setConsentSecurityHeaders(res);
@@ -768,6 +637,12 @@ export default async function handler(req, res) {
         });
       }
 
+      if (codePayload.cidHash) {
+        if (!tokenClientId || !safeEqual(codePayload.cidHash, sha256hex(tokenClientId))) {
+          return res.status(400).json({ error: 'invalid_client' });
+        }
+        codePayload.cid = tokenClientId;
+      }
       if (!validTokenClient(codePayload.cid, body, signingSecret)) {
         return res.status(400).json({ error: 'invalid_client' });
       }
@@ -1127,11 +1002,11 @@ export default async function handler(req, res) {
     }
 
     if (!verified || verified.error) {
-      const safeError = String(verified?.error || '');
-      const cleanError = /vercel authentication/i.test(safeError)
-        ? 'Verifikasi ke server Fixprom gagal sementara, silakan coba lagi atau cek konfigurasi server.'
-        : safeError ||
-          'API Key Fixprom salah atau sudah dicabut — buat key baru di Developer Tools → API Key.';
+      const cleanError = verified?.status === 403
+        ? 'Koneksi memerlukan langganan Creator Pro atau Studio Business aktif.'
+        : verified?.status === 401
+          ? 'API Key tidak valid atau sudah dicabut. Periksa kembali kunci Anda.'
+          : 'Verifikasi belum tersedia. Silakan coba lagi.';
       const responseStatus = Number(verified?.status) >= 500 ? 503 : 200;
       return sendConsentForm(res, formParams, cleanError, clientCheck, responseStatus);
     }
@@ -1143,7 +1018,8 @@ export default async function handler(req, res) {
         jti: randomId(),
         sub: verified.userId,
         kid: verified.keyId || null,
-        cid: clientId || null,
+        // A Gemini registration includes six callbacks. Keep the signed code small.
+        ...(GEMINI_CALLBACK.test(redirectUri) ? { cidHash: sha256hex(clientId) } : { cid: clientId || null }),
         auth_method: verified.authMethod || 'apikey',
         key_type: 'fixprom',
         ru: redirectUri,
@@ -1163,6 +1039,8 @@ export default async function handler(req, res) {
     if (stateParam) cb.searchParams.set('state', stateParam);
     cb.searchParams.set('iss', ISSUER);
 
+    // Complete the form on Fixprom before starting the provider's redirect chain.
+    if (body.handoff === 'page') return sendHandoff(res, cb);
     return res.redirect(302, cb.toString());
   }
 

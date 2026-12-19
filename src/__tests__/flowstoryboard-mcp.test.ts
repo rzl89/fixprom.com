@@ -75,9 +75,9 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('role="alert"');
       expect(html).toContain('role="status"');
       expect(html).toContain('aria-live="polite"');
-      expect(html).toContain('Memverifikasi API Key...');
+      expect(html).toContain('Menghubungkan…');
       expect(html).toContain('test-nonce-123');
-      expect(html).toContain('Sedang memeriksa API Key dan status langganan');
+      expect(html).toContain('Hubungkan ke Claude');
     });
   });
 

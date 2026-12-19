@@ -18,7 +18,7 @@ async function request(action: string, data: Record<string, unknown>, method = '
     status(code: number) { this.statusCode = code; return this; },
     setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value; },
     json(value: Record<string, string>) { this.body = value; },
-    end() {},
+    end(html: string) { this.body = { html }; },
     redirect(code: number, url: string) { this.statusCode = code; this.location = url; },
   };
   await oauth({ url: '/api/oauth/' + action, method, headers: {}, query: method === 'GET' ? data : {}, body: data }, res);
@@ -43,15 +43,30 @@ it('registers Gemini automatically, binds consent, exchanges a code and refreshe
   const params = { client_id, redirect_uri, state: 's'.repeat(1200), code_challenge: pkceS256(code_verifier), code_challenge_method: 'S256' };
   const consent = await request('authorize', params, 'GET');
   expect(consent.statusCode).toBe(200);
-  expect(consent.headers['content-security-policy']).toContain("form-action 'self' https://oauth-redirect.googleusercontent.com;");
+  expect(consent.headers['content-security-policy']).toContain("form-action 'self';");
   expect((await request('authorize', { ...params, redirect_uri: redirect_uri + 'other' }, 'GET')).statusCode).toBe(400);
   expect((await request('authorize', { ...params, code_challenge: '' }, 'GET')).statusCode).toBe(400);
+  expect(consent.body.html).toContain('Hubungkan ke Gemini');
+  expect(consent.body.html).not.toMatch(/Tujuan Callback|Scope:|Masih menunggu|PKCE S256|Rotasi Key/);
+  const page = await request('authorize', { ...params, handoff: 'page', api_key: 'fxp_' + 'a'.repeat(64) });
+  expect(page.statusCode).toBe(200);
+  expect(page.headers['referrer-policy']).toBe('no-referrer');
+  expect(page.headers['cache-control']).toContain('no-store');
+  expect(page.body.html).not.toContain('fxp_');
+  expect(page.body.html).toContain('window.location.replace');
+  expect(page.body.html).toContain('Lanjut ke Gemini');
+  const href = page.body.html.match(/id="continue" class="primary" href="([^"]+)"/)?.[1];
+  const target = new URL(href!.replaceAll('&amp;', '&'));
+  expect(target.origin + target.pathname).toBe(redirect_uri);
+  expect(target.searchParams.get('state')).toBe(params.state);
+  expect(target.searchParams.get('code')!.length).toBeLessThan(1024);
   const approved = await request('authorize', { ...params, api_key: 'fxp_' + 'a'.repeat(64) });
   expect(approved.statusCode).toBe(302);
   const returned = new URL(approved.location);
   expect(returned.searchParams.get('state')).toBe(params.state);
   const grant = { grant_type: 'authorization_code', client_id, redirect_uri, code_verifier, code: returned.searchParams.get('code') };
   expect((await request('token', grant)).body.error).toBe('invalid_client');
+  expect((await request('token', { ...grant, client_id: 'other', client_secret })).body.error).toBe('invalid_client');
   const tokens = await request('token', { ...grant, client_secret });
   expect(tokens.body.access_token).toBeTruthy();
   const refresh = { grant_type: 'refresh_token', refresh_token: tokens.body.refresh_token };

@@ -61,7 +61,7 @@ describe('OAuth consent page CSP form-action', () => {
     process.env = { ...savedEnv };
   });
 
-  it('allows the validated Claude callback origin so Chromium follows the post-verification 302', async () => {
+  it('keeps the Claude key submission on Fixprom', async () => {
     process.env.OAUTH_SIGNING_SECRET = 'oauth_test_signing_secret_32_bytes_long!!';
     const res = createMockRes();
     await oauthHandler(
@@ -75,13 +75,13 @@ describe('OAuth consent page CSP form-action', () => {
     );
     expect(res.statusCode).toBe(200);
     const csp = res.headers['content-security-policy'];
-    expect(csp).toContain("form-action 'self' https://claude.ai;");
+    expect(csp).toContain("form-action 'self';");
     expect(csp).not.toContain('*');
     expect(res.headers['cache-control']).toContain('no-store');
     expect(String(res.body)).not.toContain('Server belum memberikan respons');
   });
 
-  it('allows the validated ChatGPT callback origin', async () => {
+  it('keeps the ChatGPT key submission on Fixprom', async () => {
     process.env.OAUTH_SIGNING_SECRET = 'oauth_test_signing_secret_32_bytes_long!!';
     const res = createMockRes();
     await oauthHandler(
@@ -95,11 +95,11 @@ describe('OAuth consent page CSP form-action', () => {
     );
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-security-policy']).toContain(
-      "form-action 'self' https://chatgpt.com;"
+      "form-action 'self';"
     );
   });
 
-  it('keeps the callback origin on the form re-rendered after a rejected API Key', async () => {
+  it('keeps retries on Fixprom after a rejected API Key', async () => {
     process.env.OAUTH_SIGNING_SECRET = 'oauth_test_signing_secret_32_bytes_long!!';
     const res = createMockRes();
     await oauthHandler(
@@ -118,11 +118,11 @@ describe('OAuth consent page CSP form-action', () => {
     expect(res.statusCode).toBe(200);
     expect(String(res.body)).toContain('role="alert"');
     expect(res.headers['content-security-policy']).toContain(
-      "form-action 'self' https://claude.ai;"
+      "form-action 'self';"
     );
   });
 
-  it('allows an allowlisted loopback port including its origin', async () => {
+  it('keeps loopback key submissions on Fixprom', async () => {
     process.env.OAUTH_SIGNING_SECRET = 'oauth_test_signing_secret_32_bytes_long!!';
     const res = createMockRes();
     await oauthHandler(
@@ -136,7 +136,7 @@ describe('OAuth consent page CSP form-action', () => {
     );
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-security-policy']).toContain(
-      "form-action 'self' http://127.0.0.1:43123;"
+      "form-action 'self';"
     );
   });
 
@@ -157,12 +157,12 @@ describe('OAuth consent page CSP form-action', () => {
     expect(res.headers['content-security-policy']).not.toContain('evil.example.com');
   });
 
-  it('recovers the submit button after 25 seconds so a stalled navigation is not a dead end', () => {
+  it('recovers the submit button after the server deadline so a stalled navigation is not a dead end', () => {
     const html = renderForm(authorizeQuery(CLAUDE_CALLBACK), '', { clientName: 'Claude' }, 'nonce_test');
-    expect(html).toContain('Memverifikasi API Key...');
-    expect(html).toContain('Sedang memeriksa API Key dan status langganan.');
-    expect(html).toContain("resetForm('Coba Lagi'");
-    expect(html).toContain('25000');
+    expect(html).toContain('Menghubungkan…');
+    expect(html).not.toContain('Masih menunggu');
+    expect(html).toContain("resetForm('Verifikasi belum selesai.");
+    expect(html).toContain('32000');
     expect(html).toContain("addEventListener('pageshow'");
     const script = html.match(/<script nonce="nonce_test">([\s\S]*?)<\/script>/);
     expect(script).toBeTruthy();
