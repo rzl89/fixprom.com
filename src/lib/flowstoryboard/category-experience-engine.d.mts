@@ -24,6 +24,8 @@ export interface GeneratedIdeaStructureReport {
 }
 
 export function resolveIdeaCategoryFamily(categoryId?: string): IdeaCategoryFamily;
+export function resolveCategoryDialogueLanguage<T extends string>(categoryId: string, language: T): T | 'indonesian';
+export function buildTimeTravelVlogDirective(categoryId?: string, stage?: 'ideas' | 'story', cameraMode?: string): string;
 export function buildTimeTravelDialogueDirective(categoryId?: string, stage?: 'ideas' | 'story'): string;
 export function parseTimeTravelSpokenBeat(text?: string):
   { visualDesc: string; speakerLabel: string; spokenLine: string } | null;
