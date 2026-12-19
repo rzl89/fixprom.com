@@ -476,7 +476,7 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       expect(discoveryRes.body?.token_endpoint).toBe('https://www.fixprom.com/api/oauth/token');
       expect(discoveryRes.body?.scopes_supported).toEqual(['mcp', 'offline_access']);
       expect(discoveryRes.body?.grant_types_supported).toEqual(['authorization_code', 'refresh_token']);
-      expect(discoveryRes.body?.token_endpoint_auth_methods_supported).toEqual(['none']);
+      expect(discoveryRes.body?.token_endpoint_auth_methods_supported).toEqual(['none', 'client_secret_post']);
       expect(discoveryRes.body?.code_challenge_methods_supported).toEqual(['S256']);
 
       const resourceRes = createMockRes();
@@ -550,7 +550,7 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
         issuer: 'https://www.fixprom.com',
         scopes_supported: ['mcp', 'offline_access'],
         grant_types_supported: ['authorization_code', 'refresh_token'],
-        token_endpoint_auth_methods_supported: ['none'],
+        token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
       });
 
       const icon = fs.readFileSync(path.resolve(process.cwd(), 'public/fixprom-mcp-icon.png'));

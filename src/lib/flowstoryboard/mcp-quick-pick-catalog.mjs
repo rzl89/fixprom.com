@@ -434,7 +434,7 @@ export function buildGuidedQuickPickStepText({
       `1. **Cari 3 Ide**\n` +
       `2. **Susun Storyboard JSON**\n` +
       `3. **Susun Storyboard + Render Gambar**\n` +
-      `Gunakan hanya fitur bawaan ChatGPT. Jika gambar tidak tersedia, simpan JSON dan prompt di chat.\n` +
+      `Gunakan hanya fitur bawaan aplikasi chat pengguna. Jika gambar tidak tersedia, simpan JSON dan prompt di chat.\n` +
       `Pengaturan bisa diubah kalau diperlukan. ${defaults.categoryId === 'time-travel' ? 'Suara: Bahasa Indonesia atau tanpa dialog.' : ''}\n\n` +
       `*(Panduan Asisten: Terima nomor atau permintaan dalam bahasa biasa. Jangan tanyakan pengaturan yang sudah disebut user.)*`
     );

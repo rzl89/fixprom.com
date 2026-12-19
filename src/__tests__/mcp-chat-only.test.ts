@@ -39,6 +39,7 @@ describe('Fixprom remote MCP chat flow', () => {
     const list = (await rpc('tools/list')).body.result.tools;
     expect(list).toHaveLength(17);
     expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
+    expect(hello.body.result.instructions).toContain('Di Gemini gunakan hanya akun Gemini pengguna');
     expect(hello.body.result.instructions).toContain('Jangan tambahkan catatan biaya');
     expect(list.every((tool) => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
     expect((await rpc('resources/list')).body.result.resources).toEqual([]);

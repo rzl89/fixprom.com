@@ -1,6 +1,6 @@
 /**
  * Fixprom OAuth 2.1, RFC 8414, RFC 7591 & RFC 7636 Gateway
- * Production-hardened Authorization Server for ChatGPT & Claude MCP Connectors
+ * Production-hardened Authorization Server for ChatGPT, Gemini & Claude MCP Connectors
  *
  * Implements:
  * 1. GET  /.well-known/oauth-protected-resource
@@ -17,6 +17,7 @@ import {
   verifyJwt,
   pkceS256,
   safeEqual,
+  sha256hex,
   randomId,
   PKCE_VERIFIER_RE,
 } from '../src/lib/flowstoryboard/crypto.mjs';
@@ -43,6 +44,8 @@ function normalizeOAuthScope(value) {
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // Strict callback path allowlist (no broad root wildcards like https://chatgpt.com/* or https://claude.ai/*)
+// Gemini Custom Apps registers both paths on all three Google hosts in one request.
+const GEMINI_CALLBACK = /^https:\/\/oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-[a-zA-Z0-9_-]{1,256}$/;
 const DEFAULT_ALLOWED_REDIRECTS = [
   'https://chatgpt.com/connector_platform_oauth_redirect',
   'https://chatgpt.com/aip/plugin-*/oauth/callback',
@@ -134,6 +137,7 @@ const COMPILED_ALLOWED_REDIRECTS = DEFAULT_ALLOWED_REDIRECTS.map(patternToStrict
 
 export function isAllowedRedirect(uri) {
   if (typeof uri !== 'string' || !uri.trim()) return false;
+  if (GEMINI_CALLBACK.test(uri)) return true;
   let u;
   try {
     u = new URL(uri);
@@ -187,6 +191,7 @@ export function resolveRegisteredClient(clientId, signingSecret) {
     return {
       ok: true,
       isRegisteredJwt: true,
+      secretHash: payload.secretHash,
       clientName: String(payload.name || 'MCP Connector').slice(0, 80),
       redirectUris: Array.isArray(payload.ru) ? payload.ru : [],
     };
@@ -197,6 +202,15 @@ export function resolveRegisteredClient(clientId, signingSecret) {
       error: `client_id tidak valid atau kedaluwarsa (${err.message}).`,
     };
   }
+}
+
+function validTokenClient(boundId, body, signingSecret) {
+  if (!looksLikeRegisteredClientJwt(boundId)) return true;
+  const client = resolveRegisteredClient(boundId, signingSecret);
+  if (!client.ok) return false;
+  if (!client.secretHash) return true;
+  return body.client_id === boundId && typeof body.client_secret === 'string' &&
+    safeEqual(sha256hex(body.client_secret), client.secretHash);
 }
 
 function cors(req, res) {
@@ -360,7 +374,7 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fixprom — Otorisasi ChatGPT & MCP</title>
+  <title>Fixprom — Otorisasi MCP</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -455,7 +469,7 @@ export function renderForm(params = {}, error = '', clientMeta = {}, nonce = '')
       </div>
     </div>
 
-    <h2>Otorisasi FlowStoryboard Pro — ChatGPT &amp; Claude</h2>
+    <h2>Otorisasi FlowStoryboard Pro — Gemini, ChatGPT &amp; Claude</h2>
     <p class="desc">
       Masukkan API Key <strong>fxp_...</strong> yang sudah diterbitkan di <strong>Developer Tools → API Key</strong>. Server Fixprom akan memeriksa API Key dan status langganan Creator Pro sebelum mengizinkan koneksi.
     </p>
@@ -667,7 +681,7 @@ export default async function handler(req, res) {
       response_types_supported: ['code'],
       response_modes_supported: ['query'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
-      token_endpoint_auth_methods_supported: ['none'],
+      token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
       code_challenge_methods_supported: ['S256'],
       authorization_response_iss_parameter_supported: true,
       service_documentation: `${ISSUER}/#/developer-tools`,
@@ -685,13 +699,20 @@ export default async function handler(req, res) {
       return res.status(400).json({
         error: 'invalid_redirect_uri',
         error_description:
-          'redirect_uri tidak terdaftar pada allowlist callback resmi ChatGPT / Claude / Loopback.',
+          'redirect_uri tidak terdaftar pada allowlist callback resmi ChatGPT / Gemini / Claude / Loopback.',
       });
     }
 
-    const name = String(body.client_name || 'ChatGPT Custom MCP').slice(0, 80);
+    const gemini = uris.some(uri => GEMINI_CALLBACK.test(uri));
+    if (gemini && !uris.every(uri => GEMINI_CALLBACK.test(uri))) {
+      return res.status(400).json({ error: 'invalid_redirect_uri' });
+    }
+    const name = String(body.client_name || (gemini ? 'Gemini' : 'MCP Connector')).slice(0, 80);
+    const secret = body.token_endpoint_auth_method === 'client_secret_post' ? randomId(32) : null;
+    const exp = now + 365 * 86400;
+    res.setHeader('Cache-Control', 'no-store');
     const clientId = signJwt(
-      { typ: 'client', ru: uris, name, iat: now, exp: now + 365 * 86400 },
+      { typ: 'client', ru: uris, name, iat: now, exp, ...(secret && { secretHash: sha256hex(secret) }) },
       signingSecret,
       'client'
     );
@@ -703,7 +724,8 @@ export default async function handler(req, res) {
       redirect_uris: uris,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      token_endpoint_auth_method: 'none',
+      token_endpoint_auth_method: secret ? 'client_secret_post' : 'none',
+      ...(secret && { client_secret: secret, client_secret_expires_at: exp }),
       scope: DEFAULT_OAUTH_SCOPE,
     });
   }
@@ -746,6 +768,9 @@ export default async function handler(req, res) {
         });
       }
 
+      if (!validTokenClient(codePayload.cid, body, signingSecret)) {
+        return res.status(400).json({ error: 'invalid_client' });
+      }
       const codeResource = String(codePayload.resource || RESOURCE);
       const grantedScope = normalizeOAuthScope(codePayload.scope || DEFAULT_OAUTH_SCOPE);
       if (codeResource !== tokenResource || !grantedScope) {
@@ -924,6 +949,9 @@ export default async function handler(req, res) {
           error_description: 'client_id tidak cocok dengan refresh token.',
         });
       }
+      if (!validTokenClient(refreshPayload.cid, body, signingSecret)) {
+        return res.status(400).json({ error: 'invalid_client' });
+      }
       const refreshResource = String(refreshPayload.resource || RESOURCE);
       const refreshScope = normalizeOAuthScope(refreshPayload.scope || DEFAULT_OAUTH_SCOPE);
       if (refreshResource !== tokenResource || !refreshScope) {
@@ -1055,7 +1083,7 @@ export default async function handler(req, res) {
     }
 
     const clientCheck = resolveRegisteredClient(clientId, signingSecret);
-    if (!clientCheck.ok) {
+    if (!clientCheck.ok || (GEMINI_CALLBACK.test(redirectUri) && !clientCheck.isRegisteredJwt)) {
       return sendOAuthErrorPage(
         res,
         400,
@@ -1144,17 +1172,17 @@ export default async function handler(req, res) {
       res,
       400,
       'Permintaan otorisasi tidak lengkap',
-      'Alamat callback tidak ditemukan atau tidak diizinkan. Tutup halaman ini dan mulai ulang proses koneksi dari Claude atau ChatGPT.'
+      'Alamat callback tidak ditemukan atau tidak diizinkan. Tutup halaman ini dan mulai ulang proses koneksi dari Gemini, Claude atau ChatGPT.'
     );
   }
 
   const getClientCheck = resolveRegisteredClient(params.client_id, signingSecret);
-  if (!getClientCheck.ok) {
+  if (!getClientCheck.ok || (GEMINI_CALLBACK.test(params.redirect_uri) && !getClientCheck.isRegisteredJwt)) {
     return sendOAuthErrorPage(
       res,
       400,
       'Identitas aplikasi tidak valid',
-      'Identitas aplikasi peminta tidak dapat diverifikasi. Mulai ulang proses koneksi dari Claude atau ChatGPT.'
+      'Identitas aplikasi peminta tidak dapat diverifikasi. Mulai ulang proses koneksi dari Gemini, Claude atau ChatGPT.'
     );
   }
   if (
@@ -1166,7 +1194,7 @@ export default async function handler(req, res) {
       res,
       400,
       'Alamat callback tidak cocok',
-      'Alamat callback tidak terdaftar untuk aplikasi peminta. Mulai ulang koneksi MCP dari Claude atau ChatGPT.'
+      'Alamat callback tidak terdaftar untuk aplikasi peminta. Mulai ulang koneksi MCP dari Gemini, Claude atau ChatGPT.'
     );
   }
 

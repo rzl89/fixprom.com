@@ -345,7 +345,7 @@ export async function authenticateUser(authHeader, req, options = {}) {
 
   // Retired MCP clients must stop before account lookup, billing or provider selection.
   if (verifyInternalMcpHeaders(req)) {
-    return { ok: false, status: 403, error: 'USE_CHAT_HOST_AI', message: 'Gunakan fitur bawaan ChatGPT.' };
+    return { ok: false, status: 403, error: 'USE_CHAT_HOST_AI', message: 'Gunakan fitur bawaan aplikasi chat Anda.' };
   }
 
 
