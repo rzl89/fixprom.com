@@ -405,8 +405,8 @@ export function canonicalizeStoryboardPair({
     rawVoChoice === 'NONE' ||
     include_voiceover === false ||
     detectedLang === 'NONE' ||
-    (Array.isArray(vid.audio_design.voiceover.lines) && vid.audio_design.voiceover.lines.length === 0 && rawVoChoice !== 'ID' && rawVoChoice !== 'EN');
-  const activeLang = isSilent ? 'NONE' : rawVoChoice === 'EN' || detectedLang === 'EN' ? 'EN' : 'ID';
+    (Array.isArray(vid.audio_design.voiceover.lines) && vid.audio_design.voiceover.lines.length === 0 && !Object.hasOwn(spec.voiceoverLanguageStrings,rawVoChoice));
+  const activeLang = isSilent ? 'NONE' : Object.hasOwn(spec.voiceoverLanguageStrings, rawVoChoice) ? rawVoChoice : detectedLang || 'ID';
 
   if (isSilent) {
     vid.audio_design.voiceover.language = 'None (Visual & SFX only)';
@@ -434,7 +434,7 @@ export function canonicalizeStoryboardPair({
         { time: T.voiceover_windows[0], line: norm(existingLines[0].line).replace(/\.{3}|…/g, '') },
         { time: T.voiceover_windows[1], line: norm(existingLines[1].line).replace(/\.{3}|…/g, '') },
       ];
-    } else if (existingLines.length === 1) {
+    } else if (existingLines.length === 1 && ['ID','EN'].includes(activeLang)) {
       const fallbackSecond =
         activeLang === 'EN'
           ? 'Experience every detail right from today'
@@ -958,7 +958,7 @@ function validateVideo(
       }
     } else {
       const langKey = detectedLangKey && detectedLangKey !== 'NONE' ? detectedLangKey : '';
-      if (normalizedVoChoice === 'ID' || normalizedVoChoice === 'EN') {
+      if (Object.hasOwn(spec.voiceoverLanguageStrings,normalizedVoChoice)) {
         if (langKey === normalizedVoChoice) {
           pass('video.voiceover.language', `voiceover.language sesuai pilihan ${normalizedVoChoice}.`);
         } else {
@@ -975,7 +975,7 @@ function validateVideo(
           'audio_design.voiceover.language'
         );
       }
-      const lang = (normalizedVoChoice === 'ID' || normalizedVoChoice === 'EN' ? normalizedVoChoice : '') || langKey;
+      const lang = (Object.hasOwn(spec.voiceoverLanguageStrings,normalizedVoChoice) ? normalizedVoChoice : '') || langKey;
 
       ['coverage_rule', 'voice_match_rule'].forEach((k) => {
         if (!nonEmpty(vo[k])) add('fail', `video.voiceover.${k}`, `voiceover.${k} kosong.`);
@@ -1039,7 +1039,7 @@ function validateVideo(
           pass('video.voiceover.line_length', 'Panjang tiap baris proporsional.');
         }
 
-        if (lang) {
+        if (lang === 'ID' || lang === 'EN') {
           const bad = [];
           lines.forEach((l, i) => {
             const r = checkLineLanguage(l?.line, lang, allowed_terms);
@@ -1088,7 +1088,7 @@ function validateVideo(
   } else {
     const lang = isSilentMode
       ? null
-      : (normalizedVoChoice === 'ID' || normalizedVoChoice === 'EN' ? normalizedVoChoice : '') ||
+      : (Object.hasOwn(spec.voiceoverLanguageStrings,normalizedVoChoice) ? normalizedVoChoice : '') ||
         (detectedLangKey && detectedLangKey !== 'NONE' ? detectedLangKey : '');
     const langNegs = lang ? [...(spec.languageNegatives[lang] || [])] : isSilentMode ? ['no voiceover'] : [];
     if (lang && user_dialogue_supplied) {

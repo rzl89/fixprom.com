@@ -819,11 +819,11 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain("name: 'list_visual_styles'");
       expect(mcpSource).toContain("name: 'list_time_travel_locations'");
       expect(mcpSource).toContain("name: 'render_storyboard_image'");
-      expect(mcpSource).toContain("version: '2.8.6'");
+      expect(mcpSource).toContain("version: '2.9.0'");
       expect(mcpSource).toContain('useReferenceBundle');
       expect(mcpSource).not.toContain('MCP_QUICK_STUDIO_URI');
       expect(mcpSource).not.toContain('buildMcpQuickStudioHtml');
-      expect(mcpSource).toContain('buildGuidedQuickPickStepText');
+      expect(mcpSource).toContain('mcp-intake.mjs');
       expect(mcpSource).toContain('REF_OUTFIT_3QV_01');
       expect(mcpSource).toContain("'4:5'");
       expect(mcpSource).not.toMatch(/Cursor|Windsurf/);

@@ -1,3 +1,4 @@
+import { intake, intakeProperties, guide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
@@ -64,11 +65,7 @@ import {
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import {
   visibleMcpGroups,
-  MCP_PRODUCT_AD_SUBCATEGORIES,
   MCP_TARGET_VIDEO_MODELS,
-  resolveMcpCategorySmartDefaults,
-  buildGroupedCategoriesCatalog,
-  buildGuidedQuickPickStepText,
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
@@ -105,13 +102,13 @@ const DURATION_PRESETS = {
   '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
   '60s': [6.0, 6.0, 7.2, 7.2, 7.2, 7.2, 7.2, 6.0, 6.0],
   '90s': [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0],
-  '1-3min': [13.0, 13.0, 13.0, 13.0, 13.0, 13.5, 13.5, 13.5, 13.5],
+  '1-3min': [14.0, 13.0, 13.0, 13.0, 13.0, 13.5, 13.5, 13.5, 13.5],
 };
 
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
-  intake_step1_questions: 'Wizard interaktif: pilih salah satu dari dua proyek — Produk Iklan atau Cinematic Storyboard — melalui tombol',
-  intake_step2_path_inputs: 'Alur chat bertahap dengan pengaturan awal otomatis; pengguna boleh menyebut perubahan dengan bahasa biasa',
+  intake_step1_questions: 'Affiliate & Iklan Produk atau Ide Konten Viral',
+  intake_step2_path_inputs: 'Pertanyaan berkelompok dan konfirmasi pilihan pengguna',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
@@ -126,6 +123,8 @@ const SECTION_INDEX = {
 };
 
 // ─── Definisi Tools MCP Lengkap ──────────────────────────────────────────────
+const fallbackGuide = 'Jika kuota gambar habis (quota_exhausted), fitur tidak tersedia (image_generation_unavailable), atau gangguan teknis terkonfirmasi (host_technical_error), pertahankan kode dan tawarkan berhenti gratis atau render Fixprom 15 kredit melalui render_storyboard_image tahap offer. Tunggu persetujuan baru atas harga sebelum confirm. Jangan alihkan penolakan keamanan, penyebab tidak jelas, atau ulang otomatis.';
+
 const TOOLS = [
   // 1. Tool Workflow
   {
@@ -174,7 +173,7 @@ const TOOLS = [
         voiceover_language: {
           type: 'string',
           enum: LANGS,
-          description: 'Bahasa voiceover (ID, EN, atau NONE untuk tanpa voiceover)',
+          description: 'Bahasa voiceover (ID, EN, JV, SU, MIX, atau NONE untuk tanpa voiceover)',
         },
         category_id: {
           type: 'string',
@@ -197,7 +196,7 @@ const TOOLS = [
   // 4. Tool Hitung Timeline & Voiceover
   {
     name: 'flowstoryboard_build_timeline',
-    description: 'Menghitung slot waktu 9 panel, total durasi, dan jendela voiceover terbobot. Mendukung preset durasi ("5s", "10s", "15s", "30s", "60s") atau panel_durations kustom (9 angka detik).',
+    description: 'Menghitung slot waktu 9 panel, total durasi, dan jendela voiceover terbobot. Mendukung preset durasi 5–120 detik atau panel_durations kustom (9 angka detik).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -246,7 +245,7 @@ const TOOLS = [
         voiceover_language: {
           type: 'string',
           enum: LANGS,
-          description: 'Bahasa voiceover terpilih (ID, EN, atau NONE)',
+          description: 'Bahasa voiceover terpilih (ID, EN, JV, SU, MIX, atau NONE)',
         },
         include_voiceover: {
           type: 'boolean',
@@ -305,10 +304,11 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    description: 'Memandu pilihan Product Advertisement dengan atau tanpa model di chat (6 kategori produk + rekomendasi gaya visual otomatis + 2 alternatif cocok, mode Prompt JSON atau Foto Referensi + Render Visual, keduanya tanpa potong kredit Fixprom, dan Fashion-only OUTFIT 3 QUARTER VIEW otomatis di CODE BLOCK 1).',
+    description: 'Pilih jenis produk dan lanjutkan pertanyaan sesuai Studio. '+guide,
     inputSchema: {
       type: 'object',
       properties: {
+        ...intakeProperties,
         brandName: { type: 'string', description: 'Nama brand jika sudah disebut pengguna' },
         productName: { type: 'string', description: 'Nama produk jika sudah disebut pengguna' },
         productCategory: { type: 'string', description: 'Kode kategori produk 1-6 jika sudah dipilih user' },
@@ -347,13 +347,14 @@ const TOOLS = [
       required: ['productCategory'],
     },
   },
-  // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Smart Auto-Defaults)
+  // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Guided Intake)
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai dari dua jalur lewat chat: Affiliate & Iklan Produk, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, langsung muat tindakan berikutnya.',
+    description: 'Mulai dari dua jalur lewat chat: Affiliate & Iklan Produk, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, mulai pengisian. '+guide,
     inputSchema: {
       type: 'object',
       properties: {
+        ...intakeProperties,
         entryPoint: {
           type: 'string',
           enum: ['commercial', 'viral'],
@@ -366,12 +367,12 @@ const TOOLS = [
         },
         categoryId: {
           type: 'string',
-          description: 'Opsional: ID kategori spesifik yang dipilih user pada Langkah 2 untuk langsung memuat Auto-Default Cerdas.',
+          description: 'Opsional: ID kategori spesifik yang dipilih user pada Langkah 2 untuk membuka arahan ide.',
         },
         productCategory: {
           type: 'string',
           enum: ['1', '2', '3', '4', '5', '6'],
-          description: 'Opsional khusus Iklan Produk: kode 1-6 untuk langsung memuat rekomendasi gaya visual produk.',
+          description: 'Opsional khusus Iklan Produk: kode 1-6 sesuai pilihan pengguna.',
         },
       },
       required: [],
@@ -385,7 +386,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna. Tidak memanggil AI Fixprom atau memotong kredit.',
+    description: 'Mulai melalui start_flowstoryboard. Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna. Tidak memanggil AI Fixprom atau memotong kredit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -401,8 +402,8 @@ const TOOLS = [
         episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
         totalEpisodes: { type: 'number', description: 'Total episode (1, 3, 4, 5, 7, 8, 12).' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
-        useReferenceBundle: { type: 'boolean', default: false, description: 'Gunakan foto referensi secara langsung di aplikasi chat pengguna.' },
-        renderImage: { type: 'boolean', default: false, description: 'Set true untuk meminta aplikasi chat pengguna merender gambar setelah JSON siap; bukan render Fixprom.' },
+        useReferenceBundle: { type: 'boolean', description: 'Gunakan foto referensi secara langsung di aplikasi chat pengguna.' },
+        renderImage: { type: 'boolean', description: 'Set true untuk meminta aplikasi chat pengguna merender gambar setelah JSON siap; bukan render Fixprom.' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'], description: 'Mode kunci model IMAGE_A: "face_only_adaptive" (wajah terkunci 100%, kostum menyesuaikan era/cerita) atau "face_and_outfit" (wajah + pakaian utuh).' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
         brandName: { type: 'string', description: 'Nama brand untuk Product Advertisement, terpisah dari productName' },
@@ -417,31 +418,28 @@ const TOOLS = [
         ctaText: { type: 'string', description: 'Teks CTA pada panel 9 (misal: "Beli Sekarang", "Shop Now")' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
-        projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic', description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
-        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], default: '15s', description: 'Durasi total video pilihan user ("5s".."1-3min"). Jika >= 30s atau targetModel="google-veo-3-1" (>8s), server otomatis memecah menjadi segmen klip sambung <= 8d + naskah VO utuh anti-potong.' },
-        visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
-        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
+        projectType: { type: 'string', enum: ['ad', 'cinematic'], description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], description: 'Durasi total video pilihan user ("5s".."1-3min"). Jika >= 30s atau targetModel="google-veo-3-1" (>8s), server otomatis memecah menjadi segmen klip sambung <= 8d + naskah VO utuh anti-potong.' },
+        visualStyleId: { type: 'string' },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'] },
         voiceoverLanguage: {
           type: 'string',
-          enum: ['ID', 'EN', 'NONE'],
-          description: 'Bahasa voiceover: untuk Time Travel gunakan ID atau NONE. ID (default untuk storytelling, time-travel VLOG/POV, relatable-animated, stickman, tutorial, iklan), EN, atau NONE (kosongkan voiceover / visual & SFX saja; default untuk scenic-aesthetic, satisfying-restoration, ai-transformation, miniature-giant).',
+          enum: LANGS,
+          description: 'Bahasa pilihan pengguna. Untuk Time Travel gunakan ID atau NONE.',
         },
         cameraMode: {
           type: 'string',
           enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
-          default: 'auto',
           description: 'Mode kamera & interaksi: "vlog_host" (karakter utama pegang kamera selfie/vlog & berinteraksi langsung dengan warga/tokoh di lokasi), "first_person_pov" (sudut mata orang pertama + VO orang pertama ala vlogger yang mengajak bicara karakter di lokasi), "cinematic_third_person" (film multi-angle), atau "auto" (otomatis format viral kategori).',
         },
         dialogLanguage: {
           type: 'string',
           enum: ['indonesian', 'english', 'javanese', 'sundanese', 'mixed', 'none'],
-          default: 'indonesian',
           description: 'Bahasa dialog/narasi lanjutan (Indonesia, English, Jawa, Sunda, Campuran ID+EN, atau none untuk tanpa suara).',
         },
         dialogueMode: {
           type: 'string',
           enum: ['auto', 'none', 'character_dialogue', 'narration'],
-          default: 'auto',
           description: 'Format dialog & suara: auto (sesuai kategori — stickman default visual ekspresi tanpa suara), none (tanpa dialog & tanpa suara, ekspresi/tingkah laku visual saja), character_dialogue (dialog langsung antar 2+ karakter tanpa narator), atau narration (voiceover pencerita).',
         },
         dialoguePsychology: {
@@ -454,13 +452,11 @@ const TOOLS = [
             'awe_wonder',
             'curious_puzzled',
           ],
-          default: 'auto',
           description: 'Psikologi & emosi dialog realistis untuk kategori time-travel, mystery-horror, what-if, dan microdrama agar ucapan terasa spontan dan terikat pada situasi/arketipe yang dipilih.',
         },
         targetModel: {
           type: 'string',
           enum: MCP_TARGET_VIDEO_MODELS.map((m) => m.id),
-          default: 'universal-neutral',
           description: 'Target engine AI video untuk sintaks prompt video (12 model terbaru termasuk google-veo-3-1, kling-3-0, runway-gen4-5, seedance-2-5, luma-ray3-2, wan-2-2, openai-sora-2, dll.).',
         },
         includeVoiceover: {
@@ -480,14 +476,14 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    description: 'Siapkan arahan Fixprom untuk 1–5 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
+    description: 'Mulai melalui start_flowstoryboard. Siapkan arahan Fixprom untuk 1–5 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
     inputSchema: {
       type: 'object',
       properties: {
         creativeBrief: briefSchema,
         dialogueMode: {type:'string'}, dialogLanguage: {type:'string'}, targetModel: {type:'string'},
         topic: { type: 'string', description: 'Ide kustom, premis, atau topik yang ditulis mandiri oleh user (Priority #1)' },
-        category: { type: 'string', default: 'relatable-animated', description: 'ID kategori resmi Fixprom' },
+        category: { type: 'string', description: 'ID kategori resmi Fixprom' },
         subcategoryId: { type: 'string', description: 'ID subkategori pilihan user (opsional)' },
         subcatName: { type: 'string', description: 'Nama subkategori / tema pilihan user (dikunci agar ide 100% relevan)' },
         subcatDescription: { type: 'string', description: 'Fokus subkategori pilihan user' },
@@ -496,14 +492,13 @@ const TOOLS = [
         episodeNumber: { type: 'number', description: 'Episode aktif (khusus seri)' },
         totalEpisodes: { type: 'number', description: 'Total episode termasuk cerita tunggal (1, 3, 4, 5, 7, 8, 12)' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / folklore / masa depan dari list_time_travel_locations' },
-        count: { type: 'number', default: 3, description: 'Jumlah ide (1-5)' },
+        count: { type: 'number', description: 'Jumlah ide (1-5)' },
         tone: { type: 'string' },
         targetAudience: { type: 'string' },
-        duration: { type: 'string', default: '15s' },
+        duration: { type: 'string' },
         cameraMode: {
           type: 'string',
           enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'],
-          default: 'auto',
           description: 'Mode sudut pandang & interaksi: auto, vlog_host (vlogger on-camera berinteraksi dengan orang sekitar), first_person_pov (POV mata orang pertama + VO vlogger), atau cinematic_third_person. Seluruh ide dihasilkan 100% dalam Bahasa Indonesia.',
         },
       },
@@ -529,20 +524,20 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        projectType: { type: 'string', enum: ['ad', 'cinematic'], default: 'cinematic' },
+        projectType: { type: 'string', enum: ['ad', 'cinematic'] },
         categoryId: { type: 'string' },
         productCategory: { type: 'string' },
         brandName: { type: 'string' },
         productName: { type: 'string' },
         productKeyFeatures: { type: 'array', items: { type: 'string' } },
-        includeModel: { type: 'boolean', default: true },
-        modelId: { type: 'string', default: 'custom_upload' },
+        includeModel: { type: 'boolean' },
+        modelId: { type: 'string' },
         imageARef: { type: 'string' },
         imageBRef: { type: 'string' },
-        visualStyleId: { type: 'string', default: '01_cinematic_realistic' },
-        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], default: '15s' },
-        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'], default: '9:16' },
-        voiceoverLanguage: { type: 'string', enum: ['ID', 'EN', 'NONE'], default: 'ID' },
+        visualStyleId: { type: 'string' },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'] },
+        aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'] },
+        voiceoverLanguage: { type: 'string', enum: LANGS },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi dari list_time_travel_locations.' },
         cameraMode: { type: 'string', enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'] },
@@ -586,13 +581,13 @@ const TOOLS = [
   // 16. Render cadangan berbayar
   {
     name: 'render_storyboard_image',
-    description: 'Cadangan render Fixprom (15 kredit) hanya bila fitur gambar bawaan tidak tersedia atau ada gangguan teknis non-kebijakan yang terkonfirmasi. Dilarang menawarkan atau menggunakan Fixprom saat kuota habis, ada penolakan keamanan, atau penyebab tidak jelas. Tunggu persetujuan baru pengguna sebelum tahap confirm.',
+    description: 'Render berbayar opsional. '+fallbackGuide,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
         stage: { type: 'string', enum: ['offer', 'confirm'], default: 'offer' },
-        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Fitur gambar tidak tersedia atau gangguan teknis terkonfirmasi. Jangan gunakan untuk kuota habis, batas penggunaan, penolakan keamanan, atau penyebab tidak jelas.' },
+        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Hanya kondisi terkonfirmasi. Jangan alihkan penolakan keamanan atau penyebab tidak jelas.' },
         quoteToken: { type: 'string', description: 'Token dari tahap offer. Hanya kirim setelah persetujuan baru pengguna.' },
         acceptedCredits: { type: 'integer', enum: [MCP_FALLBACK_CREDITS], description: 'Isi 15 hanya setelah pengguna secara eksplisit menyetujui biaya.' },
         imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
@@ -667,14 +662,17 @@ async function authenticateMcpRequest(authHeader, req) {
   };
 }
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
-function chatActionChoices(categoryId, productCategory = '') {
-  const storyboardArgs = { categoryId, ...(productCategory ? { productCategory } : {}) };
-  return [
-    { id: 'ideas', label: 'Cari 3 Ide', next: { tool: 'generate_viral_ideas', arguments: { category: categoryId, count: 3 } } },
-    { id: 'storyboard', label: 'Susun Storyboard JSON', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: false, useReferenceBundle: false } } },
-    { id: 'render', label: 'Susun Storyboard + Render Gambar', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: true } } },
-  ];
-}
+const workflow = {
+  ...spec.sections,
+  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Only after the user chooses rendering and the JSON is visible, use native image generation. '+fallbackGuide),
+  intake_step1_questions: 'Tampilkan hanya dua pilihan awal dari start_flowstoryboard lalu kategori aktif. '+guide,
+  intake_step2_path_inputs: guide,
+  path_a_ads: 'Gunakan start_product_ad untuk iklan produk dan start_flowstoryboard untuk Affiliate. '+guide,
+  path_b_cinematic: guide,
+  reference_images: 'Tawarkan hanya slot foto dari tahap references. '+guide,
+  golden_rules: spec.sections.golden_rules.replace(/^[478]\. .*$/gm,'') + '\n' + guide,
+  video_json_rules: spec.sections.video_json_rules.replace(/selected in the widget[^.]+/g,'confirmed in chat'),
+};
 
 function hostGeneration(task, instructions, data) {
   return {
@@ -702,20 +700,16 @@ export async function executeTool(toolName, args, auth) {
       return { content: [{ type: 'text', text: `# 📋 Indeks Workflow FlowStoryboard-Pro:\n\n${list}\n\n💡 Panggil tool ini kembali dengan parameter \`section="<nama_bagian>"\` atau \`section="all"\`.` }] };
     }
     if (section === 'all') {
-      const full = SECTION_IDS.map(id => `## Bagian: ${id}\n\n${spec.sections[id]}`).join('\n\n---\n\n');
+      const full = SECTION_IDS.map(id => `## Bagian: ${id}\n\n${workflow[id]}`).join('\n\n---\n\n');
       return { content: [{ type: 'text', text: full }] };
     }
     if (section === 'custom_durations') {
-      const ext = `## EKSTENSI MCP: Durasi Panel dan Voiceover Terbobot\n\n` +
-        `FlowStoryboard Pro menyediakan preset 10s, 15s, 30s, dan 60s; durasi bawaan adalah 15s.\n` +
-        `Preset durasi yang didukung:\n` +
-        `- 10s: Panel 1-2 (1.0s), Panel 3-7 (1.2s), Panel 8-9 (1.0s)\n` +
-        `- 15s: Panel 1-2 (1.5s), Panel 3-7 (1.8s), Panel 8-9 (1.5s)\n` +
-        `- 30s: Panel 1-2 (3.0s), Panel 3-7 (3.6s), Panel 8-9 (3.0s)\n` +
-        `- 60s: Panel 1-2 (6.0s), Panel 3-7 (7.2s), Panel 8-9 (6.0s)\n`;
+      const ext = ['Pilih durasi bersama pengguna sebelum menyusun timeline.',
+        ...Object.entries(DURATION_PRESETS).map(([key, panels]) =>
+          key + ' (' + buildTimeline(panels).total_seconds + ' detik) — ' + panels.join(' + '))].join('\n');
       return { content: [{ type: 'text', text: ext }] };
     }
-    const content = spec.sections[section] || 'Bagian tidak ditemukan.';
+    const content = workflow[section] || 'Bagian tidak ditemukan.';
     return { content: [{ type: 'text', text: content }] };
   }
 
@@ -824,51 +818,7 @@ export async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad (Plain chat)
   if (toolName === 'start_product_ad') {
-    const catalog = await fetch(`${baseToolUrl}?action=list_categories`, { signal: AbortSignal.timeout(5000) });
-    const categories = (await catalog.json()).data;
-    if (!Array.isArray(categories) || !categories.some(c => c.id === 'product-story'))
-      return { isError: true, content: [{ type: 'text', text: 'Kategori iklan produk belum tersedia.' }] };
-    const productCategory = String(args?.productCategory || '').trim();
-    if (productCategory && !MCP_PRODUCT_AD_SUBCATEGORIES.some((item) => item.id === productCategory)) {
-      return { isError: true, content: [{ type: 'text', text: 'Pilih jenis produk yang tersedia pada daftar.' }] };
-    }
-    const prodStepText = productCategory
-      ? buildGuidedQuickPickStepText({ categories, visibleOnly: true, categoryId: 'product-story', productCategory })
-      : [
-          '# Iklan Produk Fixprom',
-          'Produk lo masuk jenis yang mana? Balas nomor atau namanya di chat.',
-          ...MCP_PRODUCT_AD_SUBCATEGORIES.map((item) => `${item.id}. ${item.name}`),
-        ].join('\n');
-
-    return {
-      content: [{ type: 'text', text: prodStepText }],
-      structuredContent: {
-        view: 'chat_product_ad',
-        stage: productCategory ? 'action' : 'product_category',
-        choices: productCategory
-          ? chatActionChoices('product-story', productCategory)
-          : MCP_PRODUCT_AD_SUBCATEGORIES.map((item) => ({
-              id: item.id,
-              label: item.name,
-              next: { tool: 'start_product_ad', arguments: { ...args, productCategory: item.id } },
-            })),
-        awaitingProductCategory: !productCategory,
-        initialGroupId: 'commercial_ad',
-        defaultBrandName: args?.brandName || '',
-        defaultProductName: args?.productName || args?.ideaTitle || '',
-        defaultProductCategory: productCategory,
-        defaultModelMode: args?.modelMode || '',
-        categories,
-        groups: visibleMcpGroups(categories),
-        productSubcategories: MCP_PRODUCT_AD_SUBCATEGORIES,
-        styles: FLOWSTORYBOARD_STYLES.map((s) => ({
-          id: s.id,
-          name: s.name,
-          description: s.description,
-          negative_prompt: s.negative_prompt,
-        })),
-      },
-    };
+    return executeTool('start_flowstoryboard', { ...args, categoryId: 'product-story' }, auth);
   }
 
   // Tool 6b: List AI Models for Product Ad
@@ -928,7 +878,7 @@ export async function executeTool(toolName, args, auth) {
     let categories = [];
     try {
       const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`, {
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(6000),
       });
       const categoryJson = await categoryResponse.json();
       categories = Array.isArray(categoryJson.data) ? categoryJson.data : [];
@@ -939,14 +889,13 @@ export async function executeTool(toolName, args, auth) {
     if (args?.categoryId && !categories.some(c => c.id === args.categoryId))
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     const categoryId = args?.categoryId || (args?.productCategory ? 'product-story' : '');
-    const productCategory = String(args?.productCategory || '').trim();
     const commercialIds = new Set(['affiliate-marketing', 'product-story']);
     const commercial = categories.filter(({ id }) => commercialIds.has(id));
     const viral = categories.filter(({ id }) => !commercialIds.has(id));
     const group = String(args?.groupId || '').toLowerCase();
     const entryPoint = args?.entryPoint || (group ? (group === 'commercial_ad' || group === 'a' ? 'commercial' : 'viral') : '');
     const select = (id, label, next) => ({ id, label, next });
-    const start = (arguments_) => ({ tool: 'start_flowstoryboard', arguments: arguments_ });
+    const start = (arguments_) => ({ tool: 'start_flowstoryboard', arguments: { ...arguments_, ...(args.answers && {answers:args.answers}) } });
     const menu = (stage, question, choices, extra = {}) => ({
       content: [{ type: 'text', text: [question, '', ...choices.map(({ label }, i) => `${i + 1}. ${label}`)].join('\n') }],
       structuredContent: {
@@ -968,7 +917,7 @@ export async function executeTool(toolName, args, auth) {
       const choices = visible.map(({ id, name }) => select(
         id,
         id === 'affiliate-marketing' ? 'Affiliate' : id === 'product-story' ? 'Iklan Produk' : name || id,
-        id === 'product-story' ? { tool: 'start_product_ad', arguments: {} } : start({ entryPoint, categoryId: id }),
+        id === 'product-story' ? { tool: 'start_product_ad', arguments: args.answers ? {answers:args.answers} : {} } : start({ entryPoint, categoryId: id }),
       ));
       if (!choices.length) {
         return { isError: true, content: [{ type: 'text', text: 'Belum ada kategori aktif di pilihan ini. Pilih jalur yang lain.' }] };
@@ -984,36 +933,11 @@ export async function executeTool(toolName, args, auth) {
     if (!categories.some((c) => c.id === categoryId)) {
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     }
-    const guidedText = buildGuidedQuickPickStepText({ categoryId, productCategory, categories, visibleOnly: true });
-    const smartDefaults = resolveMcpCategorySmartDefaults(categoryId, productCategory);
-    const groupedCategories = buildGroupedCategoriesCatalog(categories, true);
-    const awaitingCategorySelection = false;
-    const actionChoices = chatActionChoices(categoryId, productCategory);
-
-    return {
-      content: [{ type: 'text', text: guidedText }],
-      structuredContent: {
-        view: 'chat_category_picker',
-        stage: 'action',
-        choices: actionChoices,
-        awaitingCategorySelection,
-        initialGroupId: args?.groupId || '',
-        selectedCategoryId: categoryId,
-        // Legacy key names are kept for MCP client compatibility.
-        grouped31Categories: groupedCategories,
-        all31Categories: categories,
-        groups: visibleMcpGroups(categories),
-        productSubcategories: MCP_PRODUCT_AD_SUBCATEGORIES,
-        smartDefaults,
-        categories,
-        styles: FLOWSTORYBOARD_STYLES.map((style) => ({
-          id: style.id,
-          name: style.name,
-          description: style.description,
-          negative_prompt: style.negative_prompt,
-        })),
-      },
-    };
+    const gallery = commercialIds.has(categoryId) && (args.answers?.modelMode || args.modelMode) === 'gallery'
+      ? listProductAdModels(undefined, await fetchGalleryModels(adminSupabase)) : [];
+    const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS), gallery);
+    if (!step.inputs) return step;
+    return executeTool(step.inputs.count ? 'generate_viral_ideas' : 'flowstoryboard_pro', step.inputs, auth);
   }
 
   if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
@@ -1026,9 +950,9 @@ export async function executeTool(toolName, args, auth) {
     return hostGeneration('storyboard', [
       'Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
-      'Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
-      inputs.renderImage || inputs.useReferenceBundle
-        ? 'Setelah kode terlihat, pakai fitur gambar bawaan chat. Jika kuota atau batas penggunaan habis, cukup tampilkan CODE BLOCK 1, CODE BLOCK 2, dan kode per gambar; jangan tawarkan atau gunakan render Terra/Fixprom, dan jangan potong kredit. Jika ada penolakan keamanan, jangan ulangi melalui penyedia lain atau teruskan prompt yang ditolak; pertahankan hanya materi teks yang aman. Jika sebabnya tidak jelas, jangan tawarkan render lain.'
+      'Pertahankan bahasa, format dialog, referensi, dan parameter yang dikonfirmasi. Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
+      inputs.renderImage
+        ? 'Setelah kode terlihat, gunakan gambar bawaan ChatGPT. '+fallbackGuide
         : 'Kembalikan JSON dan prompt per panel; jangan merender gambar kecuali diminta.',
     ].join(' '), {
       inputs,
@@ -1036,7 +960,7 @@ export async function executeTool(toolName, args, auth) {
       delivery: {
         textBeforeImageRender: true,
         textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
-        quotaExhausted: 'text_only_no_fixprom_offer',
+        quotaExhausted: 'keep_text_offer_optional_fixprom',
         safetyRefusal: 'safe_text_only_no_provider_fallback',
         unknownFailure: 'text_only_no_fixprom_offer',
       },
@@ -1063,8 +987,8 @@ export async function executeTool(toolName, args, auth) {
       buildTimeTravelDialogueDirective(category, 'ideas'),
     ].filter(Boolean);
     return hostGeneration('ideas',
-      'Tulis ide langsung di chat sesuai jumlah, kategori, dan brief. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
-      { inputs: { duration: '15s', ...inputs, category, count }, directives });
+      'Tulis ide langsung di chat sesuai jumlah, kategori, seluruh parameter dan brief. Tawarkan pilihan ide untuk lanjut ke storyboard. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
+      { inputs: { ...inputs, category, count }, directives });
   }
 
   // Tool 11: Categories
@@ -1093,9 +1017,10 @@ export async function executeTool(toolName, args, auth) {
     const durKey = String(args?.duration || '15s').toLowerCase().trim();
     const durations = DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
     const timeline = buildTimeline(durations);
+    if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const isTimeTravelBlueprint = args?.categoryId === 'time-travel';
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
-    const voLang = requestedVoice === 'NONE' ? 'NONE' : requestedVoice === 'EN' && !isTimeTravelBlueprint ? 'EN' : 'ID';
+    const voLang = requestedVoice === 'NONE' ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
     const rawStyleId = String(args?.visualStyleId || '01_cinematic_realistic');
     const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
     const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
@@ -1288,7 +1213,7 @@ export async function executeTool(toolName, args, auth) {
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
-        `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${timeline.total_seconds}s", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
+        `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
         'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
         ...(isScenicBlueprint
           ? [
@@ -1386,7 +1311,7 @@ export async function executeTool(toolName, args, auth) {
     }
     if (args?.stage && args.stage !== 'offer') return invalid('Tahap render tidak dikenal.');
     const quoteToken = makeMcpRenderQuote({ userId: auth.userId, payload, reason: args?.hostStatus, secret });
-    if (!quoteToken) return invalid('Tidak ada opsi render Fixprom jika kuota habis, terjadi penolakan keamanan, atau penyebabnya tidak jelas. Tampilkan kode storyboard yang aman tanpa potong kredit.');
+    if (!quoteToken) return invalid('Tidak ada opsi render Fixprom jika terjadi penolakan keamanan, atau penyebabnya tidak jelas. Tampilkan kode storyboard yang aman tanpa potong kredit.');
     return {
       content: [{ type: 'text', text: 'Render di Fixprom pakai 15 kredit. Mau lanjut? Tunggu jawaban pengguna. Jangan jalankan confirm sebelum pengguna setuju dengan biaya 15 kredit.' }],
       structuredContent: { view: 'paid_render_offer', quoteToken, credits: MCP_FALLBACK_CREDITS,
@@ -1444,7 +1369,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.6',
+      version: '2.9.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1496,17 +1421,17 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.6',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.9.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.9 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.9 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` bila tipe produk masih perlu dipilih.
-  3. Setelah kategori dipilih, tampilkan tindakan dari choices; biarkan pengaturan yang tidak disebut memakai default. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
-  4. Teruskan creativeBrief.values, locks, subcategoryId/subcatName, tropeArchetype, cliffhangerStyle, cameraMode, konteks episode, dan deskripsi user ke tool ide/storyboard; jangan ganti isian yang sudah user pilih. Untuk galeri model, gunakan product_ad_list_models dan tampilkan pilihan lewat chat.
-- KREDIT MCP: Gunakan AI bawaan aplikasi untuk semua ide, storyboard, analisis foto, dan render awal. Tidak ada kredit Fixprom yang terpakai pada jalur ini. Jangan klaim sudah render jika host tidak mendukung. Kirim CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), dan kode per gambar sebelum mencoba render. Jika kuota atau batas penggunaan habis, berhenti di blok kode; jangan tawarkan atau gunakan render Fixprom. Jika host menolak demi keamanan, jangan alihkan ke penyedia lain dan jangan ulangi prompt yang ditolak. Jika sebabnya tidak jelas, berhenti di kode yang aman. Render Fixprom 15 kredit hanya boleh ditawarkan jika fitur gambar memang tidak tersedia atau ada gangguan teknis non-kebijakan yang terkonfirmasi. Panggil render_storyboard_image tahap offer; tampilkan nominal, tunggu persetujuan baru pengguna, lalu tahap confirm. Jangan menyetujui sendiri atau otomatis mengulang. Tidak mengubah Web Studio atau Developer API langsung.
+  3. ${guide}
+  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
+- KREDIT MCP: Semua ide, analisis foto, storyboard dan render awal memakai ChatGPT pengguna. Tampilkan kedua JSON dan kode per gambar sebelum render. ${fallbackGuide}
 - TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
@@ -1550,7 +1475,23 @@ export default async function handler(req, res) {
     const toolName = params?.name;
 
     try {
-      const toolResult = await executeTool(toolName, params?.arguments || {}, auth);
+      const input = params?.arguments || {};
+      const direct = ['generate_viral_ideas','flowstoryboard_pro','generate_storyboard'].includes(toolName);
+      const toolResult = direct
+        ? await executeTool('start_flowstoryboard', {
+            categoryId: input.categoryId || input.category,
+            answers: {
+              ...Object.fromEntries(Object.entries(mcpHostInputs(input)).filter(([,v])=>typeof v==='string')),
+              ...Object.fromEntries(Object.entries(input.creativeBrief?.values || {}).map(([k,v])=>['brief.'+k,v])),
+              ...(input.count && {count:String(input.count)}),
+              ...(input.totalEpisodes && {totalEpisodes:String(input.totalEpisodes)}),
+              ...(input.includeModel===false && {modelMode:'none'}),
+              ...(input.voiceoverLanguage && !input.dialogLanguage && {dialogLanguage:({ID:'indonesian',EN:'english',NONE:'none',JV:'javanese',SU:'sundanese',MIX:'mixed'})[input.voiceoverLanguage]}),
+              ...(input.premise && {topic:input.premise}),
+              action: toolName==='generate_viral_ideas'?'ideas':input.renderImage?'render':'storyboard',
+            },
+          }, auth)
+        : await executeTool(toolName, input, auth);
       return res.status(200).json({
         jsonrpc: '2.0',
         id,

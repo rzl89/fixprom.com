@@ -495,6 +495,9 @@
     }
   },
   "languageNegatives": {
+    "JV": ["no voiceover outside Javanese"],
+    "SU": ["no voiceover outside Sundanese"],
+    "MIX": ["no speech outside Indonesian and English"],
     "ID": [
       "no voiceover in any language other than Indonesian",
       "no mixed-language voiceover",
@@ -543,6 +546,9 @@
     "6.6s-8.8s"
   ],
   "voiceoverLanguageStrings": {
+    "JV": "Javanese (Bahasa Jawa)",
+    "SU": "Sundanese (Bahasa Sunda)",
+    "MIX": "Indonesian and English code-switching",
     "ID": "Indonesian (Bahasa Indonesia), standard neutral accent",
     "EN": "English, neutral accent"
   },

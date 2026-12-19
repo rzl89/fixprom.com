@@ -81,7 +81,16 @@ describe('Fixprom remote MCP credit policy', () => {
     expect(output.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
   });
 
-  it.each(['quota_exhausted', 'rate_limited', 'safety_refused', 'host_render_failed', 'unknown'])(
+  it('offers both options on confirmed quota exhaustion without charging', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch',fetch);
+    const result = await executeTool('render_storyboard_image',{...input,stage:'offer',hostStatus:'quota_exhausted'},auth);
+    expect(result.structuredContent.choices.map(x=>x.id)).toEqual(['approve','decline']);
+    expect(result.structuredContent.credits).toBe(15);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['rate_limited', 'safety_refused', 'host_render_failed', 'unknown'])(
     'does not offer paid render or contact Fixprom when the host reports %s', async (hostStatus) => {
       const fetch = vi.fn();
       vi.stubGlobal('fetch', fetch);

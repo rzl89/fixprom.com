@@ -60,41 +60,55 @@ describe('Fixprom remote MCP chat flow', () => {
     const viral = await show(home.structuredContent.choices[1].next.arguments);
     expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
     const picked = await show(viral.structuredContent.choices[0].next.arguments);
-    expect(picked.structuredContent.choices.map((choice) => choice.label)).toEqual([
-      'Cari 3 Ide', 'Susun Storyboard JSON', 'Susun Storyboard + Render Gambar',
-    ]);
+    expect(picked.structuredContent.stage).toBe('brief_mode');
+    expect(picked.structuredContent.questions[0].options.map(o=>o.id)).toEqual(['auto','guided','own']);
+    expect(picked.content[0].text).not.toContain('15s');
   });
 
-  it('waits for an actual category after a group choice, then presents actions and defaults in chat', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: catalog })));
-    const menu = await rpc('tools/call', { name: 'start_flowstoryboard', arguments: { groupId: 'storytelling' } });
-    const group = menu.body.result;
-    expect(group.structuredContent).toMatchObject({ view: 'chat_category_picker', awaitingCategorySelection: true, smartDefaults: null });
-    expect(group.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
-    expect(group.content[0].text).not.toContain('Iklan Produk');
-    expect(group.content[0].text).toContain('Perjalanan Waktu');
-
-    const chosen = await rpc('tools/call', { name: 'start_flowstoryboard', arguments: { categoryId: 'time-travel' } });
-    const step = chosen.body.result;
-    expect(step.structuredContent.smartDefaults).toMatchObject({ categoryId: 'time-travel', duration: '15s' });
-    expect(step.content[0].text).toContain('Balas nomor atau sebutkan pilihan di chat');
-    expect(step.content[0].text).toContain('0 kredit Fixprom');
-    expect(step.content[0].text).toContain('Bahasa Indonesia atau tanpa dialog');
+  it('keeps supplied parameters, requests selected attachments and binds confirmation to the review', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
+    const answers = {mode:'guided',duration:'30s',aspectRatio:'16:9',action:'storyboard',modelMode:'custom',
+      timeTravelLocationId:'world_hell_creek_dinosaurs',topic:'Dinosaurus',dialogLanguage:'none'};
+    const ask = async (confirmReview?) => (await rpc('tools/call',{name:'start_flowstoryboard',
+      arguments:{categoryId:'time-travel',answers,confirmReview}})).body.result.structuredContent;
+    let result = await ask();
+    const asked = [];
+    for(let i=0;i<24 && result.stage!=='review';i++){
+      for(const q of result.questions){
+        asked.push(q.id);
+        answers[q.id]=q.options.find(o=>o.id==='skip')?.id || q.options[0]?.id || 'Wajah dan rambut ikal';
+      }
+      result=await ask();
+    }
+    expect(result.stage).toBe('review');
+    expect(asked).toContain('imageARef');
+    expect(asked).not.toContain('duration');
+    expect(asked).not.toContain('dialogueMode');
+    answers.duration='60s';
+    const change=await ask(result.review);
+    expect(change.stage).toBe('review');
+    const done=await ask(change.review);
+    expect(done.inputs).toMatchObject({duration:'60s',aspectRatio:'16:9',voiceoverLanguage:'NONE',renderImage:false,
+      imageARef:'Wajah dan rambut ikal',timeTravelLocationId:answers.timeTravelLocationId});
+    expect(done.instructions).toContain('jangan merender');
   });
 
-  it('does not pick a product type or model without user input', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: catalog })));
-    const menu = await executeTool('start_product_ad', { productName: 'Sabun' }, { userId: 'paid-fixture' });
-    expect(menu.structuredContent).toMatchObject({
-      view: 'chat_product_ad', awaitingProductCategory: true, defaultProductName: 'Sabun',
-      defaultProductCategory: '', defaultModelMode: '',
-    });
-    const pickedArgs = menu.structuredContent.choices[0].next.arguments;
-    expect(pickedArgs.productName).toBe('Sabun');
-    const picked = await executeTool('start_product_ad', pickedArgs, { userId: 'paid-fixture' });
-    expect(picked.structuredContent).toMatchObject({ stage: 'action', awaitingProductCategory: false });
-    expect(picked.structuredContent.choices[2].next.arguments).toMatchObject({ categoryId: 'product-story', productCategory: pickedArgs.productCategory, renderImage: true });
-    expect(menu.content[0].text).toContain('Balas nomor atau namanya di chat');
+  it('routes direct requests back to the same intake',async()=>{
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
+    for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
+      const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
+      expect(step.structuredContent.stage).toBe('brief_mode');
+      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['mode','productCategory','brandName']);
+    }
+  });
+
+  it('keeps the full 120-second preset and selected regional language in the blueprint',async()=>{
+    const result = await executeTool('flowstoryboard_prepare_blueprint',{
+      categoryId:'microdrama',duration:'1-3min',voiceoverLanguage:'JV',
+    },{userId:'paid-fixture'});
+    expect(result.structuredContent.timeline.total_seconds).toBe(120);
+    expect(result.structuredContent.templates.video_json.audio_design.voiceover.language).toContain('Jawa');
+    expect(result.structuredContent.negativePrompts.video_negative_prompt).not.toContain('other than Indonesian');
   });
 
   it('hands ideas, storyboard and vision off to host AI without backend AI requests', async () => {
@@ -110,7 +124,7 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(story.structuredContent.delivery).toEqual({
       textBeforeImageRender: true,
       textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
-      quotaExhausted: 'text_only_no_fixprom_offer',
+      quotaExhausted: 'keep_text_offer_optional_fixprom',
       safetyRefusal: 'safe_text_only_no_provider_fallback',
       unknownFailure: 'text_only_no_fixprom_offer',
     });

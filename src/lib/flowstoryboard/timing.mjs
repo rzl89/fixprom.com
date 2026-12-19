@@ -6,7 +6,7 @@ import { spec } from './spec.mjs';
 const T = (n) => Math.round(n * 10);               // detik -> persepuluh
 const S = (t) => `${(t / 10).toFixed(1)}s`;         // persepuluh -> "1.1s"
 export const DEFAULT_PANEL_DURATIONS = [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2];
-export const LIMITS = { minPanel: 0.5, maxPanel: 10, minTotal: 5, maxTotal: 90 };
+export const LIMITS = { minPanel: 0.5, maxPanel: 14, minTotal: 5, maxTotal: 120 };
 
 export function parseSlot(slot) {
   const m = /^(\d+(?:\.\d)?)s-(\d+(?:\.\d)?)s$/.exec(String(slot || ''));

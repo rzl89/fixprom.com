@@ -5,7 +5,7 @@ export const spec = JSON.parse(readFileSync(new URL('./spec.json', import.meta.u
 
 export const STYLE_CODES = Object.keys(spec.styles);          // '01'..'10'
 export const SECTION_IDS = Object.keys(spec.sections);
-export const LANGS = ['ID', 'EN', 'NONE'];
+export const LANGS = [...Object.keys(spec.voiceoverLanguageStrings), 'NONE'];
 
 /** Susun negative_prompt final sesuai aturan "Negative prompt composition". */
 export function composeNegativePrompts({
