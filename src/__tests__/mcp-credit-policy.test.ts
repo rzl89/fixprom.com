@@ -1,11 +1,20 @@
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authenticateUser, gatewayCreditCost } from '../../api/v1-tools.js';
+import { authenticateUser, gatewayCreditCost, handlePaidMcpRender } from '../../api/v1-tools.js';
 import { executeTool } from '../../api/mcp.js';
 import { createInternalMcpHeaders } from '../lib/flowstoryboard/security.mjs';
 import { buildMcpQuickStudioHtml } from '../lib/flowstoryboard/mcp-quick-studio-widget.mjs';
 
 const userId = 'test-user';
+const input = { imageJson: { panels: Array.from({ length: 9 }, (_, i) => ({ panel: i + 1 })) }, aspectRatio: '9:16' };
+const auth = { userId };
+const signedAuth = { authSource: 'internal_mcp', user: { id: userId }, credits: 15 };
+async function offer() {
+  const result = await executeTool('render_storyboard_image', { ...input, stage: 'offer', hostStatus: 'quota_exhausted' }, auth);
+  expect(result.structuredContent).toMatchObject({ view: 'paid_render_offer', credits: 15 });
+  return result.structuredContent.quoteToken;
+}
+
 const key = 'fxp_' + 'a'.repeat(64);
 
 function profileDb(plan, balance, status = 'active') {
@@ -31,11 +40,11 @@ describe('Fixprom remote MCP credit policy', () => {
   beforeEach(() => vi.stubEnv('OAUTH_SIGNING_SECRET', 'mcp-credit-policy-test-secret-32-characters'));
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-  it.each(['pro', 'studio'])('allows active %s MCP calls with zero balance and meters none of the tool costs', async (plan) => {
+  it.each(['pro', 'studio'])('allows active %s MCP calls with zero balance without waiving the separate paid fallback', async (plan) => {
     const headers = createInternalMcpHeaders(userId);
     const auth = await authenticateUser('', { headers, body: {} }, { supabaseClient: profileDb(plan, 0) });
     expect(auth).toMatchObject({ ok: true, authSource: 'internal_mcp', credits: 0, isPro: true });
-    for (const standardCost of [1, 3, 5, 15]) expect(gatewayCreditCost(auth, standardCost)).toBe(0);
+    expect(gatewayCreditCost(auth, 15)).toBe(15);
   });
 
   it.each([['free', 'active'], ['pro', 'expired'], ['studio', 'expired']])('does not make %s / %s accounts eligible', async (plan, status) => {
@@ -53,16 +62,55 @@ describe('Fixprom remote MCP credit policy', () => {
     expect(empty).toMatchObject({ ok: false, status: 402 });
   });
 
-  it('shows 0 rather than the old render-credit fallback in a remote tool result', async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      success: true, creditsCharged: 0, panelCount: 9, size: '1024x1024', aiImageToolApplied: 'fixture',
-    }), { status: 200 }));
+  it('requires a real host condition, then a separate confirmed quote, before calling the gateway', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({
+      success: true, creditsCharged: 15, imageDataUrl: 'data:image/png;base64,AAAA', panelCount: 9,
+    }));
     vi.stubGlobal('fetch', fetch);
-    const out = await executeTool('render_storyboard_image', {}, { userId });
+    expect((await executeTool('render_storyboard_image', input, auth)).isError).toBe(true);
+    const quoteToken = await offer();
+    const pending = { ...input, stage: 'confirm', quoteToken };
+    expect((await executeTool('render_storyboard_image', pending, auth)).isError).toBe(true);
+    expect((await executeTool('render_storyboard_image', { ...pending, acceptedCredits: 15 }, { userId: 'other-user' })).isError).toBe(true);
+    expect((await executeTool('render_storyboard_image', { ...pending, acceptedCredits: 15, aspectRatio: '1:1' }, auth)).isError).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    const output = await executeTool('render_storyboard_image', { ...pending, acceptedCredits: 15 }, auth);
     expect(fetch).toHaveBeenCalledOnce();
-    expect(out.content[0].text).toContain('0 Kredit');
-    expect(out.content[0].text).not.toContain('15 Kredit');
-    expect(out.structuredContent.creditsCharged).toBe(0);
+    expect(output.structuredContent.creditsCharged).toBe(15);
+    expect(output.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+  });
+
+  it('uses Fixprom Terra only after a valid reservation, and stops replays before rendering', async () => {
+    const body = { ...input, acceptedCredits: 15, quoteToken: await offer(), customApiKey: 'ignored' };
+    const db = { rpc: vi.fn()
+      .mockResolvedValueOnce({ data: { success: true } })
+      .mockResolvedValueOnce({ data: { success: false, error: 'QUOTE_ALREADY_USED' } }) };
+    const render = vi.fn().mockResolvedValue({ ok: true, imageDataUrl: 'data:image/png;base64,AAAA', panelCount: 9 });
+    const dependencies = {
+      auth: signedAuth, db, render, resolveKey: vi.fn().mockResolvedValue({ apiKey: 'fixprom-image-key' }),
+      loadConfig: vi.fn().mockResolvedValue({ defaultModel: 'gemini-2.5-flash' }),
+    };
+    expect(await handlePaidMcpRender({ ...dependencies, body: { ...body, acceptedCredits: 0 } })).toMatchObject({ status: 403 });
+    expect(await handlePaidMcpRender({ ...dependencies, body, auth: { ...signedAuth, credits: 0 } })).toMatchObject({ status: 402 });
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    const ok = await handlePaidMcpRender({ ...dependencies, body });
+    expect(ok).toMatchObject({ status: 200, payload: { creditsCharged: 15 } });
+    expect(render).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'fixprom-image-key', llmConfig: { defaultModel: 'gpt-6.1-terra' } }));
+    expect(await handlePaidMcpRender({ ...dependencies, body })).toMatchObject({ status: 409 });
+    expect(render).toHaveBeenCalledOnce();
+  });
+
+  it('refunds a failed render using the same reservation', async () => {
+    const db = { rpc: vi.fn().mockResolvedValue({ data: { success: true } }) };
+    const result = await handlePaidMcpRender({
+      body: { ...input, acceptedCredits: 15, quoteToken: await offer() }, auth: signedAuth, db,
+      resolveKey: async () => ({ apiKey: 'fixprom-key' }), loadConfig: async () => ({}),
+      render: async () => { throw new Error('provider unavailable'); },
+    });
+    expect(result).toMatchObject({ status: 502, payload: { error: 'RENDER_FAILED' } });
+    const [reservation, refund] = db.rpc.mock.calls.map(([, args]) => args);
+    expect({ ...reservation, p_operation: 'refund' }).toEqual(refund);
   });
 
   it('removes old costs from the rendered Quick Studio widget', () => {

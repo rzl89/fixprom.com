@@ -21,6 +21,9 @@
     "api/generate.js": {
       "maxDuration": 300
     },
+    "api/mcp.js": {
+      "maxDuration": 150
+    },
     "api/v1-tools.js": {
       "maxDuration": 300
     },

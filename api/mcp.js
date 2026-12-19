@@ -26,7 +26,6 @@ import {
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
 import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
-import { buildPerClipVideoPrompts } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
   spec,
   composeNegativePrompts,
@@ -47,7 +46,6 @@ import {
   listProductAdModels,
   recommendProductAdModels,
   buildProductAdDirective,
-  buildOutfit3QuarterViewPrompt,
   isFashionProductCategory,
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
@@ -74,7 +72,12 @@ import {
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
-import { buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
+import { buildCategoryQualityDirective, buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
+
+import {
+  MCP_FALLBACK_CREDITS, MCP_FALLBACK_REASONS, makeMcpRenderQuote,
+  mcpHostInputs, mcpRenderInput, readMcpRenderQuote, validMcpRenderInput,
+} from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -382,7 +385,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'FlowStoryboard-Pro Master Engine (Sinkron Web Studio v2.8). Prompt JSON maupun Foto Referensi + Render Visual tidak memotong kredit Fixprom melalui MCP. Mendukung Unified User Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation untuk >= 30s, dan 12 Engine Video AI Dec 2026.',
+    description: 'Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna. Tidak memanggil AI Fixprom atau memotong kredit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -398,8 +401,8 @@ const TOOLS = [
         episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
         totalEpisodes: { type: 'number', description: 'Total episode (1, 3, 4, 5, 7, 8, 12).' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
-        useReferenceBundle: { type: 'boolean', default: false, description: 'Opsional toggle Foto Referensi + Model: false = Prompt JSON cepat; true = Kunci Foto Referensi+Model + Render Visual. Keduanya 0 kredit Fixprom via MCP.' },
-        renderImage: { type: 'boolean', default: false, description: 'Set true untuk sekaligus merender gambar visual grid storyboard beresolusi tinggi dengan ekspresi dialog natural.' },
+        useReferenceBundle: { type: 'boolean', default: false, description: 'Gunakan foto referensi secara langsung di aplikasi chat pengguna.' },
+        renderImage: { type: 'boolean', default: false, description: 'Set true untuk meminta aplikasi chat pengguna merender gambar setelah JSON siap; bukan render Fixprom.' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'], description: 'Mode kunci model IMAGE_A: "face_only_adaptive" (wajah terkunci 100%, kostum menyesuaikan era/cerita) atau "face_and_outfit" (wajah + pakaian utuh).' },
         productCategory: { type: 'string', description: 'KHUSUS iklan produk: "1" (skincare), "2" (fnb), "3" (gadget), "4" (fashion), "5" (luxury), "6" (saas)' },
         brandName: { type: 'string', description: 'Nama brand untuk Product Advertisement, terpisah dari productName' },
@@ -410,10 +413,6 @@ const TOOLS = [
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
         imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
         imageBRef: { type: 'string', description: 'Referensi IMAGE_B: deskripsi detail foto produk/outfit (warna, kemasan/kain, label, tekstur, proporsi)' },
-        imageADataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto model kustom IMAGE_A untuk dianalisis server Vision' },
-        imageBDataUrl: { type: 'string', description: 'Data URL (base64 JPEG/PNG) dari foto produk IMAGE_B untuk dianalisis server Vision' },
-        imageAUrl: { type: 'string', description: 'URL download aman HTTPS dari foto model IMAGE_A' },
-        imageBUrl: { type: 'string', description: 'URL download aman HTTPS dari foto produk IMAGE_B' },
         productKeyFeatures: { type: 'array', items: { type: 'string' }, description: '2-3 fitur unggulan produk yang ditampilkan di panel 4-6' },
         ctaText: { type: 'string', description: 'Teks CTA pada panel 9 (misal: "Beli Sekarang", "Shop Now")' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
@@ -481,7 +480,7 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    description: 'Generate 1–5 konsep ide video pendek viral berbasis parameter pilihan user, subkategori, deskripsi kustom (Priority #1), dan aturan engine masing-masing dari kategori Fixprom (0 kredit Fixprom via MCP).',
+    description: 'Siapkan arahan Fixprom untuk 1–5 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -552,15 +551,13 @@ const TOOLS = [
       },
     },
   },
-  // 14. Tool Analisis Gambar AI Vision Fixprom (0 kredit Fixprom via MCP)
+  // 14. Panduan analisis gambar di aplikasi chat
   {
     name: 'analyze_vision_assets',
-    description: 'Menganalisis gambar Produk/Referensi (IMAGE_B) dan/atau Model/Karakter (IMAGE_A) menggunakan AI Vision Fixprom (OCR teks kemasan, logo brand, objek, warna dominan hex, dan detail karakter/outfit) untuk mengunci akurasi storyboard. 0 kredit Fixprom via MCP.',
+    description: 'Berikan instruksi agar ChatGPT atau Claude menganalisis gambar yang terlampir di chat. Tidak mengirim foto ke model Fixprom.',
     inputSchema: {
       type: 'object',
       properties: {
-        productImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto produk/referensi (IMAGE_B)' },
-        modelImage: { type: 'string', description: 'Data URL base64 atau URL HTTPS foto model/karakter (IMAGE_A)' },
         categoryId: { type: 'string', description: 'ID kategori konten (opsional)' },
         storyboardType: { type: 'string', enum: ['ad', 'clip'], description: 'Tipe proyek opsional' },
       },
@@ -586,13 +583,18 @@ const TOOLS = [
       openWorldHint: false,
     },
   },
-  // 16. Tool Render Gambar Grid Storyboard Langsung (0 kredit Fixprom via MCP · Creator Pro / Studio)
+  // 16. Render cadangan berbayar
   {
     name: 'render_storyboard_image',
-    description: 'Merender gambar visual contact-sheet storyboard (8-panel 2x4 atau 9-panel 3x3) secara langsung di server Fixprom dengan ekspresi berdialog natural (anti-senyum-kaku studio) dan kunci wajah model IMAGE_A / referensi IMAGE_B opsional. 0 kredit Fixprom via MCP.',
+    description: 'Cadangan render Fixprom (15 kredit) hanya bila render asli ChatGPT/Claude gagal, tidak tersedia, atau kuotanya habis. Pertama minta penawaran; kemudian tunggu persetujuan baru pengguna atas biaya 15 kredit. Jangan pernah panggil tahap confirm otomatis.',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
+        stage: { type: 'string', enum: ['offer', 'confirm'], default: 'offer' },
+        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Status hasil render asli host yang diketahui, bukan perkiraan.' },
+        quoteToken: { type: 'string', description: 'Token dari tahap offer. Hanya kirim setelah persetujuan baru pengguna.' },
+        acceptedCredits: { type: 'integer', enum: [MCP_FALLBACK_CREDITS], description: 'Isi 15 hanya setelah pengguna secara eksplisit menyetujui biaya.' },
         imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
         categoryId: { type: 'string', description: 'ID kategori Fixprom untuk mengisolasi gaya akting & kostum' },
         aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
@@ -672,6 +674,13 @@ function chatActionChoices(categoryId, productCategory = '') {
     { id: 'storyboard', label: 'Susun Storyboard JSON', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: false, useReferenceBundle: false } } },
     { id: 'render', label: 'Susun Storyboard + Render Gambar', next: { tool: 'flowstoryboard_pro', arguments: { ...storyboardArgs, renderImage: true } } },
   ];
+}
+
+function hostGeneration(task, instructions, data) {
+  return {
+    content: [{ type: 'text', text: instructions + '\n\n' + JSON.stringify(data) }],
+    structuredContent: { view: 'host_generation', task, execution: 'chat_host', creditsCharged: 0, instructions, ...data },
+  };
 }
 
 export async function executeTool(toolName, args, auth) {
@@ -1007,197 +1016,20 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 8: Master Engine Generator
   if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
-    const internalHeaders = createInternalMcpHeaders(auth.userId);
-    if (!internalHeaders) {
-      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
-    }
-    const r = await fetch(`${baseToolUrl}?action=generate_storyboard`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...internalHeaders,
-      },
-      body: JSON.stringify(args),
-    });
-    const json = await r.json();
-    if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate storyboard.' }] };
-    }
-    const fsb = json.flowstoryboard;
-    const sb = json.storyboard || {};
-
-    const pubPack = fsb?.publishingPack;
-    const publishingSection = pubPack
-      ? `\n\n### 🚀 PUBLISHING PACK (Siap Upload YouTube Shorts & TikTok)\n` +
-      `- **Judul Viral:** ${pubPack.viralTitle}\n` +
-      `- **Teks Hook 3 Detik (Overlay Editor):** ${pubPack.hookOverlay3s}\n` +
-      `- **Caption:** ${pubPack.caption}\n` +
-      `- **Hashtags:** ${(pubPack.hashtags || []).join(' ')}\n` +
-      `- **Cue Seamless Loop:** ${pubPack.loopCue}`
-      : '';
-
-    const appliedDuration = json.meta?.duration || args?.duration || '10s';
-    const appliedVo = json.meta?.voiceoverLanguage || args?.voiceoverLanguage || 'ID';
-    const appliedPanelDurations = Array.isArray(json.meta?.panelDurations)
-      ? ` (${json.meta.panelDurations.join('s, ')}s)`
-      : '';
-    const isAd = args?.projectType === 'ad' || Boolean(args?.productCategory);
-    const isFashionAdWithModel = Boolean(
-      isAd &&
-      args?.includeModel !== false &&
-      isFashionProductCategory(args?.productCategory || args?.categoryId || '', args?.productName || args?.brandName || args?.ideaTitle || '', args?.imageBRef || '')
-    );
-    const refSheet = isFashionAdWithModel
-      ? (fsb?.outfit3QuarterView || buildOutfit3QuarterViewPrompt({ image1FaceRef: args?.imageARef, image2OutfitRef: args?.imageBRef }))
-      : null;
-
-    // Ensure Fashion Product Ad embeds the OUTFIT 3 QUARTER VIEW reference directly into CODE BLOCK 1 (imageJson)
-    const rawImageJson = structuredClone(fsb?.imageJson || {});
-    if (isFashionAdWithModel && refSheet) {
-      const existingRefs = Array.isArray(rawImageJson.ingredients_references)
-        ? rawImageJson.ingredients_references
-        : [];
-      const has3qvRef = existingRefs.some((r) => String(r?.id || '').includes('REF_OUTFIT_3QV'));
-      if (!has3qvRef) {
-        rawImageJson.ingredients_references = [
-          {
-            id: 'REF_OUTFIT_3QV_01',
-            description: `OUTFIT 3 QUARTER VIEW studio reference (Left profile, Center front, Right profile on #FFFFFF) fusing ${refSheet.image1FaceRef} with ${refSheet.image2OutfitRef}`,
-            used_in_panels: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          },
-          ...existingRefs,
-        ];
-      }
-    }
-
-    const activeStyleCode = normalizeStyleCode(
-      args?.visualStyleId || json.meta?.visualStyleId || '',
-      sb.visualStyle || rawImageJson.style || ''
-    );
-    const activePresetDurations = DURATION_PRESETS[appliedDuration] || json.meta?.panelDurations || undefined;
-    const canonicalBundle = canonicalizeStoryboardPair({
-      image_json: rawImageJson,
-      video_json: fsb?.videoJson || {},
-      style_code: activeStyleCode,
-      voiceover_language: appliedVo,
-      include_voiceover: appliedVo !== 'NONE',
-      panel_durations: activePresetDurations,
-      category_id: args?.categoryId || '',
-    });
-    const finalImageJson = canonicalBundle.image_json;
-    const finalVideoJson = canonicalBundle.video_json;
-    const prevalidatedReport = validateStoryboard({
-      image_json: finalImageJson,
-      video_json: finalVideoJson,
-      style_code: canonicalBundle.style_code,
-      voiceover_language: canonicalBundle.voiceover_language,
-      include_voiceover: appliedVo !== 'NONE',
-      voice_profile: canonicalBundle.voice_profile,
-      project_type: isAd ? 'ad' : 'cinematic',
-      panel_durations: canonicalBundle.panel_durations,
-      voiceover_windows: canonicalBundle.voiceover_windows,
-    });
-
-    const clipData = buildPerClipVideoPrompts(
-      {
-        imageJson: finalImageJson,
-        videoJson: finalVideoJson,
-        panelVoiceovers: fsb?.panelVoiceovers || [],
-        categoryId: args?.categoryId || '',
-      },
-      {
-        visualStyle: sb.visualStyle || finalImageJson.style,
-        aspectRatio: finalImageJson.aspect_ratio || args?.aspectRatio || '9:16',
-        targetModel: args?.targetModel || 'universal-neutral',
-        characterAnchor: finalImageJson.global_consistency?.anchor_description || sb.characterAnchor,
-        categoryId: args?.categoryId || '',
-        voiceoverLanguage: appliedVo,
-        panelVoiceovers: fsb?.panelVoiceovers || [],
-      }
-    );
-
-    const perPanelSections = (clipData.panelPrompts || clipData.clipPrompts || [])
-      .map(
-        (panel) =>
-          `#### ${panel.panelCode} — ${panel.beatTitle} (${panel.timeSlot})\n` +
-          `**1. Prompt Gambar (${panel.panelCode} — Single Frame Konsisten):**\n` +
-          `\`\`\`text\n${panel.imagePrompt}\n\`\`\`\n` +
-          `**2. Negative Prompt Gambar (${panel.panelCode}):**\n` +
-          `\`\`\`text\n${panel.imageNegativePrompt}\n\`\`\`\n` +
-          `**3. Prompt Video I2V (${panel.panelCode} — Source: Gambar ${panel.panelCode}):**\n` +
-          `\`\`\`text\n${panel.videoPrompt}\n\`\`\`\n` +
-          `**4. Voiceover & Audio SFX (${panel.panelCode}):**\n` +
-          `- **Voiceover:** ${panel.voiceoverDisplay}\n` +
-          `- **Audio / SFX:** ${panel.audioDesign}\n` +
-          `**5. Negative Prompt Video (${panel.panelCode}):**\n` +
-          `\`\`\`text\n${panel.videoNegativePrompt}\n\`\`\`\n` +
-          `**6. Transisi & Kontinuitas Cerita:** ${panel.continuity}`
-      )
-      .join('\n\n---\n\n');
-
-    const copyAllImageSection = clipData.copyAllImagePrompts
-      ? `\n\n### 📋 COPY ALL PER-PANEL IMAGE PROMPTS (PANEL 01–09)\n\`\`\`text\n${clipData.copyAllImagePrompts}\n\`\`\``
-      : '';
-
-    const copyAllSection = clipData.copyAllVideoPrompts
-      ? `\n\n### 📋 COPY ALL PER-PANEL VIDEO GENERATION PROMPTS (PANEL 01–09)\n\`\`\`text\n${clipData.copyAllVideoPrompts}\n\`\`\``
-      : '';
-
-    const segPack = fsb?.continuousClipSegments;
-    const continuousSegSection =
-      segPack?.shouldSegment && Array.isArray(segPack.items) && segPack.items.length > 0
-        ? `\n\n### 🎞️ PAKET KLIP SAMBUNG OTOMATIS <= 8 DETIK (${segPack.segmentCount} Segmen × ~${segPack.avgClipSeconds}d — Sinkron Google Flow Scene Builder / Extend)\n` +
-          (segPack.fullContinuousVoiceoverScript
-            ? `**Naskah Voiceover Utuh (1 File TTS Natural):** "${segPack.fullContinuousVoiceoverScript}"\n\n`
-            : '') +
-          segPack.items
-            .map(
-              (seg) =>
-                `- **${seg.headerLabel}** (${seg.startPanelNumber !== seg.endPanelNumber ? `Panel ${seg.startPanelNumber} -> Panel ${seg.endPanelNumber}` : `Panel ${seg.startPanelNumber}`}): ${seg.flowUploadGuideId}\n\`\`\`text\n${seg.promptText}\n\`\`\``
-            )
-            .join('\n\n')
-        : '';
-
-    const assistantPromptRule =
-      `\n\n---\n*(Panduan untuk Asisten: KODE BLOK 1 & KODE BLOK 2 di atas sudah **100% lulus validator deterministik** (${prevalidatedReport.summary.passed} Lolos, ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan) pada durasi **${appliedDuration}**${appliedPanelDurations} dengan mode voiceover **${appliedVo}**, \`anchor_description\` verbatim di seluruh 9 panel & timeline, \`negative_prompt\` lengkap, serta \`voice_profile\` terverifikasi. Jika memanggil \`flowstoryboard_validate\`, sertakan \`duration_preset: "${appliedDuration}"\`, \`style_code: "${canonicalBundle.style_code}"\`, \`voiceover_language: "${appliedVo}"\`, dan \`category_id: "${args?.categoryId || ''}"\`. WAJIB tampilkan secara utuh kepada pengguna: ${args?.categoryId === 'affiliate-marketing' ? 'fokus utama **Prompt Image-to-Video & Voiceover** + produk showcase (tanpa label membingungkan & tanpa cerita fiksi)' : '(1) Master **KODE BLOK 1** (Image JSON grid panel), (2) Master **KODE BLOK 2** (Video JSON), serta (3) **PROMPT PER PANEL (PANEL 01 s/d PANEL 09)** yang masing-masing memuat Prompt Gambar Mandiri, Negative Prompt Gambar, Prompt Video I2V, Voiceover & SFX, dan Negative Prompt Video'}${segPack?.shouldSegment ? ', plus **Paket Klip Sambung <= 8 detik** untuk Google Flow / Veo 3.1' : ''}. Jangan tampilkan KODE BLOK 0 terpisah. Jika kuota generate gambar di ChatGPT/Gemini user habis atau tidak tersedia, JANGAN gagal/berhenti — tetap tampilkan seluruh prompt gambar & prompt video lengkapnya untuk disalin ke Google Flow (Veo 3.1), Kling 3.0 Omni, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, atau Sora 2.)*`;
-
-    const renderedImgNote = fsb?.renderedStoryboardImage?.imageDataUrl
-      ? `\n\n### 🖼️ GAMBAR STORYBOARD VISUAL TER-RENDER (${fsb.renderedStoryboardImage.panelCount} Panel · ${fsb.renderedStoryboardImage.size})\nGambar grid storyboard berhasil dirender dengan ekspresi natural (\`${fsb.renderedStoryboardImage.aiImageToolApplied}\`).`
-      : '';
-
-    const validationNote = `\n\n### ✅ Hasil Validator Deterministik: LOLOS SEMUA (${prevalidatedReport.summary.passed}/${prevalidatedReport.summary.total_checks} Pemeriksaan — ${prevalidatedReport.summary.errors} Gagal, ${prevalidatedReport.summary.warnings} Peringatan)`;
-
-    return {
-      content: [{
-        type: 'text',
-        text: `# 🎬 FlowStoryboard-Pro: ${sb.projectTitle || 'Storyboard'} (${appliedDuration} | VO: ${appliedVo} | ${json.meta?.creditsCharged ?? 0} Kredit)\n\n` +
-          `### 🎨 KODE BLOK 1: Image JSON (9-Panel Grid)\n\`\`\`json\n${JSON.stringify(finalImageJson, null, 2)}\n\`\`\`\n\n` +
-          `### 🎥 KODE BLOK 2: Video JSON (${appliedDuration})\n\`\`\`json\n${JSON.stringify(finalVideoJson, null, 2)}\n\`\`\`\n\n` +
-          `### 🖼️🎞️ PROMPT PER PANEL (GAMBAR + VIDEO + VOICEOVER + NEGATIVE PROMPT — PANEL 01 s/d 09)\n${perPanelSections}${copyAllImageSection}${copyAllSection}${continuousSegSection}${publishingSection}${renderedImgNote}${validationNote}${assistantPromptRule}`,
-      }],
-      structuredContent: {
-        view: 'storyboard',
-        projectTitle: sb.projectTitle || 'Storyboard',
-        categoryId: args?.categoryId || '',
-        duration: appliedDuration,
-        voiceoverLanguage: appliedVo,
-        creditsCharged: json.meta?.creditsCharged ?? 0,
-        outfit3QuarterViewPrompt: refSheet ? refSheet.prompt : '',
-        renderedStoryboardImage: fsb?.renderedStoryboardImage || null,
-        imageJson: finalImageJson,
-        videoJson: finalVideoJson,
-        validationReport: prevalidatedReport,
-        voiceProfile: canonicalBundle.voice_profile,
-        panelPrompts: clipData.panelPrompts || clipData.clipPrompts || [],
-        clipPrompts: clipData.clipPrompts || [],
-        continuousClipSegments: segPack || null,
-        copyAllImagePrompts: clipData.copyAllImagePrompts || '',
-        copyAllVideoPrompts: clipData.copyAllVideoPrompts || '',
-        publishingPack: pubPack || null,
-      },
-    };
+    const inputs = mcpHostInputs(args);
+    const blueprint = await executeTool('flowstoryboard_prepare_blueprint', {
+      ...inputs, visualStyleId: inputs.visualStyleId || inputs.visualStyle,
+      visionNotes: inputs.visionNotes || inputs.referenceImageNotes,
+    }, auth);
+    if (blueprint.isError) return blueprint;
+    return hostGeneration('storyboard', [
+      'Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
+      'Tulis Image JSON dan Video JSON, lalu pakai flowstoryboard_validate untuk memeriksa. Gunakan gambar referensi langsung dari lampiran chat saat tersedia. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
+      inputs.renderImage || inputs.useReferenceBundle
+        ? 'Setelah JSON siap, pakai fitur gambar bawaan aplikasi chat jika tersedia. Jika belum tersedia atau gagal, tawarkan render Fixprom 15 kredit lewat tahap offer; jangan charge tanpa persetujuan baru.'
+        : 'Kembalikan JSON dan prompt per panel; jangan merender gambar kecuali diminta.',
+    ].join(' '), { inputs, blueprint: blueprint.structuredContent });
   }
 
   // Tool 9: Styles
@@ -1209,55 +1041,19 @@ export async function executeTool(toolName, args, auth) {
     return { content: [{ type: 'text', text: `# 🎨 ${FLOWSTORYBOARD_STYLES.length} Gaya Visual Sinematik Resmi FlowStoryboard-Pro:\n\n${list}${customStyleNote}` }], structuredContent: { view: 'styles', styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })) } };
   }
 
-  // Tool 10: Viral Ideas
   if (toolName === 'generate_viral_ideas') {
-    const internalHeaders = createInternalMcpHeaders(auth.userId);
-    if (!internalHeaders) {
-      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
-    }
-    const ideaArgs = {
-      topic: args?.topic || 'Pilih sendiri ide video pendek paling menarik dan viral sesuai kategori serta subkategori untuk audiens Indonesia.',
-      category: args?.category || 'relatable-animated',
-      ...(args?.subcategoryId ? { subcategoryId: args.subcategoryId } : {}),
-      ...(args?.subcatName ? { subcatName: args.subcatName } : {}),
-      ...(args?.subcatDescription ? { subcatDescription: args.subcatDescription } : {}),
-      ...(args?.tropeArchetype ? { tropeArchetype: args.tropeArchetype } : {}),
-      ...(args?.cliffhangerStyle ? { cliffhangerStyle: args.cliffhangerStyle } : {}),
-      ...(args?.episodeNumber ? { episodeNumber: args.episodeNumber } : {}),
-      ...(args?.totalEpisodes ? { totalEpisodes: args.totalEpisodes } : {}),
-      ...(args?.category === 'time-travel' && args?.timeTravelLocationId
-        ? { timeTravelLocationId: args.timeTravelLocationId }
-        : {}),
-      count: Math.min(Math.max(Number(args?.count) || 3, 1), 5),
-      tone: args?.tone,
-      creativeBrief: args?.creativeBrief,
-      dialogueMode: args?.dialogueMode, dialogLanguage: args?.dialogLanguage, targetModel: args?.targetModel,
-      targetAudience: args?.targetAudience,
-      duration: args?.duration || '15s',
-      cameraMode: args?.cameraMode || 'auto',
-    };
-    const r = await fetch(`${baseToolUrl}?action=generate_viral_ideas`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...internalHeaders,
-      },
-      body: JSON.stringify(ideaArgs),
-    });
-    const json = await r.json();
-    if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal generate ide konten viral.' }] };
-    }
-    const formatted = (json.ideas || [])
-      .map((idea, i) => {
-        const vm = idea.viralMetrics;
-        const scoreLine = vm
-          ? `\n**Analisis Skor AI:** Viral ${vm.viralScore ?? '-'}% • Hook ${vm.hookScore ?? '-'}% • Retensi ${vm.retentionScore ?? '-'}% • Visual Fit ${vm.visualFitScore ?? '-'}%`
-          : '';
-        return `## Ide ${i + 1}: ${idea.title}\n**Hook:** ${idea.hook}\n**Premis:** ${idea.premise}${idea.realWorldBasis ? `\n**Dasar Riset & Realita Manusia:** ${idea.realWorldBasis}` : ''}${scoreLine}\n**Kategori:** ${idea.category || ideaArgs.category || 'Viral'}\n**CTA:** ${idea.callToAction}`;
-      })
-      .join('\n\n---\n\n');
-    return { content: [{ type: 'text', text: formatted }], structuredContent: { view: 'ideas', ideas: json.ideas || [] } };
+    const inputs = mcpHostInputs(args);
+    const category = inputs.category || inputs.categoryId || 'relatable-animated';
+    const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
+    const directives = [
+      buildCategoryQualityDirective(category),
+      buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, stage: 'ideas' }),
+      buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode)),
+      buildTimeTravelDialogueDirective(category, 'ideas'),
+    ].filter(Boolean);
+    return hostGeneration('ideas',
+      'Tulis ide langsung di chat sesuai jumlah, kategori, dan brief. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
+      { inputs: { duration: '15s', ...inputs, category, count }, directives });
   }
 
   // Tool 11: Categories
@@ -1514,35 +1310,10 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 14: Fixprom AI Vision Image Analysis (0 Fixprom credits through MCP)
   if (toolName === 'analyze_vision_assets') {
-    const internalHeaders = createInternalMcpHeaders(auth.userId);
-    if (!internalHeaders) {
-      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
-    }
-    const r = await fetch(`${baseToolUrl}?action=analyze_vision_assets`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...internalHeaders,
-      },
-      body: JSON.stringify(args || {}),
-    });
-    const json = await r.json();
-    if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal menganalisis gambar dengan AI Vision.' }] };
-    }
-    return {
-      content: [
-        {
-          type: 'text',
-          text: json.vision?.used
-            ? `Analisis AI Vision selesai (${json.creditsCharged ?? 0} kredit):\n${json.vision.combinedNotes}`
-            : `Analisis AI Vision tidak dijalankan (${json.vision?.reason || 'tidak ada gambar valid'}).`,
-        },
-      ],
-      structuredContent: json,
-    };
+    return hostGeneration('vision',
+      'Analisis foto IMAGE_A dan IMAGE_B yang tersedia langsung di aplikasi chat: teks kemasan, merek, warna, bentuk, pakaian dan ciri visual. Jika tidak bisa melihat lampiran, minta deskripsi; jangan mengirim foto ke AI Fixprom.',
+      { inputs: mcpHostInputs(args) });
   }
 
   // Tool 15: List Time Travel Research Locations (Zero-Cost Catalog)
@@ -1574,32 +1345,41 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 16: Direct Storyboard Grid Image Render (0 Fixprom credits through MCP)
   if (toolName === 'render_storyboard_image') {
-    const internalHeaders = createInternalMcpHeaders(auth.userId);
-    if (!internalHeaders) {
-      return { isError: true, content: [{ type: 'text', text: 'Konfigurasi server internal belum lengkap.' }] };
+    const payload = mcpRenderInput(args || {});
+    const secret = getSigningSecret();
+    const invalid = (message) => ({ isError: true, content: [{ type: 'text', text: message }] });
+    if (!validMcpRenderInput(payload)) return invalid('Siapkan Image JSON berisi 8 atau 9 panel dulu.');
+    if (args?.stage === 'confirm') {
+      if (args.acceptedCredits !== MCP_FALLBACK_CREDITS ||
+          !readMcpRenderQuote({ userId: auth.userId, payload, token: args.quoteToken, secret })) {
+        return invalid('Belum ada persetujuan 15 kredit atau penawaran tidak valid/sudah kedaluwarsa. Jangan render.');
+      }
+      const internalHeaders = createInternalMcpHeaders(auth.userId);
+      if (!internalHeaders) return invalid('Konfigurasi server internal belum lengkap.');
+      const r = await fetch(`${baseToolUrl}?action=render_storyboard_image`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...internalHeaders },
+        body: JSON.stringify({ ...payload, quoteToken: args.quoteToken, acceptedCredits: args.acceptedCredits }),
+      });
+      const json = await r.json();
+      if (!json.success) return invalid(json.message || 'Gagal merender gambar storyboard.');
+      const image = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(json.imageDataUrl || '');
+      return {
+        content: [
+          { type: 'text', text: `Gambar storyboard dirender di Fixprom (${json.panelCount} panel). ${json.creditsCharged} kredit terpakai.` },
+          ...(image ? [{ type: 'image', mimeType: image[1], data: image[2] }] : []),
+        ],
+        structuredContent: Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'imageDataUrl')),
+      };
     }
-    const r = await fetch(`${baseToolUrl}?action=render_storyboard_image`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...internalHeaders,
-      },
-      body: JSON.stringify(args || {}),
-    });
-    const json = await r.json();
-    if (!json.success) {
-      return { isError: true, content: [{ type: 'text', text: json.message || 'Gagal merender gambar storyboard.' }] };
-    }
+    if (args?.stage && args.stage !== 'offer') return invalid('Tahap render tidak dikenal.');
+    const quoteToken = makeMcpRenderQuote({ userId: auth.userId, payload, reason: args?.hostStatus, secret });
+    if (!quoteToken) return invalid('Gunakan fitur gambar ChatGPT/Claude dulu. Opsi Fixprom hanya tersedia bila host gagal, tidak mendukung render, atau kehabisan kuota.');
     return {
-      content: [
-        {
-          type: 'text',
-          text: `✅ Gambar Storyboard (${json.panelCount} Panel · ${json.size}) berhasil dirender dengan ekspresi berdialog natural (\`${json.aiImageToolApplied}\`) — ${json.creditsCharged ?? 0} Kredit.`,
-        },
-      ],
-      structuredContent: json,
+      content: [{ type: 'text', text: 'Render di Fixprom pakai 15 kredit. Mau lanjut? Tunggu jawaban pengguna. Jangan jalankan confirm sebelum pengguna setuju dengan biaya 15 kredit.' }],
+      structuredContent: { view: 'paid_render_offer', quoteToken, credits: MCP_FALLBACK_CREDITS,
+        choices: [{ id: 'approve', label: 'Render di Fixprom (15 kredit)' }, { id: 'decline', label: 'Tidak, simpan prompt saja' }] },
     };
   }
 
@@ -1653,7 +1433,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.4',
+      version: '2.8.5',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1705,7 +1485,7 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.4',
+          version: '2.8.5',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
@@ -1715,7 +1495,7 @@ export default async function handler(req, res) {
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` bila tipe produk masih perlu dipilih.
   3. Setelah kategori dipilih, tampilkan tindakan dari choices; biarkan pengaturan yang tidak disebut memakai default. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
   4. Teruskan creativeBrief.values, locks, subcategoryId/subcatName, tropeArchetype, cliffhangerStyle, cameraMode, konteks episode, dan deskripsi user ke tool ide/storyboard; jangan ganti isian yang sudah user pilih. Untuk galeri model, gunakan product_ad_list_models dan tampilkan pilihan lewat chat.
-- KREDIT MCP: semua tool di konektor remote ini memakai 0 kredit Fixprom untuk Creator Pro atau Studio Business aktif. Ini tidak mengubah kredit Web Studio, Developer API langsung, atau kuota aplikasi host.
+- KREDIT MCP: Gunakan AI bawaan aplikasi untuk semua ide, storyboard, analisis foto, dan render awal. Tidak ada kredit Fixprom yang terpakai pada jalur ini. Jangan klaim sudah render jika host tidak mendukung. Tawarkan render di Fixprom (15 kredit) hanya saat host gagal, kuota habis, atau fitur tidak tersedia. Panggil render_storyboard_image tahap offer; tampilkan nominal, tunggu persetujuan baru pengguna, lalu tahap confirm. Jangan menyetujui sendiri atau otomatis mengulang. Tidak mengubah Web Studio atau Developer API langsung.
 - TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
