@@ -25,6 +25,7 @@ const catalog = [
   { id: 'time-travel', name: 'Perjalanan Waktu', creativeFields: ['Lokasi'] },
   { id: 'microdrama', name: 'Drama Pendek' },
   { id: 'product-story', name: 'Iklan Produk' },
+  { id: 'affiliate-marketing', name: 'Affiliate & Review Produk' },
 ];
 
 describe('Fixprom remote MCP chat flow', () => {
@@ -34,7 +35,7 @@ describe('Fixprom remote MCP chat flow', () => {
     const hello = await rpc('initialize');
     expect(hello.status).toBe(200);
     expect(hello.body.result.capabilities).toEqual({ tools: {} });
-    expect(hello.body.result.instructions).toContain('daftar teks bernomor');
+    expect(hello.body.result.instructions).toContain('Tampilkan hanya dua pilihan');
     const list = (await rpc('tools/list')).body.result.tools;
     expect(list).toHaveLength(18);
     expect(list.every((tool) => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
@@ -44,12 +45,33 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(old.body.result).toBeUndefined();
   });
 
+  it('starts with exactly two paths and counts only currently active viral categories', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: catalog })));
+    const show = async (args) => (await rpc('tools/call', { name: 'start_flowstoryboard', arguments: args })).body.result;
+    const home = await show({});
+    expect(home.structuredContent.choices.map((choice) => choice.label)).toEqual([
+      'Affiliate & Iklan Produk', '2 Kategori Ide Konten Viral',
+    ]);
+    expect(home.content[0].text).not.toContain('Perjalanan Waktu');
+    const commercial = await show(home.structuredContent.choices[0].next.arguments);
+    expect(commercial.structuredContent.choices.map((choice) => [choice.label, choice.next.tool])).toEqual([
+      ['Iklan Produk', 'start_product_ad'], ['Affiliate', 'start_flowstoryboard'],
+    ]);
+    const viral = await show(home.structuredContent.choices[1].next.arguments);
+    expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
+    const picked = await show(viral.structuredContent.choices[0].next.arguments);
+    expect(picked.structuredContent.choices.map((choice) => choice.label)).toEqual([
+      'Cari 3 Ide', 'Susun Storyboard JSON', 'Susun Storyboard + Render Gambar',
+    ]);
+  });
+
   it('waits for an actual category after a group choice, then presents actions and defaults in chat', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: catalog })));
     const menu = await rpc('tools/call', { name: 'start_flowstoryboard', arguments: { groupId: 'storytelling' } });
     const group = menu.body.result;
     expect(group.structuredContent).toMatchObject({ view: 'chat_category_picker', awaitingCategorySelection: true, smartDefaults: null });
-    expect(group.content[0].text).toContain('DILARANG KERAS AUTO-SKIP KATEGORI');
+    expect(group.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
+    expect(group.content[0].text).not.toContain('Iklan Produk');
     expect(group.content[0].text).toContain('Perjalanan Waktu');
 
     const chosen = await rpc('tools/call', { name: 'start_flowstoryboard', arguments: { categoryId: 'time-travel' } });
@@ -67,6 +89,11 @@ describe('Fixprom remote MCP chat flow', () => {
       view: 'chat_product_ad', awaitingProductCategory: true, defaultProductName: 'Sabun',
       defaultProductCategory: '', defaultModelMode: '',
     });
+    const pickedArgs = menu.structuredContent.choices[0].next.arguments;
+    expect(pickedArgs.productName).toBe('Sabun');
+    const picked = await executeTool('start_product_ad', pickedArgs, { userId: 'paid-fixture' });
+    expect(picked.structuredContent).toMatchObject({ stage: 'action', awaitingProductCategory: false });
+    expect(picked.structuredContent.choices[2].next.arguments).toMatchObject({ categoryId: 'product-story', productCategory: pickedArgs.productCategory, renderImage: true });
     expect(menu.content[0].text).toContain('Balas nomor atau namanya di chat');
   });
 
