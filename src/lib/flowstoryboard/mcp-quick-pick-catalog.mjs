@@ -394,7 +394,7 @@ export function buildGroupedCategoriesCatalog(categories = [], visibleOnly = fal
 }
 
 /**
- * Builds structured grouped 24-category quick-choice menu for chat & Generative UI hosts (ChatGPT, Claude, Gemini).
+ * Builds structured grouped 24-category quick-choice menu for plain chat hosts (ChatGPT, Claude, Gemini).
  * NEVER hides the 24 categories and NEVER auto-selects a category before the user explicitly picks one!
  */
 export function buildGuidedQuickPickStepText({
@@ -425,18 +425,18 @@ export function buildGuidedQuickPickStepText({
 
     return (
       `# ✅ Kategori Terpilih: **${displayCatName}** (\`${defaults.categoryId}\`)\n\n` +
-      `Seluruh parameter teknis sudah **diatur otomatis paling optimal** untuk kategori ini:\n` +
+      `Pengaturan awal kategori ini (bisa diubah lewat chat):\n` +
       `- 🎨 **Gaya Visual Otomatis:** \`${defaults.visualStyleId}\` — **${defaults.visualStyleName}** *(${defaults.styleReason})*\n` +
-      `  - *Alternatif cocok (1-klik):* ${defaults.alternatives.map((a) => `\`${a.id}\` (${a.name})`).join(' • ')}\n` +
+      `  - *Alternatif cocok:* ${defaults.alternatives.map((a) => `\`${a.id}\` (${a.name})`).join(' • ')}\n` +
       `- 🎥 **Kamera & Rasio:** Kamera \`Otomatis Sesuai Kategori\` • Durasi \`15s\` • Rasio \`9:16\`\n` +
       `- 🎙️ **Suara & Engine:** Voiceover \`${defaults.voiceoverLanguage}\` • Engine Video \`Universal AI\`\n\n` +
-      `### Pilih 1 Aksi Cepat Berikut:\n` +
+      `### Balas nomor atau sebutkan pilihan di chat:\n` +
       `1. **⚡ Langsung Buat Storyboard (Prompt JSON Cepat · 0 kredit Fixprom)** *(atau sertakan topik singkat Anda)*\n` +
       `2. **🖼️ Aktifkan Foto Referensi + Model & Render Visual (0 kredit Fixprom)** *(lampirkan foto \`IMAGE_B\` / \`IMAGE_A\` di chat atau pilih model \`f_01..f_07, m_01..m_02\`)*\n` +
       `3. **💡 Carikan 3 Ide Konten Viral Dulu (0 kredit Fixprom)**\n` +
-      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, Bahasa \`EN/Jawa/Sunda/Campuran/NONE\`, atau 12 Engine Video AI)*\n` +
+      `4. **⚙️ Ubah Parameter** *(Ganti Gaya Visual ke alternatif/27 gaya, ubah Durasi \`5s/10s/15s/30s/60s\`, Rasio \`16:9/1:1/4:5\`, Mode Kamera \`VLOG/POV/Sinematik\`, ${defaults.categoryId === 'time-travel' ? 'Bahasa Indonesia atau tanpa dialog' : 'Bahasa atau mode tanpa dialog'}, atau 12 Engine Video AI)*\n` +
       `5. **🔄 Pilih kategori lain**\n\n` +
-      `*(Panduan Asisten: Tampilkan 5 aksi cepat di atas sebagai tombol 1-klik. Jangan menanyakan parameter panjang secara manual.)*`
+      `*(Panduan Asisten: Terima nomor atau permintaan dalam bahasa biasa. Jangan tanyakan pengaturan yang sudah disebut user.)*`
     );
   }
 
@@ -480,7 +480,7 @@ export function buildGuidedQuickPickStepText({
   const sectionsMd = orderedGroups
     .map((grp) => {
       const isFocused = focusedGroup && grp.id === focusedGroup.id;
-      const focusBadge = isFocused ? ' ⭐ *(Grup yang Anda Klik — Pilih 1 Kategori di Bawah)*' : '';
+      const focusBadge = isFocused ? ' ⭐ *(Grup pilihan Anda — pilih satu kategori)*' : '';
       const sortedCats = [...grp.categories].sort(
         (a, b) => Number(Boolean(b.highlight?.enabled && b.highlight?.pinToTop)) - Number(Boolean(a.highlight?.enabled && a.highlight?.pinToTop))
       );
@@ -503,9 +503,9 @@ export function buildGuidedQuickPickStepText({
 
   return (
     `${headingTitle}\n\n` +
-    `Klik atau sebutkan **1 kategori** dari **${count} kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
+    `Balas nomor atau nama **1 kategori** dari **${count} kategori resmi** di bawah ini *(begitu dipilih, Gaya Visual terbaik, Kamera, Durasi 15s, & Rasio 9:16 langsung terisi otomatis)*:\n\n` +
     `${highlightBannerMd}${sectionsMd}\n\n` +
     `---\n` +
-    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Walaupun user baru mengeklik nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh ${count} kategori dalam grup di atas** sebagai kartu/tombol pilihan klik yang rapi dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
+    `*(⛔ ATURAN WAJIB ASISTEN — DILARANG KERAS AUTO-SKIP KATEGORI: User **BELUM** memilih \`categoryId\` spesifik! Kalau user baru memilih nama grup seperti "Storytelling", Anda **DILARANG** menebak/memilihkan 1 kategori sendiri (seperti \`time-travel\` atau \`relatable-animated\`), dan **DILARANG** langsung memanggil \`generate_viral_ideas\` atau \`flowstoryboard_pro\`. Tampilkan **seluruh ${count} kategori dalam grup di atas** sebagai daftar bernomor di chat dan TUNGGU sampai user memilih 1 kategori spesifik!)*`
   );
 }

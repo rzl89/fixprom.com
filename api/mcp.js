@@ -72,12 +72,6 @@ import {
   buildGroupedCategoriesCatalog,
   buildGuidedQuickPickStepText,
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
-import {
-  MCP_QUICK_STUDIO_URI,
-  MCP_QUICK_STUDIO_MIME,
-  getMcpQuickStudioToolMeta,
-  buildMcpQuickStudioHtml,
-} from '../src/lib/flowstoryboard/mcp-quick-studio-widget.mjs';
 
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
@@ -114,7 +108,7 @@ const DURATION_PRESETS = {
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
   intake_step1_questions: 'Wizard interaktif: pilih salah satu dari dua proyek — Produk Iklan atau Cinematic Storyboard — melalui tombol',
-  intake_step2_path_inputs: 'Alur klik bertahap dengan default produksi otomatis; tidak meminta parameter atau input teks manual',
+  intake_step2_path_inputs: 'Alur chat bertahap dengan pengaturan awal otomatis; pengguna boleh menyebut perubahan dengan bahasa biasa',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
@@ -305,14 +299,10 @@ const TOOLS = [
       required: ['image_json', 'video_json'],
     },
   },
-  // 6. Tool Menu Pilihan Cepat Iklan Produk (Hybrid 3-Klik Widget + Fallback Bertahap)
+  // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    description: 'Membuka pemilih interaktif 3-Klik Product Advertisement WITH/WITHOUT Model (6 kategori produk + rekomendasi gaya visual otomatis + 2 alternatif cocok, mode Prompt JSON atau Foto Referensi + Render Visual, keduanya tanpa potong kredit Fixprom, dan Fashion-only OUTFIT 3 QUARTER VIEW otomatis di CODE BLOCK 1).',
-    _meta: getMcpQuickStudioToolMeta(
-      'Membuka Studio 3-Klik Iklan Produk Fixprom...',
-      'Menu Iklan Produk 1-Klik siap dipilih'
-    ),
+    description: 'Memandu pilihan Product Advertisement dengan atau tanpa model di chat (6 kategori produk + rekomendasi gaya visual otomatis + 2 alternatif cocok, mode Prompt JSON atau Foto Referensi + Render Visual, keduanya tanpa potong kredit Fixprom, dan Fashion-only OUTFIT 3 QUARTER VIEW otomatis di CODE BLOCK 1).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -357,15 +347,14 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Smart Auto-Defaults)
   {
     name: 'start_flowstoryboard',
-    description: 'Membuka katalog lengkap Kategori Resmi FlowStoryboard-Pro yang dikelompokkan rapi dalam 6 grup (Hybrid MCP App Widget + tampilan pilihan klik kategori). DILARANG auto-skip/menebak 1 kategori sendiri saat user baru mengeklik nama grup (mis. Storytelling) — wajib tampilkan pilihan seluruh kategori dan tunggu user memilih 1 kategori sebelum memuat Auto-Default Cerdas (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan pilihan Prompt JSON atau Render Visual tanpa potong kredit Fixprom).',
-    _meta: getMcpQuickStudioToolMeta(),
+    description: 'Menampilkan katalog kategori FlowStoryboard-Pro dalam chat. Jika user baru menyebut grup, jangan pilih kategorinya sendiri. Tunggu kategori spesifik sebelum memuat pilihan dan pengaturan awal (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan pilihan Prompt JSON atau Render Visual tanpa potong kredit Fixprom).',
     inputSchema: {
       type: 'object',
       properties: {
         groupId: {
           type: 'string',
           enum: ['commercial_ad', 'storytelling', 'visual_ai', 'education_mystery', 'social_life', 'howto', 'A', 'B', 'C', 'D', 'E', 'F'],
-          description: 'Opsional (untuk alur bertahap di chat tanpa widget): ID atau kode kelompok kategori yang dipilih user pada Langkah 1.',
+          description: 'Opsional untuk alur bertahap di chat: ID atau kode kelompok kategori yang dipilih user pada Langkah 1.',
         },
         categoryId: {
           type: 'string',
@@ -695,7 +684,7 @@ export async function executeTool(toolName, args, auth) {
     }
     if (section === 'custom_durations') {
       const ext = `## EKSTENSI MCP: Durasi Panel dan Voiceover Terbobot\n\n` +
-        `Widget FlowStoryboard Pro menyediakan preset 10s, 15s, 30s, dan 60s; default widget adalah 15s.\n` +
+        `FlowStoryboard Pro menyediakan preset 10s, 15s, 30s, dan 60s; durasi bawaan adalah 15s.\n` +
         `Preset durasi yang didukung:\n` +
         `- 10s: Panel 1-2 (1.0s), Panel 3-7 (1.2s), Panel 8-9 (1.0s)\n` +
         `- 15s: Panel 1-2 (1.5s), Panel 3-7 (1.8s), Panel 8-9 (1.5s)\n` +
@@ -810,43 +799,37 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 6: Start Product Ad (Hybrid 3-Click Widget + Concise Guided Fallback)
+  // Tool 6: Start Product Ad (Plain chat)
   if (toolName === 'start_product_ad') {
-    const galleryModels = await fetchGalleryModels(adminSupabase);
     const catalog = await fetch(`${baseToolUrl}?action=list_categories`, { signal: AbortSignal.timeout(5000) });
     const categories = (await catalog.json()).data;
     if (!Array.isArray(categories) || !categories.some(c => c.id === 'product-story'))
       return { isError: true, content: [{ type: 'text', text: 'Kategori iklan produk belum tersedia.' }] };
-    const prodStepText = buildGuidedQuickPickStepText({
-      categories, visibleOnly: true,
-      groupId: 'commercial_ad',
-      productCategory: args?.productCategory || '',
-    });
+    const productCategory = String(args?.productCategory || '').trim();
+    if (productCategory && !MCP_PRODUCT_AD_SUBCATEGORIES.some((item) => item.id === productCategory)) {
+      return { isError: true, content: [{ type: 'text', text: 'Pilih jenis produk yang tersedia pada daftar.' }] };
+    }
+    const prodStepText = productCategory
+      ? buildGuidedQuickPickStepText({ categories, visibleOnly: true, categoryId: 'product-story', productCategory })
+      : [
+          '# Iklan Produk Fixprom',
+          'Produk lo masuk jenis yang mana? Balas nomor atau namanya di chat.',
+          ...MCP_PRODUCT_AD_SUBCATEGORIES.map((item) => `${item.id}. ${item.name}`),
+        ].join('\n');
 
     return {
       content: [{ type: 'text', text: prodStepText }],
       structuredContent: {
-        view: 'quick_studio_3click',
+        view: 'chat_product_ad',
+        awaitingProductCategory: !productCategory,
         initialGroupId: 'commercial_ad',
         defaultBrandName: args?.brandName || '',
         defaultProductName: args?.productName || args?.ideaTitle || '',
-        defaultProductCategory: args?.productCategory || '4',
-        defaultModelMode: args?.modelMode || 'custom',
+        defaultProductCategory: productCategory,
+        defaultModelMode: args?.modelMode || '',
         categories,
         groups: visibleMcpGroups(categories),
         productSubcategories: MCP_PRODUCT_AD_SUBCATEGORIES,
-        models: galleryModels.map((m) => ({
-          id: m.id,
-          label: m.label,
-          gender: m.gender,
-          genderLabel: m.genderLabel,
-          hijab: Boolean(m.hijab),
-          ageRange: m.ageRange,
-          ethnicity: m.ethnicity,
-          previewImage: m.previewImage.startsWith('/') ? `https://www.fixprom.com${m.previewImage}` : m.previewImage,
-          bestFor: Array.isArray(m.bestFor) ? m.bestFor.join(', ') : '',
-          appearanceAnchor: m.appearanceAnchor,
-        })),
         styles: FLOWSTORYBOARD_STYLES.map((s) => ({
           id: s.id,
           name: s.name,
@@ -909,7 +892,7 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  // Tool 7: Start FlowStoryboard (Hybrid 3-Click MCP App Widget + 2-Level Guided Fallback)
+  // Tool 7: Start FlowStoryboard (Plain chat)
   if (toolName === 'start_flowstoryboard') {
     let categories = [];
     try {
@@ -924,7 +907,6 @@ export async function executeTool(toolName, args, auth) {
     if (!categories.length) return { isError: true, content: [{ type: 'text', text: 'Katalog kategori belum tersedia. Coba lagi nanti.' }] };
     if (args?.categoryId && !categories.some(c => c.id === args.categoryId))
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
-    const galleryModels = await fetchGalleryModels(adminSupabase);
     const guidedText = buildGuidedQuickPickStepText({
       groupId: args?.groupId || '',
       categoryId: args?.categoryId || '',
@@ -941,7 +923,7 @@ export async function executeTool(toolName, args, auth) {
     return {
       content: [{ type: 'text', text: guidedText }],
       structuredContent: {
-        view: 'quick_studio_3click',
+        view: 'chat_category_picker',
         awaitingCategorySelection,
         initialGroupId: args?.groupId || '',
         selectedCategoryId: args?.categoryId || '',
@@ -957,18 +939,6 @@ export async function executeTool(toolName, args, auth) {
           name: style.name,
           description: style.description,
           negative_prompt: style.negative_prompt,
-        })),
-        models: galleryModels.map((m) => ({
-          id: m.id,
-          label: m.label,
-          gender: m.gender,
-          genderLabel: m.genderLabel,
-          hijab: Boolean(m.hijab),
-          ageRange: m.ageRange,
-          ethnicity: m.ethnicity,
-          previewImage: m.previewImage.startsWith('/') ? `https://www.fixprom.com${m.previewImage}` : m.previewImage,
-          bestFor: Array.isArray(m.bestFor) ? m.bestFor.join(', ') : '',
-          appearanceAnchor: m.appearanceAnchor,
         })),
       },
     };
@@ -1620,7 +1590,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.2',
+      version: '2.8.3',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1669,21 +1639,19 @@ export default async function handler(req, res) {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: {
           tools: {},
-          resources: {},
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.2',
+          version: '2.8.3',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
         instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.8 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
-- COMPLETE CATEGORY GROUPED PICKER & ADMIN VIRAL HIGHLIGHTS (NEVER AUTO-SKIP):
-  1. Always start a new workflow by calling \`start_flowstoryboard\` (or \`start_product_ad\` when user specifically requests a Product Ad). Categories marked with Admin Highlight (🔥 Lagi Viral / Trending / Booming + Pin ke Atas) are surfaced at the top automatically.
-  2. When the host renders the interactive MCP App Widget (\`ui://widget/flowstoryboard-quick-studio.html\`), keep your chat message super concise (1–2 sentences) and let the user click directly on **any of the active categories grouped under the 6 category groups** inside the widget.
-  3. **STRICT NO-AUTO-SKIP RULE:** If the user only clicked a group name without selecting a specific \`categoryId\` yet, NEVER guess or auto-pick a single category — show the clickable categories and WAIT.
-  Keep creativeBrief.values, locks, subcategoryId and episode context from ideas through storyboard. Read creativeFields from list_categories. Leave automatic fields empty.
-  4. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Forward user-chosen \`subcategoryId\`/\`subcatName\`, \`tropeArchetype\`, \`cliffhangerStyle\`, \`cameraMode\`, and custom \`premise\`/\`topic\` intact to \`generate_viral_ideas\` & \`flowstoryboard_pro\`.
+- PANDUAN CHAT FIXPROM:
+  1. Mulai dengan \`start_flowstoryboard\`, atau \`start_product_ad\` untuk iklan produk. Gunakan daftar teks bernomor, bukan widget atau kartu interaktif. Terima balasan berupa nomor, nama, atau permintaan biasa.
+  2. Jika user baru memilih grup, tampilkan pilihan kategori yang tersedia dan tunggu pilihan spesifik. Jika kategori atau preferensi sudah jelas, teruskan nilainya; jangan tanyakan ulang. Ikuti highlight kategori dari katalog.
+  3. Setelah kategori dipilih, tawarkan cari ide, storyboard JSON, atau storyboard dengan render. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
+  4. Teruskan creativeBrief.values, locks, subcategoryId/subcatName, tropeArchetype, cliffhangerStyle, cameraMode, konteks episode, dan deskripsi user ke tool ide/storyboard; jangan ganti isian yang sudah user pilih. Untuk galeri model, gunakan product_ad_list_models dan tampilkan pilihan lewat chat.
 - KREDIT MCP: semua tool di konektor remote ini memakai 0 kredit Fixprom untuk Creator Pro atau Studio Business aktif. Ini tidak mengubah kredit Web Studio, Developer API langsung, atau kuota aplikasi host.
 - TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
@@ -1710,63 +1678,16 @@ export default async function handler(req, res) {
     });
   }
 
-  // 3b. resources/list (Hybrid 3-Click MCP App Widget for ChatGPT & Claude)
-  if (method === 'resources/list') {
-    return res.status(200).json({
-      jsonrpc: '2.0',
-      id,
-      result: {
-        resources: [
-          {
-            uri: MCP_QUICK_STUDIO_URI,
-            name: 'Fixprom FlowStoryboard Pro — Studio 3-Klik',
-            description: 'Widget kartu tombol interaktif 3-klik (Kelompok Kategori -> Kategori + Pilihan Prompt JSON atau Render Visual -> Auto-Default Cerdas & Generate) untuk ChatGPT dan Claude.',
-            mimeType: MCP_QUICK_STUDIO_MIME,
-          },
-        ],
-      },
-    });
+  if (method === 'resources/list' || method === 'resources/templates/list') {
+    const result = method === 'resources/list' ? { resources: [] } : { resourceTemplates: [] };
+    return res.status(200).json({ jsonrpc: '2.0', id, result });
   }
 
-  // 3c. resources/read (Serve 3-Click Quick Studio HTML Widget)
   if (method === 'resources/read') {
-    const requestedUri = params?.uri;
-    if (requestedUri === MCP_QUICK_STUDIO_URI) {
-      let categories = [];
-      try {
-        const catRes = await fetch(`${BASE_URL}/api/v1-tools?action=list_categories`, {
-          signal: AbortSignal.timeout(2500),
-        });
-        const catJson = await catRes.json();
-        categories = Array.isArray(catJson.data) ? catJson.data : [];
-      } catch {}
-      const galleryModels = await fetchGalleryModels(adminSupabase);
-      const html = buildMcpQuickStudioHtml({
-        categories,
-        styles: FLOWSTORYBOARD_STYLES,
-        models: galleryModels,
-      });
-      return res.status(200).json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          contents: [
-            {
-              uri: MCP_QUICK_STUDIO_URI,
-              mimeType: MCP_QUICK_STUDIO_MIME,
-              text: html,
-            },
-          ],
-        },
-      });
-    }
     return res.status(404).json({
       jsonrpc: '2.0',
-      id: id || null,
-      error: {
-        code: -32602,
-        message: `Resource "${requestedUri || ''}" tidak ditemukan.`,
-      },
+      id,
+      error: { code: -32002, message: 'Resource tidak tersedia. Gunakan tool Fixprom lewat chat.' },
     });
   }
 
