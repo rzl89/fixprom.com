@@ -45,6 +45,61 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(other.systemPrompt).not.toContain('TIME TRAVEL DIALOGUE CONTINUITY');
   });
 
+  it('uses the Time Travel vlog reference from concept to storyboard without forcing it onto cinematic or other categories', () => {
+    const categoryId = 'time-travel';
+    const ideas = buildStaticFirstIdeasSystemPrompt({ categoryId, cameraMode: 'vlog_host' }).systemPrompt;
+    const story = buildStaticFirstStorySystemPrompt({
+      categoryId, cameraMode: 'first_person_pov', languageInstruction: 'English dialogue', targetAspectRatio: '16:9',
+    }).systemPrompt;
+    const refine = buildEnhanceIdeaPrompts({ categoryId, cameraMode: 'vlog_host', dialogLanguage: 'english' });
+    const silent = buildStaticFirstStorySystemPrompt({ categoryId, cameraMode: 'vlog_host', includeVoiceover: false }).systemPrompt;
+
+    expect(ideas).toContain('TIME TRAVEL VLOG WORKFLOW');
+    expect(ideas).toContain('one causal encounter');
+    expect(ideas).toContain('TIME TRAVEL SPEECH LANGUAGE');
+    expect(story).toContain('FIRST-FRAME HANDOFF');
+    expect(story).toContain('all audible dialogue, narration and voiceover must be natural Bahasa Indonesia');
+    expect(story).not.toContain('Spoken lines must be natural English dialogue');
+    expect(story).toContain('Aspect Ratio: 16:9');
+    expect(silent).toContain('When speech is disabled, do not add any');
+    expect(refine.systemPrompt).toContain('TIME TRAVEL VLOG WORKFLOW');
+    expect(refine.userMsg).toContain('Bahasa Dialog: indonesian');
+    expect(buildStaticFirstStorySystemPrompt({ categoryId, cameraMode: 'cinematic_third_person' }).systemPrompt)
+      .not.toContain('TIME TRAVEL VLOG WORKFLOW');
+    const other = buildStaticFirstStorySystemPrompt({ categoryId: 'what-if', cameraMode: 'vlog_host', languageInstruction: 'English dialogue' }).systemPrompt;
+    expect(other).toContain('Spoken lines must be natural English dialogue');
+    expect(other).not.toContain('TIME TRAVEL VLOG WORKFLOW');
+  });
+
+  it('exports the Sunda Kelapa vlog with a first-frame handoff and the same Indonesian dialogue as the storyboard', () => {
+    const blueprint = {
+      characters: [{ name: 'Vlogger', englishAnchor: 'Modern visitor in a navy shirt' }, { name: 'Jaka' }],
+      scenes: [
+        { englishAction: 'Jaka grips a rope by the pier', dialogue: 'Jaka: "Pegang talinya dulu!"' },
+        { englishAction: 'The vlogger grabs the rope and looks at the snag' },
+        { englishAction: 'The vlogger holds the rope taut', dialogue: 'Vlogger: "Udah, kenapa talinya macet?"' },
+        { englishAction: 'Jaka points at the wooden post' },
+      ],
+    };
+    const config = {
+      categoryId: 'time-travel', cameraMode: 'first_person_pov', dialogueMode: 'character_dialogue',
+      dialogLanguage: 'english', includeVoiceover: true, totalSec: 24, panelMode: 'manual', targetPanelCount: 4,
+    };
+    const compiled = compileCanonicalStoryboardBlueprint(blueprint, config);
+    const [first, silent, third] = compiled.scenes;
+    expect(first.imagePrompt).toContain('Jaka grips a rope by the pier');
+    expect(first.videoPrompt).toContain('exact opening pose, gaze, camera framing and prop placement');
+    expect(first.videoPrompt).toContain('Diegetic dialogue from Jaka: "Pegang talinya dulu!"');
+    expect(first.videoPrompt).toContain('only if Jaka is visible');
+    expect(third.videoPrompt).toContain('"Udah, kenapa talinya macet?"');
+    expect(compiled.videoPromptJson.timeline[2].audio).toContain('"Udah, kenapa talinya macet?"');
+    expect(silent.voiceoverLine).toBe('');
+    expect(silent.videoPrompt).not.toContain('Diegetic dialogue');
+    const muted = compileCanonicalStoryboardBlueprint(blueprint, { ...config, dialogLanguage: 'none', includeVoiceover: false });
+    expect(muted.scenes.every((scene) => !scene.voiceoverLine)).toBe(true);
+    expect(muted.scenes[0].videoPrompt).not.toContain('Pegang talinya dulu');
+  });
+
   it('supports A1 hybrid preset blending when Time Travel locationId is selected, and 100% creative user epoch lock without rigid research constraints when locationId is empty', () => {
     const blended = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',

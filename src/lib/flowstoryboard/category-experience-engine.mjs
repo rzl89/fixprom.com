@@ -364,10 +364,28 @@ export function resolveIdeaCategoryFamily(categoryId = '') {
   return resolveFamily(categoryId);
 }
 
+export function resolveCategoryDialogueLanguage(categoryId = '', language = 'indonesian') {
+  return resolveFamily(categoryId) === 'time_travel' && language !== 'none' ? 'indonesian' : language;
+}
+
+export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto') {
+  if (resolveFamily(categoryId) !== 'time_travel' || cameraMode === 'cinematic_third_person') return '';
+  return [
+    'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
+    'Build one causal encounter: arrival with a visual or audible clue to the era, exploration that uncovers a specific detail, an interaction with a local, then a choice and its visible consequence. Let the host discover things in real time. Do not say the host is from 2026 or recite the new date just to establish the era. Humor and an abrupt ending are optional; keep the brief, runtime, panel count, and aspect ratio.',
+    'In selfie VLOG, the host is visible while talking to the lens and can turn the camera toward an object or local when motivated. In eye-level POV, use the host’s viewpoint, hands or sleeves, never show the host’s face. Handheld movement follows the action; keep the camera steady when the shot calls for it.',
+    'Keep the host’s visible identity, outfit and key props consistent from frame to frame unless the story shows a change. When a reference photo is present use its visible details according to the selected reference lock; do not copy a stock host or invent hidden features.',
+    stage === 'story'
+      ? 'FIRST-FRAME HANDOFF: Describe the exact starting pose, gaze, camera position and key prop placement in the English scene fields, then show the motion motivated from that state. The image defines the video’s first frame; do not reset the pose or move a prop between image and video. Use the canonical scene fields to separate action/context, image setup and video motion; do not output a new format. Keep the exact Indonesian utterance in its speech field for the video prompt. Only visibly lip-sync the person actually speaking; never lip-sync an off-camera host or a narration track onto a visible listener. Budget time for action and breaths before writing the line, and leave non-speaking scenes silent.'
+      : 'Outline concrete visual beats rather than five fixed scenes or a series of disconnected comments to camera. Let the host’s next action follow what a local just said or what the host just discovered.',
+  ].join('\n');
+}
+
 export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas') {
   if (resolveFamily(categoryId) !== 'time_travel') return '';
   return [
-    'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode and dialogue language):',
+    'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode):',
+    'TIME TRAVEL SPEECH LANGUAGE: When speech is enabled, all audible dialogue, narration and voiceover must be natural Bahasa Indonesia. Never translate the actual utterance into English or code-switch, while keeping technical camera and acting directions in English where the schema requires it. When speech is disabled, do not add any.',
     'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
     'STRICT SPOKEN CHAIN: Only the first spoken line can introduce a topic. Every later line must directly answer, challenge, clarify, or carry forward a specific question, request, or claim in the immediately preceding spoken line. A shared topic, common location, or reaction only to a new visual event does not count. A silent scene never resets the chain: connect to the last line actually spoken, not to the preceding panel. If two adjacent lines could be swapped or the reply could follow any generic line, rewrite the pair. If an interruption matters, address the outstanding question first or make the interruption wordless.',
     'Answer the actual question with a complete thought before introducing a new subject. For example, after "Daunnya masih urut, Mas?" use "Ada dua yang tertukar. Lihat tandanya." A follow-up can be "Tanda ini yang duluan?" Do not simulate continuity by repeating a keyword without answering. A visitor can speak casually; locals speak according to their roles and what they could plausibly know.',

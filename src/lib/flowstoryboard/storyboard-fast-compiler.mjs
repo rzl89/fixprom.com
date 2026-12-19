@@ -32,12 +32,15 @@ import {
   synchronizeVideoJsonDuration,
   synchronizePlanSummaryDuration,
 } from './video-duration.mjs';
+import { resolveCategoryDialogueLanguage, resolveIdeaCategoryFamily } from './category-experience-engine.mjs';
 import {
   buildContinuousShotSpec,
   buildKeyframeInterpolationSpec,
   normalizeSupportedPanelCount,
   resolveEffectivePanelSpec,
 } from './adaptive-panel-engine.mjs';
+
+const VLOG_FIRST_FRAME_RULE = 'Begin from this panel’s exact opening pose, gaze, camera framing and prop placement; carry that state into the first movement.';
 
 function normalizeMicrodramaDialogueAttribution(rawLine = '', characterNames = [], explicitSpeaker = '') {
   const line = String(rawLine || '').trim();
@@ -95,6 +98,9 @@ export function formatVendorVideoPrompt({
   voiceTag = '',
   includeVoiceover = true,
   dialogueMode = 'auto',
+  preserveVlogSpeech = false,
+  interactivePov = false,
+  speakerVisible,
   hasModelImg = false,
   hasProductImg = false,
 }) {
@@ -134,7 +140,7 @@ export function formatVendorVideoPrompt({
   }
 
   if (includeVoiceover && dialogue && String(dialogue).trim()) {
-    const cleanQuote = characterDialogueMode
+    const cleanQuote = characterDialogueMode || preserveVlogSpeech
       ? String(dialogue).replace(/\s+/g, ' ').trim()
       : sanitizeVoiceoverLine(String(dialogue), 10);
     const speakerMatch = characterDialogueMode
@@ -147,15 +153,18 @@ export function formatVendorVideoPrompt({
       actionText: cleanAct,
     });
     const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
+    const faceVisible = speakerVisible ?? delivery.faceVisible;
 
     if (characterDialogueMode) {
-      if (delivery.faceVisible) {
+      if (interactivePov) {
+        core += ` Diegetic dialogue from ${speakerName}: "${spokenWords}". Lip-sync only if ${speakerName} is visible in this POV shot; if behind the lens, keep the voice off camera and do not animate any listener’s lips.`;
+      } else if (faceVisible) {
         core += ` On-camera character dialogue: ONLY ${speakerName} speaks ${deliveryPhrase ? `${deliveryPhrase} ` : 'naturally '}with accurate visible lip synchronization (~130 WPM, balanced -14 LUFS vocal mix): "${spokenWords}". All visible listener characters keep their lips closed and react only through eye contact and micro-expressions.`;
       } else {
         core += ` Off-screen character dialogue spoken by ${speakerName}${deliveryPhrase ? ` ${deliveryPhrase}` : ''}: "${spokenWords}". This is diegetic dialogue from the named character, NOT narrator voiceover; any visible listener keeps lips closed and reacts naturally.`;
       }
-    } else if (cleanQuote && (modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
-      if (delivery.faceVisible) {
+    } else if (cleanQuote && (preserveVlogSpeech || modelId.startsWith('google-veo-3') || modelId === 'kling-3-0' || modelId === 'wan-2-2')) {
+      if (faceVisible && !(preserveVlogSpeech && dialogueMode === 'narration')) {
         core += ` Character speaks ${deliveryPhrase ? `${deliveryPhrase} ` : 'naturally '}(~130 WPM, balanced -14 LUFS vocal mix): "${cleanQuote}".`;
       } else {
         core += ` Off-camera voiceover narrates${deliveryPhrase ? ` ${deliveryPhrase}` : ''} "${cleanQuote}" while subject faces away with neutral closed/unmoving lips.`;
@@ -464,7 +473,7 @@ export function compileCanonicalStoryboardBlueprint(
   const isCharacterDialogueMode = Boolean(includeVoiceover && dialogueMode === 'character_dialogue');
   const isNarrationMode = Boolean(includeVoiceover && dialogueMode === 'narration');
   const isMicrodrama = String(categoryId || '').trim().toLowerCase() === 'microdrama';
-  const effectiveDialogLanguage = includeVoiceover ? (dialogLanguage || 'indonesian') : 'none';
+  const effectiveDialogLanguage = includeVoiceover ? resolveCategoryDialogueLanguage(categoryId, dialogLanguage || 'indonesian') : 'none';
 
   const hasExplicitAdaptiveSelection =
     (typeof targetPanelCount === 'number' && Number.isFinite(targetPanelCount)) ||
@@ -492,6 +501,10 @@ export function compileCanonicalStoryboardBlueprint(
     ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
     : ', no voiceover, no spoken narration, no talking, no speech';
   const effectiveCameraMode = cameraMode && cameraMode !== 'auto' ? cameraMode : (idea?.cameraMode || 'auto');
+
+  const isTimeTravelVlog = resolveIdeaCategoryFamily(categoryId) === 'time_travel' &&
+    (effectiveCameraMode === 'vlog_host' || effectiveCameraMode === 'first_person_pov');
+  const vlogFirstFrame = isTimeTravelVlog ? `${VLOG_FIRST_FRAME_RULE} ` : '';
 
   const mediaRule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
@@ -824,18 +837,21 @@ export function compileCanonicalStoryboardBlueprint(
         : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${canonicalAnchor}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
 
     const videoPrompt =
-      typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
+      !isTimeTravelVlog && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
         ? rawScene.videoPrompt.trim()
         : formatVendorVideoPrompt({
             targetModel: effectiveTargetModel,
             movement,
-            englishAction,
+            englishAction: `${vlogFirstFrame}${englishAction}`,
             englishSetting,
             lighting,
             dialogue: cleanVo,
             voiceTag,
             includeVoiceover,
             dialogueMode,
+            preserveVlogSpeech: isTimeTravelVlog,
+            interactivePov: isTimeTravelVlog && effectiveCameraMode === 'first_person_pov',
+            speakerVisible: isTimeTravelVlog ? delivery.faceVisible : undefined,
             hasModelImg,
             hasProductImg,
           });
@@ -953,7 +969,9 @@ export function compileCanonicalStoryboardBlueprint(
       : '';
     const orientationActionSuffix = attachVoHere
       ? isCharacterDialogueMode
-        ? delivery.faceVisible
+        ? isTimeTravelVlog && effectiveCameraMode === 'first_person_pov'
+          ? ` [Only ${activeSpeakerName} speaks; lip-sync this character only when visible. If behind the lens, keep the voice off camera and all listeners silent.]`
+          : delivery.faceVisible
           ? ` [On-camera character dialogue: ONLY ${activeSpeakerName} speaks and visibly lip-syncs this exact line; all other visible characters are silent listeners with closed lips.]`
           : ` [Off-screen character dialogue from ${activeSpeakerName}; this is NOT narration. Any visible listener keeps lips closed and reacts silently; do not invent lip-sync on a non-speaker.]`
         : isMacroProductOrSleeveCloseup
@@ -971,7 +989,7 @@ export function compileCanonicalStoryboardBlueprint(
       targetModel: effectiveTargetModel,
       shot,
       movement,
-      baseAction: `${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
+      baseAction: `${vlogFirstFrame}${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
       lighting,
     });
 

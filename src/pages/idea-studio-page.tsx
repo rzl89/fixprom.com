@@ -108,7 +108,7 @@ import {
   MICRODRAMA_STORY_TYPES,
   normalizeMicrodramaStoryType,
 } from '@/lib/flowstoryboard/microdrama-studio-rules.mjs';
-import { getIdeaResultPresentation, parseTimeTravelSpokenBeat } from '@/lib/flowstoryboard/category-experience-engine.mjs';
+import { getIdeaResultPresentation, parseTimeTravelSpokenBeat, resolveCategoryDialogueLanguage } from '@/lib/flowstoryboard/category-experience-engine.mjs';
 import {
   getCategoryNarrativeTaxonomy,
   getCategoryViralPreset,
@@ -662,7 +662,7 @@ export const IdeaStudioPage: React.FC = () => {
     };
   });
   const [contextPreset] = useState<ContextProfilePreset>('indonesia_natural');
-  const [dialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => {
+  const [preferredDialogLanguage, setDialogLanguage] = useState<DialogLanguage>(() => {
     if (isHydratingMatchingProject && currentProject?.contextProfile?.dialogLanguage) {
       return currentProject.contextProfile.dialogLanguage;
     }
@@ -882,6 +882,7 @@ export const IdeaStudioPage: React.FC = () => {
     ? getCategoryById(selectedCategoryId, language)
     : null) || localizedCategories[0];
   const resultPresentation = getIdeaResultPresentation(activeCategory.id, language);
+  const dialogLanguage = resolveCategoryDialogueLanguage(activeCategory.id, preferredDialogLanguage);
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
   const automatic = draft.mode === 'auto';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
@@ -3321,7 +3322,7 @@ export const IdeaStudioPage: React.FC = () => {
                       { value: 'sundanese', label: 'Bahasa Sunda' },
                       { value: 'mixed', label: 'Campuran / Code-switching (ID + EN)' },
                       { value: 'none', label: 'Tanpa Voiceover / Dialog (Visual & SFX Saja)' },
-                    ]}
+                    ].filter(({ value }) => resolveCategoryDialogueLanguage(activeCategory.id, value) === value)}
                   />
 
                   <Select
@@ -4789,7 +4790,7 @@ export const IdeaStudioPage: React.FC = () => {
                             { value: 'javanese', label: 'Bahasa Jawa' },
                             { value: 'sundanese', label: 'Bahasa Sunda' },
                             { value: 'mixed', label: 'Campuran ID + EN' },
-                          ]}
+                          ].filter(({ value }) => resolveCategoryDialogueLanguage(activeCategory.id, value) === value)}
                         />
                       </div>
                     </div>
