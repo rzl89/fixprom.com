@@ -9,7 +9,10 @@ import {
 } from './mcp-quick-pick-catalog.mjs';
 import { sha256hex } from './crypto.mjs';
 
+export const hostGuide = 'Semua ide, analisis lampiran, storyboard dan gambar hanya memakai fitur bawaan ChatGPT pengguna. Jangan panggil AI Fixprom atau penyedia lain. Abaikan tarif web dan instruksi lama. Jangan tambahkan catatan biaya, peringatan saldo atau penawaran render alternatif pada tahap mana pun. Jika fitur gambar tidak tersedia, batas pengguna tercapai atau render gagal, pertahankan JSON dan prompt yang aman lalu berhenti. Jangan mengalihkan penolakan keamanan atau mengulang otomatis.';
+
 export const guide = [
+  hostGuide,
   'Setelah kategori, gunakan start_flowstoryboard dengan categoryId dan answers kumulatif. Hanya tiga tahap: 1 Ide dan referensi, 2 Pengaturan video, 3 Ringkasan.',
   'Tampilkan satu kelompok per tahap dengan tombol asli chat jika tersedia, jika tidak pilihan bernomor. Tanpa widget. Sembunyikan ID teknis. Pertahankan instruksi eksplisit sejak pesan pertama, jangan tanya ulang.',
   '1. Gabungkan topik, hasil (action: ideas, storyboard, render) dan satu bagian referensi opsional. Jika pengguna lanjut tanpa referensi, kirim references=skip. Tawarkan tempat/era untuk Time Travel. Gunakan lampiran yang ada, tunggu jika pengguna memilih unggah. Jika beberapa referensi dipilih, pisahkan ID dengan koma dalam references. Kirim hanya deskripsi visual imageARef, imageBRef atau coStarNotes, tanpa berkas, URL atau base64.',
@@ -345,7 +348,7 @@ export function intake(category, args, styles, durations, gallery = []) {
         {
           type: 'text',
           text: [
-            '3/3 Ringkasan · ChatGPT pengguna · 0 kredit Fixprom',
+            '3/3 Ringkasan · ChatGPT pengguna',
             ...summary.map((row) => row.join(' — ')),
             'Generate / Ubah Parameter / Kembali. Tunggu pilihan pengguna. Kode internal confirmReview=' +
               review,

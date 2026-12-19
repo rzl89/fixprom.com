@@ -480,7 +480,7 @@ ${buildMcpAppBridgeSnippet()}
     details.appendChild(el('summary','field-label','Tema, audiens dan arahan tambahan'));
     var summary=el('p','');
     function refresh(){
-      summary.textContent='Ringkasan · tanpa kredit — '+(keys.filter(function(k){return state.values[k] && (!state.vary || state.locks.includes(k) || DATA.persistent.includes(k));}).map(function(k){
+      summary.textContent='Ringkasan — '+(keys.filter(function(k){return state.values[k] && (!state.vary || state.locks.includes(k) || DATA.persistent.includes(k));}).map(function(k){
         return (state.locks.includes(k)?'🔒 ':'')+k+' · '+state.values[k];
       }).join(', ') || 'Otomatis');
     }
@@ -554,14 +554,14 @@ ${buildMcpAppBridgeSnippet()}
     var c3 = el('button', 'card-btn');
     c3.type = 'button';
     c3.setAttribute('aria-pressed', String(!state.useReferenceBundle));
-    c3.appendChild(el('strong', '', '⚡ Prompt JSON Cepat · 0 kredit'));
+    c3.appendChild(el('strong', '', '⚡ Prompt JSON Cepat'));
     c3.appendChild(el('small', '', 'Semua kategori • Naskah + Image JSON + Video JSON siap copy-paste'));
     c3.addEventListener('click', function(){ state.useReferenceBundle = false; render(); });
 
     var c15 = el('button', 'card-btn');
     c15.type = 'button';
     c15.setAttribute('aria-pressed', String(state.useReferenceBundle));
-    c15.appendChild(el('strong', '', '🖼️ Foto Referensi + Render Visual · 0 kredit'));
+    c15.appendChild(el('strong', '', '🖼️ Foto Referensi + Render Visual'));
     c15.appendChild(el('small', '', 'Kunci foto model/produk di chat + render gambar storyboard otomatis'));
     c15.addEventListener('click', function(){ state.useReferenceBundle = true; render(); });
     creditWrap.appendChild(c3);
@@ -677,7 +677,7 @@ ${buildMcpAppBridgeSnippet()}
         ], state.dialogueMode, function(v){ state.dialogueMode = v; });
       }
 
-      addPillGroup(drawer, 'Jumlah Ide AI · 0 kredit Fixprom', [
+      addPillGroup(drawer, 'Jumlah Ide AI', [
         { value: 1, label: '1 Ide' },
         { value: 2, label: '2 Ide' },
         { value: 3, label: '3 Ide' },
@@ -731,13 +731,13 @@ ${buildMcpAppBridgeSnippet()}
     }
 
     var actRow = el('div', 'actions');
-    var genSbBtn = el('button', 'btn-primary', state.useReferenceBundle ? '🚀 Susun Storyboard + Render Visual (0 kredit)' : '🚀 Susun Storyboard Sekarang (0 kredit)');
+    var genSbBtn = el('button', 'btn-primary', state.useReferenceBundle ? '🚀 Susun Storyboard + Render Visual' : '🚀 Susun Storyboard Sekarang');
     genSbBtn.type = 'button';
     genSbBtn.disabled = state.busy;
     genSbBtn.addEventListener('click', function(){ submitStoryboard(null); });
     actRow.appendChild(genSbBtn);
 
-    var genIdeasBtn = el('button', 'btn-secondary', '💡 Cari ' + state.ideaCount + ' Ide Konten Dulu (0 kredit)');
+    var genIdeasBtn = el('button', 'btn-secondary', '💡 Cari ' + state.ideaCount + ' Ide Konten Dulu');
     genIdeasBtn.type = 'button';
     genIdeasBtn.disabled = state.busy;
     genIdeasBtn.addEventListener('click', fetchIdeasInsideWidget);

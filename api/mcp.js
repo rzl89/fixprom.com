@@ -1,5 +1,5 @@
 import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
-import { intake, intakeProperties, guide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
+import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
@@ -24,7 +24,6 @@ import {
 } from '../src/lib/flowstoryboard/crypto.mjs';
 import {
   getSigningSecret,
-  createInternalMcpHeaders,
   applyRestrictedCors,
 } from '../src/lib/flowstoryboard/security.mjs';
 import { verifyDeveloperApiKey } from '../src/lib/flowstoryboard/developer-apikey.mjs';
@@ -72,10 +71,7 @@ import {
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { buildCategoryQualityDirective, buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
 
-import {
-  MCP_FALLBACK_CREDITS, MCP_FALLBACK_REASONS, makeMcpRenderQuote,
-  mcpHostInputs, mcpRenderInput, readMcpRenderQuote, validMcpRenderInput,
-} from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
+import { mcpHostInputs } from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -124,7 +120,6 @@ const SECTION_INDEX = {
 };
 
 // ─── Definisi Tools MCP Lengkap ──────────────────────────────────────────────
-const fallbackGuide = 'Jika kuota gambar habis (quota_exhausted), fitur tidak tersedia (image_generation_unavailable), atau gangguan teknis terkonfirmasi (host_technical_error), pertahankan kode dan tawarkan berhenti gratis atau render Fixprom 15 kredit melalui render_storyboard_image tahap offer. Tunggu persetujuan baru atas harga sebelum confirm. Jangan alihkan penolakan keamanan, penyebab tidak jelas, atau ulang otomatis.';
 
 const TOOLS = [
   // 1. Tool Workflow
@@ -387,7 +382,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    description: 'Mulai melalui start_flowstoryboard. Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna. Tidak memanggil AI Fixprom atau memotong kredit.',
+    description: 'Mulai melalui start_flowstoryboard. Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -559,10 +554,10 @@ const TOOLS = [
       },
     },
   },
-  // 15. Tool Daftar Lokasi Riset Sejarah, Folklore Nusantara & Masa Depan (Khusus Time Travel — 0 Kredit)
+  // 15. Tool Daftar Lokasi Riset Sejarah, Folklore Nusantara & Masa Depan (Khusus Time Travel)
   {
     name: 'list_time_travel_locations',
-    description: 'Mengambil katalog lokasi riset fakta sejarah agung Nusantara, cerita rakyat Indonesia, probabilitas masa depan Indonesia, serta sejarah/masa depan dunia khusus kategori time-travel (0 Kredit).',
+    description: 'Mengambil katalog lokasi riset fakta sejarah agung Nusantara, cerita rakyat Indonesia, probabilitas masa depan Indonesia, serta sejarah/masa depan dunia khusus kategori time-travel.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -577,31 +572,6 @@ const TOOLS = [
       readOnlyHint: true,
       destructiveHint: false,
       openWorldHint: false,
-    },
-  },
-  // 16. Render cadangan berbayar
-  {
-    name: 'render_storyboard_image',
-    description: 'Render berbayar opsional. '+fallbackGuide,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    inputSchema: {
-      type: 'object',
-      properties: {
-        stage: { type: 'string', enum: ['offer', 'confirm'], default: 'offer' },
-        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Hanya kondisi terkonfirmasi. Jangan alihkan penolakan keamanan atau penyebab tidak jelas.' },
-        quoteToken: { type: 'string', description: 'Token dari tahap offer. Hanya kirim setelah persetujuan baru pengguna.' },
-        acceptedCredits: { type: 'integer', enum: [MCP_FALLBACK_CREDITS], description: 'Isi 15 hanya setelah pengguna secara eksplisit menyetujui biaya.' },
-        imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
-        categoryId: { type: 'string', description: 'ID kategori Fixprom untuk mengisolasi gaya akting & kostum' },
-        aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:5'], default: '9:16' },
-        modelImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto model IMAGE_A' },
-        productImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto referensi/produk IMAGE_B' },
-        referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
-        productBrandName: { type: 'string', description: 'Opsional nama brand/produk khusus kategori komersial' },
-        cameraMode: {type:'string', enum:['auto','vlog_host','first_person_pov','cinematic_third_person']},
-        timeTravelLocationId: { type: 'string', description: 'Opsional ID lokasi sejarah/masa depan khusus categoryId="time-travel"' },
-      },
-      required: ['imageJson'],
     },
   },
 ];
@@ -666,7 +636,7 @@ async function authenticateMcpRequest(authHeader, req) {
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 const workflow = {
   ...spec.sections,
-  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Only after the user chooses rendering and the JSON is visible, use native image generation. '+fallbackGuide),
+  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Only after the user chooses rendering and the JSON is visible, use native image generation. '+hostGuide),
   intake_step1_questions: 'Tampilkan hanya dua pilihan awal dari start_flowstoryboard lalu kategori aktif. '+guide,
   intake_step2_path_inputs: guide,
   path_a_ads: 'Gunakan start_product_ad untuk iklan produk dan start_flowstoryboard untuk Affiliate. '+guide,
@@ -679,11 +649,11 @@ const workflow = {
 function hostGeneration(task, instructions, data) {
   return {
     content: [{ type: 'text', text: instructions + '\n\n' + JSON.stringify(data) }],
-    structuredContent: { view: 'host_generation', task, execution: 'chat_host', creditsCharged: 0, instructions, ...data },
+    structuredContent: { view: 'host_generation', task, execution: 'chat_host', instructions, ...data },
   };
 }
 
-export async function executeTool(toolName, args, auth) {
+export async function executeTool(toolName, args) {
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
   const allowedStoryboardRatios = ['16:9', '9:16', '4:5', '1:1'];
   if (
@@ -820,7 +790,7 @@ export async function executeTool(toolName, args, auth) {
 
   // Tool 6: Start Product Ad (Plain chat)
   if (toolName === 'start_product_ad') {
-    return executeTool('start_flowstoryboard', { ...args, categoryId: 'product-story' }, auth);
+    return executeTool('start_flowstoryboard', { ...args, categoryId: 'product-story' });
   }
 
   // Tool 6b: List AI Models for Product Ad
@@ -939,7 +909,7 @@ export async function executeTool(toolName, args, auth) {
       ? listProductAdModels(undefined, await fetchGalleryModels(adminSupabase)) : [];
     const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS), gallery);
     if (!step.inputs) return step;
-    return executeTool(step.inputs.count ? 'generate_viral_ideas' : 'flowstoryboard_pro', step.inputs, auth);
+    return executeTool(step.inputs.count ? 'generate_viral_ideas' : 'flowstoryboard_pro', step.inputs);
   }
 
   if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
@@ -947,14 +917,14 @@ export async function executeTool(toolName, args, auth) {
     const blueprint = await executeTool('flowstoryboard_prepare_blueprint', {
       ...inputs, visualStyleId: inputs.visualStyleId || inputs.visualStyle,
       visionNotes: inputs.visionNotes || inputs.referenceImageNotes,
-    }, auth);
+    });
     if (blueprint.isError) return blueprint;
     return hostGeneration('storyboard', [
-      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
+      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
       'Pertahankan bahasa, format dialog, referensi, dan parameter yang dikonfirmasi. Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
       inputs.renderImage
-        ? 'Setelah kode terlihat, gunakan gambar bawaan ChatGPT. '+fallbackGuide
+        ? 'Setelah kode terlihat, gunakan gambar bawaan ChatGPT. '+hostGuide
         : 'Kembalikan JSON dan prompt per panel; jangan merender gambar kecuali diminta.',
     ].join(' '), {
       inputs,
@@ -962,7 +932,7 @@ export async function executeTool(toolName, args, auth) {
       delivery: {
         textBeforeImageRender: true,
         textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
-        quotaExhausted: 'keep_text_offer_optional_fixprom',
+        quotaExhausted: 'text_only_no_fixprom_offer',
         safetyRefusal: 'safe_text_only_no_provider_fallback',
         unknownFailure: 'text_only_no_fixprom_offer',
       },
@@ -1299,44 +1269,6 @@ export async function executeTool(toolName, args, auth) {
     };
   }
 
-  if (toolName === 'render_storyboard_image') {
-    const payload = mcpRenderInput(args || {});
-    const secret = getSigningSecret();
-    const invalid = (message) => ({ isError: true, content: [{ type: 'text', text: message }] });
-    if (!validMcpRenderInput(payload)) return invalid('Siapkan Image JSON berisi 8 atau 9 panel dulu.');
-    if (args?.stage === 'confirm') {
-      if (args.acceptedCredits !== MCP_FALLBACK_CREDITS ||
-          !readMcpRenderQuote({ userId: auth.userId, payload, token: args.quoteToken, secret })) {
-        return invalid('Belum ada persetujuan 15 kredit atau penawaran tidak valid/sudah kedaluwarsa. Jangan render.');
-      }
-      const internalHeaders = createInternalMcpHeaders(auth.userId);
-      if (!internalHeaders) return invalid('Konfigurasi server internal belum lengkap.');
-      const r = await fetch(`${baseToolUrl}?action=render_storyboard_image`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...internalHeaders },
-        body: JSON.stringify({ ...payload, quoteToken: args.quoteToken, acceptedCredits: args.acceptedCredits }),
-      });
-      const json = await r.json();
-      if (!json.success) return invalid(json.message || 'Gagal merender gambar storyboard.');
-      const image = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(json.imageDataUrl || '');
-      return {
-        content: [
-          { type: 'text', text: `Gambar storyboard dirender di Fixprom (${json.panelCount} panel). ${json.creditsCharged} kredit terpakai.` },
-          ...(image ? [{ type: 'image', mimeType: image[1], data: image[2] }] : []),
-        ],
-        structuredContent: Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'imageDataUrl')),
-      };
-    }
-    if (args?.stage && args.stage !== 'offer') return invalid('Tahap render tidak dikenal.');
-    const quoteToken = makeMcpRenderQuote({ userId: auth.userId, payload, reason: args?.hostStatus, secret });
-    if (!quoteToken) return invalid('Tidak ada opsi render Fixprom jika terjadi penolakan keamanan, atau penyebabnya tidak jelas. Tampilkan kode storyboard yang aman tanpa potong kredit.');
-    return {
-      content: [{ type: 'text', text: 'Render di Fixprom pakai 15 kredit. Mau lanjut? Tunggu jawaban pengguna. Jangan jalankan confirm sebelum pengguna setuju dengan biaya 15 kredit.' }],
-      structuredContent: { view: 'paid_render_offer', quoteToken, credits: MCP_FALLBACK_CREDITS,
-        choices: [{ id: 'approve', label: 'Render di Fixprom (15 kredit)' }, { id: 'decline', label: 'Tidak, simpan prompt saja' }] },
-    };
-  }
-
   return { isError: true, content: [{ type: 'text', text: `Tool "${toolName}" tidak ditemukan.` }] };
 }
 
@@ -1387,7 +1319,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.11.0',
+      version: '2.12.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1439,18 +1371,18 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.11.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.11 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.12.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.12 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.11 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.12 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
-- KREDIT MCP: Semua ide, analisis foto, storyboard dan render awal memakai ChatGPT pengguna. Tampilkan kedua JSON dan kode per gambar sebelum render. ${fallbackGuide}
-- TIME TRAVEL: Keep the same three steps. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Pass cameraMode on paid rendering. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
+- Tampilkan kedua JSON dan kode per gambar sebelum render.
+- TIME TRAVEL: Keep the same three steps. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
@@ -1508,8 +1440,8 @@ export default async function handler(req, res) {
               ...(input.premise && {topic:input.premise}),
               action: toolName==='generate_viral_ideas'?'ideas':input.renderImage?'render':'storyboard',
             },
-          }, auth)
-        : await executeTool(toolName, input, auth);
+          })
+        : await executeTool(toolName, input);
       return res.status(200).json({
         jsonrpc: '2.0',
         id,

@@ -37,7 +37,9 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(hello.body.result.capabilities).toEqual({ tools: {} });
     expect(hello.body.result.instructions).toContain('Tampilkan hanya dua pilihan');
     const list = (await rpc('tools/list')).body.result.tools;
-    expect(list).toHaveLength(18);
+    expect(list).toHaveLength(17);
+    expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
+    expect(hello.body.result.instructions).toContain('Jangan tambahkan catatan biaya');
     expect(list.every((tool) => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
     expect((await rpc('resources/list')).body.result.resources).toEqual([]);
     const old = await rpc('resources/read', { uri: 'ui://widget/flowstoryboard-quick-studio.html' });
@@ -97,6 +99,7 @@ describe('Fixprom remote MCP chat flow', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
     for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
       const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
+      expect(JSON.stringify(step)).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
       expect(step.structuredContent.stage).toBe('brief');
       expect(step.structuredContent.questions.map(q=>q.id)).toEqual(name==='start_product_ad'?['action','references']:['references']);
     }
@@ -116,21 +119,22 @@ describe('Fixprom remote MCP chat flow', () => {
     vi.stubGlobal('fetch', call);
     const auth = { userId: 'paid-fixture' };
     const idea = await executeTool('generate_viral_ideas', { category: 'time-travel', timeTravelLocationId: 'world_hell_creek_dinosaurs' }, auth);
-    expect(idea.structuredContent).toMatchObject({ task: 'ideas', execution: 'chat_host', creditsCharged: 0 });
+    expect(idea.structuredContent).toMatchObject({ task: 'ideas', execution: 'chat_host' });
     expect(idea.structuredContent.directives.join(' ')).toContain('Hell Creek');
     const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true }, auth);
-    expect(story.structuredContent).toMatchObject({ task: 'storyboard', execution: 'chat_host', creditsCharged: 0, inputs: { renderImage: true } });
+    expect(story.structuredContent).toMatchObject({ task: 'storyboard', execution: 'chat_host', inputs: { renderImage: true } });
     expect(story.structuredContent.blueprint.templates.image_json).toBeDefined();
     expect(story.structuredContent.delivery).toEqual({
       textBeforeImageRender: true,
       textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
-      quotaExhausted: 'keep_text_offer_optional_fixprom',
+      quotaExhausted: 'text_only_no_fixprom_offer',
       safetyRefusal: 'safe_text_only_no_provider_fallback',
       unknownFailure: 'text_only_no_fixprom_offer',
     });
     expect(story.content[0].text).toContain('sebelum panggilan render gambar');
     const vision = await executeTool('analyze_vision_assets', { imageADataUrl: 'private-photo', productImage: 'private-reference' }, auth);
-    expect(vision.structuredContent).toMatchObject({ execution: 'chat_host', creditsCharged: 0, task: 'vision' });
+    expect(vision.structuredContent).toMatchObject({ execution: 'chat_host', task: 'vision' });
+    expect(JSON.stringify([idea, story, vision])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
     expect(JSON.stringify(vision)).not.toContain('private-photo');
     expect(JSON.stringify(vision)).not.toContain('private-reference');
     expect(call.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('ai_model_gallery_overrides')]);

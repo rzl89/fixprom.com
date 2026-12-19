@@ -122,9 +122,6 @@ import {
   resolvePlatformGeminiKey,
   isPlatformKeyAuthFailure,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
-import {
-  MCP_FALLBACK_CREDITS, MCP_FALLBACK_MODEL, mcpRenderInput, readMcpRenderQuote,
-} from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
   buildCategoryViralArcDirective,
@@ -302,7 +299,7 @@ const CONTENT_CATEGORIES = [
 const FREE_TRIAL_DEFAULT_CREDITS = 25;
 const FREE_TRIAL_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
-// Standard Developer API rates. Remote MCP render uses the separate authorized quote path.
+// Standard Developer API rates.
 export function gatewayCreditCost(auth, standardCost) {
   return auth?.isByok || auth?.isDemo || auth?.isAdmin
     ? 0
@@ -346,39 +343,11 @@ export async function authenticateUser(authHeader, req, options = {}) {
     typeof req?.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
   const hasCustomKey = rawCustomKey.length > 20;
 
-  // 1. Cryptographically signed internal call from /api/mcp (no hardcoded 'admin' token)
-  const internalUserId = verifyInternalMcpHeaders(req);
-  if (internalUserId) {
-    const { data: userProfile, error: dbError } = await dbClient
-      .from('profiles')
-      .select('id, email, plan_tier, subscription_status, credits_balance, subscription_expires_at, trial_started_at, created_at')
-      .eq('id', internalUserId)
-      .maybeSingle();
-
-    if (dbError || !userProfile) {
-      return { ok: false, status: 404, error: 'USER_NOT_FOUND', message: 'Akun pengguna MCP tidak ditemukan.' };
-    }
-    const isPro =
-      (userProfile.plan_tier === 'pro' || userProfile.plan_tier === 'studio') &&
-      userProfile.subscription_status !== 'expired' &&
-      (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
-    if (!isPro) {
-      return {
-        ok: false,
-        status: 403,
-        error: 'CREATOR_PRO_REQUIRED',
-        message: 'Akses MCP dan Developer API membutuhkan langganan Creator Pro atau Studio Business aktif.',
-      };
-    }
-    return {
-      ok: true,
-      user: userProfile,
-      isPro,
-      isByok: Boolean(isPro && hasCustomKey),
-      authSource: 'internal_mcp',
-      credits: userProfile.credits_balance,
-    };
+  // Retired MCP clients must stop before account lookup, billing or provider selection.
+  if (verifyInternalMcpHeaders(req)) {
+    return { ok: false, status: 403, error: 'USE_CHAT_HOST_AI', message: 'Gunakan fitur bawaan ChatGPT.' };
   }
+
 
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
 
@@ -625,82 +594,6 @@ async function reviewGatewayTimeTravelSpeech({ model, apiKey, candidates, useGem
   return typeof raw === 'string' ? JSON.parse(raw) : raw;
 }
 
-// Separate paid path: never reuse a client API key or the general admin model selection.
-export async function handlePaidMcpRender({
-  body = {}, auth, db = supabase, render = renderStoryboardGridImage,
-  resolveKey = resolvePlatformOpenAIKey, loadConfig = fetchLlmConfig, secret = getSigningSecret(),
-}) {
-  const reject = (status, error, message) => ({ status, payload: { success: false, error, message } });
-  const userId = auth?.user?.id;
-  const imageInput = mcpRenderInput(body);
-  const quote = auth?.authSource === 'internal_mcp' && body.acceptedCredits === MCP_FALLBACK_CREDITS
-    ? readMcpRenderQuote({ userId, payload: imageInput, token: body.quoteToken, secret })
-    : null;
-  if (!quote) return reject(403, 'CONFIRMATION_REQUIRED', 'Konfirmasi render Fixprom 15 kredit belum valid.');
-  if (Number(auth.credits || 0) < MCP_FALLBACK_CREDITS) {
-    return reject(402, 'INSUFFICIENT_CREDITS', 'Dibutuhkan 15 kredit Fixprom untuk render ini.');
-  }
-
-  let config, apiKey;
-  try {
-    const [llmConfig, key] = await Promise.all([loadConfig(db), resolveKey({ supabaseClient: db, purpose: 'image' })]);
-    config = { ...llmConfig, defaultModel: MCP_FALLBACK_MODEL };
-    apiKey = String(key?.apiKey || '').trim();
-  } catch {
-    return reject(503, 'RENDER_UNAVAILABLE', 'Layanan render Fixprom belum tersedia; kredit tidak dipotong.');
-  }
-  if (!apiKey || apiKey.startsWith('AIza')) {
-    return reject(503, 'RENDER_UNAVAILABLE', 'Layanan render Terra belum tersedia; kredit tidak dipotong.');
-  }
-
-  const settle = async (operation) => {
-    try {
-      return await db.rpc('settle_mcp_storyboard_render', {
-        p_user_id: userId, p_quote_id: quote.jti, p_operation: operation,
-      });
-    } catch {
-      return null;
-    }
-  };
-  const reservation = await settle('reserve');
-  if (reservation?.error || !reservation?.data?.success) {
-    const error = reservation?.data?.error;
-    if (error === 'INSUFFICIENT_CREDITS') return reject(402, error, 'Dibutuhkan 15 kredit Fixprom untuk render ini.');
-    if (error === 'QUOTE_ALREADY_USED') return reject(409, error, 'Penawaran ini sudah dipakai. Jangan mengulang render otomatis.');
-    return reject(503, 'RESERVATION_UNVERIFIED', 'Status kredit belum bisa dikonfirmasi. Cek saldo sebelum mencoba lagi.');
-  }
-
-  let rendered;
-  try {
-    rendered = await render({
-      ...imageInput,
-      imagePromptJson: imageInput.imageJson,
-      llmConfig: config,
-      apiKey,
-      quality: 'medium',
-      timeoutMs: 100_000,
-    });
-  } catch {
-    rendered = null;
-  }
-  if (!rendered?.ok || !rendered.imageDataUrl) {
-    let refund = await settle('refund');
-    if (refund?.error || !refund?.data?.success) refund = await settle('refund');
-    if (refund?.error || !refund?.data?.success) {
-      console.error('MCP render refund unconfirmed', quote.jti);
-      return reject(502, 'REFUND_UNVERIFIED', 'Render gagal dan pengembalian 15 kredit belum terkonfirmasi. Jangan coba ulang; hubungi dukungan Fixprom.');
-    }
-    return reject(502, 'RENDER_FAILED', 'Render gagal. 15 kredit sudah dikembalikan.');
-  }
-  return { status: 200, payload: {
-    success: true, imageDataUrl: rendered.imageDataUrl,
-    panelCount: rendered.panelCount, aspectRatio: rendered.aspectRatio, size: rendered.size,
-    modelUsed: rendered.modelUsed, aiImageToolApplied: rendered.aiImageToolApplied,
-    usedModelReference: rendered.usedModelReference, usedProductReference: rendered.usedProductReference,
-    creditsCharged: MCP_FALLBACK_CREDITS,
-  } };
-}
-
 export default async function handler(req, res) {
   applyRestrictedCors(req, res, { allowAiPlatforms: true });
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -798,9 +691,6 @@ export default async function handler(req, res) {
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
     }
-    if (auth.authSource === 'internal_mcp') {
-      return res.status(403).json({ success: false, error: 'USE_CHAT_HOST_AI', message: 'Gunakan AI bawaan aplikasi chat, bukan API Fixprom.' });
-    }
     if (!hasGatewayCredits(auth, 1)) {
       return res.status(402).json({
         success: false,
@@ -871,10 +761,6 @@ export default async function handler(req, res) {
     const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
-    }
-    if (auth.authSource === 'internal_mcp') {
-      const result = await handlePaidMcpRender({ body: req.body, auth });
-      return res.status(result.status).json(result.payload);
     }
     if (!hasGatewayCredits(auth, STORYBOARD_BUNDLE_CREDIT_COST)) {
       return res.status(402).json({
@@ -996,9 +882,6 @@ export default async function handler(req, res) {
     const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
-    }
-    if (auth.authSource === 'internal_mcp') {
-      return res.status(403).json({ success: false, error: 'USE_CHAT_HOST_AI', message: 'Gunakan AI bawaan aplikasi chat, bukan API Fixprom.' });
     }
 
     const {
@@ -1431,9 +1314,6 @@ Target Durasi: ${duration}`;
     const auth = await authenticateUser(authHeader, req);
     if (!auth.ok) {
       return res.status(auth.status || 401).json({ success: false, error: auth.error, message: auth.message });
-    }
-    if (auth.authSource === 'internal_mcp') {
-      return res.status(403).json({ success: false, error: 'USE_CHAT_HOST_AI', message: 'Gunakan AI bawaan aplikasi chat, bukan API Fixprom.' });
     }
 
     const {
