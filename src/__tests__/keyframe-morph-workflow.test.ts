@@ -64,7 +64,7 @@ describe('2-Keyframe Morphing Workflow (10s cap, visual-only prompt, crop-ready 
 
     // Non-restoration categories (howto-productivity, time-travel, ai-transformation) NEVER use 2-Keyframe
     const nonRestTimeTravel = resolveEffectivePanelSpec({ mode: '2', categoryId: 'time-travel', duration: '10s' });
-    expect(nonRestTimeTravel.panelCount).toBe(8);
+    expect(nonRestTimeTravel.panelCount).toBe(9);
     const nonRestTransform = resolveEffectivePanelSpec({ mode: '2', categoryId: 'ai-transformation', duration: '10s' });
     expect(nonRestTransform.panelCount).toBe(4);
 

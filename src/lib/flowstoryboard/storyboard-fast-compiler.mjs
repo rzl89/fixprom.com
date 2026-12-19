@@ -1,3 +1,4 @@
+import { witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Single-Pass Canonical Storyboard Blueprint & Deterministic Server Compiler
  *
@@ -243,14 +244,15 @@ export function buildCanonicalStoryboardSchemaPrompt({
   includeVoiceover = true,
   dialogueMode = 'auto',
   staticPrefixFriendly = false,
+  panelCount,
 }) {
-  const panelTotal = isAdOrAffiliate ? 9 : 8;
+  const panelTotal = panelCount || (isAdOrAffiliate ? 9 : 8);
 
   if (staticPrefixFriendly) {
     return `{
   "planSummary": [
     "Gaya Visual & Rasio: <Sesuai Gaya Visual & Rasio Aspek Sesi Aktif> (Bahasa Indonesia)",
-    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual'} (Bahasa Indonesia)",
+    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
     "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
     "Durasi & Rencana Suara: <Sesuai Durasi Detik & Mode Suara Sesi Aktif> ... (Bahasa Indonesia)"
   ],
@@ -348,7 +350,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   return `{
   "planSummary": [
     "Gaya Visual & Rasio: ${resolvedVisualStyle} (${targetAspectRatio})",
-    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual'} (Bahasa Indonesia)",
+    "${isAdOrAffiliate ? 'Alur Komersial: Grid 9-panel berurutan (Hook hingga CTA)' : panelTotal===9 ? 'Alur Cerita & Kamera: Grid 9-panel 3x3' : panelTotal===8 ? 'Alur Cerita & Kamera: Grid 8-panel 2x4 murni visual' : 'Alur Cerita & Kamera sesuai jumlah panel sesi'} (Bahasa Indonesia)",
     "Kontinuitas Karakter & Latar: ... (Bahasa Indonesia)",
     "Durasi & Rencana Suara: Tepat ${totalSec}.0 detik ... (Bahasa Indonesia)"
   ],
@@ -478,12 +480,14 @@ export function compileCanonicalStoryboardBlueprint(
   const hasExplicitAdaptiveSelection =
     (typeof targetPanelCount === 'number' && Number.isFinite(targetPanelCount)) ||
     (typeof panelMode === 'string' && panelMode.trim() !== '');
+  // Preserve saved eight-shot projects instead of cycling scene one into a ninth slot.
+  const legacyEight = categoryId === 'time-travel' && !hasExplicitAdaptiveSelection && pkg.scenes?.length === 8;
   const panelSpec = resolveEffectivePanelSpec({
     mode: hasExplicitAdaptiveSelection ? panelMode || 'auto' : 'full',
     explicitPanelCount:
       typeof targetPanelCount === 'number'
         ? normalizeSupportedPanelCount(targetPanelCount, isAdOrAffiliate)
-        : undefined,
+        : legacyEight ? 8 : undefined,
     categoryId,
     subcategoryId: idea?.subcategoryId || '',
     duration: totalSec,
@@ -503,7 +507,7 @@ export function compileCanonicalStoryboardBlueprint(
   const effectiveCameraMode = cameraMode && cameraMode !== 'auto' ? cameraMode : (idea?.cameraMode || 'auto');
 
   const isTimeTravelVlog = resolveIdeaCategoryFamily(categoryId) === 'time_travel' &&
-    (effectiveCameraMode === 'vlog_host' || effectiveCameraMode === 'first_person_pov');
+    (['auto','vlog_host','first_person_pov'].includes(effectiveCameraMode));
   const vlogFirstFrame = isTimeTravelVlog ? `${VLOG_FIRST_FRAME_RULE} ` : '';
 
   const mediaRule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
@@ -676,17 +680,18 @@ export function compileCanonicalStoryboardBlueprint(
   // Pre-extract raw scene inputs and classify camera/subject orientation so VO pacing & lip-sync are coordinated globally
   const preparedPanels = Array.from({ length: expectedPanelCount }, (_, idx) => {
     const panelNum = idx + 1;
-    const rawScene = rawScenes[idx] || rawScenes[idx % Math.max(1, rawScenes.length)] || {};
+    const rawScene = rawScenes[idx] || (isTimeTravelVlog ? {} : rawScenes[idx % Math.max(1, rawScenes.length)]) || {};
     const defBeat = defaultBeats[idx] || defaultBeats[defaultBeats.length - 1];
 
+    const witness = isTimeTravelVlog && expectedPanelCount===9 ? witnessShot(panelNum,effectiveCameraMode) : null;
     const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
-    const angle =
+    const angle = witness ? witness.angle :
       effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
         ? 'First-person eye-level POV'
         : effectiveCameraMode === 'vlog_host' && !/vlog|selfie|handheld/i.test(rawAngle)
         ? 'Handheld selfie vlog eye-level'
         : rawAngle;
-    const shot = String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
+    const shot = witness?.pov ? 'Eye-level environmental wide' : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
     const movement = String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
     const framing = String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
     const lighting = String(
@@ -697,7 +702,7 @@ export function compileCanonicalStoryboardBlueprint(
     const englishAction = String(
       rawScene?.englishAction ||
         pkg.imagePromptJson?.panels?.[idx]?.action ||
-        `Protagonist performs beat ${panelNum} expressive action with natural posture`
+        witness?.action || `Protagonist performs beat ${panelNum} expressive action with natural posture`
     ).trim();
     const englishReaction = String(
       rawScene?.englishReaction ||
@@ -733,7 +738,7 @@ export function compileCanonicalStoryboardBlueprint(
       shot,
       angle,
       actionText: `${englishAction} ${rawScene?.action || ''} ${rawScene?.characterActions || ''}`,
-      cameraMode: effectiveCameraMode,
+      cameraMode: witness?.pov ? 'first_person_pov' : effectiveCameraMode,
     });
 
     return {
@@ -829,12 +834,14 @@ export function compileCanonicalStoryboardBlueprint(
           : sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
         : '';
 
+    const hostPov = isTimeTravelVlog && (effectiveCameraMode === 'first_person_pov' || angle.startsWith('Eye-level POV'));
+    const visibleSubject = hostPov ? 'host behind lens, no host face, hands or sleeve at frame edge only' : canonicalAnchor;
     const imagePrompt =
-      typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
+      !(isTimeTravelVlog && expectedPanelCount===9) && typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
         ? (subjectRefTag && !rawScene.imagePrompt.includes('IMAGE_')
             ? `${subjectRefTag}${rawScene.imagePrompt.trim()}`
             : rawScene.imagePrompt.trim())
-        : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${canonicalAnchor}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
+        : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${visibleSubject}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
 
     const videoPrompt =
       !isTimeTravelVlog && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
@@ -850,7 +857,7 @@ export function compileCanonicalStoryboardBlueprint(
             includeVoiceover,
             dialogueMode,
             preserveVlogSpeech: isTimeTravelVlog,
-            interactivePov: isTimeTravelVlog && effectiveCameraMode === 'first_person_pov',
+            interactivePov: hostPov,
             speakerVisible: isTimeTravelVlog ? delivery.faceVisible : undefined,
             hasModelImg,
             hasProductImg,
@@ -916,7 +923,7 @@ export function compileCanonicalStoryboardBlueprint(
         beat: englishBeat,
         shot_type: shot,
         camera: cameraSummary,
-        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${canonicalAnchor}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
       });
     } else {
       compiledPanels.push({
@@ -924,7 +931,7 @@ export function compileCanonicalStoryboardBlueprint(
         beat: englishBeat,
         shot_type: shot,
         camera: cameraSummary,
-        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${canonicalAnchor}. Action: ${englishAction}. Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
         action: englishAction,
         reaction: englishReaction,
         time_hint: panelTimeHint,
@@ -969,7 +976,7 @@ export function compileCanonicalStoryboardBlueprint(
       : '';
     const orientationActionSuffix = attachVoHere
       ? isCharacterDialogueMode
-        ? isTimeTravelVlog && effectiveCameraMode === 'first_person_pov'
+        ? hostPov
           ? ` [Only ${activeSpeakerName} speaks; lip-sync this character only when visible. If behind the lens, keep the voice off camera and all listeners silent.]`
           : delivery.faceVisible
           ? ` [On-camera character dialogue: ONLY ${activeSpeakerName} speaks and visibly lip-syncs this exact line; all other visible characters are silent listeners with closed lips.]`
@@ -1283,7 +1290,9 @@ export function compileCanonicalStoryboardBlueprint(
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
-                  voice_match_rule: expectedPanelCount === 2
+                  voice_match_rule: isTimeTravelVlog
+                    ? 'Keep spontaneous Indonesian reactions short. Off-camera host voice on POV shots. Let the environmental sound take over after the climax.'
+                    : expectedPanelCount === 2
                     ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
                     : isCharacterDialogueMode
                     ? 'Multi-character commercial dialogue: distinct voices matching each named character in characters[] with crisp ~130 WPM lip-sync; zero off-screen narrator'
@@ -1332,7 +1341,9 @@ export function compileCanonicalStoryboardBlueprint(
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
-                  voice_match_rule: expectedPanelCount === 2
+                  voice_match_rule: isTimeTravelVlog
+                    ? 'Keep spontaneous Indonesian reactions short. Off-camera host voice on POV shots. Let the environmental sound take over after the climax.'
+                    : expectedPanelCount === 2
                     ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
                     : isCharacterDialogueMode
                     ? 'Multi-character dialogue: distinct voices matching each named character in characters[] with accurate turn-taking lip-sync (~125-135 WPM); zero off-screen storyteller narration'

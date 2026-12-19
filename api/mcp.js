@@ -1,3 +1,4 @@
+import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { intake, intakeProperties, guide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 /**
@@ -597,6 +598,7 @@ const TOOLS = [
         productImage: { type: 'string', description: 'Opsional: Data URL atau URL HTTPS foto referensi/produk IMAGE_B' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
         productBrandName: { type: 'string', description: 'Opsional nama brand/produk khusus kategori komersial' },
+        cameraMode: {type:'string', enum:['auto','vlog_host','first_person_pov','cinematic_third_person']},
         timeTravelLocationId: { type: 'string', description: 'Opsional ID lokasi sejarah/masa depan khusus categoryId="time-travel"' },
       },
       required: ['imageJson'],
@@ -982,7 +984,7 @@ export async function executeTool(toolName, args, auth) {
     const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
     const directives = [
       buildCategoryQualityDirective(category),
-      buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, stage: 'ideas' }),
+      buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
       buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode)),
       buildTimeTravelDialogueDirective(category, 'ideas'),
     ].filter(Boolean);
@@ -1021,7 +1023,7 @@ export async function executeTool(toolName, args, auth) {
     const isTimeTravelBlueprint = args?.categoryId === 'time-travel';
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
     const voLang = requestedVoice === 'NONE' ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
-    const rawStyleId = String(args?.visualStyleId || '01_cinematic_realistic');
+    const rawStyleId = String(args?.visualStyleId || (isTimeTravelBlueprint ? 'imax_epic_historical' : '01_cinematic_realistic'));
     const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
     const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
     const styleCode = styleCodeMatch && STYLE_CODES.includes(styleCodeMatch[1]) ? styleCodeMatch[1] : '01';
@@ -1172,6 +1174,18 @@ export async function executeTool(toolName, args, auth) {
       }));
     }
 
+    if (isTimeTravelBlueprint) {
+      const camera = normalizeCameraMode(args?.cameraMode);
+      imageJsonTemplate.panels.forEach((frame,index) => {
+        const shot = witnessShot(index+1,camera);
+        frame.beat = shot.beat;
+        frame.camera = shot.angle;
+        frame.shot_type = shot.pov ? 'Eye-level wide' : 'Host reaction in context';
+        const clip = videoJsonTemplate.timeline[index];
+        clip.camera_move = shot.angle + (index===6 ? ', hold steady on the event' : ', follow the action');
+        clip.transition_to_next = index===8 ? 'end' : 'match on action';
+      });
+    }
     const voiceoverTemplate = videoJsonTemplate.audio_design?.voiceover;
     if (voiceoverTemplate) {
       if (voLang === 'NONE') {
@@ -1181,6 +1195,10 @@ export async function executeTool(toolName, args, auth) {
         voiceoverTemplate.lines = [];
         voiceoverTemplate.total_word_limit = '0 words';
       } else {
+        if (isTimeTravelBlueprint) {
+          voiceoverTemplate.coverage_rule = 'Use the first speech window for the initial clue, then a short connected Indonesian reaction at the start of panel 7. Keep the remaining time for event sound. Fit both lines inside their assigned windows.';
+          voiceoverTemplate.voice_match_rule = 'Same host voice across all shots, off-camera in eye-level POV. Never lip-sync a listener.';
+        }
         voiceoverTemplate.language = spec.voiceoverLanguageStrings[voLang] || spec.voiceoverLanguageStrings.ID;
         if (Array.isArray(voiceoverTemplate.lines) && Array.isArray(timeline.voiceover_windows)) {
           voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
@@ -1189,7 +1207,7 @@ export async function executeTool(toolName, args, auth) {
           }));
         }
         const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
-        voiceoverTemplate.coverage_rule =
+        if (!isTimeTravelBlueprint) voiceoverTemplate.coverage_rule =
           `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;
       }
     }
@@ -1228,7 +1246,7 @@ export async function executeTool(toolName, args, auth) {
       timeTravelDestination: timeTravelPreset,
       ...(isTimeTravelBlueprint ? {
         timeTravelCreativeRules: [
-          buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, stage: 'storyboard' }),
+          buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, userBrief: args?.premise || args?.topic || args?.ideaTitle, stage: 'storyboard' }),
           buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode)),
           buildTimeTravelDialogueDirective('time-travel', 'story'),
         ].filter(Boolean).join('\n\n'),
@@ -1369,7 +1387,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.10.0',
+      version: '2.11.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1421,18 +1439,18 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.10.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.10 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.11.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.11 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.10 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.11 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
 - KREDIT MCP: Semua ide, analisis foto, storyboard dan render awal memakai ChatGPT pengguna. Tampilkan kedua JSON dan kode per gambar sebelum render. ${fallbackGuide}
-- TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
+- TIME TRAVEL: Keep the same three steps. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Pass cameraMode on paid rendering. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.

@@ -1,3 +1,4 @@
+import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Direct Storyboard Contact Sheet Image Renderer (`gpt-6.1-terra`)
  *
@@ -134,6 +135,7 @@ export function buildStoryboardRenderPrompt({
     Number(imagePromptJson?.grid_layout?.total_panels) || rawPanels.length || 8;
   const totalPanels = normalizeSupportedPanelCount(rawTotalPanels, rawTotalPanels === 9);
   const isPlaybook8 = totalPanels !== 9;
+  const travel = categoryId === 'time-travel';
 
   const style = compactText(
     imagePromptJson?.style || 'Cinematic Realistic — high-craft 35mm film still photography, crisp detail',
@@ -171,14 +173,15 @@ export function buildStoryboardRenderPrompt({
     280
   );
 
-  const mediaRule = getCategoryMediaRule(categoryId, isPlaybook8 ? 'clip' : 'ad');
+  const mediaRule = getCategoryMediaRule(categoryId, travel || isPlaybook8 ? 'clip' : 'ad');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const normCamMode = String(cameraMode || 'auto').trim().toLowerCase();
   const isStylized = isStylizedArtStyle(style, categoryId);
   const negativeGuardrail = compactText(imagePromptJson?.negative_prompt || '', 260);
 
-  const cameraPerspectiveLock =
-    normCamMode === 'first_person_pov'
+  const cameraPerspectiveLock = travel
+    ? [witnessDirection(normCamMode,totalPanels), eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
+    :     normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
       : normCamMode === 'vlog_host'
       ? 'CAMERA PERSPECTIVE LOCK (ON-CAMERA SELFIE / HANDHELD VLOG HOST): Render authentic wide handheld selfie/vlog framing (20-24mm) where the main host is visible on-camera walking through the setting and actively conversing face-to-face with characters/subjects in the scene.'
@@ -199,7 +202,7 @@ export function buildStoryboardRenderPrompt({
           isStylized
             ? `- Translate recognizable facial traits, hairstyle/hijab, glasses, and color cues from Input Image 1 faithfully into the selected stylized art style (${style}) — NEVER paste raw photorealistic human skin onto a 2D/stickman/animated frame!`
             : '- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image 1.',
-          `- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: DO NOT copy Input Image 1’s posed studio smile, closed mouth, upright catalog posture, or direct-to-camera stare! Render authentic ${isStylized ? 'expressive animated/illustrated' : 'cinematic'} expressions, mid-dialogue open-mouth speech articulation, and real eye contact with scene characters!`,
+          travel ? '- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: Discard the posed expression. Preserve identity when visible. Never insert a portrait into an outward-looking shot. Use the eyeline and posture to show a response to danger.' : `- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: DO NOT copy Input Image 1’s posed studio smile, closed mouth, upright catalog posture, or direct-to-camera stare! Render authentic ${isStylized ? 'expressive animated/illustrated' : 'cinematic'} expressions, mid-dialogue open-mouth speech articulation, and real eye contact with scene characters!`,
           ttLocation && lockMode === 'face_only_adaptive'
             ? `- ERA WARDROBE INTEGRATION: ${ttLocation.eraWardrobeHint}.`
             : null,
@@ -215,7 +218,7 @@ export function buildStoryboardRenderPrompt({
       cameraMode: normCamMode,
     });
     refDirectives.push(
-      `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
+      travel ? 'Keep the host recognizable when visible. Show the physical response through posture, grip, gaze and clothing.' : `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
     );
   }
 
@@ -238,7 +241,7 @@ export function buildStoryboardRenderPrompt({
       (hasCoStarImage && mediaRule.mediaMode !== 'commercial_ad' ? 1 : 0) +
       1;
     refDirectives.push(
-      `UPLOADED PRODUCT/OBJECT LOCK (INPUT IMAGE ${prodImgIdx}): Render the exact product packaging, shape, material, colors, and brand silhouette from Input Image ${prodImgIdx}${productBrandName ? ` (${productBrandName})` : ''} consistently without distorting proportions.`
+      travel ? `Use Input Image ${prodImgIdx} for period location, artifact or background continuity only.` : `UPLOADED PRODUCT/OBJECT LOCK (INPUT IMAGE ${prodImgIdx}): Render the exact product packaging, shape, material, colors, and brand silhouette from Input Image ${prodImgIdx}${productBrandName ? ` (${productBrandName})` : ''} consistently without distorting proportions.`
     );
   }
 
@@ -248,7 +251,8 @@ export function buildStoryboardRenderPrompt({
     const p = rawPanels[i] || {};
     const sc = Array.isArray(scenes) ? scenes[i] : null;
     const shot = compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
-    const cam = compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
+    const view = travel && totalPanels===9 ? witnessShot(pNum,normCamMode) : null;
+    const cam = view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
     const reactCue = compactText(p.reaction || sc?.reaction || '', 75);
@@ -260,11 +264,12 @@ export function buildStoryboardRenderPrompt({
     const act = compactText(
       p.action ||
         sc?.englishAction ||
+        (travel && String(p.description || '').replace(String(imagePromptJson.global_consistency?.anchor_description || ''),'').trim()) ||
         String(p.description || '').replace(/^\[Panel[^\]]*\]\s*/i, '') ||
         `Sequential story beat ${pNum}`,
-      180
+      travel ? 500 : 180
     );
-    const actingTag = [
+    const actingTag = view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
       emotionCue ? `Emotion: ${emotionCue}` : null,
       totalPanels === 2
         ? 'Keyframe still state: mouth naturally relaxed (no mid-speech mouth shape) with authentic eye-line — matched camera angle & subject placement across both frames'
@@ -276,7 +281,7 @@ export function buildStoryboardRenderPrompt({
       .filter(Boolean)
       .join('; ');
 
-    panelLines.push(`Panel ${pNum} (${shot}, ${cam} — ${beat}): ${act}. [${actingTag}]`);
+    panelLines.push(`Panel ${pNum} (${view?.pov ? 'Eye-level wide' : shot}, ${cam} — ${beat}): ${act}. [${actingTag}]`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({
@@ -285,7 +290,7 @@ export function buildStoryboardRenderPrompt({
     categoryId,
   });
 
-  const qualityGuardrails =
+  const qualityGuardrails = travel ? 'Physically coherent lighting, consistent geography, believable motion and precise anatomy. Every frame advances the event.' :
     totalPanels === 1
       ? 'QUALITY GUARDRAILS: Cohesive single-frame master composition, authentic unposed expression (strictly NO stiff studio catalog smile!), coherent lighting physics, accurate anatomy, sharp edge-to-edge focus, zero grid borders, zero text.'
       : totalPanels === 2

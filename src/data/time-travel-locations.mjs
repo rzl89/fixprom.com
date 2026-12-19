@@ -1,3 +1,4 @@
+import { eventDirection } from '../lib/flowstoryboard/time-travel-witness.mjs';
 /**
  * Fixprom — Curated Research-Backed Time Travel Locations, Indonesian Folklore & Future Scenarios
  *
@@ -321,13 +322,13 @@ export const TIME_TRAVEL_LOCATIONS = [
     id: 'world_titanic_1912',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '14 Apr 1912 · Atlantik Utara',
+    eraBadge: '14–15 Apr 1912 · Atlantik Utara',
     titleId: 'Malam di Titanic, Atlantik Utara',
     titleEn: 'A Night Aboard the RMS Titanic (1912)',
     researchFactId:
-      'Titanic menabrak gunung es di Atlantik Utara pada 14 April 1912 dalam pelayaran perdananya. Tata ruang dan pakaian mengikuti era; adegan penumpang, percakapan, dan reaksi vlogger adalah dramatisasi. Jangan menampilkan korban sebagai tontonan.',
+      'Titanic menabrak gunung es di Atlantik Utara pada 14 April 1912 dalam pelayaran perdananya dan tenggelam dini hari 15 April. Tata ruang dan pakaian mengikuti era; adegan penumpang, percakapan, dan reaksi vlogger adalah dramatisasi. Jangan menampilkan korban sebagai tontonan.',
     englishSettingAnchor:
-      'April 14, 1912, RMS Titanic in the North Atlantic, freezing night air on a timber promenade deck, warm ship lights reflecting on brass and windows as fictional passengers pass by in Edwardian wool coats',
+      'Night of April 14–15, 1912, RMS Titanic in the North Atlantic, freezing night air on a timber promenade deck, warm ship lights reflecting on brass and windows as fictional passengers pass by in Edwardian wool coats',
     eraWardrobeHint:
       '1912 Edwardian wool overcoat, scarf, and maritime deck attire under crisp starlit Atlantic frost',
   },
@@ -405,15 +406,15 @@ export const TIME_TRAVEL_LOCATIONS = [
     id: 'world_cretaceous_66m',
     group: 'world_history_future',
     region: 'Dunia',
-    eraBadge: '66 Juta SM · Era Dinosaurus',
-    titleId: 'Menit Terakhir Sebelum Meteor Raksasa Menghantam Bumi',
-    titleEn: 'Final Minutes Before the Dinosaur-Killer Asteroid Impact (66 Million BCE)',
+    eraBadge: '66 juta tahun lalu · Akhir Kapur',
+    titleId: 'Saat Asteroid Menghantam Bumi di Akhir Zaman Dinosaurus',
+    titleEn: 'End-Cretaceous Asteroid Impact (66 Million Years Ago)',
     researchFactId:
-      'Suasana hening yang bikin merinding di lembah dinosaurus: kawanan Triceratops dan T-Rex mendadak berhenti bergerak menatap bola api raksasa lebih terang dari matahari yang membelah langit siang.',
+      'Rekonstruksi tumbukan Chicxulub sekitar 66 juta tahun lalu. Perilaku dinosaurus dan sudut pandang penjelajah merupakan dramatisasi. Host satu-satunya manusia.',
     englishSettingAnchor:
-      '66 Million BCE Late Cretaceous prehistoric lush river valley moments before impact, towering Triceratops and T-Rex silhouetted beside misty ferns looking skyward as a blinding, colossal streaking asteroid fireball illuminates the daytime sky with shockwave clouds',
+      'Late Cretaceous river valley, fern-lined banks, broadleaf trees, distant dinosaurs and humid haze catching the changing sky light, sole human time traveler',
     eraWardrobeHint:
-      'Rugged expedition field jacket catching blinding amber celestial light in humid prehistoric mist',
+      'Rugged expedition field jacket in humid prehistoric mist',
   },
 ];
 
@@ -449,6 +450,7 @@ export function buildTimeTravelLocationDirective({
     customLocation.englishSettingAnchor
       ? customLocation
       : null) || getTimeTravelLocationById(locationId);
+  const event = eventDirection(chosen?.id,cleanUserBrief);
   if (chosen) {
     const hybridBlendNote = cleanUserBrief
       ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`
@@ -463,6 +465,7 @@ export function buildTimeTravelLocationDirective({
 - Lokasi / Peristiwa Terpilih: "${chosen.titleId}" (${chosen.eraBadge})
 - Konteks Latar / Cerita Rakyat: ${chosen.researchFactId}
 - ${provenanceRule}
+${event}
 - INSTRUKSI MUTLAK: Berlatar langsung di "${chosen.titleId}" dengan atmosfer era, arsitektur, pakaian, dan momen visual yang kuat — bebaskan alur cerita menjadi pengalaman "wow... tidak disangka seperti itu!" dengan kejutan visual yang sesuai konteks tanpa menyamarkan rekaan sebagai fakta!${hybridBlendNote}
 === AKHIR LOKASI TERPILIH ===`;
     }
@@ -470,6 +473,7 @@ export function buildTimeTravelLocationDirective({
 - Selected Destination: "${chosen.titleEn}" (${chosen.eraBadge})
 - Setting & Cultural Context: ${chosen.researchFactId}
 - ${provenanceRule}
+${event}
 - Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all panels): ${chosen.englishSettingAnchor}
 - Traveler Wardrobe Integration Cue (when adaptive attire is active): ${chosen.eraWardrobeHint}
 - STRICT RULE: Stage ALL panels inside this iconic era/location while preserving 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, and a payoff that follows from the scene!
@@ -481,13 +485,15 @@ export function buildTimeTravelLocationDirective({
       return `=== KUNCI ERA, SUBJEK & IMAJINASI TIME TRAVEL BERDASARKAN DESKRIPSI USER ===
 - Deskripsi Utama User: "${cleanUserBrief}"
 - INSTRUKSI MUTLAK: Kunci 100% latar era, tokoh/subjek utama, format kamera, dan premis SESUAI yang ditulis atau tersirat pada deskripsi user di atas — JANGAN menggeser ke lokasi katalog default lain!
-- BEBAS DARI BATASAN RISET KAKU — MODE "WOW, TIDAK DISANGKA SEPERTI ITU!": Jangan membatasi cerita dengan aturan riset akademis; kembangkan latar pilihan user tersebut menjadi cerita berhiperbola kuat yang memancing prediksi wajar penonton lalu membalikkannya menjadi kejutan dopamin tinggi!
+Gabungkan detail yang masuk akal dengan skala sinematik. Bedakan legenda dan rekonstruksi dari sejarah terdokumentasi.
+${event}
 === AKHIR KUNCI LOKASI DESKRIPSI USER ===`;
     }
     return `=== USER-BRIEF TIME-TRAVEL ERA, SUBJECT & WOW-IMAGINATION LOCK ===
 - User Primary Description: "${cleanUserBrief}"
 - MANDATORY EPOCH & SUBJECT LOCK: Keep ALL panels 100% faithful to the exact era, world, primary subject, camera framing, and premise written in "${cleanUserBrief}" — ZERO drift into unrelated presets.
-- IMAGINATIVE HYPERBOLE & DOPAMINE PAYOFF: Do NOT flatten or restrict scenes with rigid academic rules; faithfully preserve bold dramatic scale, unexpected visual surprises, and high-dopamine "wow" payoffs matching the user's concept.
+Use grounded cinematic scale and distinguish folklore, scientific reconstruction and documented history.
+${event}
 === END USER-BRIEF LOCATION LOCK ===`;
   }
 

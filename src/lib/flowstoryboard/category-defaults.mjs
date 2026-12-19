@@ -1,3 +1,4 @@
+import { witnessCamera } from './time-travel-witness.mjs';
 /**
  * Fixprom — Authoritative 24-Category Viral & High-Engagement Prompt Matrix (v3.0 — YouTube Shorts, TikTok & Reels Edition)
  *
@@ -56,6 +57,14 @@ export function buildCameraModeDirective({
   const cat = normalizeCategoryId(categoryId);
   const isSilent = dialogLanguage === 'none';
 
+  if (cat === 'time-travel') {
+    return [
+      mode === 'vlog_host' ? 'MODE KAMERA & INTERAKSI WAJIB: VLOG HOST ON-CAMERA + POV' : mode === 'first_person_pov' ? 'INTERACTIVE FIRST-PERSON POV VLOGGER' : 'TIME TRAVEL CAMERA',
+      witnessCamera(mode),
+      'The event drives host reactions. Do not require a conversation or a face in every frame.',
+      isSilent ? 'No speech.' : 'A short first-person Indonesian reaction, then location sound.',
+    ].join('\n');
+  }
   if (mode === 'vlog_host') {
     return stage === 'ideas'
       ? `=== MODE KAMERA & INTERAKSI WAJIB: VLOG HOST ON-CAMERA (SELFIE / HANDHELD VLOGGER) ===
@@ -96,24 +105,6 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
   }
 
   // mode === 'auto': Category-intelligent viral defaults!
-  if (cat === 'time-travel') {
-    return stage === 'ideas'
-      ? `=== MODE OTOMATIS KATEGORI TIME TRAVEL (FLEKSIBEL SESUAI DESKRIPSI USER) ===
-- JANGAN membuat konsep klise "tangan menyentuh cermin/jam lalu portal cahaya berubah tanpa interaksi"!
-- Pilih format kamera paling kuat yang SELALU patuh pada subjek & deskripsi yang diketik user:
-  1. [MODE VLOG LINTAS ZAMAN]: Karakter utama / model tampil memegang kamera selfie/handheld sebagai vlogger modern yang jalan-jalan di era tersebut dan berinteraksi langsung dengan tokoh/warga lokal.
-  2. [MODE FIRST-PERSON POV VLOGGER]: Kamera menjadi mata orang pertama dengan voiceover interaktif ("Guys, barusan gue...") yang mengajak ngobrol atau bereaksi langsung ke subjek depan lensa.
-  3. [MODE SINEMATIK ORANG KETIGA]: Jika deskripsi user atau kekuatan dramanya lebih cocok difilmkan secara sinematik (wide epic, tracking shot, dramatic close-up), gunakan penceritaan kamera orang ketiga penuh — jangan memaksakan format selfie/POV jika tidak cocok dengan cerita user!
-- Bila menghasilkan lebih dari 1 ide dan user tidak mengunci format kamera tertentu, boleh memvariasikan VLOG, POV Interaktif, atau Sinematik Orang Ketiga.
-=== AKHIR PANDUAN TIME TRAVEL ===`
-      : `=== AUTO VIRAL FORMAT FOR TIME TRAVEL (VLOG, INTERACTIVE POV, OR CINEMATIC THIRD-PERSON) ===
-- Match the camera perspective established in the selected idea & user description:
-  • If the idea is a VLOG ("vlog", "selfie", on-camera host/character): shoot as an authentic handheld selfie/walk-and-talk travel vlog (20-24mm wide) where the protagonist is visible on-camera interacting face-to-face with characters in that world.
-  • If the idea is First-Person POV ("POV"): shoot strictly from eye-level first-person perspective (hands/sleeves visible at bottom edge) with active first-person vlogger speech interacting directly with subjects looking into the lens.
-  • If the idea is Cinematic Third-Person: shoot with epic multi-angle third-person cinema framing (wide establishing, dynamic tracking, expressive close-ups) without forcing handheld selfie or POV hands.
-=== END TIME TRAVEL FORMAT ===`;
-  }
-
   if (cat === 'affiliate-marketing' || cat === 'product-story') {
     return stage === 'ideas'
       ? `=== MODE KAMERA OTOMATIS KATEGORI KOMERSIAL & AFFILIATE (${cat}) ===
@@ -173,9 +164,9 @@ export const DEFAULT_CATEGORY_PROMPTS = {
   "time-travel": {
     "creativeFramework": "Alur 'Vlogger & POV Penjelajah Lintas Zaman': Ikuti format VLOG LINTAS ZAMAN (kamera selfie handheld) atau FIRST-PERSON POV VLOGGER (kamera menjadi mata penjelajah) sesuai pilihan kreator. Buka saat penjelajah tiba dan menangkap petunjuk konkret tentang tempat atau era. Biarkan rasa ingin tahu atau kebutuhan penjelajah memicu interaksi. Tanam petunjuk sebelum kejutan, beri setiap tokoh alasan untuk menanggapi, lalu akhiri dengan konsekuensi dari tindakan mereka. Jangan menambah peristiwa besar atau punchline yang tidak berkaitan.",
     "hookStyle": "Detik 0–3: mulai dari reaksi penjelajah terhadap perubahan yang jelas, seperti suara mesin yang berhenti lalu digantikan derit roda kayu. Tunjukkan petunjuk itu dari sudut kamera yang dipilih. Tidak perlu sapaan ke kamera, penjelasan tahun, atau portal yang panjang.",
-    "visualGuidance": "Jika mode VLOG: kamera handheld selfie arm's-length (20-24mm wide) dengan guncangan langkah kaki organik, wajah & ekspresi karakter utama/model konsisten penuh saat bicara ke kamera lalu memutar/menggeser frame saat ngobrol dengan warga lokal. Jika mode POV: kamera setinggi mata orang pertama (eye-level POV), tangan terlihat menunjuk/menerima barang kuno, dan warga lokal menatap langsung ke lensa kamera saat diajak bicara. Pencahayaan realistis sesuai era (matahari pagi berdebu, obor pasar kuno, atau neon masa depan).",
-    "globalGuidance": "Riset detail sejarah & budaya secara hidup dan autentik (Pasar Majapahit 1350, Sunda Kelapa 1527, Batavia 1920, Pompeii 79 M, Mesir Kuno, Era Dinosaurus, atau Jakarta 2120): pakaian warga, makanan jalanan kuno, mata uang, dan arsitektur akurat. Gunakan warga lokal anonim yang ekspresif & ramah/heran diajak ngobrol—jangan memakai wajah tokoh politik/agama nyata dan hindari kekerasan berdarah.",
-    "customDirective": "Pertahankan interaksi dua arah, lewat percakapan, tatapan, gestur, atau tindakan yang memengaruhi lawan bicara. Kalau dialog dipakai, buat ucapan menanggapi pertanyaan, petunjuk, atau tindakan yang baru terjadi. Warga lokal tidak otomatis tahu nama penjelajah, tujuan kunjungannya, atau benda dari masa depan. Tunjukkan kebiasaan era lewat tindakan bila lebih masuk akal daripada penjelasan. Jika foto IMAGE_A diunggah, pertahankan identitas wajah penjelajah.",
+    "visualGuidance": "Pada mode VLOG, potong dari reaksi wajah host ke arah pandangannya. Jaga kesinambungan garis mata, cahaya dan kostum. Perlihatkan perubahan ikonik secara utuh dari mata host. Jika dipilih POV murni, hanya tampilkan tangan atau tepi lengan host. Hormati mode orang ketiga.",
+    "globalGuidance": "Riset detail sejarah & budaya secara hidup dan autentik (Pasar Majapahit 1350, Sunda Kelapa 1527, Batavia 1920, Pompeii 79 M, Mesir Kuno, Era Dinosaurus, atau Jakarta 2120): pakaian warga, makanan jalanan kuno, mata uang, dan arsitektur akurat. Hadirkan warga lokal hanya jika sesuai dengan tempat dan zaman—jangan memakai wajah tokoh politik/agama nyata dan hindari kekerasan berdarah.",
+    "customDirective": "Jadikan host saksi yang ikut merasakan dampak tanpa mengubah hasil kejadian. Dahulukan aksi yang terlihat. Saat puncak, cukup reaksi pendek lalu suara peristiwa. Hormati mode senyap.",
     "negativePrompt": "anachronistic modern objects, modern skyscrapers or modern cars in ancient historical background, watermark text banners, speech bubbles, garbled subtitles, distorted hands, extra limbs, gore, graphic blood"
   },
   "stickman": {

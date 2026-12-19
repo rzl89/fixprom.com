@@ -308,17 +308,18 @@ export function buildStaticFirstStorySystemPrompt({
   if (!categoryId || !resolvedCategoryPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
-  const expectedPanelCount = isAdOrAffiliate ? 9 : 8;
+  const expectedPanelCount = isAdOrAffiliate || categoryId === 'time-travel' ? 9 : 8;
   const spec = timelineSpec || { panelCount: expectedPanelCount, slots: [] };
   const activeSlotCount = spec.panelCount || expectedPanelCount;
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
     isAdOrAffiliate,
     staticPrefixFriendly: true,
+    panelCount: categoryId === 'time-travel' ? activeSlotCount : undefined,
   });
   const staticBlueprintContract = `OUTPUT SCHEMA CONTRACT (TECHNICAL — NOT AN ADDITIONAL CREATIVE ENGINE):
 - Return only a valid JSON object matching the canonical storyboard schema below.
-- Include exactly ${expectedPanelCount} sequential scene items unless the session explicitly selects a supported panel count.
+- Include exactly ${categoryId === 'time-travel' ? activeSlotCount : expectedPanelCount} sequential scene items unless the session explicitly selects a supported panel count.
 - Keep creator-facing explanations natural in Bahasa Indonesia and visual execution fields 100% pure English.
 - Do not add a generic story, advertising, tutorial, science, or other global template. The selected category System Prompt above is the sole creative instruction source.
 - Do not output duplicate image/video JSON blocks; the deterministic compiler creates them from the canonical scenes.
@@ -364,7 +365,7 @@ ${staticBlueprintSchema}`;
     adaptivePanelDirective ? adaptivePanelDirective.trim() : null,
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
-    buildTimeTravelVlogDirective(categoryId, 'story', cameraMode),
+    buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount),
     buildTimeTravelDialogueDirective(categoryId, 'story'),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
     visionDirectives ? visionDirectives.trim() : null,
@@ -1307,7 +1308,7 @@ export default async function handler(req, res) {
 
       const resolvedCameraMode = normalizeCameraMode(rawCameraMode);
       // Microdrama ignores the vlog/POV/cinematic camera-mode framework (the Short Drama Studio rules own the shots).
-      const effectiveIdeaCameraMode = isMicrodramaIdeas ? 'cinematic_third_person' : resolvedCameraMode;
+      const effectiveIdeaCameraMode = isMicrodramaIdeas ? 'cinematic_third_person' : categoryId === 'time-travel' && resolvedCameraMode==='auto' ? 'vlog_host' : resolvedCameraMode;
       const ideaStyleSpec = resolveStyleSpec(visualStyle || 'cinematic_realistic');
       const ideaTotalSec = parseDurationSeconds(duration, isProductAd ? 10 : 15);
       const midTwistWindowLabel =

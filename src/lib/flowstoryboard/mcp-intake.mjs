@@ -176,7 +176,7 @@ export function intake(category, args, styles, durations, gallery = []) {
   );
   const camera = {
     auto: 'Adaptif',
-    vlog_host: 'Vlog host',
+    vlog_host: travel ? 'Reaksi host dan sudut pandang matanya' : 'Vlog host',
     first_person_pov: 'POV orang pertama',
     cinematic_third_person: 'Sinematik orang ketiga',
   };
@@ -190,7 +190,7 @@ export function intake(category, args, styles, durations, gallery = []) {
       auto: 'Adaptif',
       none: 'Tanpa suara',
       character_dialogue: 'Dialog karakter',
-      narration: 'Narasi',
+      narration: travel ? 'Reaksi host singkat dan suara peristiwa' : 'Narasi',
     }),
     targetModel: mapped(MCP_TARGET_VIDEO_MODELS),
   };

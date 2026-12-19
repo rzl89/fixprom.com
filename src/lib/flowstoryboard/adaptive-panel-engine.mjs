@@ -1,3 +1,4 @@
+import { witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Adaptive Storyboard Format & Panel Engine
  *
@@ -122,6 +123,12 @@ export function resolveRecommendedPanelCount({
   const sub = String(subcategoryId || '').trim().toLowerCase();
   const sec = parseDurationSeconds(duration, isAdOrAffiliate ? 10 : 15);
   const epCount = Math.max(1, Number(totalEpisodes) || 1);
+
+  if (cat === 'time-travel') return {
+    panelCount: 9,
+    reasonId: 'Sembilan panel memperlihatkan tanda awal, reaksi host, puncak peristiwa dan akibatnya.',
+    reasonEn: 'Nine panels follow a witness from first warning through the event and its aftermath.',
+  };
 
   // Multi-episode series (Microdrama / Mini-Seri 3, 5, 8 Ep) rely on the 8-beat dramatic cliffhanger arc
   if (epCount > 1 && !isAdOrAffiliate) {
@@ -278,6 +285,12 @@ export function resolveRecommendedPanelCount({
 function getDefaultBeatsForPanelCount(panelCount, isAdOrAffiliate = false, categoryId = '') {
   const cat = String(categoryId || '').trim().toLowerCase();
 
+  if (cat === 'time-travel' && panelCount === 9) {
+    return Array.from({length:9}, (_,i) => {
+      const {beat,angle,pov} = witnessShot(i+1);
+      return {beat,angle,shot:pov?'Wide':'Medium close-up',movement:'Motivated handheld',framing:'Deep staging',emotion:'Alert'};
+    });
+  }
   if (panelCount === 1) {
     return [
       {
@@ -405,7 +418,7 @@ export function resolveEffectivePanelSpec({
     panelCount = recommendation.panelCount;
     isAutoRecommended = true;
   } else if (cleanMode === 'full') {
-    panelCount = isAdOrAffiliate ? 9 : 8;
+    panelCount = categoryId === 'time-travel' && String(mode)==='8' ? 8 : isAdOrAffiliate || categoryId === 'time-travel' ? 9 : 8;
   } else {
     panelCount = normalizeSupportedPanelCount(Number(cleanMode), isAdOrAffiliate);
   }
@@ -537,7 +550,7 @@ export function resolveEffectivePanelSpec({
   } else if (panelCount === 9) {
     rows = 3;
     columns = 3;
-    formatMode = 'commercial_nine_grid_3x3';
+    formatMode = normalizedCategory === 'time-travel' ? 'witness_nine_grid_3x3' : 'commercial_nine_grid_3x3';
     readingOrder = 'left to right, top to bottom, panels numbered 1-9';
     panelBorders = 'thin clean white gutters separating every panel';
     panelNumbers = isAffiliateCleanPanels
@@ -546,8 +559,8 @@ export function resolveEffectivePanelSpec({
     taskDescription = '9-panel storyboard grid, single image';
     sourceImageLabel =
       'individual cropped single-frame panels extracted from the generated 9-panel storyboard grid (NEVER upload the raw 3x3 grid collage directly into Image-to-Video)';
-    badgeId = '9-Panel Commercial Grid (3×3)';
-    badgeEn = '9-Panel Commercial Grid (3×3)';
+    badgeId = normalizedCategory === 'time-travel' ? '9 Panel Perjalanan Waktu (3×3)' : '9-Panel Commercial Grid (3×3)';
+    badgeEn = normalizedCategory === 'time-travel' ? '9-Panel Time Travel Grid (3×3)' : '9-Panel Commercial Grid (3×3)';
     negativeGridGuardrails =
       'no more than 9 panels, no 12 panels, no missing panels, no merged panels' +
       (isAffiliateCleanPanels
@@ -600,6 +613,7 @@ export function buildAdaptivePanelPromptDirective({
   }
 
   const count = panelSpec.panelCount;
+  if (categoryId === 'time-travel' && count===9) return 'Output exactly 9 sequential witness scenes, 3x3, with the iconic moment in panel 7. No commercial CTA.';
   const cat = String(categoryId || '').trim().toLowerCase();
 
   if (count === 1) {
@@ -866,7 +880,7 @@ export function buildAdaptiveImageRenderGridInstruction({
 
   if (count === 9) {
     return [
-      'TASK: Render ONE high-resolution 9-panel commercial storyboard contact sheet arranged in a strict 3-column by 3-row grid (3x3 = EXACTLY 9 rectangular frames separated by thin crisp white gutters, reading left-to-right, top-to-bottom from Panel 1 to Panel 9):',
+      ('TASK: Render ONE high-resolution 9-panel ' + (categoryId==='time-travel'?'cinematic witness':'commercial') + ' storyboard contact sheet arranged in a strict 3-column by 3-row grid (3x3 = EXACTLY 9 rectangular frames separated by thin crisp white gutters, reading left-to-right, top-to-bottom from Panel 1 to Panel 9):'),
       '- Row 1: Panel 1 | Panel 2 | Panel 3',
       '- Row 2: Panel 4 | Panel 5 | Panel 6',
       '- Row 3: Panel 7 | Panel 8 | Panel 9',

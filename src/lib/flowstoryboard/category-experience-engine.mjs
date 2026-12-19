@@ -1,3 +1,4 @@
+import { witnessDirection } from './time-travel-witness.mjs';
 /**
  * Fixprom Category Experience Engine
  * Adapts creator-facing result language and category-specific AI quality requirements.
@@ -87,7 +88,7 @@ const FAMILY_RULES = {
   time_travel: [
     'TIME-TRAVEL / HISTORICAL POV QUALITY: Keep the chosen era, place, clothing, tools, architecture, transport, and social behavior internally consistent. Make the time shift immediately legible and avoid obvious anachronisms.',
     'When depicting real history, distinguish established context from fictionalized interaction; do not invent quotations or claim fictional characters are historical figures. Keep the selected camera perspective consistent.',
-    'HISTORICAL SCENE CONTINUITY: Keep the order of real events correct. If a fictional visitor changes or interacts with a historical event, make that fictional intervention clear instead of presenting it as the documented event.',
+    'HISTORICAL SCENE CONTINUITY: Keep the order of real events correct. The fictional visitor may react to the event but must not change its outcome.',
     'MOON ENVIRONMENT RULE: For scenes on the Moon, never explain movement with wind, breeze, or air; the Moon has no wind. A planted Apollo-era flag should be described with its support rod and natural fabric folds, not as freely fluttering in a breeze. Keep the astronauts’ actions, suits, tools, and mission sequence physically plausible.',
   ],
   immersive: [
@@ -368,12 +369,14 @@ export function resolveCategoryDialogueLanguage(categoryId = '', language = 'ind
   return resolveFamily(categoryId) === 'time_travel' && language !== 'none' ? 'indonesian' : language;
 }
 
-export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto') {
-  if (resolveFamily(categoryId) !== 'time_travel' || cameraMode === 'cinematic_third_person') return '';
+export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto', count = 9) {
+  if (resolveFamily(categoryId) !== 'time_travel') return '';
+  if (cameraMode === 'cinematic_third_person') return witnessDirection(cameraMode,count);
   return [
     'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
-    'Build one causal encounter: arrival with a visual or audible clue to the era, exploration that uncovers a specific detail, an encounter, then a choice and its visible consequence. If the destination has local people, let the host interact with one; if the host is the only human, let a real feature of the setting, animal behavior, or a survival decision drive the scene. Never invent a second human against the preset. Let the host discover things in real time. Do not say the host is from 2026 or recite the new date just to establish the era. Humor and an abrupt ending are optional; keep the brief, runtime, panel count, and aspect ratio.',
-    'In selfie VLOG, the host is visible while talking to the lens and can turn the camera toward an object or local when motivated. In eye-level POV, use the host’s viewpoint, hands or sleeves, never show the host’s face. Handheld movement follows the action; keep the camera steady when the shot calls for it.',
+    witnessDirection(cameraMode,count),
+    'Build one causal encounter around the requested event. Let real people, animal behavior or a physical detail signal its approach. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
+    'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the iconic moment with the host face.',
     'Keep the host’s visible identity, outfit and key props consistent from frame to frame unless the story shows a change. When a reference photo is present use its visible details according to the selected reference lock; do not copy a stock host or invent hidden features.',
     stage === 'story'
       ? 'FIRST-FRAME HANDOFF: Describe the exact starting pose, gaze, camera position and key prop placement in the English scene fields, then show the motion motivated from that state. The image defines the video’s first frame; do not reset the pose or move a prop between image and video. Use the canonical scene fields to separate action/context, image setup and video motion; do not output a new format. Keep the exact Indonesian utterance in its speech field for the video prompt. Only visibly lip-sync the person actually speaking; never lip-sync an off-camera host or a narration track onto a visible listener. Budget time for action and breaths before writing the line, and leave non-speaking scenes silent.'
@@ -387,7 +390,8 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
     'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode):',
     'TIME TRAVEL SPEECH LANGUAGE: When speech is enabled, all audible dialogue, narration and voiceover must be natural Bahasa Indonesia. Never translate the actual utterance into English or code-switch, while keeping technical camera and acting directions in English where the schema requires it. When speech is disabled, do not add any.',
     'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
-    'STRICT SPOKEN CHAIN: Only the first spoken line can introduce a topic. Every later line must directly answer, challenge, clarify, or carry forward a specific question, request, or claim in the immediately preceding spoken line. A shared topic, common location, or reaction only to a new visual event does not count. A silent scene never resets the chain: connect to the last line actually spoken, not to the preceding panel. If two adjacent lines could be swapped or the reply could follow any generic line, rewrite the pair. If an interruption matters, address the outstanding question first or make the interruption wordless.',
+    'At the climax when speech is enabled, use a brief spontaneous Indonesian reaction (2–5 words) linked to the opening clue, then give the event sound a clean tail. Emphasize physical sound from visible sources. No explanatory monologue. Honor silence and timing limits.',
+    'STRICT SPOKEN CHAIN: Each later line must directly answer or develop the immediately preceding spoken line. A silent scene never resets the chain. A reaction only to a new visual event does not count as a reply. Plant a clue early so even a startled exclamation pays it off. Example: "Airnya sampai mana?" then "Sudah lewat pagar!" Then let the water and creaking metal carry the ending.',
     'Answer the actual question with a complete thought before introducing a new subject. For example, after "Daunnya masih urut, Mas?" use "Ada dua yang tertukar. Lihat tandanya." A follow-up can be "Tanda ini yang duluan?" Do not simulate continuity by repeating a keyword without answering. A visitor can speak casually; locals speak according to their roles and what they could plausibly know.',
     'Even when audio is enabled, not every scene should speak. Let a look, hesitation, or physical reaction stand on its own when a line would just repeat the image. Keep spoken lines short enough to say in the time slot after allowing room for the physical action.',
     stage === 'story'

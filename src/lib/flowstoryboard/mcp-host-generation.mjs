@@ -15,7 +15,7 @@ function canonicalJson(value) {
 
 export function mcpRenderInput(args = {}) {
   const fields = ['imageJson', 'categoryId', 'aspectRatio', 'modelImage', 'productImage',
-    'referenceLockMode', 'productBrandName', 'timeTravelLocationId'];
+    'referenceLockMode', 'productBrandName', 'timeTravelLocationId', 'cameraMode'];
   return Object.fromEntries(fields.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
 }
 

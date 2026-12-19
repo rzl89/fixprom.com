@@ -140,7 +140,7 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
     });
     expect(manual1OnTimeTravel.panelCount).toBe(1);
     expect(manual1OnTimeTravel.isAutoRecommended).toBe(false);
-    expect(manual1OnTimeTravel.recommendedPanelCount).toBe(8);
+    expect(manual1OnTimeTravel.recommendedPanelCount).toBe(9);
 
     const manualFullOnScenic = resolveEffectivePanelSpec({
       mode: 'full',

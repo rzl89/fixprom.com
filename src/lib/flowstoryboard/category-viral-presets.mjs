@@ -151,7 +151,7 @@ const TAXONOMY_PROFILES = Object.freeze({
     signaturePropRuleEn:
       'Anchor interaction around an authentic era-specific object (ancient kepeng coins, period street food, carved inscription, traditional craft tool, or futuristic 2120 transit device — strictly ZERO anachronistic modern paperwork in ancient eras!).',
     panel1GenreHookRuleEn:
-      'Panel 1 (0–3s) MUST immediately signal the cross-time / epoch anomaly in BOTH visual framing (authentic period monument, architecture, crowd attire, or temporal glow) AND opening spoken line so viewers instantly recognize a time-travel premise from second 0 rather than a generic forest or street vlog.',
+      'Panel 1 (0–3s) reveals the era through a period-specific physical clue that the host reacts to. Use a short spoken clue only if enabled. Show the event itself before closing on its consequence.',
     tropes: [
       { id: 'auto', labelId: 'Otomatis Sesuai Era & Lokasi Time Travel', labelEn: 'Auto by Historical/Future Era', promptRuleEn: 'Select the most immersive interactive time-travel vlogger or first-person POV angle for the chosen epoch.' },
       { id: 'culture_shock_local_banter', labelId: 'Kejutan Budaya: Vlogger Modern Ngobrol & Menawar ke Warga Era Kuno', labelEn: 'Culture Shock Vlog & Local Banter', promptRuleEn: 'HISTORICAL CULTURE-SHOCK VLOG ARC: Time-traveling vlogger casually chats, bargains, or asks everyday questions to expressive period locals, revealing fascinating authentic daily customs of that era.' },
