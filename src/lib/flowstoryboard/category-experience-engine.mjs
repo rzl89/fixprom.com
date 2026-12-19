@@ -372,7 +372,7 @@ export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', c
   if (resolveFamily(categoryId) !== 'time_travel' || cameraMode === 'cinematic_third_person') return '';
   return [
     'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
-    'Build one causal encounter: arrival with a visual or audible clue to the era, exploration that uncovers a specific detail, an interaction with a local, then a choice and its visible consequence. Let the host discover things in real time. Do not say the host is from 2026 or recite the new date just to establish the era. Humor and an abrupt ending are optional; keep the brief, runtime, panel count, and aspect ratio.',
+    'Build one causal encounter: arrival with a visual or audible clue to the era, exploration that uncovers a specific detail, an encounter, then a choice and its visible consequence. If the destination has local people, let the host interact with one; if the host is the only human, let a real feature of the setting, animal behavior, or a survival decision drive the scene. Never invent a second human against the preset. Let the host discover things in real time. Do not say the host is from 2026 or recite the new date just to establish the era. Humor and an abrupt ending are optional; keep the brief, runtime, panel count, and aspect ratio.',
     'In selfie VLOG, the host is visible while talking to the lens and can turn the camera toward an object or local when motivated. In eye-level POV, use the host’s viewpoint, hands or sleeves, never show the host’s face. Handheld movement follows the action; keep the camera steady when the shot calls for it.',
     'Keep the host’s visible identity, outfit and key props consistent from frame to frame unless the story shows a change. When a reference photo is present use its visible details according to the selected reference lock; do not copy a stock host or invent hidden features.',
     stage === 'story'
@@ -490,7 +490,7 @@ function normalizeDialogueAnchor(value) {
     : '';
 }
 
-function hasTimeTravelDialogueChain(beats, links) {
+export function hasTimeTravelDialogueChain(beats, links) {
   const spoken = [];
   for (const [index, beat] of beats.entries()) {
     const text = String(beat || '').trim();
