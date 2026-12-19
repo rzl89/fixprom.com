@@ -5,7 +5,7 @@ import {
   buildGatewayTimeTravelDirectives,
   screenGatewayTimeTravelIdeas,
 } from '../../api/v1-tools.js';
-import mcpHandler from '../../api/mcp.js';
+import mcpHandler, { executeTool } from '../../api/mcp.js';
 
 describe('Remote MCP Time Travel parity', () => {
   it('uses the shared Vlog, first-frame and location rules without adding people to Hell Creek', () => {
@@ -55,6 +55,16 @@ describe('Remote MCP Time Travel parity', () => {
     expect(input.timeline[0].action).toContain('exact opening pose');
     expect(alignGatewayTimeTravelStoryboard(muted, { includeVo: false, vlog: true })).toEqual(['', '', '']);
     expect(muted.timeline.every((row) => !row.audio.includes('VO:'))).toBe(true);
+  });
+
+  it('also gives the no-credit MCP blueprint the locale, opening-frame and speech rules', async () => {
+    const args = { categoryId: 'time-travel', cameraMode: 'first_person_pov', timeTravelLocationId: 'world_hell_creek_dinosaurs' };
+    const result = await executeTool('flowstoryboard_prepare_blueprint', { ...args, voiceoverLanguage: 'EN' }, {});
+    expect(result.structuredContent.voiceoverLanguage).toBe('ID');
+    expect(result.structuredContent.timeTravelDestination.id).toBe('world_hell_creek_dinosaurs');
+    expect(result.structuredContent.timeTravelCreativeRules).toContain('FIRST-FRAME HANDOFF');
+    const silent = await executeTool('flowstoryboard_prepare_blueprint', { ...args, voiceoverLanguage: 'NONE' }, {});
+    expect(silent.structuredContent.templates.video_json.audio_design.voiceover.lines).toEqual([]);
   });
 
   it('exposes the revised remote handler version via the zero-credit health route', async () => {
