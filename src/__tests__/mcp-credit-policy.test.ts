@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authenticateUser, gatewayCreditCost, handlePaidMcpRender } from '../../api/v1-tools.js';
 import { executeTool } from '../../api/mcp.js';
+import { sha256hex, signJwt } from '../lib/flowstoryboard/crypto.mjs';
 import { createInternalMcpHeaders } from '../lib/flowstoryboard/security.mjs';
 import { buildMcpQuickStudioHtml } from '../lib/flowstoryboard/mcp-quick-studio-widget.mjs';
 
@@ -10,7 +11,7 @@ const input = { imageJson: { panels: Array.from({ length: 9 }, (_, i) => ({ pane
 const auth = { userId };
 const signedAuth = { authSource: 'internal_mcp', user: { id: userId }, credits: 15 };
 async function offer() {
-  const result = await executeTool('render_storyboard_image', { ...input, stage: 'offer', hostStatus: 'quota_exhausted' }, auth);
+  const result = await executeTool('render_storyboard_image', { ...input, stage: 'offer', hostStatus: 'image_generation_unavailable' }, auth);
   expect(result.structuredContent).toMatchObject({ view: 'paid_render_offer', credits: 15 });
   return result.structuredContent.quoteToken;
 }
@@ -78,6 +79,34 @@ describe('Fixprom remote MCP credit policy', () => {
     expect(fetch).toHaveBeenCalledOnce();
     expect(output.structuredContent.creditsCharged).toBe(15);
     expect(output.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+  });
+
+  it.each(['quota_exhausted', 'rate_limited', 'safety_refused', 'host_render_failed', 'unknown'])(
+    'does not offer paid render or contact Fixprom when the host reports %s', async (hostStatus) => {
+      const fetch = vi.fn();
+      vi.stubGlobal('fetch', fetch);
+      const result = await executeTool('render_storyboard_image', { ...input, stage: 'offer', hostStatus }, auth);
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result.content[0].text).toContain('tanpa potong kredit');
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects an unexpired quote from the previous quota policy before reserving credits', async () => {
+    const { aspectRatio, imageJson } = input;
+    const canonicalInput = JSON.stringify({ aspectRatio, imageJson });
+    const quoteToken = signJwt({
+      sub: userId, jti: 'previous-quote', hash: sha256hex(canonicalInput),
+      reason: 'quota_exhausted', cost: 15, exp: Math.floor(Date.now() / 1000) + 300,
+    }, process.env.OAUTH_SIGNING_SECRET, 'paid-storyboard-render-quote-v1');
+    const db = { rpc: vi.fn() };
+    const render = vi.fn();
+    expect(await handlePaidMcpRender({
+      body: { ...input, acceptedCredits: 15, quoteToken }, auth: signedAuth, db, render,
+    })).toMatchObject({ status: 403 });
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
   });
 
   it('uses Fixprom Terra only after a valid reservation, and stops replays before rendering', async () => {

@@ -107,6 +107,14 @@ describe('Fixprom remote MCP chat flow', () => {
     const story = await executeTool('flowstoryboard_pro', { categoryId: 'product-story', renderImage: true }, auth);
     expect(story.structuredContent).toMatchObject({ task: 'storyboard', execution: 'chat_host', creditsCharged: 0, inputs: { renderImage: true } });
     expect(story.structuredContent.blueprint.templates.image_json).toBeDefined();
+    expect(story.structuredContent.delivery).toEqual({
+      textBeforeImageRender: true,
+      textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
+      quotaExhausted: 'text_only_no_fixprom_offer',
+      safetyRefusal: 'safe_text_only_no_provider_fallback',
+      unknownFailure: 'text_only_no_fixprom_offer',
+    });
+    expect(story.content[0].text).toContain('sebelum panggilan render gambar');
     const vision = await executeTool('analyze_vision_assets', { imageADataUrl: 'private-photo', productImage: 'private-reference' }, auth);
     expect(vision.structuredContent).toMatchObject({ execution: 'chat_host', creditsCharged: 0, task: 'vision' });
     expect(JSON.stringify(vision)).not.toContain('private-photo');
