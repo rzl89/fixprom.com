@@ -304,7 +304,7 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    description: 'Pilih jenis produk dan lanjutkan pertanyaan sesuai Studio. '+guide,
+    description: 'Gabungkan produk, hasil dan referensi opsional di tahap pertama. '+guide,
     inputSchema: {
       type: 'object',
       properties: {
@@ -933,7 +933,7 @@ export async function executeTool(toolName, args, auth) {
     if (!categories.some((c) => c.id === categoryId)) {
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     }
-    const gallery = commercialIds.has(categoryId) && (args.answers?.modelMode || args.modelMode) === 'gallery'
+    const gallery = commercialIds.has(categoryId) && (String(args.answers?.references || '').split(',').some(ref=>ref.trim()==='gallery') || (args.answers?.modelMode || args.modelMode) === 'gallery')
       ? listProductAdModels(undefined, await fetchGalleryModels(adminSupabase)) : [];
     const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS), gallery);
     if (!step.inputs) return step;
@@ -948,7 +948,7 @@ export async function executeTool(toolName, args, auth) {
     }, auth);
     if (blueprint.isError) return blueprint;
     return hostGeneration('storyboard', [
-      'Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
+      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
       'Pertahankan bahasa, format dialog, referensi, dan parameter yang dikonfirmasi. Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
       inputs.renderImage
@@ -987,7 +987,7 @@ export async function executeTool(toolName, args, auth) {
       buildTimeTravelDialogueDirective(category, 'ideas'),
     ].filter(Boolean);
     return hostGeneration('ideas',
-      'Tulis ide langsung di chat sesuai jumlah, kategori, seluruh parameter dan brief. Tawarkan pilihan ide untuk lanjut ke storyboard. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
+      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Tulis ide langsung di chat sesuai jumlah, kategori, seluruh parameter dan brief. Tawarkan pilihan ide untuk lanjut ke storyboard. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
       { inputs: { ...inputs, category, count }, directives });
   }
 
@@ -1369,7 +1369,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.9.0',
+      version: '2.10.0',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1421,14 +1421,14 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.9.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.9 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.10.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.10 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.9 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.10 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
-  2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` bila tipe produk masih perlu dipilih.
+  2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
 - KREDIT MCP: Semua ide, analisis foto, storyboard dan render awal memakai ChatGPT pengguna. Tampilkan kedua JSON dan kode per gambar sebelum render. ${fallbackGuide}

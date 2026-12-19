@@ -60,8 +60,8 @@ describe('Fixprom remote MCP chat flow', () => {
     const viral = await show(home.structuredContent.choices[1].next.arguments);
     expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
     const picked = await show(viral.structuredContent.choices[0].next.arguments);
-    expect(picked.structuredContent.stage).toBe('brief_mode');
-    expect(picked.structuredContent.questions[0].options.map(o=>o.id)).toEqual(['auto','guided','own']);
+    expect(picked.structuredContent.stage).toBe('brief');
+    expect(picked.structuredContent.questions.find(q=>q.id==='action').options.map(o=>o.id)).toEqual(['ideas','storyboard','render']);
     expect(picked.content[0].text).not.toContain('15s');
   });
 
@@ -76,7 +76,7 @@ describe('Fixprom remote MCP chat flow', () => {
     for(let i=0;i<24 && result.stage!=='review';i++){
       for(const q of result.questions){
         asked.push(q.id);
-        answers[q.id]=q.options.find(o=>o.id==='skip')?.id || q.options[0]?.id || 'Wajah dan rambut ikal';
+        answers[q.id]=q.id==='imageARef'?'Wajah dan rambut ikal':q.options[0].id;
       }
       result=await ask();
     }
@@ -97,8 +97,8 @@ describe('Fixprom remote MCP chat flow', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
     for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
       const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
-      expect(step.structuredContent.stage).toBe('brief_mode');
-      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['mode','productCategory','brandName']);
+      expect(step.structuredContent.stage).toBe('brief');
+      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(name==='start_product_ad'?['action','references']:['references']);
     }
   });
 
