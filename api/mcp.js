@@ -586,13 +586,13 @@ const TOOLS = [
   // 16. Render cadangan berbayar
   {
     name: 'render_storyboard_image',
-    description: 'Cadangan render Fixprom (15 kredit) hanya bila render asli ChatGPT/Claude gagal, tidak tersedia, atau kuotanya habis. Pertama minta penawaran; kemudian tunggu persetujuan baru pengguna atas biaya 15 kredit. Jangan pernah panggil tahap confirm otomatis.',
+    description: 'Cadangan render Fixprom (15 kredit) hanya bila fitur gambar bawaan tidak tersedia atau ada gangguan teknis non-kebijakan yang terkonfirmasi. Dilarang menawarkan atau menggunakan Fixprom saat kuota habis, ada penolakan keamanan, atau penyebab tidak jelas. Tunggu persetujuan baru pengguna sebelum tahap confirm.',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
         stage: { type: 'string', enum: ['offer', 'confirm'], default: 'offer' },
-        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Status hasil render asli host yang diketahui, bukan perkiraan.' },
+        hostStatus: { type: 'string', enum: MCP_FALLBACK_REASONS, description: 'Fitur gambar tidak tersedia atau gangguan teknis terkonfirmasi. Jangan gunakan untuk kuota habis, batas penggunaan, penolakan keamanan, atau penyebab tidak jelas.' },
         quoteToken: { type: 'string', description: 'Token dari tahap offer. Hanya kirim setelah persetujuan baru pengguna.' },
         acceptedCredits: { type: 'integer', enum: [MCP_FALLBACK_CREDITS], description: 'Isi 15 hanya setelah pengguna secara eksplisit menyetujui biaya.' },
         imageJson: { type: 'object', description: 'Objek CODE BLOCK 1 (Image JSON) yang akan dirender menjadi gambar grid storyboard' },
@@ -1025,11 +1025,22 @@ export async function executeTool(toolName, args, auth) {
     if (blueprint.isError) return blueprint;
     return hostGeneration('storyboard', [
       'Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render awal.',
-      'Tulis Image JSON dan Video JSON, lalu pakai flowstoryboard_validate untuk memeriksa. Gunakan gambar referensi langsung dari lampiran chat saat tersedia. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
+      'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
+      'Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
       inputs.renderImage || inputs.useReferenceBundle
-        ? 'Setelah JSON siap, pakai fitur gambar bawaan aplikasi chat jika tersedia. Jika belum tersedia atau gagal, tawarkan render Fixprom 15 kredit lewat tahap offer; jangan charge tanpa persetujuan baru.'
+        ? 'Setelah kode terlihat, pakai fitur gambar bawaan chat. Jika kuota atau batas penggunaan habis, cukup tampilkan CODE BLOCK 1, CODE BLOCK 2, dan kode per gambar; jangan tawarkan atau gunakan render Terra/Fixprom, dan jangan potong kredit. Jika ada penolakan keamanan, jangan ulangi melalui penyedia lain atau teruskan prompt yang ditolak; pertahankan hanya materi teks yang aman. Jika sebabnya tidak jelas, jangan tawarkan render lain.'
         : 'Kembalikan JSON dan prompt per panel; jangan merender gambar kecuali diminta.',
-    ].join(' '), { inputs, blueprint: blueprint.structuredContent });
+    ].join(' '), {
+      inputs,
+      blueprint: blueprint.structuredContent,
+      delivery: {
+        textBeforeImageRender: true,
+        textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
+        quotaExhausted: 'text_only_no_fixprom_offer',
+        safetyRefusal: 'safe_text_only_no_provider_fallback',
+        unknownFailure: 'text_only_no_fixprom_offer',
+      },
+    });
   }
 
   // Tool 9: Styles
@@ -1375,7 +1386,7 @@ export async function executeTool(toolName, args, auth) {
     }
     if (args?.stage && args.stage !== 'offer') return invalid('Tahap render tidak dikenal.');
     const quoteToken = makeMcpRenderQuote({ userId: auth.userId, payload, reason: args?.hostStatus, secret });
-    if (!quoteToken) return invalid('Gunakan fitur gambar ChatGPT/Claude dulu. Opsi Fixprom hanya tersedia bila host gagal, tidak mendukung render, atau kehabisan kuota.');
+    if (!quoteToken) return invalid('Tidak ada opsi render Fixprom jika kuota habis, terjadi penolakan keamanan, atau penyebabnya tidak jelas. Tampilkan kode storyboard yang aman tanpa potong kredit.');
     return {
       content: [{ type: 'text', text: 'Render di Fixprom pakai 15 kredit. Mau lanjut? Tunggu jawaban pengguna. Jangan jalankan confirm sebelum pengguna setuju dengan biaya 15 kredit.' }],
       structuredContent: { view: 'paid_render_offer', quoteToken, credits: MCP_FALLBACK_CREDITS,
@@ -1433,7 +1444,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.8.5',
+      version: '2.8.6',
       status: 'ready',
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
@@ -1485,7 +1496,7 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.8.5',
+          version: '2.8.6',
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.8 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Smart Auto-Defaults + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
@@ -1495,7 +1506,7 @@ export default async function handler(req, res) {
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` bila tipe produk masih perlu dipilih.
   3. Setelah kategori dipilih, tampilkan tindakan dari choices; biarkan pengaturan yang tidak disebut memakai default. Jangan menjalankan generate atau render sebelum user memilih tindakan, kecuali sudah jelas di pesan awal. Tawarkan ubah parameter, tapi jangan minta formulir panjang.
   4. Teruskan creativeBrief.values, locks, subcategoryId/subcatName, tropeArchetype, cliffhangerStyle, cameraMode, konteks episode, dan deskripsi user ke tool ide/storyboard; jangan ganti isian yang sudah user pilih. Untuk galeri model, gunakan product_ad_list_models dan tampilkan pilihan lewat chat.
-- KREDIT MCP: Gunakan AI bawaan aplikasi untuk semua ide, storyboard, analisis foto, dan render awal. Tidak ada kredit Fixprom yang terpakai pada jalur ini. Jangan klaim sudah render jika host tidak mendukung. Tawarkan render di Fixprom (15 kredit) hanya saat host gagal, kuota habis, atau fitur tidak tersedia. Panggil render_storyboard_image tahap offer; tampilkan nominal, tunggu persetujuan baru pengguna, lalu tahap confirm. Jangan menyetujui sendiri atau otomatis mengulang. Tidak mengubah Web Studio atau Developer API langsung.
+- KREDIT MCP: Gunakan AI bawaan aplikasi untuk semua ide, storyboard, analisis foto, dan render awal. Tidak ada kredit Fixprom yang terpakai pada jalur ini. Jangan klaim sudah render jika host tidak mendukung. Kirim CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), dan kode per gambar sebelum mencoba render. Jika kuota atau batas penggunaan habis, berhenti di blok kode; jangan tawarkan atau gunakan render Fixprom. Jika host menolak demi keamanan, jangan alihkan ke penyedia lain dan jangan ulangi prompt yang ditolak. Jika sebabnya tidak jelas, berhenti di kode yang aman. Render Fixprom 15 kredit hanya boleh ditawarkan jika fitur gambar memang tidak tersedia atau ada gangguan teknis non-kebijakan yang terkonfirmasi. Panggil render_storyboard_image tahap offer; tampilkan nominal, tunggu persetujuan baru pengguna, lalu tahap confirm. Jangan menyetujui sendiri atau otomatis mengulang. Tidak mengubah Web Studio atau Developer API langsung.
 - TIME TRAVEL: use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.

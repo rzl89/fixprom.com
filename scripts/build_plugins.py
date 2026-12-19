@@ -23,7 +23,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
    - `generate_viral_ideas` *(1–5 ideas per batch; 0 Fixprom credits via remote MCP)*
    - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(Fixprom blueprint; chat host creates JSON and handles native rendering)*
-   - `render_storyboard_image` *(optional Fixprom fallback if the host cannot render; 15 credits after explicit approval)*
+   - `render_storyboard_image` *(optional Fixprom fallback only if native image generation is unavailable or a confirmed technical error occurs; never on quota or safety refusals; 15 credits with explicit approval)*
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -134,7 +134,7 @@ def main():
 
 ## 3. Pilihan di chat dan pengaturan awal
 - **Pilihan lewat chat:** Sebutkan kategori, lalu pilih ide, storyboard JSON, atau render gambar (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
-- **Kredit Fixprom:** AI aplikasi chat dipakai untuk ide, storyboard, dan render awal dengan 0 kredit Fixprom. Jika host tidak bisa render, tawarkan render Fixprom 15 kredit dan tunggu persetujuan. Tarif Web Studio dan Developer API langsung tidak berubah.
+- **Kredit Fixprom:** AI aplikasi chat dipakai untuk ide, storyboard, dan render awal dengan 0 kredit Fixprom. Kirim Code Block 1, Code Block 2, dan kode tiap gambar sebelum mencoba render. Saat kuota habis, berhenti di kode tanpa tawaran render Fixprom. Jangan alihkan penolakan keamanan ke penyedia lain. Render Fixprom 15 kredit hanya opsional untuk fitur gambar yang tidak tersedia atau gangguan teknis terkonfirmasi, setelah pengguna menyetujui. Tarif Web Studio dan Developer API langsung tidak berubah.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
         "SKILL.md": THIN_SKILL_MD,

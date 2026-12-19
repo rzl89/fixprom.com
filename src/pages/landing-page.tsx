@@ -596,7 +596,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-ink-secondary">
-          {t('Pakai AI bawaan aplikasi chat lewat MCP tanpa potong kredit Fixprom. Jika gambar tidak bisa dirender di aplikasi itu, render cadangan Fixprom tersedia dengan persetujuan (15 kredit). Tarif Web Studio dan Developer API tetap.', 'Use the chat app’s built-in AI through MCP without spending Fixprom credits. If the app cannot render images, optional Fixprom rendering costs 15 credits with your approval. Web Studio and Developer API rates are unchanged.')}
+          {t('Pakai AI bawaan aplikasi chat lewat MCP tanpa potong kredit Fixprom. Render cadangan Fixprom (15 kredit) memerlukan persetujuan dan tidak berlaku jika kuota gambar habis atau gambar ditolak demi keamanan. Tarif Web Studio dan Developer API tetap.', 'Use the chat app’s built-in AI through MCP without spending Fixprom credits. Optional Fixprom rendering costs 15 credits with your approval and is not offered when image quota is exhausted or a safety rule blocks rendering. Web Studio and Developer API rates are unchanged.')}
         </p>
         <CreditExample/>
       </section>) : <section id="harga" className="text-center p-6"><button onClick={retry}>{t('Muat harga terbaru','Load latest prices')}</button></section>}

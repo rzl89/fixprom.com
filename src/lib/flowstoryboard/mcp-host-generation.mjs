@@ -3,7 +3,7 @@ import { sha256hex, signJwt, verifyJwt } from './crypto.mjs';
 
 export const MCP_FALLBACK_MODEL = 'gpt-6.1-terra';
 export const MCP_FALLBACK_CREDITS = 15;
-export const MCP_FALLBACK_REASONS = ['quota_exhausted', 'image_generation_unavailable', 'host_render_failed'];
+export const MCP_FALLBACK_REASONS = Object.freeze(['image_generation_unavailable', 'host_technical_error']);
 const quoteLabel = 'paid-storyboard-render-quote-v1';
 
 function canonicalJson(value) {
