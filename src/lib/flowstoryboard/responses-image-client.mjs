@@ -1,6 +1,6 @@
 /**
  * Shared OpenAI Responses API helper for image generation tools & Vision JSON inspection.
- * Strictly follows configured defaultModel (gpt-6.1-terra) without silent legacy fallbacks.
+ * Keeps the configured main model. Storyboard calls can recover an inaccessible image tool model.
  */
 
 import {
@@ -97,6 +97,17 @@ export function extractResponsesText(payload) {
   return chunks.join('\n').trim();
 }
 
+// A mainline Responses model may be available while the automatically selected
+// image tool model is not. Retry only a definite access rejection for that tool.
+function deniedImageModel(status, error) {
+  if (![400, 403, 404].includes(status)) return '';
+  const message = String(error?.message || '');
+  if (/moderation|safety|policy|quota|billing|verification/i.test(message + ' ' + error?.code)) return '';
+  if (error?.code !== 'model_not_found' &&
+      !/does not have access to (?:the )?model|do not have access to|model .*does not exist/i.test(message)) return '';
+  return message.match(/\bgpt-image-[a-z0-9.-]+/i)?.[0]?.replace(/\.$/, '') || '';
+}
+
 /**
  * Call OpenAI /v1/responses with tool_choice { type: 'image_generation' }.
  */
@@ -113,6 +124,7 @@ export async function callOpenAIResponsesImageTool({
   apiKey = '',
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_IMAGE_TIMEOUT_MS,
+  recoverStoryboardModel = false,
 }) {
   const key = String(apiKey || '').trim();
   if (!key) {
@@ -146,8 +158,7 @@ export async function callOpenAIResponsesImageTool({
     })),
   ];
 
-  // Omit deprecated sub-model overrides & legacy input_fidelity so OpenAI's active
-  // Responses image_generation implementation processes input_image references cleanly.
+  // Use the default image tool on the first request, including reference edits.
   const requestBody = {
     model,
     ...samplingParams,
@@ -168,18 +179,44 @@ export async function callOpenAIResponsesImageTool({
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      ...(controller ? { signal: controller.signal } : {}),
-      body: JSON.stringify(requestBody),
-    });
+    const send = async (toolModel) => {
+      const body = toolModel
+        ? { ...requestBody, tools: [{ ...requestBody.tools[0], model: toolModel }] }
+        : requestBody;
+      const response = await fetchImpl(OPENAI_RESPONSES_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        ...(controller ? { signal: controller.signal } : {}),
+        body: JSON.stringify(body),
+      });
+      return { response, payload: await response.json().catch(() => ({})) };
+    };
 
-    const payload = await response.json().catch(() => ({}));
+    let { response, payload } = await send();
+    let selectedImageModel;
+    if (recoverStoryboardModel) {
+      const unavailable = new Set();
+      for (const candidate of ['gpt-image-2.5-sunburst', 'gpt-image-2']) {
+        const denied = deniedImageModel(response.status, payload?.error);
+        if (!denied) break;
+        unavailable.add(denied);
+        if (unavailable.has(candidate)) continue;
+        selectedImageModel = candidate;
+        ({ response, payload } = await send(candidate));
+      }
+      if (deniedImageModel(response.status, payload?.error)) {
+        return {
+          ok: false, status: response.status, reason: 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE',
+          error: 'Proyek API yang digunakan untuk gambar belum mendapat akses ke model render. Periksa izin model pada kunci API gambar. Naskah dan prompt tetap tersedia.',
+        };
+      }
+    }
     if (!response.ok) {
+      if (recoverStoryboardModel && /safety|moderation|content_policy/i.test(
+        String(payload?.error?.code || '') + ' ' + String(payload?.error?.message || '')
+      )) {
+        return { ok: false, status: 400, reason: 'STORYBOARD_IMAGE_POLICY', error: 'Penyedia gambar menolak konten. Periksa kembali deskripsi dan foto referensi.' };
+      }
       return {
         ok: false,
         status: response.status,
@@ -208,7 +245,7 @@ export async function callOpenAIResponsesImageTool({
       };
     }
 
-    return { ok: true, imageDataUrl };
+    return { ok: true, imageDataUrl, ...(selectedImageModel && { imageModel: selectedImageModel }) };
   } catch (err) {
     return {
       ok: false,

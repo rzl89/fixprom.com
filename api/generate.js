@@ -3765,6 +3765,14 @@ RULES:
         bundleRenderToken,
         authData.user.id
       );
+      // An expired or already redeemed bundle must never become a paid request.
+      if (bundleRenderToken && !isRedeemedFromPaidBundle) {
+        return res.status(409).json({
+          success: false,
+          error: 'STORYBOARD_BUNDLE_UNAVAILABLE',
+          message: 'Sesi render paket telah berakhir atau sudah dipakai. Tidak ada kredit tambahan yang dipotong. Render baru dikenakan biaya sesuai tombol.',
+        });
+      }
       const requiredCredits = isRedeemedFromPaidBundle
         ? 0
         : STORYBOARD_RENDER_CREDIT_COSTS.medium;
@@ -3800,6 +3808,11 @@ RULES:
       );
 
       if (!result.ok) {
+        // The provider rejected the image tool before rendering. Keep the original
+        // signed expiry and allow a manual retry of this verified bundle only.
+        if (isRedeemedFromPaidBundle && result.reason === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') {
+          consumedBundleNonces.delete(bundleRenderToken.trim().split('.')[2]);
+        }
         return res.status(result.status || 500).json({
           success: false,
           error: result.reason || 'STORYBOARD_IMAGE_RENDER_FAILED',

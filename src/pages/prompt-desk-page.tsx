@@ -1081,6 +1081,7 @@ export const PromptDeskPage: React.FC = () => {
     currentProject?.id && (currentProject.storyboardRenderedAt || currentProject.storyboardRenderedImage)
       ? sessionLosslessStoryboardPng.get(currentProject.id) || currentProject.storyboardRenderedImage
       : undefined;
+  const pendingRender = currentProject?.pendingStoryboardBundleToken;
   const storyboardRenderCost = 15;
 
   const handleRenderStoryboardImage = async (
@@ -1111,6 +1112,11 @@ export const PromptDeskPage: React.FC = () => {
       return;
     }
 
+    if (isAutoTrigger && !bundleToken) {
+      setStoryboardRenderError('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
+      return;
+    }
+    bundleToken = bundleToken || pendingRender;
     const isPrePaidBundle = Boolean(bundleToken);
 
     if (!isPrePaidBundle && !hasSufficientCredits(storyboardRenderCost)) {
@@ -1168,6 +1174,11 @@ export const PromptDeskPage: React.FC = () => {
         message: `${rendered.panelCount}-Panel Storyboard dirender langsung dgn ${rendered.modelUsed}${rendered.usedModelReference ? ' (Wajah/Model IMAGE_A terkunci)' : ''}. (${isPrePaidBundle || rendered.bundledFromStoryboard ? 'Termasuk Bundel 15 Kredit' : `-${storyboardRenderCost} Kredit AI`})`,
       });
     } catch (err: any) {
+      if (err?.code === 'STORYBOARD_BUNDLE_UNAVAILABLE' || err?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') {
+        useProjectStore.getState().updateCurrentProject({
+          pendingStoryboardBundleToken: err.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' ? bundleToken : undefined,
+        });
+      }
       const msg = err?.message || 'Gagal merender gambar storyboard final.';
       setStoryboardRenderError(msg);
       if (!isAutoTrigger) {
@@ -1528,6 +1539,7 @@ export const PromptDeskPage: React.FC = () => {
               >
                 {!canRenderVisuals
                   ? 'Upgrade ke Creator Pro untuk Render Gambar'
+                  : pendingRender ? 'Coba lagi dengan paket'
                   : activeStoryboardImage
                   ? `Render Ulang Gambar (${storyboardRenderCost} Kredit)`
                   : `Render Gambar Storyboard (${storyboardRenderCost} Kredit)`}
@@ -1657,7 +1669,7 @@ export const PromptDeskPage: React.FC = () => {
                     onClick={() => void handleRenderStoryboardImage(false)}
                   >
                     {canRenderVisuals
-                      ? `Render Gambar Storyboard Sekarang (${storyboardRenderCost} Kredit)`
+                      ? pendingRender ? 'Coba lagi dengan paket' : `Render Gambar Storyboard Sekarang (${storyboardRenderCost} Kredit)`
                       : 'Upgrade ke Creator Pro untuk Render Gambar'}
                   </Button>
                 </div>
@@ -1735,7 +1747,7 @@ export const PromptDeskPage: React.FC = () => {
                             void handleRenderStoryboardImage(false);
                           }}
                         >
-                          Render dgn Model Baru ({storyboardRenderCost} Kredit)
+                          {pendingRender ? 'Coba lagi dengan paket' : `Render dgn Model Baru (${storyboardRenderCost} Kredit)`}
                         </Button>
                       )}
                     </div>

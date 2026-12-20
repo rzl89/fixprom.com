@@ -1813,9 +1813,8 @@ export async function renderStoryboardImageForProject(params: {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.success || !data?.imageDataUrl) {
-    throw new Error(
-      data?.message || data?.error || `Gagal merender gambar storyboard (HTTP ${res.status}).`
-    );
+    const message = data?.message || data?.error || `Gagal merender gambar storyboard (HTTP ${res.status}).`;
+    throw Object.assign(new Error(message), { code: data?.error });
   }
 
   const charged = Number(data.creditsCost) || 0;
