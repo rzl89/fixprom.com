@@ -1,3 +1,4 @@
+import { affiliateDirection } from './affiliate-brief.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, groupShots } from './commercial-continuity.mjs';
 
 export const productModes = {
@@ -102,6 +103,7 @@ export function productPlan(categoryId, a) {
       ? 'Rekam seperti kreator sungguhan dengan ponsel, gestur alami dan demonstrasi nyata.'
       : 'Gunakan gerak kamera terkendali, pantulan realistis dan pencahayaan iklan profesional.',
     COMMERCIAL_STORY,
+    ...(affiliate ? [affiliateDirection(duration, !silent)] : []),
     FRAME_RULE,
     'Pengaturan dan jadwal berikut mengikat, mengesampingkan saran kreatif yang bertentangan. Variasikan aksi tiap panel. Periksa kesinambungan dan total waktu.',
     'A. Buat gambar storyboard dengan fitur gambar bawaan. Ikuti jumlah panel persis, bagi beberapa lembar jika perlu, setiap panel sesuai rasio. Jangan tampilkan Image JSON.',
