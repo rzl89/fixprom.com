@@ -1,3 +1,4 @@
+import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { customResearchRule, travelDurations } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
@@ -924,6 +925,21 @@ export async function executeTool(toolName, args) {
 
   if (toolName === 'flowstoryboard_pro' || toolName === 'generate_storyboard') {
     const inputs = mcpHostInputs(args);
+    if(inputs.categoryId==='microdrama'){
+      const spec=buildPanelTimelineSpec(inputs.duration||'60s',8,'microdrama');
+      const directions=await hostCreativeGuidance(adminSupabase,inputs,'storyboard');
+      const plan={
+        episodes:inputs.totalEpisodes||4,production:dramaStyles[inputs.culturalStylePreset]||dramaStyles.indonesia_modern,
+        durationSeconds:spec.totalSeconds,slots:spec.slots,genre:inputs.genre,
+        referenceNotes:inputs.referenceImageNotes,panels:8,
+      };
+      return hostGeneration('storyboard',[
+        hostGuide, dramaDirection,
+        'Gunakan rencana drama ini sebagai pengganti templat sembilan panel. Tampilkan garis besar semua episode terlebih dahulu, dengan pembuka, konflik, perubahan dan penutup. Produksi hanya episode yang dipilih (standar episode 1), lalu berhenti untuk ditinjau. Lanjutkan atas permintaan dengan mempertahankan rencana dan keadaan terakhir.',
+        'Pertahankan masing-masing wajah sesuai urutan sampai empat foto di chat, nama, peran, hubungan dan busana. Dialog langsung satu pembicara per panel, maksimal 2,2 kata per detik. Buat delapan panel dalam grid 2 kolom × 4 baris untuk format vertikal. Gunakan waktu pada plan.slots untuk gambar, Video JSON dan prompt per segmen. Periksa kesinambungan dan perbaiki sekali sebelum menampilkan kode.',
+        inputs.renderImage?'Setelah Image JSON, Video JSON, dan prompt per segmen, render storyboard episode ini dengan fitur gambar akun pengguna bila tersedia.':'Tampilkan kode tanpa render gambar.'
+      ].join(' '),{inputs,plan,directions});
+    }
     const blueprint = await executeTool('flowstoryboard_prepare_blueprint', {
       ...inputs, visualStyleId: inputs.visualStyleId || inputs.visualStyle,
       visionNotes: inputs.visionNotes || inputs.referenceImageNotes,
@@ -968,6 +984,7 @@ export async function executeTool(toolName, args) {
     const directives = [
       ...await hostCreativeGuidance(adminSupabase, { ...inputs, category }, 'ideas'),
       buildCategoryQualityDirective(category),
+      category==='microdrama' && dramaDirection+' Give each idea a title, genre, conflict, opening line and season outline. Wait for the selected idea before producing episode one.',
       isCommercialCategory(category) ? COMMERCIAL_STORY : '',
       category === 'time-travel' && !inputs.timeTravelLocationId && customResearchRule,
       buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
@@ -1423,7 +1440,7 @@ export default async function handler(req, res) {
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Produk Affiliate & Iklan, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate Vlog UGC dan Iklan Cinematic Professional yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
-  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel langsung ringkas dengan action render kecuali ada permintaan lain.
+  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel dan Microdrama langsung ringkas dengan action render kecuali ada permintaan lain.
 - Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
 - TIME TRAVEL: Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:

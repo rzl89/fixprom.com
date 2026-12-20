@@ -89,6 +89,7 @@ export function stripProjectImagesForHistory(proj: Project): Project {
     selectedIdea: proj.selectedIdea
       ? {
           ...proj.selectedIdea,
+          dramaCast: proj.selectedIdea.dramaCast?.map(({name,role,relationship})=>({name,role,relationship})),
           modelReferenceImage: undefined,
           coStarReferenceImage: undefined,
           productReferenceImage: undefined,

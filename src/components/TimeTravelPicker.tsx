@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { drawCard } from '@/lib/flowstoryboard/surprise.mjs';
+import { useRef, useState } from 'react';
 import { Check, Shuffle, PenLine } from 'lucide-react';
 import { travelDurations, travelEvents } from '@/lib/flowstoryboard/time-travel-events.mjs';
 
@@ -178,11 +179,15 @@ export function TimeTravelPicker({
   onPick: (id: string, text: string) => void;
   onDuration: (value: string) => void;
 }) {
+  const draws = useRef<Record<string, string[]>>({});
+  const [surprise, setSurprise] = useState('');
+  const [lastEra, setLastEra] = useState('Masa Lalu');
   const current = travelEvents.find((event) => event.id === selected);
   const [activeTab, setTab] = useState(text && !current ? 'Tulis Sendiri' : 'Masa Lalu');
   const tab = current ? (current.future ? 'Masa Depan' : 'Masa Lalu') : selected ? 'Masa Lalu' : activeTab;
   const custom = tab === 'Tulis Sendiri';
-  const visible = travelEvents.filter((e) => e.future === (tab === 'Masa Depan'));
+  const era = custom ? lastEra : tab;
+  const visible = travelEvents.filter((e) => e.future === (era === 'Masa Depan'));
   const chip = (active: boolean) =>
     'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-semibold transition-colors ' +
     (active ? 'bg-ink text-paper border-ink' : 'bg-white border-paper-line hover:border-ink');
@@ -194,16 +199,20 @@ export function TimeTravelPicker({
           <button
             type="button"
             key={name}
-            aria-pressed={tab === name}
+            aria-pressed={name === 'Kejutkan Saya' ? undefined : tab === name}
             className={chip(tab === name)}
             onClick={() => {
               if (name === tab) return;
               if (name === 'Kejutkan Saya') {
-                const pool = travelEvents.filter((e) => e.id !== selected);
-                const target = pool[Math.floor(Math.random() * pool.length)];
-                setTab(target.future ? 'Masa Depan' : 'Masa Lalu');
-                onPick(target.id, '');
+                const next = drawCard(visible, selected, draws.current[era]);
+                if (!next) return;
+                draws.current[era] = next.seen;
+                setTab(era);
+                setSurprise(next.card.id);
+                onPick(next.card.id, '');
               } else {
+                setLastEra(custom ? lastEra : tab);
+                setSurprise('');
                 setTab(name);
                 onPick('', '');
               }
@@ -217,6 +226,9 @@ export function TimeTravelPicker({
             {name}
           </button>
         ))}
+      </div>
+      <div role="status" aria-live="polite" className="empty:hidden text-sm font-semibold text-ink">
+        {current && surprise === selected && [current.place, current.era, current.peak].join(' · ')}
       </div>
       {custom ? (
         <label className="block text-sm font-semibold">
@@ -241,7 +253,11 @@ export function TimeTravelPicker({
               type="button"
               key={e.id}
               aria-pressed={selected === e.id}
-              onClick={() => onPick(e.id, '')}
+              onClick={() => {
+                setSurprise('');
+                draws.current[era] = [...new Set([...(draws.current[era] || []), e.id])];
+                onPick(e.id, '');
+              }}
               className={
                 'relative rounded-xl text-left overflow-hidden bg-white border flex flex-col transition-shadow hover:shadow-md ' +
                 (selected === e.id ? 'border-ink ring-2 ring-ink' : 'border-paper-line')

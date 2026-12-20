@@ -1,3 +1,4 @@
+import { dramaReferences } from './drama-production.mjs';
 import { momentDetails } from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
@@ -125,6 +126,7 @@ export function buildStoryboardRenderPrompt({
   categoryId = '',
   referenceLockMode,
   cameraMode = 'auto',
+  castLock = '',
   hasModelImage = false,
   hasCoStarImage = false,
   hasProductImage = false,
@@ -191,7 +193,7 @@ export function buildStoryboardRenderPrompt({
       ? 'CAMERA PERSPECTIVE LOCK (THIRD-PERSON MULTI-ANGLE CINEMA): Use classic multi-angle cinema framing (wide establishing, medium two-shot, expressive close-ups, over-the-shoulder) without selfie-stick vlog framing.'
       : null;
 
-  const refDirectives = [];
+  const refDirectives = castLock ? [castLock] : [];
   if (hasModelImage) {
     if (mediaRule.mediaMode === 'location_scene') {
       refDirectives.push(
@@ -326,6 +328,7 @@ export async function generateStoryboardGridImage({
   categoryId = '',
   aspectRatio = '',
   quality = 'medium',
+  dramaCast,
   modelImage = '',
   coStarImage = '',
   productImage = '',
@@ -351,7 +354,8 @@ export async function generateStoryboardGridImage({
   const safeModelImg = normalizeSafeReferenceImage(modelImage);
   const safeCoStarImg = normalizeSafeReferenceImage(coStarImage);
   const safeProductImg = normalizeSafeReferenceImage(productImage);
-  const imageDataUrls = [safeModelImg, safeCoStarImg, safeProductImg].filter(Boolean);
+  const cast=dramaReferences(categoryId,dramaCast,safeModelImg,safeCoStarImg,normalizeSafeReferenceImage);
+  const imageDataUrls = [safeModelImg, safeCoStarImg, ...cast.extras, safeProductImg].filter(Boolean);
 
   const rawPanelCount =
     Number(imagePromptJson?.grid_layout?.total_panels) ||
@@ -376,6 +380,7 @@ export async function generateStoryboardGridImage({
     categoryId,
     referenceLockMode: resolvedLockMode,
     cameraMode,
+    castLock:cast.direction,
     hasModelImage: Boolean(safeModelImg),
     hasCoStarImage: Boolean(safeCoStarImg),
     hasProductImage: Boolean(safeProductImg),

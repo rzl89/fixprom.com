@@ -1,3 +1,5 @@
+import { dramas, dramaStyles, seasons, runtimes, storyText } from './drama-catalog.mjs';
+import { drawCard } from './surprise.mjs';
 import { travelEvents, travelDurations, travelLabel } from './time-travel-events.mjs';
 import { affiliateFacts } from './affiliate-brief.mjs';
 import { productFields, productModes, productPlan } from './product-production.mjs';
@@ -13,6 +15,7 @@ export const hostGuide =
 
 export const guide = [
   hostGuide,
+  'Untuk Microdrama, tawarkan katalog sesuai genre, Kejutkan Saya, Tulis Sendiri, atau tiga ide AI. Gabungkan jumlah episode, durasi, produksi dan sampai empat foto opsional beserta nama, peran dan hubungan. Gunakan cast1 sampai cast4 untuk deskripsi dan identitas sesuai urutan lampiran di chat. Jangan kirim gambar atau URL. Tanpa skor penonton. Langsung ringkas, lalu tunggu Buat Sekarang. Untuk Kejutkan Saya pada Time Travel gunakan era aktif (travelEra past atau future) dan pertahankan travelSeen saat mengundi lagi.',
   'Gunakan start_flowstoryboard dengan categoryId dan answers kumulatif. Produk Affiliate & Iklan: pilih mode, lalu parameter, lalu nama dan foto produk wajib, foto model dan keunggulan terverifikasi opsional dalam satu pesan. Jangan tanya hasil atau pilihan referensi. Gunakan foto di chat, kirim hanya deskripsi foto produk nyata sebagai imageBRef dan model sebagai imageARef. Jangan mengarang lampiran. Untuk Affiliate simpan deskripsi toko yang diberikan dalam answers.productDescription dan permintaan khusus dalam answers.topic. Jangan menambah tahap. Jika fakta inti dan foto tidak cukup untuk mengenali produk, tanyakan satu klarifikasi. Gunakan skip untuk opsi yang dilewati.',
   'Tampilkan satu kelompok per tahap dengan tombol asli chat jika tersedia, jika tidak pilihan bernomor. Tanpa widget. Sembunyikan ID teknis. Pertahankan instruksi eksplisit sejak pesan pertama, jangan tanya ulang.',
   'Kategori viral cukup dua tahap. Gabungkan topik, hasil (action: ideas, storyboard, render) dan referensi opsional sesuai kategori. Gunakan lampiran yang ada. Khusus Time Travel tampilkan pilihan Masa Lalu, Masa Depan, Kejutkan Saya, Tulis Sendiri, durasi dan foto host opsional sekaligus. Gunakan topic untuk teks bebas. Jangan tanyakan hasil. Standarnya storyboard dan gambar, kecuali pengguna meminta ide atau JSON saja. Kirim references=skip jika dilewati, atau ID dipisahkan koma. Hanya kirim deskripsi imageARef, imageBRef atau coStarNotes, tanpa URL, berkas atau base64. Langsung ringkas dengan rekomendasi AI. Jika diubah pertahankan sisanya.',
@@ -93,13 +96,47 @@ export function intake(category, args, styles, durations) {
     media.supportsModelUpload && ['imageARef', media.modelSlotLabel, 'modelMode', 'custom'],
     media.supportsCoStarUpload && ['coStarNotes', media.coStarSlotLabel, 'coStarRef', 'upload'],
   ].filter(Boolean);
+  const drama = id === 'microdrama';
+  const genre = a.genre || a['brief.Genre'];
+  const catalog = dramas.filter((c) => !genre || genre === 'Semua' || c.genre === genre);
+  if (drama) {
+    a.action ||= 'render';
+    if (a.dramaStory === 'ideas') {
+      a.action = 'ideas';
+      a.topic ||= 'skip';
+    }
+    if (a.dramaStory === 'surprise') a.dramaStory = drawCard(catalog.length ? catalog : dramas, '')?.card.id;
+    const card = dramas.find((c) => c.id === a.dramaStory);
+    if (card) {
+      a.topic = storyText(card);
+      a.genre = card.genre;
+    }
+    if (a.duration === '120s') a.duration = '1-3min';
+    if (a.cast || a.cast1 || a.cast2 || a.cast3 || a.cast4) a.references = 'skip';
+    if (!a.topic && !a.dramaStory && a.action !== 'ideas') a.dramaStory = '';
+  }
   const travel = id === 'time-travel';
   if (travel) {
     a.action ||= 'render';
-    if (a.timeTravelLocationId === 'surprise')
-      a.timeTravelLocationId = travelEvents[Math.floor(Math.random() * travelEvents.length)].id;
-    const event = travelEvents.find(e => e.id === a.timeTravelLocationId);
-    if (event && (!a.topic || a.topic === 'skip')) a.topic = [event.place,event.era,event.peak].join(' · ');
+    if (a.timeTravelLocationId === 'surprise') {
+      const pool = travelEvents.filter((c) => c.future === (a.travelEra === 'future'));
+      const history = (a.travelSeen || '').split(',').filter((v) => pool.some((c) => c.id === v));
+      const pick = drawCard(pool, history.at(-1), history);
+      a.timeTravelLocationId = pick.card.id;
+      a.travelSeen = [
+        ...(a.travelSeen || '')
+          .split(',')
+          .filter((id) => travelEvents.some((e) => e.id === id && !pool.includes(e))),
+        ...pick.seen,
+      ].join(',');
+      delete a.topic;
+    }
+    const event = travelEvents.find((e) => e.id === a.timeTravelLocationId);
+    if (event) {
+      a.travelEra = event.future ? 'future' : 'past';
+      a.travelSeen = [...new Set([...(a.travelSeen || '').split(',').filter(Boolean), event.id])].join(',');
+    }
+    if (event && (!a.topic || a.topic === 'skip')) a.topic = [event.place, event.era, event.peak].join(' · ');
     if (a.customLocation && a.customLocation !== 'skip') a.topic ||= 'skip';
   }
   const attachments = slots.filter(([key]) => a[key] && a[key] !== 'skip');
@@ -120,14 +157,78 @@ export function intake(category, args, styles, durations) {
   if (a.action === 'ideas' && !a.count) a.count = '3';
 
   const chooseEvent = travel && !a.topic && !hasLocation && a.timeTravelLocationId !== 'custom';
+  const picking = drama && !a.topic;
   const brief = [
-    chooseEvent && question('timeTravelLocationId','Pilih momen atau tulis tempat dan era', [
-      ...travelEvents.map(e => option(e.id, [e.future ? 'Masa Depan' : 'Masa Lalu',e.place,e.era,e.peak].join(' · '))),
-      option('surprise','Kejutkan Saya'), option('custom','Tulis Sendiri'),
-    ]),
-    travel && !a.duration && chooseEvent && question('duration','Durasi video (standar 30 detik)',travelDurations.map(d=>option(d,d.slice(0,-1)+' detik'))),
-    travel && !chooseEvent && !hasLocation && !a.topic && question('topic','Tempat, era, dan peristiwa',[],true),
-    !travel && !a.topic && question('topic', 'Ide atau topik', [option('skip', 'Biarkan AI memilih')], true),
+    picking &&
+      !genre &&
+      question(
+        'genre',
+        'Genre atau tulis genre sendiri',
+        ['Semua', ...dramas.map((c) => c.genre)].map((g) => option(g)),
+        true,
+      ),
+    picking &&
+      a.dramaStory !== 'own' &&
+      question('dramaStory', 'Pilih cerita', [
+        ...catalog.map((c) => option(c.id, [c.title, c.genre, c.conflict, c.hook].join(' · '))),
+        ...(catalog.length ? [option('surprise', 'Kejutkan Saya')] : []),
+        option('own', 'Tulis Sendiri'),
+        option('ideas', 'Cari 3 ide AI'),
+      ]),
+    picking && a.dramaStory === 'own' && question('topic', 'Ide atau naskah', [], true),
+    drama &&
+      ((picking && !a.totalEpisodes) || (a.totalEpisodes && !seasons.includes(+a.totalEpisodes))) &&
+      question(
+        'totalEpisodes',
+        'Jumlah episode (standar 4)',
+        seasons.map((n) => option(n, n + ' episode')),
+      ),
+    picking &&
+      !a.duration &&
+      question(
+        'duration',
+        'Durasi per episode (standar 60 detik)',
+        runtimes.map((t) => option(t, t === '1-3min' ? '120 detik' : t.replace('s', ' detik'))),
+      ),
+    drama &&
+      ((picking && !a.culturalStylePreset) ||
+        (a.culturalStylePreset && !Object.hasOwn(dramaStyles, a.culturalStylePreset))) &&
+      question('culturalStylePreset', 'Gaya produksi', named(dramaStyles)),
+    drama &&
+      a.references === 'cast' &&
+      question(
+        'cast',
+        'Lampirkan hingga 4 foto di chat. Isi nama, peran, hubungan dan urutan foto.',
+        [skip],
+        true,
+      ),
+    chooseEvent &&
+      question('timeTravelLocationId', 'Pilih momen atau tulis tempat dan era', [
+        ...travelEvents
+          .filter((e) => !a.travelEra || e.future === (a.travelEra === 'future'))
+          .map((e) =>
+            option(e.id, [e.future ? 'Masa Depan' : 'Masa Lalu', e.place, e.era, e.peak].join(' · ')),
+          ),
+        option('surprise', 'Kejutkan Saya'),
+        option('custom', 'Tulis Sendiri'),
+      ]),
+    travel &&
+      !a.duration &&
+      chooseEvent &&
+      question(
+        'duration',
+        'Durasi video (standar 30 detik)',
+        travelDurations.map((d) => option(d, d.slice(0, -1) + ' detik')),
+      ),
+    travel &&
+      !chooseEvent &&
+      !hasLocation &&
+      !a.topic &&
+      question('topic', 'Tempat, era, dan peristiwa', [], true),
+    !drama &&
+      !travel &&
+      !a.topic &&
+      question('topic', 'Ide atau topik', [option('skip', 'Biarkan AI memilih')], true),
     !actions.some((x) => x.id === a.action) && question('action', 'Hasil yang diinginkan', actions),
     !a.references &&
       !attachments.length &&
@@ -135,8 +236,16 @@ export function intake(category, args, styles, durations) {
       !a.modelMode &&
       !a.productRef &&
       !a.coStarRef &&
-      (travel ? question('references','Foto host (opsional)',[skip,option('imageARef','Lampirkan foto host')])
-        : question('references', 'Referensi opsional (boleh lebih dari satu)', referenceOptions)),
+      (drama
+        ? question(
+            'references',
+            'Pemeran (opsional)',
+            [skip, option('cast', 'Sampai 4 foto, nama, peran dan hubungan')],
+            true,
+          )
+        : travel
+          ? question('references', 'Foto host (opsional)', [skip, option('imageARef', 'Lampirkan foto host')])
+          : question('references', 'Referensi opsional (boleh lebih dari satu)', referenceOptions)),
     ...slots.map(
       ([key, label, mode, value]) =>
         (a[mode] === value || selectedRefs.has(key)) &&
@@ -192,7 +301,9 @@ export function intake(category, args, styles, durations) {
     cinematic_third_person: 'Sinematik orang ketiga',
   };
   const video = {
-    duration: (travel ? travelDurations : durations).map((x) => option(x, x === '1-3min' ? '120 detik' : x)),
+    duration: (drama ? runtimes : travel ? travelDurations : durations).map((x) =>
+      option(x, x === '1-3min' ? '120 detik' : x),
+    ),
     aspectRatio: ['9:16', '16:9', '4:5', '1:1'].map((x) => option(x)),
     visualStyleId: mapped(styles),
     cameraMode: named(camera),
@@ -272,6 +383,34 @@ export function intake(category, args, styles, durations) {
     ['Kategori', category.name || id],
     ['Hasil', actions.find((x) => x.id === a.action).label],
   ];
+  if (drama) {
+    accepted.totalEpisodes = a.totalEpisodes || '4';
+    accepted.culturalStylePreset = a.culturalStylePreset || 'indonesia_modern';
+    accepted.genre = a.genre || genre || 'Semua';
+    summary.push(
+      ['Genre', accepted.genre],
+      ['Produksi', dramaStyles[accepted.culturalStylePreset]],
+      ['Episode', accepted.totalEpisodes],
+      [
+        'Rencana',
+        a.action === 'ideas'
+          ? 'Tiga ide cerita'
+          : +accepted.totalEpisodes > 1
+            ? 'Garis besar serial dan episode 1, lalu tunggu tinjauan'
+            : 'Cerita tunggal',
+      ],
+    );
+    for (const key of ['cast', 'cast1', 'cast2', 'cast3', 'cast4', 'notes']) {
+      if (a[key] && a[key] !== 'skip') {
+        accepted[key] = a[key];
+        summary.push([key === 'notes' ? 'Arahan' : 'Pemeran ' + key.slice(4), a[key]]);
+      }
+    }
+  }
+  if (travel && a.travelEra) {
+    accepted.travelEra = a.travelEra;
+    if (a.travelSeen) accepted.travelSeen = a.travelSeen;
+  }
   if (a.action === 'ideas') {
     accepted.count = /^[1-5]$/.test(a.count) ? a.count : '3';
     summary.push(['Jumlah ide', accepted.count]);
@@ -288,10 +427,13 @@ export function intake(category, args, styles, durations) {
     keep(key, label);
   }
   if (travel) {
-    const event = travelEvents.find(e => e.id === a.timeTravelLocationId);
-    summary.push(['Jenis',event?.label || travelLabel([a.topic,a.customLocation].join(' '))],['Storyboard','9 panel · Puncak di panel 7']);
+    const event = travelEvents.find((e) => e.id === a.timeTravelLocationId);
+    summary.push(
+      ['Jenis', event?.label || travelLabel([a.topic, a.customLocation].join(' '))],
+      ['Storyboard', '9 panel · Puncak di panel 7'],
+    );
   }
-  if (travel && a.timeTravelLocationId && !['auto','custom'].includes(a.timeTravelLocationId)) {
+  if (travel && a.timeTravelLocationId && !['auto', 'custom'].includes(a.timeTravelLocationId)) {
     const destination = TIME_TRAVEL_LOCATIONS.find((x) => x.id === a.timeTravelLocationId);
     keep('timeTravelLocationId', 'Tempat dan era', a.timeTravelLocationId, destination?.titleId);
   }
@@ -308,7 +450,7 @@ export function intake(category, args, styles, durations) {
     'cliffhangerStyle',
   ])
     keep(k, 'Arahan');
-  if (episodeOptions.includes(Number(a.totalEpisodes))) keep('totalEpisodes', 'Episode');
+  if (!drama && episodeOptions.includes(Number(a.totalEpisodes))) keep('totalEpisodes', 'Episode');
   if (a.platform) keep('platform', 'Platform', a.platform, platforms[a.platform]);
   if (
     !slots.some(([key]) => accepted[key]) &&
@@ -321,6 +463,11 @@ export function intake(category, args, styles, durations) {
   const review = sha256hex(JSON.stringify([id, accepted, summary])).slice(0, 24);
   const back = { ...accepted };
   delete back.action;
+  if (drama) {
+    delete back.topic;
+    delete back.genre;
+    delete back.dramaStory;
+  }
   if (travel) {
     delete back.topic;
     delete back.customLocation;
@@ -376,7 +523,12 @@ function compile(id, a, fields, topics, recommended) {
         .map((x) => x.trim())
         .includes(k),
   );
-  const notes = ['imageARef', 'imageBRef', 'coStarNotes']
+  const notes = [
+    'imageARef',
+    'imageBRef',
+    'coStarNotes',
+    ...(id === 'microdrama' ? ['cast', 'cast1', 'cast2', 'cast3', 'cast4'] : []),
+  ]
     .filter((k) => a[k])
     .map((k) => k + ' — ' + a[k])
     .join('\n');
@@ -428,6 +580,13 @@ function compile(id, a, fields, topics, recommended) {
   }
   if (a.timeTravelLocationId && a.timeTravelLocationId !== 'auto')
     inputs.timeTravelLocationId = a.timeTravelLocationId;
+  if (id === 'microdrama') {
+    inputs.genre = a.genre;
+    inputs.culturalStylePreset = a.culturalStylePreset;
+    inputs.storyFormat = +a.totalEpisodes >= 8 ? 'mini_series' : 'microdrama';
+    inputs.episodeNumber = 1;
+    inputs.directorNotes = a.notes;
+  }
   return inputs;
 }
 
@@ -461,7 +620,8 @@ function productIntake(id, answers, confirmation) {
   ]) {
     if (answers[key] && answers[key] !== 'skip') a[key] = answers[key];
   }
-  if (id === 'affiliate-marketing' && answers.productDescription) a.productDescription = answers.productDescription;
+  if (id === 'affiliate-marketing' && answers.productDescription)
+    a.productDescription = answers.productDescription;
   if (missing.length || questions.some((q) => q.required)) {
     const list = missing.length ? missing : questions;
     const title = missing.length ? 'Pengaturan video' : 'Detail produk';
@@ -507,7 +667,8 @@ function productIntake(id, answers, confirmation) {
     if (id === 'affiliate-marketing') {
       const request = [a.topic, a['brief.Ajakan bertindak']].filter(Boolean).join(' ');
       inputs.productFacts = affiliateFacts(
-        [a.productDescription, a.benefits, a['brief.Keunggulan terverifikasi']].filter(Boolean).join('\n'), request,
+        [a.productDescription, a.benefits, a['brief.Keunggulan terverifikasi']].filter(Boolean).join('\n'),
+        request,
       );
       delete inputs.productDescription;
       delete inputs.benefits;
