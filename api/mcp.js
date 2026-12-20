@@ -73,7 +73,7 @@ import {
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { buildCategoryQualityDirective, buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
 
-import { mcpHostInputs } from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
+import { hostCreativeGuidance, mcpHostInputs } from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -923,7 +923,7 @@ export async function executeTool(toolName, args) {
     });
     if (blueprint.isError) return blueprint;
     return hostGeneration('storyboard', [
-      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Susun storyboard di chat ini, menggunakan blueprint dan input Fixprom. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render.',
+      'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Gunakan creativeGuidance dari blueprint terbaru untuk cerita, gambar dan video. Patuhi pilihan pengguna, durasi, bahasa dan pengaturan suara yang sudah dikonfirmasi. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
       'Pertahankan bahasa, format dialog, referensi, dan parameter yang dikonfirmasi. Kirim semua blok kode sebagai jawaban teks yang terlihat sebelum panggilan render gambar. Jika host tidak bisa mengirim teks dan merender secara terpisah pada giliran yang sama, selesaikan jawaban teks dahulu dan pisahkan render ke giliran berikutnya.',
       blueprint.structuredContent.projectType === 'ad'
@@ -959,6 +959,7 @@ export async function executeTool(toolName, args) {
     const category = inputs.category || inputs.categoryId || 'relatable-animated';
     const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
     const directives = [
+      ...await hostCreativeGuidance(adminSupabase, { ...inputs, category }, 'ideas'),
       buildCategoryQualityDirective(category),
       isCommercialCategory(category) ? COMMERCIAL_STORY : '',
       buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
@@ -1057,7 +1058,10 @@ export async function executeTool(toolName, args) {
       args?.includeModel !== false &&
       isFashionProductCategory(args?.productCategory || args?.categoryId || '', args?.productName || args?.brandName || args?.ideaTitle || '', args?.imageBRef || '')
     );
-    const galleryModels = isAd ? await fetchGalleryModels(adminSupabase) : undefined;
+    const [galleryModels, creativeGuidance] = await Promise.all([
+      isAd ? fetchGalleryModels(adminSupabase) : undefined,
+      hostCreativeGuidance(adminSupabase, args, 'storyboard'),
+    ]);
     const adDir = buildProductAdDirective({
       isAd,
       includeModel: args?.includeModel !== false,
@@ -1195,6 +1199,7 @@ export async function executeTool(toolName, args) {
 
     const clips = computeAutoClipSegmentationSpec(timeline.total_seconds, args.targetModel);
     const blueprint = {
+      creativeGuidance,
       ...(isAd && clips.shouldSegment ? {
         clipPlan: groupShots(9, clips.segmentCount).map((shots, i) => ({
           clip: i + 1,
@@ -1338,8 +1343,9 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.13.0',
+      version: '2.14.0',
       status: 'ready',
+      revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
       auth_required: 'oauth2_or_pro_apikey',
       transport: 'streamable-http',
       mcp_endpoint: `${BASE_URL}/api/mcp`,
@@ -1390,12 +1396,13 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.13.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.13 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.14.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.14 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.13 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.14 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
+  Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}

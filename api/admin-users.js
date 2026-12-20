@@ -19,7 +19,6 @@ import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-
 import {
   CATEGORY_PROMPT_SETTINGS_KEY,
   buildLiveTrendDirectiveForCategory,
-  clearCategoryPromptCache,
 } from '../src/lib/flowstoryboard/category-prompt-registry.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from '../src/lib/flowstoryboard/category-defaults.mjs';
 import { NANO_BANANA_TOOLS } from '../src/data/nano-banana-tools.mjs';
@@ -1905,7 +1904,6 @@ export default async function handler(req, res) {
               if (Object.keys(cleaned).length > 0) categories[categoryId] = cleaned;
             }
             await upsertSetting(CATEGORY_PROMPT_SETTINGS_KEY, { categories });
-            clearCategoryPromptCache();
             break;
           }
           case 'save_payment_methods': {
@@ -2225,7 +2223,6 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
             };
 
             await upsertSetting(CATEGORY_PROMPT_SETTINGS_KEY, nextOverrides);
-            clearCategoryPromptCache();
 
             return res.status(200).json({
               ok: true,

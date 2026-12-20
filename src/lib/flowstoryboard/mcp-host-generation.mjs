@@ -1,3 +1,47 @@
+import {
+  buildCategorySystemPrompt,
+  buildLiveTrendDirectiveForCategory,
+  fetchActiveTrendRadar,
+  fetchCategoryPromptOverrides,
+  resolveCategoryPrompt,
+} from './category-prompt-registry.mjs';
+import { buildCameraModeDirective } from './category-defaults.mjs';
+import { buildVisionIdeasDirective, buildVisionStoryDirective } from './category-media-rules.mjs';
+import { isCommercialCategory } from './commercial-continuity.mjs';
+
+export async function hostCreativeGuidance(client, inputs, stage) {
+  const ideas = stage === 'ideas';
+  const requestedId = (ideas ? inputs.category : inputs.categoryId) ||
+    inputs.categoryId || (inputs.productCategory || inputs.projectType === 'ad' ? 'product-story' : '');
+  if (!requestedId) return [];
+  const [overrides, trends] = await Promise.all([
+    fetchCategoryPromptOverrides(client),
+    fetchActiveTrendRadar(client),
+  ]);
+  const category = resolveCategoryPrompt(requestedId, overrides);
+  if (!category) return [];
+  const categoryId = category.id;
+  const media = {
+    categoryId,
+    isAdOrAffiliate: isCommercialCategory(categoryId),
+    referenceLockMode: inputs.referenceLockMode,
+    hasModelImg: Boolean(inputs.imageARef && inputs.imageARef !== 'skip' && inputs.includeModel !== false),
+    hasProductImg: Boolean(inputs.imageBRef && inputs.imageBRef !== 'skip'),
+    hasCoStarImg: Boolean(inputs.coStarNotes || String(inputs.referenceImageNotes || '').includes('coStarNotes —')),
+  };
+  const silent = inputs.voiceoverLanguage === 'NONE' || inputs.dialogLanguage === 'none' || inputs.dialogueMode === 'none';
+  const trendMode = ideas ? inputs.trendApproach || 'trend_first' : 'balanced';
+  return [
+    buildCategorySystemPrompt(category),
+    buildLiveTrendDirectiveForCategory(trends, categoryId, trendMode).directiveBlock,
+    ideas ? buildVisionIdeasDirective(media) : buildVisionStoryDirective(media),
+    categoryId !== 'microdrama' && buildCameraModeDirective({
+      categoryId, stage, cameraMode: inputs.cameraMode, dialogLanguage: silent ? 'none' : inputs.dialogLanguage,
+    }),
+    silent && 'Confirmed silent mode overrides all speech suggestions. Use visual action, music and environmental sound only.',
+  ].filter(Boolean);
+}
+
 export function mcpHostInputs(args = {}) {
   // Keep reference media in the chat host.
   const omitted = ['modelImage', 'productImage', 'imageADataUrl', 'imageBDataUrl', 'imageAUrl', 'imageBUrl', 'customApiKey', 'quoteToken', 'acceptedCredits', 'hostStatus'];

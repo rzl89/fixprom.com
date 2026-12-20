@@ -107,6 +107,7 @@ describe('Fixprom remote MCP chat flow', () => {
   });
 
   it('keeps the full 120-second preset and selected regional language in the blueprint',async()=>{
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
     const result = await executeTool('flowstoryboard_prepare_blueprint',{
       categoryId:'microdrama',duration:'1-3min',voiceoverLanguage:'JV',
     },{userId:'paid-fixture'});
@@ -146,6 +147,16 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(JSON.stringify([idea, story, vision])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
     expect(JSON.stringify(vision)).not.toContain('private-photo');
     expect(JSON.stringify(vision)).not.toContain('private-reference');
-    expect(call.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('ai_model_gallery_overrides')]);
+    const reads = call.mock.calls.map(([url, options]) => {
+      expect(options.method).toBe('GET');
+      const target = new URL(url);
+      expect(target.pathname).toBe('/rest/v1/system_settings');
+      return target.searchParams.get('key');
+    });
+    expect(reads.sort()).toEqual([
+      'eq.ai_model_gallery_overrides',
+      'eq.category_prompt_overrides', 'eq.category_prompt_overrides',
+      'eq.trend_radar_config', 'eq.trend_radar_config',
+    ]);
   });
 });
