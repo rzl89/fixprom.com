@@ -394,6 +394,7 @@ export async function generateStoryboardGridImage({
 
   const apiRes = await callOpenAIResponsesImageTool({
     model: activeModel,
+    recoverStoryboardModel: true,
     geminiImageModel: resolveGeminiImageModel(effectiveConfig),
     samplingParams,
     promptText: promptUsed,
@@ -420,7 +421,7 @@ export async function generateStoryboardGridImage({
     ok: true,
     imageDataUrl: apiRes.imageDataUrl,
     promptUsed,
-    modelUsed: activeModel,
+    modelUsed: apiRes.imageModel || activeModel,
     aiImageToolApplied: actingSpec.recommendedAiToolId,
     quality: resolvedQuality,
     panelCount,

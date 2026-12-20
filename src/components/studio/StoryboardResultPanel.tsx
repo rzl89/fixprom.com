@@ -615,6 +615,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const pendingRender = currentProject.pendingStoryboardBundleToken;
   const handleReRenderImageOnly = async () => {
     if (!canRenderVisuals) {
       showToast({
@@ -627,7 +628,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       return;
     }
 
-    if (!hasSufficientCredits(15)) {
+    if (!pendingRender && !hasSufficientCredits(15)) {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Mencukupi',
@@ -641,6 +642,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const rendered = await renderStoryboardImageForProject({
+        bundleRenderToken: pendingRender,
         imagePromptJson: masterImageJson,
         scenes,
         categoryId: currentProject.categoryId,
@@ -676,6 +678,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           }
         : undefined;
       useProjectStore.getState().updateCurrentProject({
+        pendingStoryboardBundleToken: undefined,
         storyboardRenderedImage: compactImg,
         storyboardRenderedAt: renderedNow,
         storyboardRenderedModel: rendered.modelUsed,
@@ -690,13 +693,16 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           : {}),
       });
 
-      await deductCredits(15, 'storyboard_render_medium');
+      if (rendered.creditsCost > 0) await deductCredits(rendered.creditsCost, 'storyboard_render_medium');
       showToast({
         type: 'success',
         title: 'Gambar Storyboard Berhasil Dirender!',
-        message: `${rendered.panelCount}-Panel Storyboard selesai dirender. (-15 Kredit AI)`,
+        message: `${rendered.panelCount}-Panel Storyboard selesai dirender. (${rendered.bundledFromStoryboard ? "Termasuk paket" : rendered.creditsCost + " Kredit AI"})`,
       });
     } catch (err: any) {
+      if (err?.code === 'STORYBOARD_BUNDLE_UNAVAILABLE') {
+        useProjectStore.getState().updateCurrentProject({ pendingStoryboardBundleToken: undefined });
+      }
       const msg = err?.message || 'Gagal merender gambar storyboard.';
       setRenderError(msg);
       showToast({ type: 'error', title: 'Gagal Render Gambar', message: msg });
@@ -825,6 +831,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         }
       );
 
+      let retryBundle: string | undefined;
       let compactRenderedImg: string | undefined;
       let renderedAtIso: string | undefined;
       let renderedModelName: string | undefined;
@@ -832,6 +839,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
       if (effectiveBundleMode && developed.includedImageRender !== false) {
         try {
+          if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
@@ -864,6 +872,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
           setRenderError(
             imgErr?.message ||
               'Naskah & JSON berhasil diperbarui, namun render gambar gagal sementara. Silakan klik Render Ulang Gambar.'
@@ -910,7 +919,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
-        pendingStoryboardBundleToken: undefined,
+        pendingStoryboardBundleToken: retryBundle,
         ...(refreshedSnap
           ? {
               completedEpisodes: {
@@ -1189,6 +1198,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         }
       );
 
+      let retryBundle: string | undefined;
       let compactRenderedImg: string | undefined;
       let renderedAtIso: string | undefined;
       let renderedModelName: string | undefined;
@@ -1196,6 +1206,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
       if (effectiveBundleMode && developed.includedImageRender !== false) {
         try {
+          if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
@@ -1224,6 +1235,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
           setRenderError(
             imgErr?.message ||
               `Naskah & JSON Episode ${targetEpNum} siap, namun render gambar gagal sementara. Silakan klik Render Ulang Gambar.`
@@ -1275,7 +1287,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
-        pendingStoryboardBundleToken: undefined,
+        pendingStoryboardBundleToken: retryBundle,
         completedEpisodes: {
           ...mergedCompleted,
           [targetEpNum]: newEpSnapshot,
@@ -1733,7 +1745,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       icon={<Sparkles className="w-3.5 h-3.5 text-cinema-accent" />}
                       onClick={() => void handleReRenderImageOnly()}
                     >
-                      Render Ulang (15 Kredit)
+                      {pendingRender ? 'Coba lagi dengan paket' : 'Render Ulang (15 Kredit)'}
                     </Button>
                   </div>
 
@@ -1848,7 +1860,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     onClick={() => void handleReRenderImageOnly()}
                   >
                     {canRenderVisuals
-                      ? 'Render Gambar Storyboard (15 Kredit)'
+                      ? pendingRender ? 'Coba lagi dengan paket' : 'Render Gambar Storyboard (15 Kredit)'
                       : 'Buka Render Gambar di Creator Pro'}
                   </Button>
                 </div>

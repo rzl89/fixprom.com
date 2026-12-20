@@ -1700,6 +1700,7 @@ export const IdeaStudioPage: React.FC = () => {
       setStoryboardRenderExpected(shouldAutoRenderImage);
 
       // Simultaneous 1-click execution: render the 8/9-panel Storyboard Image right inside the same 15-Credit flow
+      let retryBundle: string | undefined;
       let compactRenderedImg: string | undefined;
       let losslessPng: string | undefined;
       let renderedAtIso: string | undefined;
@@ -1710,6 +1711,7 @@ export const IdeaStudioPage: React.FC = () => {
       if (shouldAutoRenderImage) {
         setStoryboardProgressStage('rendering');
         try {
+          if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
@@ -1738,6 +1740,7 @@ export const IdeaStudioPage: React.FC = () => {
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
           imageRenderWarning =
             imgErr?.message ||
             'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
@@ -1804,7 +1807,7 @@ export const IdeaStudioPage: React.FC = () => {
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
-        pendingStoryboardBundleToken: undefined,
+        pendingStoryboardBundleToken: retryBundle,
         ...(resolvedIdeaEpisodicCfg ? { episodicConfig: resolvedIdeaEpisodicCfg } : {}),
         ...(resolvedIdeaSeriesBible
           ? {
@@ -2077,6 +2080,7 @@ export const IdeaStudioPage: React.FC = () => {
       );
       setStoryboardRenderExpected(shouldAutoRenderManual);
 
+      let retryBundle: string | undefined;
       let compactRenderedImg: string | undefined;
       let losslessPng: string | undefined;
       let renderedAtIso: string | undefined;
@@ -2087,6 +2091,7 @@ export const IdeaStudioPage: React.FC = () => {
       if (shouldAutoRenderManual) {
         setStoryboardProgressStage('rendering');
         try {
+          if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
@@ -2109,6 +2114,7 @@ export const IdeaStudioPage: React.FC = () => {
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
           imageRenderWarning =
             imgErr?.message ||
             'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
@@ -2174,7 +2180,7 @@ export const IdeaStudioPage: React.FC = () => {
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
-        pendingStoryboardBundleToken: undefined,
+        pendingStoryboardBundleToken: retryBundle,
         ...(manualEpisodicCfg ? { episodicConfig: manualEpisodicCfg } : {}),
         ...(manualSeriesBible
           ? {
