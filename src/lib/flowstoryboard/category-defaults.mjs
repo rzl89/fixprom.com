@@ -1,3 +1,4 @@
+import { fitProductSpeech } from './commercial-continuity.mjs';
 import { witnessCamera } from './time-travel-witness.mjs';
 /**
  * Fixprom — Authoritative 24-Category Viral & High-Engagement Prompt Matrix (v3.0 — YouTube Shorts, TikTok & Reels Edition)
@@ -701,6 +702,9 @@ export function sanitizeVoiceoverLine(rawText = '', maxWords = 12, options = {})
   );
 
   if (!cleaned || isStageDirectionNotDialogue(cleaned)) return '';
+  if (options?.commercial && /\d|\bIPX\b/i.test(cleaned)) {
+    cleaned = fitProductSpeech(cleaned, maxWords);
+  }
 
   const words = cleaned.split(/\s+/).filter(Boolean);
   if (words.length === 0) return '';

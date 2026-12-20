@@ -45,18 +45,17 @@ export const VIDEO_GENERATOR_TUTORIALS_DEC2026 = Object.freeze({
       'Audio/voiceover mengikuti model dan opsi yang aktif; periksa hasil ucapan secara langsung sebelum finalisasi',
     setupSteps: [
       'Buka aplikasi Google Flow di Android, buka project yang ada atau buat project baru, kemudian unggah gambar yang akan dianimasikan.',
-      'Pilih gambar yang sudah diunggah pada project, lalu ketuk Animate. Untuk kategori Affiliate, gunakan satu grid storyboard utuh sebagai sumber; untuk kategori lain, gunakan frame tunggal yang sesuai dengan adegan dan aturan kategorinya.',
+      'Pilih gambar satu adegan yang sudah bersih dari garis dan angka, lalu ketuk Animate. Jangan unggah grid storyboard.',
       'Masukkan prompt gerakan dari Fixprom. Atur Orientation agar sama dengan rasio gambar, gunakan 1 output untuk pengujian awal, lalu pilih model yang tersedia. Gunakan kartu rekomendasi Fixprom untuk merencanakan durasi setiap klip; pada alur Animate, ikuti opsi yang benar-benar ditampilkan untuk model aktif.',
     ],
     promptTips:
-      'Tempel prompt gerakan Image-to-Video dari Fixprom tanpa menulis ulang isi prompt atau JSON. Pertahankan tempo, aksi, framing, suara, dan aturan visual sesuai kategori konten yang dipilih. Untuk Affiliate, instruksikan model merekonstruksi panel grid secara berurutan menjadi adegan layar penuh; jangan tampilkan contact sheet, garis pembatas, nomor panel, atau kolase pada frame video.',
+      'Tempel prompt klip yang sesuai. Lanjutkan dari frame terakhir klip sebelumnya tanpa mengulang adegan pembuka.',
     audioMixStep:
       'Negative prompt membatasi risiko salah ucap, tetapi tidak menjamin pelafalan sempurna. Dengarkan seluruh audio hasil render; untuk nama merek, istilah, atau naskah yang harus presisi, gunakan trek voiceover terpisah/rekaman TTS yang sudah diperiksa lalu sinkronkan di editor video.',
     avoidLegacyRules: [
       'JANGAN menggunakan istilah Ingredients sebagai langkah pada tutorial Animate Android. Alur aplikasi Android yang dipandu di sini adalah Upload gambar → pilih gambar → Animate → masukkan prompt gerakan. Antarmuka web/desktop dapat menampilkan pilihan Video, Frames, atau References yang berbeda.',
       'JANGAN memilih durasi lebih dari rekomendasi 10 detik untuk satu klip. Batas model tetap harus diperiksa: Omni Flash 1.2 dan Veo 3.1 Lite memiliki pilihan durasi yang berbeda.',
       'JANGAN menganggap prompt negatif dapat menjamin suara selalu benar. Dengarkan hasil render dan koreksi voiceover secara terpisah bila ada salah ucap.',
-      'Untuk Affiliate, grid hanya dipakai sebagai panduan urutan adegan, bukan komposisi yang boleh muncul pada video. Namun generator dapat tetap mempertahankan bentuk grid; periksa hasil dan ulangi dengan instruksi gerakan yang lebih tegas bila perlu.',
     ],
   },
   'kling-3-0': {
@@ -296,6 +295,7 @@ export function buildFinalPromptUsageTutorial({
   totalSeconds = 15,
   panelCount = 8,
   isAffiliateCategory = false,
+  isProductAd = false,
   isKeyframeMorph = false,
   isSingleContinuous = false,
   includeVo = true,
@@ -310,14 +310,8 @@ export function buildFinalPromptUsageTutorial({
     VIDEO_GENERATOR_TUTORIALS_DEC2026['universal-neutral'];
   const isGoogleFlow = canonicalId === 'google-veo-3-1';
 
-  const step1Prep = isAffiliateCategory
-    ? {
-        stepNumber: 1,
-        title: 'Siapkan Satu Gambar Grid Storyboard (Jangan Dipotong)',
-        detail:
-          'Gunakan tepat satu gambar grid storyboard utuh sebagai satu-satunya sumber/referensi visual video. Jangan memotong panel, jangan mengunggah panel satu per satu, dan jangan menyiapkan gambar grid lain untuk dipakai sebagai frame pembuka.',
-      }
-    : isKeyframeMorph
+  const commercial = isAffiliateCategory || isProductAd;
+  const step1Prep = isKeyframeMorph
     ? {
         stepNumber: 1,
         title: 'Potong & Unduh Start Frame + End Frame (0 Kredit)',
@@ -334,42 +328,27 @@ export function buildFinalPromptUsageTutorial({
     : {
         stepNumber: 1,
         title: `Potong Grid ${panelCount}-Panel Menjadi Frame Tunggal Bersih (0 Kredit)`,
-        detail: `Pada kolom gambar sebelah kiri, buka kotak "Potong Panel Tunggal untuk Image-to-Video (0 Kredit)" lalu klik "Unduh Panel 1" atau "Lihat & Unduh Semua (${panelCount} Panel)". Langkah ini menghapus garis pembatas putih dan nomor sudut agar video AI menganimasikan 1 adegan utuh.`,
+        detail: `Pada kolom gambar sebelah kiri, buka kotak "Potong Panel Tunggal untuk Image-to-Video (0 Kredit)" lalu klik "Unduh Panel 1" atau "Lihat & Unduh Semua (${panelCount} Panel)". Periksa hasil potongan. Jika angka atau garis masih terlihat, gunakan gambar adegan tunggal yang bersih.`,
       };
-
-  const affiliateReferenceMode =
-    canonicalId === 'google-veo-3-1'
-      ? 'Ingredients to Video'
-      : canonicalId === 'kling-3-0'
-      ? 'Elements / Omni Reference'
-      : canonicalId === 'seedance-2-5'
-      ? 'Multi-Reference Stack'
-      : canonicalId === 'runway-gen4-5'
-      ? 'Multi-Reference (bukan First Frame)'
-      : 'image-reference / Ingredients / Elements / Multi-Reference';
 
   const step2Upload = {
     stepNumber: 2,
     title: isGoogleFlow
       ? 'Upload Gambar, Pilih Gambar, lalu Ketuk Animate'
       : `Masuk ke ${spec.displayName} & Pasang Referensi`,
-    detail: isGoogleFlow
-      ? `${spec.setupSteps[0]} ${spec.setupSteps[1]}`
-      : isAffiliateCategory
-      ? `${spec.setupSteps[0]} Pilih mode ${affiliateReferenceMode} yang memperlakukan gambar sebagai referensi visual, bukan sebagai First Frame / Start Frame. Unggah tepat satu gambar grid storyboard utuh sebagai referensi. Jika model menyediakan beberapa slot, cukup gunakan satu gambar grid ini untuk storyboard; jangan unggah panel-panel hasil crop secara terpisah.`
+    detail: commercial
+      ? `${spec.setupSteps[0]} Pilih gambar satu adegan bersih sebagai Start Frame${isGoogleFlow ? ' lalu ketuk Animate' : ''}. Jangan unggah grid storyboard.`
       : `${spec.setupSteps[0]} ${spec.setupSteps[1]}`,
   };
 
   let step3CopySource = '';
-  if (isGoogleFlow) {
+  if (commercial && hasSegmentPack) {
+    step3CopySource = `Salin prompt gerakan per segmen secara berurutan untuk ${segmentCount} klip. Mulai dari Panel 1. Untuk klip berikutnya pilih Extend jika tersedia atau gunakan frame terakhir yang bersih dari klip sebelumnya. Periksa sambungan tangan dan produk. Ikuti durasi setiap segmen dan pangkas sisa jeda di editor bila perlu.`;
+  } else if (commercial && !isSingleContinuous && !isKeyframeMorph) {
+    step3CopySource = `Salin Prompt Image-to-Video untuk ${totalSeconds} detik dengan rasio ${aspectRatio}. Mulai dari satu panel bersih dan tampilkan tiap aksi secara berurutan.`;
+  } else if (isGoogleFlow) {
     step3CopySource =
       `Masukkan prompt gerakan dari Fixprom ke kolom prompt Animate. Atur Orientation sesuai rasio gambar (${aspectRatio}), gunakan 1 output untuk pengujian awal, pilih model yang tersedia, dan pilih durasi klip sesuai rekomendasi (maksimal 10 detik). Setelah itu generate. Prompt dan JSON yang sudah dibuat Fixprom tetap dipakai apa adanya; rekomendasi ini tidak mengubah atau memodifikasi kode/prompt tersebut.`;
-  } else if (isAffiliateCategory) {
-    step3CopySource = hasSegmentPack
-      ? `Karena durasi ${totalSeconds} detik > batas klip tunggal, buka blok "Paket Klip Sambung Otomatis (${segmentCount} Segmen × ~${avgClipSeconds}d · Maks 8d/Klip)" lalu tempel prompt tiap segmen secara berurutan. Gunakan gambar grid storyboard utuh yang sama sebagai referensi-only untuk setiap segmen; jangan unggah frame panel hasil crop dan jangan letakkan grid pada slot First Frame / Start Frame.`
-      : 'Buka tab "Prompt Image-to-Video & Voiceover", klik "Salin Prompt Image-to-Video" lalu tempel ke kolom prompt generator dengan rasio ' +
-        aspectRatio +
-        '. Tetap gunakan satu grid utuh pada mode referensi gambar (bukan First Frame / Start Frame).';
   } else if (isKeyframeMorph) {
     step3CopySource =
       'Unggah Start Frame ke slot First Frame dan End Frame ke slot Last Frame, klik "Salin Prompt Morphing", atur durasi <= 10 detik dan rasio ' +
@@ -430,30 +409,12 @@ export function buildFinalPromptUsageTutorial({
     modelId: spec.modelId,
     generatorName: spec.displayName,
     maxSingleClipSpec: spec.maxSingleClipSpec,
-    referenceSlotsSpec: isGoogleFlow
-      ? spec.referenceSlotsSpec
-      : isAffiliateCategory
-      ? `Satu gambar grid storyboard utuh sebagai referensi-only melalui ${affiliateReferenceMode}; jangan gunakan First Frame / Start Frame`
-      : spec.referenceSlotsSpec,
+    referenceSlotsSpec: commercial ? 'Satu gambar adegan bersih sebagai Start Frame' : spec.referenceSlotsSpec,
     audioSpec: spec.audioSpec,
     steps: [step1Prep, step2Upload, step3Execute, step4Audio],
     recommendations: googleFlowRecommendations,
-    avoidLegacyRules: isGoogleFlow
-      ? [
-          ...spec.avoidLegacyRules,
-          ...(isAffiliateCategory
-            ? [
-                'Untuk Affiliate, grid storyboard utuh harus dibaca sebagai daftar urutan adegan, bukan dijadikan satu komposisi gambar yang terlihat di video.',
-                'Jangan biarkan garis pembatas, nomor panel, atau kolase grid muncul pada frame pembuka maupun frame berikutnya. Periksa hasil render karena Animate memulai dari gambar yang dipilih dan hasil visual tidak dapat dijamin hanya oleh prompt.',
-              ]
-            : []),
-        ]
-      : isAffiliateCategory
-      ? [
-          'JANGAN menampilkan gambar grid storyboard sebagai frame video, First Frame, atau Start Frame. Grid hanya referensi urutan adegan; hasil video harus berupa shot layar penuh satu per satu.',
-          'JANGAN memotong atau mengunggah panel grid satu per satu. Gunakan tepat satu gambar grid utuh sebagai referensi visual pada mode Ingredients / Elements / Multi-Reference / image-reference.',
-          'Jika generator hanya mendukung First-Frame Image-to-Video dan tidak menyediakan mode image-reference terpisah, mode tersebut tidak dapat menjamin gambar grid tidak terlihat pada awal video. Gunakan generator atau mode yang mendukung referensi gambar tanpa menjadikannya frame awal.',
-        ]
+    avoidLegacyRules: commercial
+      ? [...spec.avoidLegacyRules, 'Jangan unggah grid utuh ke generator. Tambahkan teks di editor, jauh dari wajah, logo dan indikator. Periksa jumlah produk dan dengarkan setiap angka sebelum ekspor.']
       : spec.avoidLegacyRules,
   };
 }

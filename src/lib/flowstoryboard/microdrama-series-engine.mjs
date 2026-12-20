@@ -1,3 +1,4 @@
+import { PRODUCT_CONTINUITY, isCommercialCategory, groupShots, speechCost } from './commercial-continuity.mjs';
 /**
  * Fixprom — Viral Microdrama & Multi-Episode Mini-Series Narrative Engine
  *
@@ -1302,8 +1303,7 @@ export function buildContinuousClipSegmentsPack({
   const safeScenes = Array.isArray(scenes) && scenes.length > 0 ? scenes : [];
   const totalPanels = Math.max(1, panelCount || safeScenes.length || 8);
   const segCount = segSpec.segmentCount;
-  const isAffiliateOrCommercial =
-    categoryId === 'affiliate-marketing' || categoryId === 'product-story';
+  const isAffiliateOrCommercial = isCommercialCategory(categoryId);
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   // Microdrama is ALWAYS character-to-character dialogue (no narrator), even if an older
   // saved project still carries dialogueMode 'auto' or 'none'.
@@ -1339,11 +1339,7 @@ export function buildContinuousClipSegmentsPack({
     .replace(/\.$/, '');
 
   // Partition panels uniquely across segments for VO (zero duplicate spoken lines across cuts!)
-  const bucketedPanelIndices = Array.from({ length: segCount }, () => []);
-  for (let pIdx = 0; pIdx < totalPanels; pIdx++) {
-    const ownerSeg = Math.min(segCount - 1, Math.floor((pIdx * segCount) / totalPanels));
-    bucketedPanelIndices[ownerSeg].push(pIdx);
-  }
+  const bucketedPanelIndices = groupShots(totalPanels, segCount);
 
   const segmentItems = Array.from({ length: segCount }, (_, segIdx) => {
     const segNum = segIdx + 1;
@@ -1362,13 +1358,13 @@ export function buildContinuousClipSegmentsPack({
 
     const startPanelNumber = startIdx + 1;
     const endPanelNumber =
-      endIdx > startIdx
+      isAffiliateOrCommercial || endIdx > startIdx
         ? endIdx + 1
         : segIdx < segCount - 1
         ? Math.min(totalPanels, startPanelNumber + 1)
         : startPanelNumber;
 
-    const bridgeFromPrevLastFrame = segIdx > 0 && ownedPanels.length === 0;
+    const bridgeFromPrevLastFrame = segIdx > 0 && (isAffiliateOrCommercial || ownedPanels.length === 0);
     const coveredPanels = Array.from(
       { length: Math.max(1, endPanelNumber - startPanelNumber + 1) },
       (__, offset) => startPanelNumber + offset
@@ -1392,6 +1388,8 @@ export function buildContinuousClipSegmentsPack({
       // dialogue in the final storyboard panels.
       const segMaxWords = isMicrodrama
         ? Number.MAX_SAFE_INTEGER
+        : isAffiliateOrCommercial
+        ? Math.max(1, Math.floor((segSec - 0.75) * 1.85))
         : Math.max(5, Math.min(18, Math.round((segSec - 0.75) * 1.9)));
       const collectedParts = [];
       let firstTag = '';
@@ -1407,6 +1405,7 @@ export function buildContinuousClipSegmentsPack({
           firstTag = sc?.voiceTag || extractedTag;
         }
         const cleanedLine = sanitizeVoiceoverLine(rawLine, segMaxWords, {
+          commercial: isAffiliateOrCommercial,
           preserveSpeakerPrefix: isCharDialogue,
         });
         if (!cleanedLine) continue;
@@ -1425,7 +1424,7 @@ export function buildContinuousClipSegmentsPack({
         if (segNum === segCount && collectedParts.length >= 2) {
           for (let k = collectedParts.length - 2; k >= 0; k--) {
             const candidate = `${collectedParts[k]} ${chosen}`.trim();
-            if (candidate.split(/\s+/).filter(Boolean).length <= segMaxWords) {
+            if ((isAffiliateOrCommercial ? speechCost(candidate) : candidate.split(/\s+/).filter(Boolean).length) <= segMaxWords) {
               chosen = candidate;
             } else {
               break;
@@ -1434,7 +1433,7 @@ export function buildContinuousClipSegmentsPack({
         } else {
           for (let k = 1; k < collectedParts.length; k++) {
             const candidate = `${chosen} ${collectedParts[k]}`.trim();
-            if (candidate.split(/\s+/).filter(Boolean).length <= segMaxWords) {
+            if ((isAffiliateOrCommercial ? speechCost(candidate) : candidate.split(/\s+/).filter(Boolean).length) <= segMaxWords) {
               chosen = candidate;
             } else {
               break;
@@ -1442,7 +1441,7 @@ export function buildContinuousClipSegmentsPack({
           }
         }
         voiceoverText = ensureTerminalPunctuation(
-          sanitizeVoiceoverLine(chosen, segMaxWords, { preserveSpeakerPrefix: isCharDialogue })
+          sanitizeVoiceoverLine(chosen, segMaxWords, { preserveSpeakerPrefix: isCharDialogue, commercial: isAffiliateOrCommercial })
         );
         voiceTag = firstTag;
         if (isCharDialogue && voiceoverText.includes(':')) {
@@ -1451,7 +1450,9 @@ export function buildContinuousClipSegmentsPack({
       }
     }
 
-    const spokenOnlyWords = stripSpeakerPrefix(voiceoverText).split(/\s+/).filter(Boolean).length;
+    const spokenOnlyWords = isAffiliateOrCommercial
+      ? speechCost(stripSpeakerPrefix(voiceoverText))
+      : stripSpeakerPrefix(voiceoverText).split(/\s+/).filter(Boolean).length;
     const estimatedSpeechSeconds =
       spokenOnlyWords > 0
         ? Number(Math.min(segSec - 0.5, Math.max(1.2, spokenOnlyWords / 1.85)).toFixed(1))
@@ -1490,15 +1491,26 @@ export function buildContinuousClipSegmentsPack({
     });
     const deliveryPhrase = voiceTag ? voiceTagToVideoDeliveryPhrase(voiceTag) : '';
 
+    const actionFor = (index) => {
+      const scene = safeScenes[index];
+      return String(scene?.englishAction || scene?.action || scene?.characterActions || scene?.videoPrompt || scene?.beatTitle || 'Continue the current movement').trim();
+    };
+    const sequence = ownedPanels.map((idx) => `Shot ${idx + 1}: ${actionFor(idx)}`).join(' → ');
+    const previousIndex = ownedPanels.length ? startIdx - 1 : startIdx;
     const continuityIn =
       segNum === 1
         ? `Opening Beat: Anchor cleanly from Panel ${startPanelNumber} still frame framing, posture, lighting, and palette.`
+        : isAffiliateOrCommercial
+        ? `Continue from the exact last clean frame of clip ${segIdx}. Prior action already completed: ${actionFor(previousIndex)}. Preserve the resulting grip, orientation and component locations. Do not repeat that action.`
         : bridgeFromPrevLastFrame
         ? `Seamless Clip Bridge In: Continue directly from the exact final frame of Segmen ${segNum - 1} (or Extend Scene in Google Flow), preserving 100% identical posture velocity, wardrobe folds, light direction, and background props.`
         : `Seamless Cut Bridge In: Match exact lighting temperature, wardrobe/product colors, and eye-line from Segmen ${segNum - 1}, starting smoothly on Panel ${startPanelNumber} composition.`;
 
+    const hold = isAffiliateOrCommercial ? Math.min(0.8, breathingBufferSeconds) : breathingBufferSeconds;
     const continuityOut =
-      segNum < segCount
+      isAffiliateOrCommercial
+        ? `Hold the resulting state for ${hold.toFixed(1)}s with natural motion. ${segNum < segCount ? 'Leave a clean frame for the next clip.' : 'Keep the final product clearly visible.'}`
+      : segNum < segCount
         ? `Bridge Out Hold: Progress naturally toward Panel ${endPanelNumber} target pose (${endAction}) and settle smoothly for ${breathingBufferSeconds.toFixed(1)}s before the cut so Segmen ${segNum + 1} connects with zero jump glitch.`
         : `Final Closing Hold: Settle smoothly onto Panel ${endPanelNumber} hero composition (${endAction}) with a clean >= ${breathingBufferSeconds.toFixed(1)}s visual hold.`;
 
@@ -1510,7 +1522,9 @@ export function buildContinuousClipSegmentsPack({
         } in ${isCharDialogue ? "the character's spoken dialogue language" : 'natural Indonesian'} (~130 WPM, -14 LUFS vocal clarity, SFX ducked -8 dB): "${voiceoverText}". Finish every syllable cleanly with >= ${breathingBufferSeconds.toFixed(1)}s breathing settle before ${segSec}s end so speech NEVER cuts off.`
       : `Pure Visual & Tactile Foley Audio (~${segSec}s): crisp ambient room/environment SFX and kinetic motion foley only (zero spoken voiceover or narrator).`;
 
-    const modelHeader = segSpec.isGoogleFlow
+    const modelHeader = isAffiliateOrCommercial
+      ? `${segSpec.isGoogleFlow ? 'Google Flow (Veo 3.1)' : targetModel} clip ${segNum}/${segCount}, ${segSec}s, ${aspectRatio}. Start with ${bridgeFromPrevLastFrame ? 'the previous final frame or Extend' : 'one clean full-screen still of shot 1'}. Never feed or animate the storyboard sheet. ${refIngredients.join(', ')}`
+      : segSpec.isGoogleFlow
       ? `Google Flow (Veo 3.1) Continuous Segment ${segNum}/${segCount} (${timeSlot} · ~${segSec}s clip, 4K optical capture, ${aspectRatio}). Hybrid Workflow: Frames-to-Video (${
           startPanelNumber !== endPanelNumber
             ? `Start Frame = Panel ${startPanelNumber}, End Frame = Panel ${endPanelNumber}`
@@ -1533,7 +1547,10 @@ export function buildContinuousClipSegmentsPack({
       modelHeader,
       consistencyBlock,
       continuityIn,
-      `Camera & Action: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Action sequence: ${startAction}${
+      isAffiliateOrCommercial ? PRODUCT_CONTINUITY : '',
+      isAffiliateOrCommercial
+        ? `Camera: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Perform in order, showing every physical handoff: ${sequence || 'Continue natural motion in the same state without restarting the action.'}`
+        : `Camera & Action: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Action sequence: ${startAction}${
         endPanelNumber !== startPanelNumber ? `, progressing cleanly into ${endAction}` : ''
       }.`,
       continuityOut,
@@ -1545,7 +1562,11 @@ export function buildContinuousClipSegmentsPack({
       .filter(Boolean)
       .join(' ');
 
-    const flowUploadGuideId = bridgeFromPrevLastFrame
+    const flowUploadGuideId = isAffiliateOrCommercial
+      ? bridgeFromPrevLastFrame
+        ? `Lanjutkan klip ${segIdx} dengan Extend atau gunakan frame terakhir yang bersih sebagai Start Frame. Jangan unggah grid atau ulangi aksi sebelumnya.`
+        : 'Gunakan potongan Panel 1 yang bersih sebagai Start Frame. Jangan unggah grid storyboard.'
+      : bridgeFromPrevLastFrame
       ? `Di Google Flow: pilih Extend dari Klip ${segNum - 1} atau unggah Frame Panel ${startPanelNumber}${
           refIngredients.length > 0 ? ' + Foto Referensi' : ''
         } (~${segSec} detik).`

@@ -1,11 +1,14 @@
 // @ts-nocheck
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import {
   alignGatewayTimeTravelStoryboard,
   buildGatewayTimeTravelDirectives,
   screenGatewayTimeTravelIdeas,
 } from '../../api/v1-tools.js';
 import mcpHandler, { executeTool } from '../../api/mcp.js';
+
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => Response.json([]))); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('Remote MCP Time Travel parity', () => {
   it('uses the shared Vlog, first-frame and location rules without adding people to Hell Creek', () => {
@@ -72,6 +75,6 @@ describe('Remote MCP Time Travel parity', () => {
     const res = { setHeader() {}, status(code) { response = { code }; return this; }, json(data) { response.data = data; return this; } };
     await mcpHandler({ method: 'GET', query: { health: '1' }, headers: {} }, res);
     expect(response.code).toBe(200);
-    expect(response.data).toMatchObject({ version: '2.13.0', status: 'ready' });
+    expect(response.data).toMatchObject({ version: '2.14.0', status: 'ready' });
   });
 });

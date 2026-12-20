@@ -1,3 +1,4 @@
+import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Direct Storyboard Contact Sheet Image Renderer (`gpt-6.1-terra`)
@@ -267,7 +268,7 @@ export function buildStoryboardRenderPrompt({
         (travel && String(p.description || '').replace(String(imagePromptJson.global_consistency?.anchor_description || ''),'').trim()) ||
         String(p.description || '').replace(/^\[Panel[^\]]*\]\s*/i, '') ||
         `Sequential story beat ${pNum}`,
-      travel ? 500 : 180
+      travel || isCommercialCategory(categoryId) ? 500 : 180
     );
     const actingTag = view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
       emotionCue ? `Emotion: ${emotionCue}` : null,
@@ -299,6 +300,7 @@ export function buildStoryboardRenderPrompt({
 
   return [
     gridInstruction,
+    isCommercialCategory(categoryId) ? PRODUCT_CONTINUITY : null,
     cameraPerspectiveLock,
     refDirectives.length > 0 ? refDirectives.join('\n\n') : null,
     `VISUAL STYLE (${aspectRatio} framing feel — strictly obey art medium): ${style}`,

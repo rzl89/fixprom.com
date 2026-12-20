@@ -162,26 +162,20 @@ describe('Updated Video Generator Tutorials (Per 13 December 2026)', () => {
       includeVo: true,
     });
     expect(klingAff.generatorName).toContain('Kling 3.0 Omni');
-    expect(klingAff.steps[0].title).toContain('Satu Gambar Grid Storyboard');
-    expect(klingAff.steps[0].detail).toContain('satu gambar grid storyboard utuh');
-    expect(klingAff.steps[0].detail).not.toContain('Potong Panel Tunggal');
-    expect(klingAff.steps[1].detail).toContain('Elements / Omni Reference');
-    expect(klingAff.steps[1].detail).toContain('bukan sebagai First Frame / Start Frame');
+    expect(klingAff.steps[0].detail).toContain('Potong Panel Tunggal');
+    expect(klingAff.steps[1].detail).toContain('Start Frame');
     expect(klingAff.steps[2].detail).toContain('Prompt Image-to-Video');
-    expect(klingAff.steps[2].detail).toContain('grid utuh pada mode referensi gambar');
-    expect(klingAff.avoidLegacyRules.join(' ')).toContain('JANGAN memotong');
-
-    const universalAff = buildFinalPromptUsageTutorial({
-      targetModel: 'universal-neutral',
-      totalSeconds: 15,
-      panelCount: 9,
-      isAffiliateCategory: true,
-      includeVo: true,
-    });
-    expect(universalAff.referenceSlotsSpec).toContain('Satu gambar grid storyboard utuh');
-    expect(universalAff.steps[0].detail).not.toContain('Potong Panel Tunggal');
-    expect(universalAff.steps[1].detail).toContain('image-reference / Ingredients / Elements / Multi-Reference');
-    expect(universalAff.avoidLegacyRules.join(' ')).toContain('tidak dapat menjamin');
+    for (const targetModel of ['universal-neutral', 'google-veo-3-1']) {
+      for (const ad of [{ isAffiliateCategory: true }, { isProductAd: true }]) {
+        const tutorial = buildFinalPromptUsageTutorial({
+          ...ad, targetModel, totalSeconds: 15, panelCount: 9, hasSegmentPack: true, segmentCount: 2,
+        });
+        expect(tutorial.steps[0].detail).toContain('Potong Panel Tunggal');
+        expect(tutorial.steps[1].detail).toContain('Jangan unggah grid');
+        expect(tutorial.steps[2].detail).toContain('frame terakhir');
+        expect(JSON.stringify(tutorial)).not.toMatch(/gunakan satu grid|jangan memotong|unggah tepat satu gambar grid/i);
+      }
+    }
 
     const morphLuma = buildFinalPromptUsageTutorial({
       targetModel: 'luma-ray3-2',

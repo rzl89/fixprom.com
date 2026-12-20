@@ -1,3 +1,4 @@
+import { commercialImage, commercialVideo, isCommercialCategory, spokenProductWords, speechCost } from './commercial-continuity.mjs';
 // Validator deterministik & kanonikalizer untuk pasangan Image JSON (9 panel) + Video JSON (5s/10s/15s/30s/60s).
 // Mengikuti SKILL.md FlowStoryboard-Pro. Tanpa LLM. Memeriksa struktur, negative prompt, profil suara, dan konsistensi anchor verbatim.
 import { spec, composeNegativePrompts, STYLE_CODES } from './spec.mjs';
@@ -479,8 +480,8 @@ export function canonicalizeStoryboardPair({
     : inferVoiceProfile(anchor, vid.audio_design?.voiceover?.voice_match_rule || '');
 
   return {
-    image_json: img,
-    video_json: vid,
+    image_json: isCommercialCategory(category_id) ? commercialImage(img) : img,
+    video_json: isCommercialCategory(category_id) ? commercialVideo(vid) : vid,
     voice_profile,
     style_code: negCode,
     voiceover_language: activeLang,
@@ -1008,7 +1009,14 @@ function validateVideo(
           add('fail', 'video.voiceover.line_text', 'Ada baris voiceover kosong.');
         }
 
-        const counts = lines.map((l) => words(l?.line));
+        const counts = lines.map((l) => {
+          const text = str(l?.line);
+          if (project_type !== 'ad') return words(text);
+          if (/\bIPX\b(?!\s*\d)/i.test(text)) {
+            add('fail', 'video.voiceover.incomplete_rating', 'Kode IPX harus lengkap sesuai spesifikasi produk atau dihapus dari narasi.', 'audio_design.voiceover.lines');
+          }
+          return speechCost(spokenProductWords(text));
+        });
         const total = counts.reduce((a, b) => a + b, 0);
         const maxWordCap = strict_word_limit ? 15 : Math.max(15, Math.round(T.total_seconds * 0.9));
         if (total > maxWordCap) {

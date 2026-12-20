@@ -1,3 +1,4 @@
+import { COMMERCIAL_STORY, FRAME_RULE } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief, fieldsFor } from '../src/lib/creative-brief.mjs';
 import { topics } from '../src/lib/studio-topics.mjs';
 
@@ -1586,18 +1587,10 @@ Target Durasi: ${duration}`;
     const finalImageNegative = composedNegatives.image_negative_prompt;
     const finalVideoNegative = composedNegatives.video_negative_prompt;
 
-    // On-screen text rule varies by archetype: ads get 3 placements, cinematic gets zero on-screen text overlays
     const onScreenTextRule = isAd
-      ? `MINIMAL premium typography — maximum 3 text placements across all 9 panels (panel 1 hook, panel 5 spec callout, panel 9 brand end-card).`
-      : `STRICT ZERO TEXT OVERLAY: Pure visual cinematic frames only — no brand taglines, no price callouts, no CTA buttons, no on-screen text overlays.`;
-
-    const onScreenTextPlacements = isAd
-      ? `[
-        { "panel": 1, "text": "...", "style": "..." },
-        { "panel": 5, "text": "...", "style": "..." },
-        { "panel": 9, "text": "...", "style": "..." }
-      ]`
-      : `[]`;
+      ? 'No overlays or added typography. Keep original product markings.'
+      : 'STRICT ZERO TEXT OVERLAY: Pure visual cinematic frames only — no brand taglines, no price callouts, no CTA buttons, no on-screen text overlays.';
+    const onScreenTextPlacements = '[]';
 
     const [categoryPromptOverridesStory, storyTrendRadar] = await Promise.all([
       fetchCategoryPromptOverrides(supabase),
@@ -1736,6 +1729,7 @@ Your task is to convert the user's idea into two production-ready, synchronized 
 CRITICAL FLOWSTORYBOARD-PRO RULES:
 1. Exact Anchor Consistency & Story Fidelity: Define ONE exact canonical "anchor_description" string detailing visual identity (all characters if multiple characters appear in the idea, colors, materials, distinctive marks, wardrobe, silhouette). NEVER invent unrelated characters or alter the user's core plot/characters/ending. You MUST reuse this exact anchor string verbatim in all 9 image panel descriptions and all 9 video timeline actions.
 2. BEAT STRUCTURE — follow this 9-panel arc EXACTLY:
+${isAd ? COMMERCIAL_STORY + " " + FRAME_RULE : ""}
 
 3. On-screen text: ${onScreenTextRule}
 4. Audio & Voiceover:
@@ -1768,9 +1762,9 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
       "total_panels": 9,
       "rows": 3,
       "columns": 3,
-      "reading_order": "left to right, top to bottom, panels numbered 1-9",
+      "reading_order": "left to right, top to bottom",
       "panel_borders": "thin clean white gutters separating every panel",
-      "panel_numbers": "small clear number badge in top-left corner of each panel"
+      "panel_numbers": "${isAd ? 'NONE, zero panel numbers' : 'small clear number badge in top-left corner of each panel'}"
     },
     "global_consistency": {
       "anchor_description": "...",
@@ -1802,7 +1796,7 @@ ${isPilotCategory ? '8' : '7'}. JSON Schema: You must return a single JSON objec
   },
   "video_json": {
     "task": "image-to-video, single continuous ${totalDurationSeconds}-second video built from the 9-panel storyboard grid, panels become sequential scenes",
-    "source_image": "the generated 9-panel storyboard grid",
+    "source_image": "${isAd ? 'one clean full-screen frame' : 'the generated 9-panel storyboard grid'}",
     "style": "${selectedStyle.name}",
     "aspect_ratio": "${validAspectRatio}",
     "duration_seconds": ${totalDurationSeconds},

@@ -819,7 +819,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(mcpSource).toContain("name: 'list_visual_styles'");
       expect(mcpSource).toContain("name: 'list_time_travel_locations'");
       expect(mcpSource).not.toContain("name: 'render_storyboard_image'");
-      expect(mcpSource).toContain("version: '2.13.0'");
+      expect(mcpSource).toContain("version: '2.14.0'");
       expect(mcpSource).toContain('useReferenceBundle');
       expect(mcpSource).not.toContain('MCP_QUICK_STUDIO_URI');
       expect(mcpSource).not.toContain('buildMcpQuickStudioHtml');

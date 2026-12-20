@@ -160,24 +160,9 @@ export function buildLiveTrendDirectiveForCategory(
   return { directiveBlock, matchedTrends: selected };
 }
 
-let cachedCategoryOverrides = null;
-let cachedCategoryOverridesAtMs = 0;
-let cachedTrendRadar = null;
-let cachedTrendRadarAtMs = 0;
-const CACHE_TTL_MS = 60_000;
-
-export function clearCategoryPromptCache() {
-  cachedCategoryOverrides = null;
-  cachedCategoryOverridesAtMs = 0;
-  cachedTrendRadar = null;
-  cachedTrendRadarAtMs = 0;
-}
-
+// Web and MCP run in separate serverless instances. Read the published settings
+// on each generation request so a save takes effect across both immediately.
 export async function fetchCategoryPromptOverrides(supabaseClient) {
-  const now = Date.now();
-  if (cachedCategoryOverrides && now - cachedCategoryOverridesAtMs < CACHE_TTL_MS) {
-    return cachedCategoryOverrides;
-  }
   if (!supabaseClient) return { categories: {} };
   try {
     const { data, error } = await supabaseClient
@@ -196,17 +181,13 @@ export async function fetchCategoryPromptOverrides(supabaseClient) {
         if (Object.keys(cleaned).length > 0) categories[categoryId] = cleaned;
       }
     }
-    cachedCategoryOverrides = { categories };
-    cachedCategoryOverridesAtMs = now;
-    return cachedCategoryOverrides;
+    return { categories };
   } catch {
     return { categories: {} };
   }
 }
 
 export async function fetchActiveTrendRadar(supabaseClient) {
-  const now = Date.now();
-  if (cachedTrendRadar && now - cachedTrendRadarAtMs < CACHE_TTL_MS) return cachedTrendRadar;
   if (!supabaseClient) return null;
   try {
     const { data, error } = await supabaseClient
@@ -215,9 +196,7 @@ export async function fetchActiveTrendRadar(supabaseClient) {
       .eq('key', TREND_RADAR_SETTINGS_KEY)
       .maybeSingle();
     if (!error && data?.value && typeof data.value === 'object') {
-      cachedTrendRadar = data.value;
-      cachedTrendRadarAtMs = now;
-      return cachedTrendRadar;
+      return data.value;
     }
   } catch {
     // Trend data is optional context and never replaces a category prompt.

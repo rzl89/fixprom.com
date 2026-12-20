@@ -1,3 +1,4 @@
+import { isCommercialCategory } from './commercial-continuity.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Adaptive Storyboard Format & Panel Engine
@@ -340,7 +341,7 @@ function getDefaultBeatsForPanelCount(panelCount, isAdOrAffiliate = false, categ
   if (panelCount === 4) {
     if (isAdOrAffiliate) {
       return [
-        { beat: 'Scroll-Stop Friction Hook (0-3s)', shot: 'Close-Up / Dynamic Hook', angle: 'Eye-level', movement: 'Quick push in', framing: 'Center framed', emotion: 'Frustrated' },
+        { beat: cat === 'affiliate-marketing' ? 'Immediate Product Action' : 'Scroll-Stop Friction Hook (0-3s)', shot: 'Close-Up / Dynamic Hook', angle: 'Eye-level', movement: 'Quick push in', framing: 'Center framed', emotion: 'Frustrated' },
         { beat: 'Hero Product Reveal & Key Mechanism', shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Smooth reveal', framing: 'Clean hero framing', emotion: 'Intrigued' },
         { beat: 'Hands-On Action & Visual Proof', shot: 'Close-Up Demo Shot', angle: 'High angle', movement: 'Tracking action', framing: 'Crisp detail lock', emotion: 'Impressed' },
         { beat: 'Transformed Result & Clear CTA', shot: 'Medium Hero End-Card', angle: 'Eye-level', movement: 'Clean settle hold', framing: 'Balanced CTA frame', emotion: 'Satisfied' },
@@ -365,7 +366,7 @@ function getDefaultBeatsForPanelCount(panelCount, isAdOrAffiliate = false, categ
   if (panelCount === 6) {
     if (isAdOrAffiliate) {
       return [
-        { beat: 'Opening Problem Hook (0-3s)', shot: 'Close-Up', angle: 'Eye-level', movement: 'Slow push in', framing: 'Center framed', emotion: 'Frustrated' },
+        { beat: cat === 'affiliate-marketing' ? 'Immediate Product Action' : 'Opening Problem Hook (0-3s)', shot: 'Close-Up', angle: 'Eye-level', movement: 'Slow push in', framing: 'Center framed', emotion: 'Frustrated' },
         { beat: 'Natural Hero Product Reveal', shot: 'Medium Close-Up', angle: 'Eye-level', movement: 'Crane down reveal', framing: 'Hero product focus', emotion: 'Curious' },
         { beat: 'Macro Material & Core Feature', shot: 'Macro Close-Up', angle: 'High angle', movement: 'Smooth lateral pan', framing: 'Crisp texture lock', emotion: 'Focused' },
         { beat: 'Real-World Hands-On Demo', shot: 'Medium Action Shot', angle: 'Eye-level', movement: 'Tracking movement', framing: 'Natural lifestyle frame', emotion: 'Confident' },
@@ -426,7 +427,7 @@ export function resolveEffectivePanelSpec({
   // Hard category guard: 2-Keyframe morphing is strictly limited to `satisfying-restoration`!
   // Any stale manual/idea hint of 2 panels on any other category is normalized to 4 panels.
   const normalizedCategory = String(categoryId || '').trim().toLowerCase();
-  const isAffiliateCleanPanels = normalizedCategory === 'affiliate-marketing';
+  const isCommercialCleanPanels = isCommercialCategory(normalizedCategory);
   let keyframeDurationLimited = false;
   let keyframeLimitNoticeId = '';
   let keyframeLimitNoticeEn = '';
@@ -512,7 +513,7 @@ export function resolveEffectivePanelSpec({
     readingOrder =
       'left to right, top to bottom in a 2x2 grid: Row 1 (Panel 1 top-left, Panel 2 top-right), Row 2 (Panel 3 bottom-left, Panel 4 bottom-right)';
     panelBorders = 'clean thin white gutters separating the 2x2 quad grid';
-    panelNumbers = isAffiliateCleanPanels
+    panelNumbers = isCommercialCleanPanels
       ? 'strictly NONE — zero panel numbers or corner badges (1..4) inside any cell so each cropped panel works directly as a spotless I2V frame'
       : 'small clear number badges (1..4) in top-left corner of each panel';
     taskDescription =
@@ -523,7 +524,7 @@ export function resolveEffectivePanelSpec({
     badgeEn = isAdOrAffiliate ? '4-Panel Fast UGC (2×2)' : '4-Panel Quick Beats (2×2)';
     negativeGridGuardrails =
       '6 panels, 8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 3 rows, 4 rows, fewer than 4 panels, missing panels' +
-      (isAffiliateCleanPanels
+      (isCommercialCleanPanels
         ? ', panel numbers, corner number badges 1 2 3 4, background floor mirror clone'
         : '');
   } else if (panelCount === 6) {
@@ -533,7 +534,7 @@ export function resolveEffectivePanelSpec({
     readingOrder =
       'left to right, top to bottom in a 2x3 grid: Row 1 (Panels 1 & 2), Row 2 (Panels 3 & 4), Row 3 (Panels 5 & 6)';
     panelBorders = 'clean thin white gutters separating the 2-column by 3-row grid';
-    panelNumbers = isAffiliateCleanPanels
+    panelNumbers = isCommercialCleanPanels
       ? 'strictly NONE — zero panel numbers or corner badges (1..6) inside any cell so each cropped panel works directly as a spotless I2V frame'
       : 'small clear number badges (1..6) in top-left corner of each panel';
     taskDescription =
@@ -544,16 +545,16 @@ export function resolveEffectivePanelSpec({
     badgeEn = '6-Panel Compact Grid (2×3)';
     negativeGridGuardrails =
       '8 panels, 9 panels, 12 panels, 2x4 grid, 3x3 grid, 4 rows, fewer than 6 panels, missing panels 5 or 6' +
-      (isAffiliateCleanPanels
+      (isCommercialCleanPanels
         ? ', panel numbers, corner number badges 1..6, background floor mirror clone'
         : '');
   } else if (panelCount === 9) {
     rows = 3;
     columns = 3;
     formatMode = normalizedCategory === 'time-travel' ? 'witness_nine_grid_3x3' : 'commercial_nine_grid_3x3';
-    readingOrder = 'left to right, top to bottom, panels numbered 1-9';
+    readingOrder = 'left to right, top to bottom';
     panelBorders = 'thin clean white gutters separating every panel';
-    panelNumbers = isAffiliateCleanPanels
+    panelNumbers = isCommercialCleanPanels
       ? 'strictly NONE — zero panel numbers or corner badges (1..9) inside any cell so each cropped panel works directly as a spotless I2V frame'
       : 'small clear number badge in top-left corner of each panel';
     taskDescription = '9-panel storyboard grid, single image';
@@ -563,7 +564,7 @@ export function resolveEffectivePanelSpec({
     badgeEn = normalizedCategory === 'time-travel' ? '9-Panel Time Travel Grid (3×3)' : '9-Panel Commercial Grid (3×3)';
     negativeGridGuardrails =
       'no more than 9 panels, no 12 panels, no missing panels, no merged panels' +
-      (isAffiliateCleanPanels
+      (isCommercialCleanPanels
         ? ', panel numbers, corner number badges 1..9, background floor mirror clone'
         : '');
   }
@@ -640,7 +641,9 @@ export function buildAdaptivePanelPromptDirective({
   }
 
   if (count === 4) {
-    const quadArc = isAdOrAffiliate
+    const quadArc = cat === 'affiliate-marketing'
+      ? 'Scene 1 = Show product in action → Scene 2 = Detail and physical setup → Scene 3 = Demonstrate one verified benefit → Scene 4 = Hold the result and invite checkout.'
+      : isAdOrAffiliate
       ? 'Scene 1 = Scroll-Stop Consumer Problem Hook (0-3s) → Scene 2 = Hero Product Reveal & Key Feature → Scene 3 = Hands-On Demo & Visual Proof → Scene 4 = Transformed Result & Actionable CTA.'
       : cat === 'scenic-aesthetic'
       ? 'Scene 1 = Breathtaking Wide Establishing View → Scene 2 = Intimate Macro Sensory Texture → Scene 3 = Atmospheric Light/Time Shift → Scene 4 = Tranquil Closing Frame Echoing Scene 1.'
@@ -653,7 +656,9 @@ export function buildAdaptivePanelPromptDirective({
   }
 
   if (count === 6) {
-    const sixArc = isAdOrAffiliate
+    const sixArc = cat === 'affiliate-marketing'
+      ? 'Scene 1 = Product in context → Scene 2 = Pick up or activate → Scene 3 = Show contact → Scene 4 = Use → Scene 5 = Observable proof → Scene 6 = Same product and checkout.'
+      : isAdOrAffiliate
       ? 'Scene 1 = Problem Hook → Scene 2 = Product Reveal → Scene 3 = Macro Feature Detail → Scene 4 = Real Action Demo → Scene 5 = Visual Proof Result → Scene 6 = Satisfaction & Brand CTA.'
       : 'Scene 1 = Visual Hook / Goal Preview → Scene 2 = Initial State & Materials/Setup → Scene 3 = Step 1 / First Escalation → Scene 4 = Core Technique / Mid-Twist → Scene 5 = Climax / Finishing Touch → Scene 6 = Final Reveal & Payoff.';
     return `=== ADAPTIVE FORMAT OVERRIDE (PRIORITY #1 — EXACTLY 6 SCENES / 2x3 COMPACT GRID) ===
@@ -850,8 +855,8 @@ export function buildAdaptiveImageRenderGridInstruction({
         ].join('\n');
   }
 
-  const isAffiliateClean = String(categoryId || '').trim().toLowerCase() === 'affiliate-marketing';
-  const affiliateAntiMirrorClause = isAffiliateClean
+  const isCommercialClean = isCommercialCategory(String(categoryId || '').trim().toLowerCase());
+  const affiliateAntiMirrorClause = isCommercialClean
     ? 'STRICT ZERO-BADGE & ANTI-MIRROR-CLONE RULES: DO NOT draw any panel number badges (1..9), corner digits, headers, or text labels inside the panels! Keep backgrounds bright sunlit studio / cream linen curtains / clean interior walls WITHOUT any background floor mirror or arched mirror that creates mismatched twin mirror-selfie reflections.'
     : '';
 
@@ -860,7 +865,7 @@ export function buildAdaptiveImageRenderGridInstruction({
       'TASK: Render ONE high-resolution 4-panel storyboard contact sheet arranged in a strict 2-column by 2-row quad grid (2x2 = EXACTLY 4 large high-detail rectangular frames separated by thin crisp white gutters):',
       '- Row 1 (top): Panel 1 (top-left) | Panel 2 (top-right)',
       '- Row 2 (bottom): Panel 3 (bottom-left) | Panel 4 (bottom-right)',
-      isAffiliateClean
+      isCommercialClean
         ? `CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, text labels, or panel numbers (1..4). ${affiliateAntiMirrorClause} ALL 4 panels must be 100% visible and ultra-sharp.`
         : 'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..4) in each panel’s top-left corner. ALL 4 panels must be 100% visible and ultra-sharp.',
     ].join('\n');
@@ -872,7 +877,7 @@ export function buildAdaptiveImageRenderGridInstruction({
       '- Row 1 (top): Panel 1 (left) | Panel 2 (right)',
       '- Row 2 (middle): Panel 3 (left) | Panel 4 (right)',
       '- Row 3 (bottom): Panel 5 (left) | Panel 6 (right)',
-      isAffiliateClean
+      isCommercialClean
         ? `CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, text labels, or panel numbers (1..6). ${affiliateAntiMirrorClause} ALL 6 panels must be 100% visible without cropping Row 3.`
         : 'CRITICAL LAYOUT & ZERO-TEXT RULES: Start the top edge directly with Panel 1 & Panel 2. DO NOT draw any top header banner, poster title, speech bubbles, or text labels. Place only a tiny discreet number (1..6) in each panel’s top-left corner. ALL 6 panels must be 100% visible without cropping Row 3.',
     ].join('\n');
@@ -884,7 +889,7 @@ export function buildAdaptiveImageRenderGridInstruction({
       '- Row 1: Panel 1 | Panel 2 | Panel 3',
       '- Row 2: Panel 4 | Panel 5 | Panel 6',
       '- Row 3: Panel 7 | Panel 8 | Panel 9',
-      isAffiliateClean
+      isCommercialClean
         ? `CRITICAL LAYOUT RULES: Keep every frame 100% clean and style-accurate with ZERO corner numbers (1..9), zero speech bubbles, zero watermarks, and all 9 panels completely visible. ${affiliateAntiMirrorClause}`
         : 'CRITICAL LAYOUT RULES: Place a tiny clean number badge (1..9) in the top-left corner of each panel. Keep frames clean and style-accurate with zero speech bubbles, zero watermarks, and all 9 panels completely visible.',
     ].join('\n');

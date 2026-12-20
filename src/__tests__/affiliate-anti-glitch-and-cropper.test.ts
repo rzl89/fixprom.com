@@ -193,11 +193,11 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
       }
     );
 
-    expect(pkg.videoPromptJson.source_image).toContain('ONE single complete storyboard-grid image');
-    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('NOT the first frame');
+    expect(pkg.videoPromptJson.source_image).toContain('One clean full-screen start frame per clip');
+    expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('never the contact sheet');
     expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('row-major order');
     expect(pkg.videoPromptJson.storyboard_reference_rule).toContain('full-screen');
-    expect(pkg.videoPromptJson.single_frame_i2v_rule).toBeUndefined();
+    expect(pkg.videoPromptJson.single_frame_i2v_rule).toContain('Never put a storyboard sheet');
     expect(pkg.videoPromptJson.negative_prompt).toContain('multi-panel collage grid');
     expect(pkg.videoPromptJson.negative_prompt).toContain('opening frame displaying the full storyboard grid');
     expect(pkg.videoPromptJson.negative_prompt).toContain('twin clone holding phone in mirror');
@@ -224,9 +224,9 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
       isAdOrAffiliate: true,
       includeVoiceover: true,
     });
-    expect(modelSuppliedPkg.videoPromptJson.source_image).toContain('ONE single complete storyboard-grid image');
-    expect(modelSuppliedPkg.videoPromptJson.storyboard_reference_rule).toContain('NOT the first frame');
-    expect(modelSuppliedPkg.videoPromptJson.single_frame_i2v_rule).toBeUndefined();
+    expect(modelSuppliedPkg.videoPromptJson.source_image).toContain('One clean full-screen start frame per clip');
+    expect(modelSuppliedPkg.videoPromptJson.storyboard_reference_rule).toContain('never the contact sheet');
+    expect(modelSuppliedPkg.videoPromptJson.single_frame_i2v_rule).toContain('Never put a storyboard sheet');
     expect(modelSuppliedPkg.videoPromptJson.negative_prompt).toContain('opening frame displaying the full storyboard grid');
   });
 
@@ -247,7 +247,7 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     );
     expect(resultPanel).toContain('splitStoryboardGridPanels');
     expect(resultPanel).toContain('Unduh Panel 1 (Frame Awal I2V)');
-    expect(resultPanel).toContain('panelCount >= 4 && !isAffiliateCategory');
+    expect(resultPanel).toContain('panelCount >= 4 && (');
     // The verbose affiliate instruction box was intentionally removed from the clean result page.
     expect(resultPanel).not.toContain('Satu Gambar Grid = Sumber Seluruh Adegan');
 
@@ -259,5 +259,25 @@ describe('Anti-Glitch Storyboard Grid Cropper & Affiliate I2V Guardrails', () =>
     expect(studioPage).not.toContain('Generate Naskah Voiceover AI');
     expect(studioPage).not.toContain('Generate ${ideaCount} Voiceover AI');
     expect(studioPage).toContain('voiceover secara otomatis dalam satu proses');
+  });
+});
+
+describe('Nine-panel commercial audio', () => {
+  it.each(['affiliate-marketing', 'product-story'])('keeps sparse %s speech in the same scenes, timeline and VO list', (categoryId) => {
+    const scenes = Array.from({ length: 9 }, (_, i) => ({
+      sceneNumber: i + 1,
+      englishAction: 'Keep the right earbud visible in the presenter’s hand.',
+      voiceoverLine: ({ 1: 'Lenovo Erazer XT80.', 6: 'Baterai 40 jam, IPX7.', 8: 'Cek keranjang sekarang.' })[i] || '',
+    }));
+    const pkg = compileCanonicalStoryboardBlueprint({ scenes }, {
+      categoryId, totalSec: 15, targetPanelCount: 9, isAdOrAffiliate: true, includeVoiceover: true,
+    });
+    const lines = pkg.videoPromptJson.audio_design.voiceover.lines.map(({ line }) => line);
+    expect(lines).toEqual(['Lenovo Erazer X T 8 0.', 'Cek keranjang sekarang.']);
+    expect(pkg.scenes.map((sc) => sc.voiceoverLine).filter(Boolean)).toEqual(lines);
+    expect(pkg.videoPromptJson.timeline[1].audio).toContain(lines[0]);
+    expect(pkg.videoPromptJson.timeline[6].audio).toContain(lines[1]);
+    expect(pkg.imagePromptJson.grid_layout.panel_numbers).toContain('zero panel numbers');
+    expect(pkg.videoPromptJson.timeline[5].start_from).toContain('shot 5');
   });
 });

@@ -1,10 +1,13 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { buildStaticFirstIdeasSystemPrompt, buildStaticFirstStorySystemPrompt } from '../../api/generate.js';
 import { executeTool } from '../../api/mcp.js';
 import { buildTimeTravelLocationDirective } from '../data/time-travel-locations.mjs';
 import { buildStoryboardRenderPrompt } from '../lib/flowstoryboard/storyboard-image-renderer.mjs';
 import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import { resolveEffectivePanelSpec } from '../lib/flowstoryboard/adaptive-panel-engine.mjs';
+
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => Response.json([]))); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 const categoryId = 'time-travel';
 const cameraMode = 'vlog_host';

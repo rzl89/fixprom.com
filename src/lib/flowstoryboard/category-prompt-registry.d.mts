@@ -28,8 +28,6 @@ export function buildLiveTrendDirectiveForCategory(
   trendApproach?: 'balanced' | 'trend_first' | string
 ): { directiveBlock: string; matchedTrends: any[] };
 
-export function clearCategoryPromptCache(): void;
-
 export function fetchCategoryPromptOverrides(
   supabaseClient: any
 ): Promise<CategoryPromptOverrides>;

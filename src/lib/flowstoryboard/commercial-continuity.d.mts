@@ -1,0 +1,10 @@
+export function isCommercialCategory(categoryId?: string): boolean;
+export const COMMERCIAL_STORY: string;
+export const PRODUCT_CONTINUITY: string;
+export const FRAME_RULE: string;
+export function commercialImage<T extends object>(image: T): T;
+export function commercialVideo<T extends object>(video: T): T;
+export function fitProductSpeech(line: string, limit: number): string;
+export function speechCost(line: string): number;
+export function spokenProductWords(line: string): string;
+export function groupShots(panelCount: number, segmentCount: number): number[][];
