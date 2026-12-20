@@ -409,35 +409,39 @@ export async function resolvePlatformResendKey({
   };
 }
 
-/**
- * Throttled fire-and-forget usage telemetry updater (never throws, max 1 write per 5 min per slot).
- */
-export function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200' } = {}) {
+export function openAiQuotaError(status, error, source) {
+  if (status !== 429) return null;
+  const details = [error?.code, error?.type, error?.message].join(' ');
+  const quota = /insufficient_quota|billing_hard_limit_reached|no credits remaining|exceeded your current quota/i.test(details);
+  const personal = source === 'client_custom';
+  const message = quota
+    ? personal
+      ? 'Kuota API OpenAI pada kunci pribadi Anda tidak tersedia. Periksa tagihan organisasi OpenAI yang menerbitkan kunci.'
+      : 'Kuota API OpenAI untuk layanan ini tidak tersedia. Kredit Fixprom Anda tidak dipotong. Hubungi admin Fixprom.'
+    : 'Batas permintaan OpenAI tercapai. Tunggu sebentar lalu coba lagi.';
+  return Object.assign(new Error(message), {
+    status, code: quota ? 'OPENAI_QUOTA_EXHAUSTED' : 'OPENAI_RATE_LIMITED',
+  });
+}
+
+// Throttle repeated successes only. Record recovery immediately after a provider failure.
+export async function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200', fingerprint } = {}) {
   if (!supabaseClient || !PLATFORM_LLM_SLOTS.includes(slot)) return;
   const now = Date.now();
-  const lastMarked = lastUsageMarkedAtMs.get(slot) || 0;
-  if (String(status) === '200' && now - lastMarked < USAGE_MARK_THROTTLE_MS) {
-    return;
-  }
-  lastUsageMarkedAtMs.set(slot, now);
-
+  const previous = lastUsageMarkedAtMs.get(slot);
+  if (String(status) === '200' && previous?.fingerprint === fingerprint &&
+      previous && now - previous.at < USAGE_MARK_THROTTLE_MS) return;
+  lastUsageMarkedAtMs.delete(slot);
   try {
-    const query = supabaseClient
-      .from(PLATFORM_LLM_TABLE)
-      .update({
-        last_used_at: new Date(now).toISOString(),
-        last_status: String(status).slice(0, 64),
-      })
+    let query = supabaseClient.from(PLATFORM_LLM_TABLE)
+      .update({ last_used_at: new Date(now).toISOString(), last_status: String(status).slice(0, 64) })
       .eq('slot', slot);
-
-    if (query && typeof query.then === 'function') {
-      query.then(
-        () => {},
-        () => {}
-      );
-    }
+    if (fingerprint) query = query.eq('key_fingerprint', fingerprint);
+    if (query.abortSignal) query = query.abortSignal(AbortSignal.timeout(1500));
+    const { error } = await query;
+    if (!error && String(status) === '200') lastUsageMarkedAtMs.set(slot, { at: now, fingerprint });
   } catch {
-    // Non-fatal telemetry failure
+    // Telemetry must never change generation or billing.
   }
 }
 

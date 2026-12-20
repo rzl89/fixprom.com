@@ -74,6 +74,7 @@ import {
   resolvePlatformGeminiKey,
   isPlatformKeyAuthFailure,
   markPlatformKeyUsage,
+  openAiQuotaError,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
@@ -906,6 +907,7 @@ export default async function handler(req, res) {
       let response = await sendChatCompletion(activeBody, apiKey);
       logStatus = response.status;
 
+      let providerError;
       let errMsgFromCacheCheck = '';
       for (
         let optRetry = 0;
@@ -921,6 +923,7 @@ export default async function handler(req, res) {
           activeBody.verbosity && response.status === 400 && /verbosity/i.test(firstErrMsg)
         );
         if (!stripCacheKey && !stripVerbosity) {
+          providerError = firstErrData.error;
           errMsgFromCacheCheck = firstErrMsg;
           break;
         }
@@ -938,19 +941,26 @@ export default async function handler(req, res) {
         let errMsg = errMsgFromCacheCheck;
         if (!errMsg) {
           const errorData = await response.json().catch(() => ({}));
+          providerError = errorData.error;
           errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
         }
+
+        const limit = openAiQuotaError(response.status, providerError, keySource);
+        if (keySource.startsWith('admin_')) {
+          await markPlatformKeyUsage({
+            supabaseClient: vaultSupabase,
+            slot: keySource === 'admin_image' ? 'image' : 'primary',
+            fingerprint: platformKeyCtx.fingerprint,
+            status: limit?.code || response.status,
+          });
+        }
+        if (limit) throw limit;
 
         if (
           String(apiKeySource).startsWith('admin_') &&
           platformKeyCtx.fallbackApiKey &&
           isPlatformKeyAuthFailure(response.status, errMsg)
         ) {
-          markPlatformKeyUsage({
-            supabaseClient: vaultSupabase,
-            slot: apiKeySource === 'admin_image' ? 'image' : 'primary',
-            status: response.status,
-          });
           failoverToEnv = true;
           apiKey = platformKeyCtx.fallbackApiKey;
           apiKeySource = 'server_env_failover';
@@ -962,8 +972,11 @@ export default async function handler(req, res) {
         if (!response.ok) {
           if (!errMsg) {
             const errorData = await response.json().catch(() => ({}));
+            providerError = errorData.error;
             errMsg = errorData.error?.message || `OpenAI API returned status ${response.status}`;
           }
+          const fallbackLimit = openAiQuotaError(response.status, providerError, apiKeySource);
+          if (fallbackLimit) throw fallbackLimit;
           const httpErr = new Error(errMsg);
           httpErr.status = response.status === 429 ? 429 : 502;
           httpErr.code = `OPENAI_HTTP_${response.status}`;
@@ -972,7 +985,8 @@ export default async function handler(req, res) {
       }
 
       if (String(apiKeySource).startsWith('admin_')) {
-        markPlatformKeyUsage({
+        await markPlatformKeyUsage({
+          fingerprint: platformKeyCtx.fingerprint,
           supabaseClient: vaultSupabase,
           slot: apiKeySource === 'admin_image' ? 'image' : 'primary',
           status: 200,
