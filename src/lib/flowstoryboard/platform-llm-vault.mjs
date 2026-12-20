@@ -5,7 +5,7 @@
  * - Separate dedicated KEK derived via HKDF-SHA256 from `PLATFORM_LLM_MASTER_KEY` (>= 32 chars).
  * - Per-record random 256-bit DEK + 96-bit IV + GCM AAD binding (`fixprom-platform-llm|<slot>|openai|v1`).
  * - Write-only storage: plaintext API keys never leave the server and are never returned to the browser.
- * - Automatic failover to `process.env.OPENAI_API_KEY` if admin slot is empty, fails decryption, or hits 401/403/quota.
+ * - Managed slots never retry an older environment key after rotation.
  */
 
 import crypto from 'node:crypto';
@@ -263,7 +263,7 @@ export function isPlatformKeyAuthFailure(status, message = '') {
 
 async function fetchStoredCredentialRows(supabaseClient, bypassCache = false) {
   const now = Date.now();
-  if (!bypassCache && Array.isArray(cachedCredentialRows) && now - cachedAtMs < KEY_CACHE_TTL_MS) {
+  if (process.env.VERCEL_ENV !== 'production' && !bypassCache && Array.isArray(cachedCredentialRows) && now - cachedAtMs < KEY_CACHE_TTL_MS) {
     return cachedCredentialRows;
   }
   if (!supabaseClient) return [];
@@ -271,7 +271,7 @@ async function fetchStoredCredentialRows(supabaseClient, bypassCache = false) {
     const { data, error } = await supabaseClient
       .from(PLATFORM_LLM_TABLE)
       .select(
-        'slot, provider, key_version, kek_id, iv, auth_tag, encrypted_data, encrypted_data_key, masked_suffix, key_fingerprint, last_used_at, last_status, updated_at, updated_by'
+        'slot, provider, key_version, kek_id, iv, auth_tag, encrypted_data, encrypted_data_key, masked_suffix, key_fingerprint, last_used_at, last_status, updated_at, updated_by, sync_status, retired'
       )
       .in('slot', PLATFORM_LLM_SLOTS);
     if (error || !Array.isArray(data)) {
@@ -294,15 +294,21 @@ export async function resolvePlatformOpenAIKey({
   purpose = 'text',
   env = process.env,
   bypassCache = false,
+  snapshot,
 } = {}) {
-  const envKey = String(env?.OPENAI_API_KEY || '').trim();
-  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  let envKey = String((purpose === 'image' && env?.OPENAI_IMAGE_API_KEY) || env?.OPENAI_API_KEY || '').trim();
+  const rows = snapshot ?? await fetchStoredCredentialRows(supabaseClient, bypassCache);
   const bySlot = new Map(rows.map((r) => [r?.slot, r]));
   const candidateSlots = purpose === 'image' ? ['image', 'primary'] : ['primary'];
 
   for (const slot of candidateSlots) {
     const row = bySlot.get(slot);
     if (!row) continue;
+    if (row.retired) {
+      envKey = slot === 'image' ? String(env?.OPENAI_API_KEY || '').trim() : '';
+      continue;
+    }
+    if (row.sync_status && row.key_fingerprint !== fingerprintApiKey(envKey)) envKey = '';
     try {
       const apiKey = decryptPlatformApiKey(row, env).trim();
       if (!apiKey) continue;
@@ -311,7 +317,7 @@ export async function resolvePlatformOpenAIKey({
         source: slot === 'image' ? 'admin_image' : 'admin_primary',
         fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
         maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey),
-        fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+        fallbackApiKey: !row.sync_status && envKey && envKey !== apiKey ? envKey : '',
       };
     } catch (err) {
       console.error(`[platform-llm-vault] decrypt failed slot=${slot} reason=${err?.message || 'unknown'}`);
@@ -334,11 +340,13 @@ export async function resolvePlatformGeminiKey({
   supabaseClient,
   env = process.env,
   bypassCache = false,
+  snapshot,
 } = {}) {
-  const envKey = String(env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY || '').trim();
-  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  let envKey = String(env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY || '').trim();
+  const rows = snapshot ?? await fetchStoredCredentialRows(supabaseClient, bypassCache);
   const row = rows.find((r) => r?.slot === 'gemini');
-  if (row) {
+  if (row?.retired || (row?.sync_status && row.key_fingerprint !== fingerprintApiKey(envKey))) envKey = '';
+  if (row && !row.retired) {
     try {
       const apiKey = decryptPlatformApiKey(row, env).trim();
       if (apiKey) {
@@ -347,7 +355,7 @@ export async function resolvePlatformGeminiKey({
           source: 'admin_gemini',
           fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
           maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey, 'gemini'),
-          fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+          fallbackApiKey: !row.sync_status && envKey && envKey !== apiKey ? envKey : '',
         };
       }
     } catch (err) {
@@ -370,11 +378,13 @@ export async function resolvePlatformResendKey({
   supabaseClient,
   env = process.env,
   bypassCache = false,
+  snapshot,
 } = {}) {
-  const envKey = String(env?.RESEND_API_KEY || '').trim();
-  const rows = await fetchStoredCredentialRows(supabaseClient, bypassCache);
+  let envKey = String(env?.RESEND_API_KEY || '').trim();
+  const rows = snapshot ?? await fetchStoredCredentialRows(supabaseClient, bypassCache);
   const row = rows.find((r) => r?.slot === 'resend');
-  if (row) {
+  if (row?.retired || (row?.sync_status && row.key_fingerprint !== fingerprintApiKey(envKey))) envKey = '';
+  if (row && !row.retired) {
     try {
       const apiKey = decryptPlatformApiKey(row, env).trim();
       if (apiKey) {
@@ -383,7 +393,7 @@ export async function resolvePlatformResendKey({
           source: 'admin_resend',
           fingerprint: row.key_fingerprint || fingerprintApiKey(apiKey),
           maskedSuffix: row.masked_suffix || maskOpenAiKey(apiKey, 'resend'),
-          fallbackApiKey: envKey && envKey !== apiKey ? envKey : '',
+          fallbackApiKey: !row.sync_status && envKey && envKey !== apiKey ? envKey : '',
         };
       }
     } catch (err) {
@@ -445,9 +455,10 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
 
   const slots = PLATFORM_LLM_SLOTS.map((slot) => {
     const row = bySlot.get(slot);
-    if (!row) {
+    if (!row || row.retired) {
       return {
         slot,
+        sync: row?.sync_status || null,
         configured: false,
         maskedSuffix: '',
         fingerprint: '',
@@ -467,6 +478,7 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
     return {
       slot,
       configured: true,
+      sync: row.sync_status || null,
       maskedSuffix: row.masked_suffix || '',
       fingerprint: row.key_fingerprint || '',
       updatedAt: row.updated_at || null,
@@ -476,11 +488,12 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
     };
   });
 
+  // Use a single snapshot for all status fields, including concurrent rotations.
   const [textResolved, imageResolved, geminiResolved, resendResolved] = await Promise.all([
-    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'text', env, bypassCache: false }),
-    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'image', env, bypassCache: false }),
-    resolvePlatformGeminiKey({ supabaseClient, env, bypassCache: false }),
-    resolvePlatformResendKey({ supabaseClient, env, bypassCache: false }),
+    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'text', env, snapshot: rows }),
+    resolvePlatformOpenAIKey({ supabaseClient, purpose: 'image', env, snapshot: rows }),
+    resolvePlatformGeminiKey({ supabaseClient, env, snapshot: rows }),
+    resolvePlatformResendKey({ supabaseClient, env, snapshot: rows }),
   ]);
   const geminiEnvKey = String(env?.GEMINI_API_KEY || env?.GOOGLE_API_KEY || '').trim();
   const resendEnvKey = String(env?.RESEND_API_KEY || '').trim();

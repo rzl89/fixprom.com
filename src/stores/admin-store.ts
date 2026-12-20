@@ -103,6 +103,15 @@ export interface ManualActivationInvitation {
 }
 
 export interface PlatformLlmKeySlotStatus {
+  sync?: {
+    targets?: Record<string, 'ok' | 'failed' | 'pending'>;
+    deployment?: string;
+    reason?: string;
+    live?: boolean;
+    removed?: boolean;
+    check?: { ok: boolean; message: string };
+    checkedAt?: string;
+  };
   slot: PlatformLlmKeySlot;
   configured: boolean;
   maskedSuffix: string;
@@ -116,7 +125,7 @@ export interface PlatformLlmKeySlotStatus {
 export interface PlatformLlmAuditEntry {
   id: number;
   slot: PlatformLlmKeySlot;
-  action: 'save' | 'delete';
+  action: 'save' | 'delete' | 'test' | 'sync' | 'rejected' | 'pending' | 'deployed';
   actor_method: string | null;
   client_ip: string | null;
   user_agent: string | null;
@@ -130,6 +139,7 @@ export interface PlatformLlmKeysStatusResponse {
   error?: string;
   message?: string;
   masterKeyConfigured?: boolean;
+  syncReady?: boolean;
   envFallbackConfigured?: boolean;
   envFallbackMasked?: string;
   geminiEnvConfigured?: boolean;
@@ -278,28 +288,12 @@ interface AdminState {
 
   // Platform LLM API Key Vault (write-only AES-256-GCM; never persisted in client state/localStorage)
   fetchPlatformLlmKeys: () => Promise<PlatformLlmKeysStatusResponse>;
-  savePlatformLlmKey: (
+  managePlatformLlmKey: (
+    operation: 'save' | 'delete' | 'test' | 'sync',
     slot: PlatformLlmKeySlot,
-    apiKey: string,
-    reauthPin: string
-  ) => Promise<{
-    ok: boolean;
-    error?: string;
-    message?: string;
-    slot?: PlatformLlmKeySlot;
-    maskedSuffix?: string;
-    fingerprint?: string;
-    updatedAt?: string;
-  }>;
-  deletePlatformLlmKey: (
-    slot: PlatformLlmKeySlot,
-    reauthPin: string
-  ) => Promise<{
-    ok: boolean;
-    error?: string;
-    message?: string;
-    slot?: PlatformLlmKeySlot;
-  }>;
+    reauthPin: string,
+    apiKey?: string
+  ) => Promise<{ ok: boolean; partial?: boolean; error?: string; message?: string }>;
   requestManualActivationEmail: (payload: {
     email: string;
     planTier: 'pro' | 'studio';
@@ -1622,12 +1616,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     return (await adminApiPost('get_platform_llm_keys', {})) as PlatformLlmKeysStatusResponse;
   },
 
-  savePlatformLlmKey: async (slot, apiKey, reauthPin) => {
-    return await adminApiPost('save_platform_llm_key', { slot, apiKey, reauthPin });
-  },
-
-  deletePlatformLlmKey: async (slot, reauthPin) => {
-    return await adminApiPost('delete_platform_llm_key', { slot, reauthPin });
+  managePlatformLlmKey: async (operation, slot, reauthPin, apiKey) => {
+    return adminApiPost(`${operation}_platform_llm_key`, {
+      slot, reauthPin,
+      ...(operation === 'save' ? { apiKey } : {}),
+      ...(operation === 'delete' ? { confirmDelete: slot } : {}),
+    });
   },
 
   requestManualActivationEmail: async (payload) => {
