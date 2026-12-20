@@ -278,8 +278,7 @@ export const PlatformLlmKeyManager: React.FC = () => {
           </p>
           <p className="text-[11px] text-zinc-400">
             Perubahan berlaku di Supabase dan tiga lingkungan Vercel. Hanya Production yang otomatis dibangun
-            ulang. Anggota tim dengan akses Development dapat membaca kunci. Tes koneksi tidak membuat konten
-            atau mengirim email.
+            ulang. Anggota tim dengan akses Development dapat membaca kunci. Tes koneksi memeriksa akses, tanpa membuat konten atau mengirim email. Daftar model tidak menjamin saldo API tersedia.
           </p>
         </div>
 
@@ -375,7 +374,17 @@ export const PlatformLlmKeyManager: React.FC = () => {
                       <span>Terakhir dipakai: {formatDateId(slotInfo.lastUsedAt)}</span>
                       {slotInfo.lastStatus && (
                         <span>
-                          Status terakhir: <code className="font-mono">{slotInfo.lastStatus}</code>
+                          {slotInfo.lastStatus === 'OPENAI_QUOTA_EXHAUSTED' ? (
+                            <span className="text-amber-300">
+                              OpenAI menolak permintaan karena kuota API. Periksa organisasi dan proyek kunci di{' '}
+                              <a className="underline" href="https://platform.openai.com/settings/organization/billing/"
+                                target="_blank" rel="noopener noreferrer">Billing OpenAI</a>.
+                            </span>
+                          ) : slotInfo.lastStatus === 'OPENAI_RATE_LIMITED' ? (
+                            'Batas permintaan sementara tercapai. Coba lagi nanti.'
+                          ) : (
+                            <>Status terakhir · <code className="font-mono">{slotInfo.lastStatus}</code></>
+                          )}
                         </span>
                       )}
                     </div>
