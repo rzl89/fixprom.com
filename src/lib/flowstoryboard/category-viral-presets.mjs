@@ -514,7 +514,7 @@ export const CATEGORY_VIRAL_PRESETS = Object.freeze({
     "platform": "tiktok",
     "cameraMode": "vlog_host",
     "dialogLanguage": "indonesian",
-    "dialogueMode": "character_dialogue",
+    "dialogueMode": "narration",
     "defaultEpisodes": 1,
     "storyboardType": "clip",
     "defaultIdeaCount": 2,

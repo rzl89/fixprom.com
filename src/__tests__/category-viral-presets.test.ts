@@ -54,11 +54,11 @@ describe('24-Category Viral Social Media Presets & Isolated Narrative/Hook Taxon
     expect(micro.cameraMode).toBe('cinematic_third_person');
     expect(micro.recommendedVideoModelId).toBe('kling-3-0');
 
-    // Time Travel: 30s, vlog_host, interactive character_dialogue, Veo 3.1
+    // Time Travel: 30s, vlog_host, solo host narration, Veo 3.1
     const tt = getCategoryViralPreset('time-travel');
     expect(tt.duration).toBe('30s');
     expect(tt.cameraMode).toBe('vlog_host');
-    expect(tt.dialogueMode).toBe('character_dialogue');
+    expect(tt.dialogueMode).toBe('narration');
     expect(tt.recommendedVideoModelId).toBe('google-veo-3-1');
 
     // Scenic & Ambient: 15s, silent ASMR, 1-Shot Loop, Luma Ray 3.2

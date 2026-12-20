@@ -1093,6 +1093,9 @@ export async function developStoryFromIdea(
     }
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err || '');
+    if (idea.categoryId === 'time-travel') {
+      throw new Error(detail || 'Server belum mengembalikan storyboard perjalanan waktu.');
+    }
     // A failed listing analysis must not become a synthetic review or trigger image rendering.
     if (idea.categoryId === 'affiliate-marketing') {
       throw new Error(detail || 'Analisis produk belum berhasil. Silakan coba lagi.');

@@ -1,3 +1,4 @@
+import { momentDetails } from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
 /**
@@ -181,7 +182,7 @@ export function buildStoryboardRenderPrompt({
   const negativeGuardrail = compactText(imagePromptJson?.negative_prompt || '', 260);
 
   const cameraPerspectiveLock = travel
-    ? [witnessDirection(normCamMode,totalPanels), eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
+    ? [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
     :     normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
       : normCamMode === 'vlog_host'
