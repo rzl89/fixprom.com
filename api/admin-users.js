@@ -40,17 +40,11 @@ import {
 } from '../src/lib/flowstoryboard/trend-radar-curator.mjs';
 import {
   PLATFORM_LLM_SLOTS,
-  PLATFORM_LLM_TABLE,
-  PLATFORM_LLM_AUDIT_TABLE,
-  resolvePlatformMasterKey,
-  validatePlatformApiKeyFormat,
-  encryptPlatformApiKey,
-  clearPlatformLlmKeyCache,
   resolvePlatformOpenAIKey,
   resolvePlatformGeminiKey,
   resolvePlatformResendKey,
-  getPlatformLlmKeyStatus,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
+import { adminKeyStatus, manageKey } from '../src/lib/flowstoryboard/platform-key-admin.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -1630,11 +1624,11 @@ export default async function handler(req, res) {
       // ── Platform LLM API Key Vault (write-only AES-256-GCM + re-auth PIN) ──
       if (action === 'get_platform_llm_keys') {
         res.setHeader('Cache-Control', 'no-store');
-        const status = await getPlatformLlmKeyStatus({ supabaseClient: supabase });
+        const status = await adminKeyStatus(supabase);
         return res.status(200).json({ ok: true, success: true, ...status });
       }
 
-      if (action === 'save_platform_llm_key') {
+      if (['save_platform_llm_key', 'delete_platform_llm_key', 'test_platform_llm_key', 'sync_platform_llm_key'].includes(action)) {
         res.setHeader('Cache-Control', 'no-store');
         const slot = String(payload?.slot || '').trim();
         if (!PLATFORM_LLM_SLOTS.includes(slot)) {
@@ -1652,7 +1646,7 @@ export default async function handler(req, res) {
             ok: false,
             success: false,
             error: 'REAUTH_REQUIRED',
-            message: 'Wajib memasukkan ulang PIN Admin untuk menyimpan kunci API.',
+            message: 'Wajib memasukkan ulang PIN Admin untuk mengelola kunci API.',
           });
         }
         const reauth = await checkAdminPinWithRateLimit(req, reauthPin, supabase);
@@ -1672,134 +1666,15 @@ export default async function handler(req, res) {
           });
         }
 
-        const keyValidation = validatePlatformApiKeyFormat(slot, payload?.apiKey);
-        if (!keyValidation.ok) {
-          return res.status(400).json({
-            ok: false,
-            success: false,
-            error: 'INVALID_API_KEY_FORMAT',
-            message: keyValidation.message,
-          });
-        }
-
-        if (!resolvePlatformMasterKey().configured) {
-          return res.status(503).json({
-            ok: false,
-            success: false,
-            error: 'PLATFORM_LLM_MASTER_KEY_MISSING',
-            message:
-              'Env PLATFORM_LLM_MASTER_KEY (min. 32 karakter) belum diatur di Vercel. Tambahkan lalu redeploy sebelum menyimpan kunci.',
-          });
-        }
-
-        let plainKey = keyValidation.value;
-        try {
-          const encryptedRow = encryptPlatformApiKey(plainKey, slot);
-          const nowIso = new Date().toISOString();
-          const { error: upsertErr } = await supabase
-            .from(PLATFORM_LLM_TABLE)
-            .upsert(
-              {
-                ...encryptedRow,
-                updated_at: nowIso,
-                updated_by: adminAuth.method || 'admin',
-              },
-              { onConflict: 'slot' }
-            );
-          if (upsertErr) {
-            return res.status(500).json({ ok: false, success: false, error: upsertErr.message });
-          }
-
-          await supabase.from(PLATFORM_LLM_AUDIT_TABLE).insert({
-            slot,
-            action: 'save',
-            actor_method: adminAuth.method || null,
+        const result = await manageKey({
+          db: supabase, slot, payload, operation: action.split('_')[0],
+          actor: {
+            actor_method: adminAuth.method || 'admin',
             actor_user_id: adminAuth.userId || null,
             client_ip: getTrustedClientIp(req),
-            user_agent: String(req.headers['user-agent'] || '').slice(0, 200),
-            key_fingerprint: encryptedRow.key_fingerprint,
-            masked_suffix: encryptedRow.masked_suffix,
-          });
-
-          clearPlatformLlmKeyCache();
-          return res.status(200).json({
-            ok: true,
-            success: true,
-            slot,
-            maskedSuffix: encryptedRow.masked_suffix,
-            fingerprint: encryptedRow.key_fingerprint,
-            updatedAt: nowIso,
-          });
-        } finally {
-          plainKey = '';
-        }
-      }
-
-      if (action === 'delete_platform_llm_key') {
-        res.setHeader('Cache-Control', 'no-store');
-        const slot = String(payload?.slot || '').trim();
-        if (!PLATFORM_LLM_SLOTS.includes(slot)) {
-          return res.status(400).json({
-            ok: false,
-            success: false,
-            error: 'INVALID_SLOT',
-            message: 'Slot kunci harus salah satu dari: "primary", "image", "gemini", atau "resend".',
-          });
-        }
-
-        const reauthPin = String(payload?.reauthPin || '').trim();
-        if (!reauthPin) {
-          return res.status(401).json({
-            ok: false,
-            success: false,
-            error: 'REAUTH_REQUIRED',
-            message: 'Wajib memasukkan ulang PIN Admin untuk menghapus kunci API.',
-          });
-        }
-        const reauth = await checkAdminPinWithRateLimit(req, reauthPin, supabase);
-        if (!reauth.ok) {
-          if (reauth.retryAfterSec) {
-            res.setHeader('Retry-After', String(reauth.retryAfterSec));
-          }
-          return res.status(reauth.status || 401).json({
-            ok: false,
-            success: false,
-            error: reauth.error || 'REAUTH_FAILED',
-            ...(typeof reauth.remainingAttempts === 'number'
-              ? { remainingAttempts: reauth.remainingAttempts }
-              : {}),
-            ...(reauth.retryAfterSec ? { retryAfterSec: reauth.retryAfterSec } : {}),
-            message: 'Verifikasi ulang PIN Admin gagal.',
-          });
-        }
-
-        const { data: existingRow } = await supabase
-          .from(PLATFORM_LLM_TABLE)
-          .select('masked_suffix, key_fingerprint')
-          .eq('slot', slot)
-          .maybeSingle();
-
-        const { error: delErr } = await supabase
-          .from(PLATFORM_LLM_TABLE)
-          .delete()
-          .eq('slot', slot);
-        if (delErr) {
-          return res.status(500).json({ ok: false, success: false, error: delErr.message });
-        }
-
-        await supabase.from(PLATFORM_LLM_AUDIT_TABLE).insert({
-          slot,
-          action: 'delete',
-          actor_method: adminAuth.method || null,
-          actor_user_id: adminAuth.userId || null,
-          client_ip: getTrustedClientIp(req),
-          user_agent: String(req.headers['user-agent'] || '').slice(0, 200),
-          key_fingerprint: existingRow?.key_fingerprint || null,
-          masked_suffix: existingRow?.masked_suffix || null,
+          },
         });
-
-        clearPlatformLlmKeyCache();
-        return res.status(200).json({ ok: true, success: true, slot });
+        return res.status(result.ok ? 200 : 400).json({ ...result, success: result.ok });
       }
 
       // ── Settings actions (RLS bypass with Admin check) ─────────────────────
