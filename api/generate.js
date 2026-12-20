@@ -1,3 +1,4 @@
+import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
 import { COMMERCIAL_STORY } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
@@ -814,15 +815,18 @@ export default async function handler(req, res) {
     let logPromptTokens = 0;
     let logCachedTokens = 0;
 
+    let clientRequestId;
     const sendChatCompletion = async (bodyObj, keyOverride = apiKey) => {
       const ctrl = new AbortController();
       const sliceMs = Math.max(1_000, deadline - Date.now());
       const timer = setTimeout(() => ctrl.abort(), sliceMs);
       try {
+        clientRequestId = crypto.randomUUID();
         return await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            'X-Client-Request-Id': clientRequestId,
             Authorization: `Bearer ${String(keyOverride || apiKey).trim()}`,
           },
           body: JSON.stringify(bodyObj),
@@ -952,6 +956,7 @@ export default async function handler(req, res) {
             slot: keySource === 'admin_image' ? 'image' : 'primary',
             fingerprint: platformKeyCtx.fingerprint,
             status: limit?.code || response.status,
+            diagnostic: limit ? rejectionDetails(providerError, response.headers, activeModel, clientRequestId) : undefined,
           });
         }
         if (limit) throw limit;

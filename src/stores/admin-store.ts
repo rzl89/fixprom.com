@@ -103,13 +103,23 @@ export interface ManualActivationInvitation {
 }
 
 export interface PlatformLlmKeySlotStatus {
+  lastDiagnostic?: {
+    code?: string;
+    type?: string;
+    requestId?: string;
+    clientRequestId?: string;
+    organization?: string;
+    project?: string;
+    model?: string;
+    retrySeconds?: number;
+  };
   sync?: {
     targets?: Record<string, 'ok' | 'failed' | 'pending'>;
     deployment?: string;
     reason?: string;
     live?: boolean;
     removed?: boolean;
-    check?: { ok: boolean; message: string };
+    check?: { ok: boolean; message: string; organization?: string; project?: string };
     checkedAt?: string;
   };
   slot: PlatformLlmKeySlot;

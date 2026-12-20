@@ -94,6 +94,71 @@ const deployLabels: Record<string, string> = {
   unknown: 'Belum terverifikasi',
 };
 
+const providerReasons: Record<string, string> = {
+  OPENAI_QUOTA_EXHAUSTED:
+    'OpenAI menolak permintaan karena kuota. Saldo USD bisa tetap tersedia. Periksa batas penggunaan organisasi.',
+  OPENAI_BILLING_LIMIT:
+    'OpenAI melaporkan batas pengeluaran atau penggunaan. Periksa batas di halaman Limits.',
+  OPENAI_BILLING_INACTIVE: 'OpenAI melaporkan penagihan belum aktif. Periksa status penagihan organisasi.',
+  OPENAI_RATE_LIMITED: 'Batas laju permintaan atau token tercapai. Tunggu sebelum mencoba kembali.',
+  OPENAI_429_UNKNOWN: 'OpenAI membatasi permintaan tanpa alasan yang dapat dikenali.',
+};
+
+function ProviderReport({ item }: { item: PlatformLlmKeySlotStatus }) {
+  const reason = providerReasons[item.lastStatus || ''];
+  if (!reason) return null;
+  const info = item.lastDiagnostic;
+  const lines = [
+    'POST /v1/chat/completions · HTTP 429',
+    item.lastUsedAt && `UTC · ${item.lastUsedAt}`,
+    info?.model && `Model · ${info.model}`,
+    info?.code && `Code · ${info.code}`,
+    info?.type && `Type · ${info.type}`,
+    info?.organization && `Organisasi · …${info.organization}`,
+    info?.project && `Proyek · …${info.project}`,
+    info?.requestId && `X-Request-ID · ${info.requestId}`,
+    info?.clientRequestId && `X-Client-Request-Id · ${info.clientRequestId}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <div className="min-w-0 space-y-2 rounded-lg border border-amber-400/25 bg-amber-400/5 p-3 text-xs text-amber-100">
+      <p>
+        {reason} {info?.retrySeconds ? `Coba lagi setelah ${info.retrySeconds} detik.` : ''}
+      </p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 underline">
+        <a
+          href="https://platform.openai.com/settings/organization/limits"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Limits OpenAI
+        </a>
+        <a
+          href="https://platform.openai.com/settings/organization/billing/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Billing OpenAI
+        </a>
+      </div>
+      {info ? (
+        <details>
+          <summary className="cursor-pointer font-medium">Detail untuk dukungan OpenAI</summary>
+          <pre className="my-2 select-all whitespace-pre-wrap break-all text-[11px] leading-5 text-zinc-200">
+            {lines}
+          </pre>
+          <a className="underline" href="https://help.openai.com/" target="_blank" rel="noopener noreferrer">
+            Hubungi dukungan OpenAI
+          </a>
+        </details>
+      ) : (
+        <p>ID permintaan belum tercatat untuk kejadian ini.</p>
+      )}
+    </div>
+  );
+}
+
 function SyncDetails({ item }: { item: PlatformLlmKeySlotStatus }) {
   const sync = item.sync;
   return (
@@ -126,6 +191,8 @@ function SyncDetails({ item }: { item: PlatformLlmKeySlotStatus }) {
       {sync?.check && (
         <p className={sync.check.ok ? 'text-zinc-300' : 'text-amber-300'}>
           {formatDateId(sync.checkedAt)} · {sync.check.message}
+          {sync.check.organization && <span> · Organisasi …{sync.check.organization}</span>}
+          {sync.check.project && <span> · Proyek …{sync.check.project}</span>}
         </p>
       )}
       {sync?.deployment && (
@@ -278,7 +345,8 @@ export const PlatformLlmKeyManager: React.FC = () => {
           </p>
           <p className="text-[11px] text-zinc-400">
             Perubahan berlaku di Supabase dan tiga lingkungan Vercel. Hanya Production yang otomatis dibangun
-            ulang. Anggota tim dengan akses Development dapat membaca kunci. Tes koneksi memeriksa akses, tanpa membuat konten atau mengirim email. Daftar model tidak menjamin saldo API tersedia.
+            ulang. Anggota tim dengan akses Development dapat membaca kunci. Tes koneksi memeriksa akses,
+            tanpa membuat konten atau mengirim email. Daftar model tidak menjamin saldo API tersedia.
           </p>
         </div>
 
@@ -372,20 +440,8 @@ export const PlatformLlmKeyManager: React.FC = () => {
                       </span>
                       <span>Diperbarui: {formatDateId(slotInfo.updatedAt)}</span>
                       <span>Terakhir dipakai: {formatDateId(slotInfo.lastUsedAt)}</span>
-                      {slotInfo.lastStatus && (
-                        <span>
-                          {slotInfo.lastStatus === 'OPENAI_QUOTA_EXHAUSTED' ? (
-                            <span className="text-amber-300">
-                              OpenAI menolak permintaan karena kuota API. Periksa organisasi dan proyek kunci di{' '}
-                              <a className="underline" href="https://platform.openai.com/settings/organization/billing/"
-                                target="_blank" rel="noopener noreferrer">Billing OpenAI</a>.
-                            </span>
-                          ) : slotInfo.lastStatus === 'OPENAI_RATE_LIMITED' ? (
-                            'Batas permintaan sementara tercapai. Coba lagi nanti.'
-                          ) : (
-                            <>Status terakhir · <code className="font-mono">{slotInfo.lastStatus}</code></>
-                          )}
-                        </span>
+                      {slotInfo.lastStatus && !providerReasons[slotInfo.lastStatus] && (
+                        <span>Status terakhir · {slotInfo.lastStatus}</span>
                       )}
                     </div>
                   ) : (
@@ -420,6 +476,7 @@ export const PlatformLlmKeyManager: React.FC = () => {
                   })}
                 </div>
               </div>
+              <ProviderReport item={slotInfo} />
               <SyncDetails item={slotInfo} />
               {action && (
                 <form

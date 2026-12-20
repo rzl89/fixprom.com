@@ -1,3 +1,4 @@
+import { providerContext } from './openai-diagnostics.mjs';
 import { LLM_PROVIDER_CATALOG, GEMINI_IMAGE_MODELS } from './llm-config.mjs';
 
 export const KEY_NAMES = Object.freeze({
@@ -19,7 +20,7 @@ async function request(url, options, retry = true) {
       const response = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(5500) });
       const data = response.status === 204 ? {} : await response.json().catch(() => null);
       if ((response.status < 500 && response.status !== 429) || attempt === 1)
-        return { ok: response.ok && !!data, status: response.status, data };
+        return { ok: response.ok && !!data, status: response.status, data, headers: response.headers };
     } catch {
       /* Never expose request headers or upstream errors. */
     }
@@ -36,7 +37,7 @@ export async function checkProvider(slot, key) {
     : gemini
       ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000'
       : 'https://api.openai.com/v1/models';
-  const { ok, status, data } = await request(url, {
+  const { ok, status, data, headers } = await request(url, {
     headers: gemini ? { 'x-goog-api-key': key } : { Authorization: 'Bearer ' + key },
   });
   const restricted = mail && status === 403 && data?.name === 'restricted_api_key';
@@ -58,6 +59,7 @@ export async function checkProvider(slot, key) {
   const listed = catalog.filter((id) => ids.has(id));
   return {
     ok: true,
+    ...(!gemini ? providerContext(headers) : {}),
     message: listed.length
       ? 'Model terdaftar · ' + listed.join(', ')
       : 'Tersambung. Model Fixprom tidak terlihat di daftar penyedia.',

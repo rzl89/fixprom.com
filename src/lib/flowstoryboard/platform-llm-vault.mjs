@@ -9,6 +9,8 @@
  */
 
 import crypto from 'node:crypto';
+import { readUsageStatus } from './openai-diagnostics.mjs';
+export { openAiQuotaError } from './openai-diagnostics.mjs';
 
 export const PLATFORM_LLM_SLOTS = Object.freeze(['primary', 'image', 'gemini', 'resend']);
 export const PLATFORM_LLM_TABLE = 'platform_llm_credentials';
@@ -409,23 +411,8 @@ export async function resolvePlatformResendKey({
   };
 }
 
-export function openAiQuotaError(status, error, source) {
-  if (status !== 429) return null;
-  const details = [error?.code, error?.type, error?.message].join(' ');
-  const quota = /insufficient_quota|billing_hard_limit_reached|no credits remaining|exceeded your current quota/i.test(details);
-  const personal = source === 'client_custom';
-  const message = quota
-    ? personal
-      ? 'Kuota API OpenAI pada kunci pribadi Anda tidak tersedia. Periksa tagihan organisasi OpenAI yang menerbitkan kunci.'
-      : 'Kuota API OpenAI untuk layanan ini tidak tersedia. Kredit Fixprom Anda tidak dipotong. Hubungi admin Fixprom.'
-    : 'Batas permintaan OpenAI tercapai. Tunggu sebentar lalu coba lagi.';
-  return Object.assign(new Error(message), {
-    status, code: quota ? 'OPENAI_QUOTA_EXHAUSTED' : 'OPENAI_RATE_LIMITED',
-  });
-}
-
 // Throttle repeated successes only. Record recovery immediately after a provider failure.
-export async function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200', fingerprint } = {}) {
+export async function markPlatformKeyUsage({ supabaseClient, slot = 'primary', status = '200', fingerprint, diagnostic } = {}) {
   if (!supabaseClient || !PLATFORM_LLM_SLOTS.includes(slot)) return;
   const now = Date.now();
   const previous = lastUsageMarkedAtMs.get(slot);
@@ -434,7 +421,7 @@ export async function markPlatformKeyUsage({ supabaseClient, slot = 'primary', s
   lastUsageMarkedAtMs.delete(slot);
   try {
     let query = supabaseClient.from(PLATFORM_LLM_TABLE)
-      .update({ last_used_at: new Date(now).toISOString(), last_status: String(status).slice(0, 64) })
+      .update({ last_used_at: new Date(now).toISOString(), last_status: diagnostic ? JSON.stringify({status, details: diagnostic}) : String(status).slice(0, 64) })
       .eq('slot', slot);
     if (fingerprint) query = query.eq('key_fingerprint', fingerprint);
     if (query.abortSignal) query = query.abortSignal(AbortSignal.timeout(1500));
@@ -487,7 +474,7 @@ export async function getPlatformLlmKeyStatus({ supabaseClient, env = process.en
       fingerprint: row.key_fingerprint || '',
       updatedAt: row.updated_at || null,
       lastUsedAt: row.last_used_at || null,
-      lastStatus: row.last_status || null,
+      ...readUsageStatus(row.last_status),
       decryptable,
     };
   });
