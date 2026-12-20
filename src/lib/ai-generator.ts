@@ -182,6 +182,7 @@ export async function generateContentIdeas(
           storyboardType: config.storyboardType || 'clip',
           productBrandName: config.productBrandName || '',
           creativeBrief: config.creativeBrief,
+          dramaCast: config.dramaCast,
           additionalTheme: config.additionalTheme,
           topic: config.additionalTheme,
           episodeComplexityBrief: [config.additionalTheme, subcat?.name, subcat?.description, category.name, category.description].filter(Boolean).join(' '),
@@ -597,6 +598,7 @@ export function buildDeduplicatedStoryRequestImages(params: {
 } {
   const { idea, productImage, modelImage, coStarImage } = params;
   const slimIdea: ContentIdea = { ...idea };
+  delete slimIdea.dramaCast;
   delete slimIdea.modelReferenceImage;
   delete slimIdea.coStarReferenceImage;
   delete slimIdea.productReferenceImage;
@@ -637,6 +639,7 @@ export async function developStoryFromIdea(
   publishingPack?: PublishingPack;
   includedImageRender?: boolean;
   bundleRenderToken?: string;
+  seriesBible?: ContentIdea['seriesBible'];
 }> {
   const projectId = `proj_${Date.now()}`;
   const isAdOrAffiliate =
@@ -724,6 +727,7 @@ export async function developStoryFromIdea(
           model: admin?.defaultModel || 'gpt-6.1-terra',
           temperature: admin?.temperature || 0.7,
           idea: slimIdea,
+          dramaCast: idea.dramaCast,
           targetSceneCount: effectiveCount,
           targetModel: options?.targetModel || targetModel || idea.targetModel || 'universal-neutral',
           dialogLanguage,
@@ -1083,6 +1087,7 @@ export async function developStoryFromIdea(
             validationReport,
             publishingPack,
             includedImageRender: Boolean(data.includedImageRender),
+            seriesBible: data.seriesBible,
             ...(typeof data.bundleRenderToken === 'string' && data.bundleRenderToken
               ? { bundleRenderToken: data.bundleRenderToken }
               : {}),
@@ -1749,6 +1754,7 @@ export interface RenderStoryboardImageResult {
 }
 
 export async function renderStoryboardImageForProject(params: {
+  dramaCast?: ContentIdea['dramaCast'];
   imagePromptJson: StoryboardImagePromptJSON;
   scenes: Scene[];
   categoryId?: string;
@@ -1795,6 +1801,7 @@ export async function renderStoryboardImageForProject(params: {
         categoryId: params.categoryId || '',
         aspectRatio: params.aspectRatio || params.imagePromptJson?.aspect_ratio || '9:16',
         quality: 'medium',
+        dramaCast: params.dramaCast,
         modelImage: params.modelImage || '',
         coStarImage: params.coStarImage || '',
         productImage: params.productImage || '',

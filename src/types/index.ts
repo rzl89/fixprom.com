@@ -204,7 +204,7 @@ export interface MicrodramaEpisodeOutlineItem {
 }
 
 export interface MicrodramaCastSummaryItem {
-  slot: 'REF_CHARACTER_01' | 'REF_CHARACTER_02' | 'SUPPORTING_03';
+  slot: 'REF_CHARACTER_01' | 'REF_CHARACTER_02' | 'SUPPORTING_03' | 'SUPPORTING_04';
   name: string;
   role: string;
   visualAnchor: string;
@@ -393,6 +393,7 @@ export interface TimeTravelLocationItem {
 }
 
 export interface ContentIdea {
+  dramaCast?: import('../lib/flowstoryboard/drama-catalog.mjs').DramaRole[];
   id: string;
   title: string;
   hook: string;
@@ -507,6 +508,7 @@ export interface DevelopStoryOptions {
 }
 
 export interface IdeaGenerationConfig {
+  dramaCast?: import('../lib/flowstoryboard/drama-catalog.mjs').DramaRole[];
   creativeBrief?: {values:Record<string,string>;locks:string[];vary:boolean};
   projectId?: string;
   categoryId: string;

@@ -5,7 +5,7 @@ import { PRODUCT_CONTINUITY, isCommercialCategory, groupShots, speechCost } from
  * Implements the two-tier episodic production architecture researched from viral
  * vertical microdramas & mini-series (TikTok Series, YouTube Shorts, Facebook Reels,
  * ReelShort / DramaBox retention playbooks):
- *  - Tier 1 (`SeriesBible`): Overarching series logline, locked 2–3 character registry,
+ *  - Tier 1 (`SeriesBible`): Overarching series logline, locked 2–4 character registry,
  *    1–2 contiguous locations, signature visual prop, and backward hook-chained
  *    per-episode outline (microdrama: 1, 4, 8, or 12 episodes; legacy counts remain accepted).
  *  - Tier 2 (`EpisodicStoryboardDirective` & `PreviousEpisodeBridge`): Step-by-step
@@ -586,13 +586,13 @@ export function normalizeSeriesBible(rawBible, fallbackOpts = {}) {
   const rawCast = Array.isArray(rawBible.castSummary) ? rawBible.castSummary : [];
   const normalizedCast =
     rawCast.length > 0
-      ? rawCast.slice(0, 3).map((c, idx) => ({
+      ? rawCast.slice(0, 4).map((c, idx) => ({
           slot:
             idx === 0
               ? 'REF_CHARACTER_01'
               : idx === 1
               ? 'REF_CHARACTER_02'
-              : 'SUPPORTING_03',
+              : idx === 2 ? 'SUPPORTING_03' : 'SUPPORTING_04',
           name: String(c?.name || (idx === 0 ? 'Pemeran Utama' : idx === 1 ? 'Lawan Main' : 'Saksi Kunci')).trim(),
           role: String(c?.role || (idx === 0 ? 'Protagonis' : idx === 1 ? 'Lawan Bicara / Antagonis' : 'Pendukung')).trim(),
           visualAnchor: String(c?.visualAnchor || 'Identitas wajah & pakaian konsisten lintas episode').trim(),
@@ -675,7 +675,7 @@ export function buildEpisodicIdeasDirective({
       : `- RULE 2 (CATEGORY-APPROPRIATE VISUAL ANCHOR): ${taxonomy.signaturePropRuleEn} Select a visual anchor that genuinely belongs to this concept; do not force a repeated prop formula.`,
     isMicrodrama
       ? '- RULE 3 (MICRODRAMA CAST & WORLD): Use 2–4 meaningful characters for a compact arc; choose only the locations needed by this premise. Keep faces, motives, socioeconomic details and continuity consistent without forcing every idea into a two-person confrontation.'
-      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use a stable core of up to 3 named recurring characters, expanding only through brief or non-recurring roles when needed. Add locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
+      : '- RULE 3 (MINI-SERIES CAST & WORLD): Use a stable core of up to 4 named recurring characters, expanding only through brief or non-recurring roles when needed. Add locations only when they change the stakes or reveal character. Lock continuity carefully; never inflate cast or locations without a story reason.',
     isMicrodrama
       ? '- RULE 3B (TITLE VARIATION): Write a clickable, emotionally specific Bahasa Indonesia title, but rotate title architecture: overheard dialogue, confession, dilemma, contradiction, countdown, unanswered question, vivid incident, irony, or curiosity gap. The "... tapi ternyata ..." construction is OPTIONAL and must not dominate the batch.'
       : null,
@@ -704,6 +704,7 @@ export function buildEpisodicIdeasDirective({
       `  • Plot backward from Episode ${normTotal}’s ultimate payoff so every earlier episode (Ep 1 .. Ep ${normTotal - 1}) ends on a sharp, unresolved cliffhanger${
         normClosing !== 'auto' ? ` executed in the user-selected style (${cliffEntry.labelEn})` : ''
       } where Episode K+1’s "hook0to3s" resumes literally 1 second after Episode K’s "endingCliffhanger" (ZERO recap!).`,
+      `  • Include all supplied cast members, in order, up to four. For additional cast use SUPPORTING_03 and SUPPORTING_04.`,
       `  • Required "seriesBible" JSON shape inside each idea:`,
       `    "seriesBible": {`,
       `      "seriesTitle": "Judul Utama Mini-Seri (${normTotal} Episode — Bahasa Indonesia)",`,
@@ -848,7 +849,7 @@ export function buildEpisodicStoryboardDirective({
     lines.push(
       `--- VERBATIM MULTI-EPISODE CHARACTER BIBLE LOCK (CARRIED OVER FROM EPISODE 1) ---`,
       '• You MUST reuse the EXACT SAME character names, ages, facial structure, and canonical `englishAnchor` strings below in `characters[]` so every episode of this series depicts the exact same actors:',
-      ...lockedChars.slice(0, 3).map(
+      ...lockedChars.slice(0, 4).map(
         (ch, idx) =>
           `  [Character ${idx + 1} — ${ch.name || `Lead ${idx + 1}`} (${ch.role || 'Lead'})]: Appearance="${ch.appearance || ''}" | Clothing="${ch.clothing || ''}" | VERBATIM englishAnchor="${ch.englishAnchor || ''}"`
       )
@@ -953,7 +954,7 @@ export function buildEpisodeStoryboardSnapshot({
 export function buildPreviousEpisodeBridgeContext(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return null;
   const lockedCharacters = Array.isArray(snapshot.characters)
-    ? snapshot.characters.slice(0, 3).map((c) => ({
+    ? snapshot.characters.slice(0, 4).map((c) => ({
         name: c?.name || '',
         role: c?.role || '',
         appearance: c?.appearance || '',

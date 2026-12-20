@@ -642,6 +642,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     setRenderError(null);
     try {
       const rendered = await renderStoryboardImageForProject({
+        dramaCast: currentProject?.selectedIdea?.dramaCast,
         bundleRenderToken: pendingRender,
         imagePromptJson: masterImageJson,
         scenes,
@@ -841,6 +842,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         try {
           if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
+        dramaCast: currentProject?.selectedIdea?.dramaCast,
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
             categoryId: currentProject.categoryId,
@@ -1172,6 +1174,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             enabled: true,
             totalEpisodes: activeSeriesBible.totalEpisodes,
             episodeNumber: targetEpNum,
+            storyFormat: currentProject.episodicConfig?.storyFormat,
+            storyType: currentProject.episodicConfig?.storyType,
+            episodeCountMode: 'manual',
             tropeArchetype:
               currentProject.episodicConfig?.tropeArchetype || activeSeriesBible.tropeArchetype,
             cliffhangerStyle: currentProject.episodicConfig?.cliffhangerStyle || 'auto',
@@ -1208,6 +1213,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         try {
           if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
+        dramaCast: currentProject?.selectedIdea?.dramaCast,
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
             categoryId: currentProject.categoryId,

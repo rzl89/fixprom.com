@@ -1,3 +1,6 @@
+import { DramaPicker } from '@/components/studio/DramaPicker';
+import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
+import { dramaBrief } from '@/lib/flowstoryboard/drama-catalog.mjs';
 import { TimeTravelPicker } from '@/components/TimeTravelPicker';
 import { travelEvents, travelLabel, travelDurations } from '@/lib/flowstoryboard/time-travel-events.mjs';
 import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-research.mjs';
@@ -694,6 +697,18 @@ export const IdeaStudioPage: React.FC = () => {
     }
     return initialViralPreset.cameraMode;
   });
+  const [drama,setDrama]=useState(()=>{
+    const d=initialDrama();
+    const idea=isHydratingMatchingProject && initialCategoryId==='microdrama' ? currentProject?.selectedIdea : null;
+    const text=routeState.topic || idea?.premise;
+    if(text){d.id='own';d.custom=text;}
+    if(idea){
+      d.cast=d.cast.map((p,i)=>({...p,...idea.dramaCast?.[i]}));
+      d.cast[0].photo=idea.modelReferenceImage;
+      d.cast[1].photo=idea.coStarReferenceImage;
+    }
+    return d;
+  });
   const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
   const [enhanceOriginalSeed, setEnhanceOriginalSeed] = useState<string>('');
   const [enhanceVariations, setEnhanceVariations] = useState<
@@ -896,9 +911,13 @@ export const IdeaStudioPage: React.FC = () => {
   const affiliateStyles = productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options;
   const isTravel = activeCategory.id === 'time-travel';
   const [travelSources, setTravelSources] = useState<{title:string;text:string;url:string}[] | null>(null);
-  const automatic = !isTravel && !isAffiliate && draft.mode === 'auto';
+  const dramaCast=isMicrodramaCategory?drama.cast.map(({name,role,relationship,photo},i)=>({
+    name,role,relationship,photo:hasVisualBundleAccess && i>=2?photo:undefined,
+  })):undefined;
+  const dramaText = isMicrodramaCategory ? dramaBrief({topic:premise(drama),genre:genreOf(drama),style:selectedCulturalStylePreset,cast:drama.cast,notes:drama.notes}) : '';
+  const automatic = !isMicrodramaCategory && !isTravel && !isAffiliate && draft.mode === 'auto';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
-  const validSubcatId = !automatic && !isTravel && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
+  const validSubcatId = !automatic && !isMicrodramaCategory && !isTravel && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
     ? selectedSubcatId : '';
   const activeSubcatObj = validSubcatId
     ? activeCategory.subcategories.find((s) => s.id === validSubcatId)
@@ -919,22 +938,22 @@ export const IdeaStudioPage: React.FC = () => {
       ? manualLockModeOverride.mode
       : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
   const storyboardCreditMode = resolveStoryboardCreditMode({
-    isReferenceBundleEnabled: isTravel || isReferenceBundleEnabled,
+    isReferenceBundleEnabled: isMicrodramaCategory || isTravel || isReferenceBundleEnabled,
     isPaid,
     canAccessVisualBundle: hasVisualBundleAccess,
   });
   const activeReferenceBundleMode = storyboardCreditMode.activeBundleMode;
   const activeProductImgDataUrl =
-    activeReferenceBundleMode && !isTravel && mediaRule.supportsProductUpload
+    activeReferenceBundleMode && !isTravel && !isMicrodramaCategory && mediaRule.supportsProductUpload
       ? uploadedProductImage?.dataUrl
       : undefined;
   const affiliateBundleCost = resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
   const affiliateReady = Boolean(productBrandName.trim() && additionalTheme.trim() && activeProductImgDataUrl);
-  const activeModelImgDataUrl =
+  const activeModelImgDataUrl = isMicrodramaCategory ? (activeReferenceBundleMode ? drama.cast[0].photo : undefined) :
     activeReferenceBundleMode && mediaRule.supportsModelUpload
       ? uploadedModelImage?.dataUrl
       : undefined;
-  const activeCoStarImgDataUrl =
+  const activeCoStarImgDataUrl = isMicrodramaCategory ? (activeReferenceBundleMode ? drama.cast[1].photo : undefined) :
     activeReferenceBundleMode && !isTravel && mediaRule.supportsCoStarUpload
       ? uploadedCoStarImage?.dataUrl
       : undefined;
@@ -1250,6 +1269,7 @@ export const IdeaStudioPage: React.FC = () => {
     setEnhanceOriginalSeed('');
     setEnhanceVariations([]);
     setProductBrandName(options?.nextBrandName ?? '');
+    setDrama(initialDrama());
     setTravelSources(null);
     setSelectedTimeTravelLocationId(options?.nextTimeTravelLocationId ?? '');
     setIsReferenceBundleEnabled(false);
@@ -1307,6 +1327,7 @@ export const IdeaStudioPage: React.FC = () => {
     nextCategoryName: string,
     showResetToast: boolean
   ) => {
+    setDrama(initialDrama());
     setTravelSources(null);
     setSelectedCategoryId(nextCategoryId);
     setSelectedSubcatId(nextSubcatId);
@@ -1400,7 +1421,7 @@ export const IdeaStudioPage: React.FC = () => {
 
   const ideasResultRef = useRef<HTMLElement | null>(null);
 
-  const ideaWordsCount = automatic ? 0 : additionalTheme.trim().split(/\s+/).filter(Boolean).length;
+  const ideaWordsCount = automatic ? 0 : (isMicrodramaCategory ? dramaText : additionalTheme).trim().split(/\s+/).filter(Boolean).length;
   const extraIdeaCost = calculateActionCredits('generate_ideas',ideaWordsCount).extraCredits;
   const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
     const activeIdeaMode = modeOverride ?? (draft.mode === 'own' ? 'manual_input' : 'ai_generate');
@@ -1428,7 +1449,7 @@ export const IdeaStudioPage: React.FC = () => {
 
     const inputWords = ideaWordsCount;
     // Murni 1 ide = 1 kredit (1–5 kredit sesuai dropdown jumlah ide)
-    const clampedIdeaCount = Math.min(Math.max(ideaCount, 1), 5);
+    const clampedIdeaCount = isMicrodramaCategory ? 3 : Math.min(Math.max(ideaCount, 1), 5);
     const ideaCreditsCost = clampedIdeaCount + extraIdeaCost;
 
     // Check Credits
@@ -1467,8 +1488,9 @@ export const IdeaStudioPage: React.FC = () => {
         dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId) ? dialoguePsychology : 'auto',
         cameraMode,
         trendApproach: 'trend_first',
-        additionalTheme: isTravel ? await prepareTravel() : automatic ? '' : additionalTheme.trim(),
-        creativeBrief: automatic || isTravel ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
+        dramaCast,
+        additionalTheme: isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : automatic ? '' : additionalTheme.trim(),
+        creativeBrief: automatic || isMicrodramaCategory || isTravel ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
         targetAudience: brief.audience,
         ideaCount: clampedIdeaCount,
         storyboardType,
@@ -1497,7 +1519,7 @@ export const IdeaStudioPage: React.FC = () => {
         useProjectStore.getState().archiveCurrentProjectToHistory();
         setActiveSessionStoryboardId(null);
       }
-      setIdeas(generated);
+      setIdeas(isMicrodramaCategory ? generated.map(idea=>({...idea,dramaCast})) : generated);
 
       const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length) + extraIdeaCost);
 
@@ -1743,6 +1765,7 @@ export const IdeaStudioPage: React.FC = () => {
         try {
           if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
+            dramaCast,
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
             categoryId: idea.categoryId,
@@ -1938,7 +1961,7 @@ export const IdeaStudioPage: React.FC = () => {
       return;
     }
     const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
-    const userPromptText = isTravel ? travelTopic : isAffiliate
+    const userPromptText = isMicrodramaCategory ? premise(drama) : isTravel ? travelTopic : isAffiliate
       ? [productBrandName.trim(), ...facts].join('\n')
       :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
@@ -1988,8 +2011,8 @@ export const IdeaStudioPage: React.FC = () => {
     setStoryboardRenderExpected(Boolean(activeReferenceBundleMode));
     if (isTravel) setIdeas([]);
     try {
-      const manualSeriesBible =
-        isEpisodicSupported && effectiveTotalEpisodes > 1
+      let manualSeriesBible =
+        !isMicrodramaCategory && isEpisodicSupported && effectiveTotalEpisodes > 1
           ? normalizeSeriesBible(null, {
               categoryId: activeCategory.id,
               title: userPromptText.slice(0, 60),
@@ -2058,7 +2081,8 @@ export const IdeaStudioPage: React.FC = () => {
       const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       manualIdea.targetAudience = brief.audience;
-      manualIdea.userBrief = isTravel ? await prepareTravel() : isAffiliate
+      manualIdea.dramaCast=dramaCast;
+      manualIdea.userBrief = isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : isAffiliate
         ? JSON.stringify({
             product: productBrandName.trim(),
             listingFacts: facts,
@@ -2105,6 +2129,11 @@ export const IdeaStudioPage: React.FC = () => {
         }
       );
 
+      if(isMicrodramaCategory && developed.seriesBible) {
+        manualSeriesBible=developed.seriesBible;
+        manualIdea.seriesBible=manualSeriesBible;
+        if(manualEpisodicCfg) manualEpisodicCfg.seriesBible=manualSeriesBible;
+      }
       const manualAttachedRefs = [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[];
       const shouldAutoRenderManual = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
@@ -2124,6 +2153,7 @@ export const IdeaStudioPage: React.FC = () => {
         try {
           if (!developed.bundleRenderToken) throw new Error('Sesi render paket belum tersedia. Render berbayar tidak dijalankan.');
           const rendered = await renderStoryboardImageForProject({
+            dramaCast,
             imagePromptJson: developed.imagePromptJson,
             scenes: developed.scenes,
             categoryId: activeCategory.id,
@@ -4568,6 +4598,17 @@ export const IdeaStudioPage: React.FC = () => {
                     <h1 className={`font-display text-lg sm:text-xl font-bold text-ink ${isAffiliate ? "leading-snug" : "truncate"}`}>{activeCategory.name}</h1>
                   </div>
 
+                  {isMicrodramaCategory ? <DramaPicker
+                    value={drama} episodes={effectiveTotalEpisodes} duration={duration} style={selectedCulturalStylePreset}
+                    busy={isStudioBusy} allowed={hasVisualBundleAccess} cost={activeStoryboardCost} extra={extraIdeaCost}
+                    change={next=>{setIdeas([]);setDrama(next);setAdditionalTheme(premise(next));}}
+                    format={(n,d,style)=>{
+                      setIdeas([]);setSelectedEpisodeCountMode('manual');
+                      setSelectedEpisodeCount(n as EpisodeCountPreset);setSelectedStoryFormat(n>=8?'mini_series':'microdrama');
+                      setDuration(d as DurationRange); setSelectedCulturalStylePreset(style as MicrodramaCulturalStylePreset);
+                    }}
+                    ideas={()=>void handleGenerateIdeas('ai_generate')} create={()=>void handleDevelopManualIdea()}
+                  /> : <>
                   {isTravel ? <TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
                     duration={duration} disabled={isStudioBusy}
                     onPick={(id, text) => {
@@ -4973,6 +5014,7 @@ export const IdeaStudioPage: React.FC = () => {
                       </div>
                     </div>
                   )}
+                  </>}
                   </>}
                   </>}
                 </BentoTile>
