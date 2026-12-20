@@ -513,19 +513,8 @@ function ClaudeTab() {
   );
 }
 
-// ─── Tab: Gemini CLI MCP ─────────────────────────────────────────────────────
+// ─── Tab: Gemini Chat MCP ─────────────────────────────────────────────────────
 function GeminiTab() {
-  const geminiMcpConfig = `{
-  "mcpServers": {
-    "fixprom": {
-      "httpUrl": "${MCP_URL}",
-      "headers": {
-        "Authorization": "Bearer fxp_<API_KEY_ANDA>"
-      }
-    }
-  }
-}`;
-
   return (
     <div className="space-y-8">
       <Step n={1} title="Salin URL server MCP Fixprom">
@@ -542,37 +531,6 @@ function GeminiTab() {
       <InfoBox type="info">
         Menu aplikasi kustom bergantung pada akun, wilayah dan setelan Gemini. Periksa <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noopener noreferrer" className="underline">persyaratan Google</a>. Jika pengalihan ditolak, periksa URL server dan tambahkan ulang koneksi.
       </InfoBox>
-      <details className="space-y-4">
-        <summary className="cursor-pointer font-semibold">Lanjutan · Gemini CLI</summary>
-      <InfoBox type="info">
-        Hubungkan <strong className="text-ink">Gemini CLI atau klien MCP HTTP</strong> langsung ke{' '}
-        <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">{MCP_URL}</code>{' '}
-        dengan API Key dari tab <strong className="text-ink">API Key</strong>.
-      </InfoBox>
-
-      <div>
-        <p className="text-xs font-bold text-ink uppercase tracking-wider mb-4">
-          Gemini CLI / Klien MCP HTTP Langsung
-        </p>
-
-        <div className="space-y-6">
-          <Step n={1} title="Buka file konfigurasi MCP Gemini (~/.gemini/settings.json)">
-            <CodeBlock code={geminiMcpConfig} id="gemini-mcp-cfg" label="~/.gemini/settings.json" />
-            <InfoBox type="warn">
-              Ganti <code className="bg-white px-1 rounded text-cinema-accent border border-paper-line font-mono">fxp_{'<API_KEY_ANDA>'}</code> dengan API Key Pro aktif Anda dari tab <strong className="text-ink">API Key</strong>.
-            </InfoBox>
-          </Step>
-
-          <Step n={2} title="Mulai chat & panggil pilihan cepat 1 sesi">
-            <p className="text-xs text-ink-secondary">
-              Jalankan perintah di Gemini CLI:{' '}
-              <em className="text-ink">"Gunakan Fixprom start_flowstoryboard dan tampilkan pilihan cepat parameter"</em> — seluruh opsi ditampilkan dalam 1 pesan tanpa widget HTML.
-            </p>
-          </Step>
-        </div>
-      </div>
-
-      </details>
       <div className="flex flex-wrap items-center gap-4 pt-2">
         <a
           href={`${MCP_URL}?health=1`}
