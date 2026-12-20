@@ -341,6 +341,12 @@ export function computeAutoClipSegmentationSpec(
  */
 export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8, categoryId = '') {
   const spec = buildStandardPanelTimelineSpec(totalSecondsInput, panelCountInput);
+  if (categoryId === 'time-travel' && spec.panelCount === 9) {
+    return {
+      ...spec, peakPanel: 7, recommendedSpokenPanels: [2, 7],
+      playbookWordBudgetLabel: 'Use brief complete utterances within panel times, leave room for event sound after the peak.',
+    };
+  }
   if (String(categoryId || '').trim().toLowerCase() !== 'microdrama') return spec;
   const budget = getMicrodramaDialogueBudget(spec.totalSeconds);
   return {
@@ -529,7 +535,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       ? item.faceVisible
       : true;
     const isFinal = idx === panelCount - 1;
-    let effectiveCap = perPanelWordLimit;
+    let effectiveCap = spec.peakPanel === idx + 1
+      ? Math.max(2, Math.min(5, Math.floor(spec.panelSeconds[idx] * 1.6)))
+      : perPanelWordLimit;
     if (isFinal && finalPanelWordLimit > 0) {
       const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,64}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
       const rawSpokenWords = strippedRaw ? strippedRaw.split(/\s+/).filter(Boolean).length : 0;
@@ -595,6 +603,8 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     chosenSet = new Set(nonEmptyIndices);
   } else {
     const ranked = [...nonEmptyIndices].sort((a, b) => {
+      if (spec.peakPanel === a + 1) return -1;
+      if (spec.peakPanel === b + 1) return 1;
       const scoreA =
         (cleaned[a].faceVisible ? 4 : 0) +
         (recommendedZeroBased.has(a) ? 3 : 0) +
@@ -612,7 +622,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   let runningWords = 0;
   const allocatedLines = cleaned.map((entry, idx) => {
     if (!chosenSet.has(idx) || !entry.line) return '';
-    const remainingBudget = maxTotalVoWords - runningWords;
+    const reserve = spec.peakPanel && idx < spec.peakPanel - 1 && chosenSet.has(spec.peakPanel - 1)
+      ? cleaned[spec.peakPanel - 1].effectiveCap : 0;
+    const remainingBudget = maxTotalVoWords - runningWords - reserve;
     if (preserveFullLine) {
       const spokenOnly = stripSpeakerPrefix(entry.line);
       const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
@@ -735,7 +747,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       : [];
     let syncedLines = rawLines;
 
-    if (rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
+    if (!spec.peakPanel && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
       const cap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
       syncedLines = [
         {
@@ -818,6 +830,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         const currentAudio = String(nextTimeline[idx].audio || '');
         const baseSfx = currentAudio
           .replace(/\s*\|\s*(?:VO|Dialogue)(?:\s*\[[^\]]*\])?(?:\s*\([^)]*\))?\s*:.*$/i, '')
+          .replace(/(?:\s*\(-8 dB ducked under speech\))+$/i, '')
           .replace(/\s*—\s*breathing pause, no spoken (?:VO|dialogue)$/i, '')
           .replace(/\s*\(no spoken voiceover\)$/i, '')
           .trim() || 'SFX: Crisp environmental Foley & natural ambience';
@@ -851,6 +864,8 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
     const updatedCoverage =
       rawLines.length === 0
         ? 'No voiceover — pure visual motion, music, and SFX only'
+        : spec.peakPanel
+        ? 'Begin the short reaction on the visible action in panel 7. Leave the rest of the panel for event sound only.'
         : panelCount === 9 && syncedLines.length <= 2
         ? `LIGHT background narration (~50% runtime coverage, about ${Math.round(totalSeconds * 0.5)} seconds of speech out of ${totalSeconds}s; -14 LUFS vocal mix, -8 dB SFX ducking, >= ${spec.endBufferSeconds.toFixed(1)}s landing buffer before end).`
         : rawCoverage
@@ -880,7 +895,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         total_word_limit:
           syncedLines.length === 0
             ? '0 words'
-            : panelCount === 9 && syncedLines.length <= 2
+            : !spec.peakPanel && panelCount === 9 && syncedLines.length <= 2
             ? `maximum ${spec.commercialMaxWords} spoken words across the ${totalSeconds}s video`
             : spec.playbookWordBudgetLabel,
       },

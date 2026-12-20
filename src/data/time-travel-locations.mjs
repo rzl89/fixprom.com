@@ -1,3 +1,4 @@
+import { momentRule, momentDetails, travelLabel } from '../lib/flowstoryboard/time-travel-events.mjs';
 import { eventDirection } from '../lib/flowstoryboard/time-travel-witness.mjs';
 /**
  * Fixprom — Curated Research-Backed Time Travel Locations, Indonesian Folklore & Future Scenarios
@@ -31,6 +32,18 @@ export const TIME_TRAVEL_LOCATION_GROUPS = [
 ];
 
 export const TIME_TRAVEL_LOCATIONS = [
+  {
+    id:'jakarta_pliocene', group:'nusantara_history', region:'Indonesia', eraBadge:'3 juta tahun lalu · Pliosen',
+    titleId:'Wilayah Jakarta pada kala Pliosen',titleEn:'The present Jakarta region in the Pliocene',
+    researchFactId:'Tiga juta tahun lalu termasuk kala Pliosen. Bentuk pantai dan singkapan sedimen setempat adalah ilustrasi, bukan catatan kejadian.',
+    englishSettingAnchor:momentDetails.jakarta_pliocene,eraWardrobeHint:'Sole modern traveler in practical expedition clothing',
+  },
+  {
+    id:'future_mars_dawn',group:'world_history_future',region:'Dunia',eraBadge:'2300 · Mars',
+    titleId:'Senja biru di permukiman Mars',titleEn:'Blue sunset on Mars',
+    researchFactId:'Debu atmosfer Mars dapat menimbulkan cahaya kebiruan di dekat Matahari terbenam. Permukiman dan kubah merupakan skenario rekaan.',
+    englishSettingAnchor:momentDetails.future_mars_dawn,eraWardrobeHint:'Habitat crew jumpsuit inside a pressurized dome',
+  },
   // ── 1. SEJARAH AGUNG NUSANTARA ──────────────────────────────────────────────
   {
     id: 'majapahit_trowulan_1350',
@@ -328,7 +341,7 @@ export const TIME_TRAVEL_LOCATIONS = [
     researchFactId:
       'Titanic menabrak gunung es di Atlantik Utara pada 14 April 1912 dalam pelayaran perdananya dan tenggelam dini hari 15 April. Tata ruang dan pakaian mengikuti era; adegan penumpang, percakapan, dan reaksi vlogger adalah dramatisasi. Jangan menampilkan korban sebagai tontonan.',
     englishSettingAnchor:
-      'Night of April 14–15, 1912, RMS Titanic in the North Atlantic, freezing night air on a timber promenade deck, warm ship lights reflecting on brass and windows as fictional passengers pass by in Edwardian wool coats',
+      'Night of April 14–15, 1912, RMS Titanic in the North Atlantic, freezing night air on a timber promenade deck, the sloping deck lit by failing lamps, cold starlight on brass, fictional passengers in Edwardian wool coats holding the rail',
     eraWardrobeHint:
       '1912 Edwardian wool overcoat, scarf, and maritime deck attire under crisp starlit Atlantic frost',
   },
@@ -337,12 +350,12 @@ export const TIME_TRAVEL_LOCATIONS = [
     group: 'world_history_future',
     region: 'Dunia',
     eraBadge: '79 M · Pompeii, Italia',
-    titleId: 'Pasar Ramai Pompeii 1 Jam Sebelum Letusan Vesuvius',
-    titleEn: 'Busy Pompeii Street 1 Hour Before Mount Vesuvius Erupted (79 CE)',
+    titleId: 'Jalan Pompeii Saat Letusan Vesuvius',
+    titleEn: 'Pompeii Street During the Eruption of Vesuvius (79 CE)',
     researchFactId:
-      'Detik-detik paling menegangkan di kota paling terkenal zaman Romawi: warga masih santai tawar-menawar di kedai makanan panas saat kepulan asap hitam raksasa mendadak menutup langit siang.',
+      'Letusan Vesuvius pada 79 M menghujani Pompeii dengan batu apung. Beban endapan bisa meruntuhkan atap. Detail yang dialami host merupakan ilustrasi.',
     englishSettingAnchor:
-      '79 CE Roman street in Pompeii Italy minutes before the Vesuvius eruption, paved basalt stepping-stone road, vibrant red fresco walls, steaming clay jars at a street-side bakery as citizens freeze looking upward at a towering black volcanic column swallowing the daylight sky',
+      '79 CE Roman street in Pompeii Italy during the Vesuvius eruption, pumice settling on rooftops, paved basalt stepping-stone road, vibrant red fresco walls, steaming clay jars at a street-side bakery as citizens freeze looking upward at a towering black volcanic column swallowing the daylight sky',
     eraWardrobeHint:
       'Draped Roman-era Mediterranean woven tunic dusted with early falling white ash',
   },
@@ -442,7 +455,7 @@ export function buildTimeTravelLocationDirective({
     return '';
   }
 
-  const cleanUserBrief = String(userBrief || '').trim();
+  const cleanUserBrief = String(userBrief || '').split('\nCuplikan Wikipedia')[0].trim();
   const chosen =
     (customLocation &&
     typeof customLocation === 'object' &&
@@ -450,14 +463,17 @@ export function buildTimeTravelLocationDirective({
     customLocation.englishSettingAnchor
       ? customLocation
       : null) || getTimeTravelLocationById(locationId);
-  const event = eventDirection(chosen?.id,cleanUserBrief);
+  const event = [momentRule, momentDetails[chosen?.id], eventDirection(chosen?.id,cleanUserBrief),
+    !chosen && cleanUserBrief && ('Jenis ringkasan: '+travelLabel(cleanUserBrief)),
+    !chosen && /jakarta/i.test(cleanUserBrief) && /(?:3|tiga) juta tahun/i.test(cleanUserBrief) && /lalu|silam/i.test(cleanUserBrief) && momentDetails.jakarta_pliocene,
+  ].filter(Boolean).join('\n');
   if (chosen) {
     const hybridBlendNote = cleanUserBrief
       ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`
       : '';
     const provenanceRule = chosen.group === 'nusantara_folklore'
       ? 'LEGENDA: Ceritakan sebagai versi cerita rakyat, bukan kejadian sejarah atau penjelasan ilmiah. Jangan menambahkan tahun pasti tanpa dasar.'
-      : chosen.group === 'indonesia_future'
+      : chosen.group === 'indonesia_future' || chosen.id?.startsWith('future_')
         ? 'SPEKULASI: Gambarkan masa depan sebagai kemungkinan, bukan peristiwa yang sudah terjadi.'
         : 'REKONSTRUKSI: Bedakan konteks yang diketahui dari dramatisasi. Jangan sajikan percakapan, detail yang belum pasti, atau aksi vlogger sebagai fakta sejarah.';
     if (stage === 'ideas') {

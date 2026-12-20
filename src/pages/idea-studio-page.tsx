@@ -1,3 +1,6 @@
+import { TimeTravelPicker } from '@/components/TimeTravelPicker';
+import { travelEvents, travelLabel, travelDurations } from '@/lib/flowstoryboard/time-travel-events.mjs';
+import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-research.mjs';
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
@@ -641,6 +644,7 @@ export const IdeaStudioPage: React.FC = () => {
   });
   const [duration, setDuration] = useState<DurationRange>(() => {
     if (isHydratingMatchingProject && currentProject?.selectedIdea?.estimatedDuration) {
+      if (initialCategoryId === 'time-travel' && !travelDurations.includes(currentProject.selectedIdea.estimatedDuration)) return '30s';
       return currentProject.selectedIdea.estimatedDuration;
     }
     return initialViralPreset.duration;
@@ -890,9 +894,11 @@ export const IdeaStudioPage: React.FC = () => {
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
   const isAffiliate = activeCategory.id === 'affiliate-marketing';
   const affiliateStyles = productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options;
-  const automatic = !isAffiliate && draft.mode === 'auto';
+  const isTravel = activeCategory.id === 'time-travel';
+  const [travelSources, setTravelSources] = useState<{title:string;text:string;url:string}[] | null>(null);
+  const automatic = !isTravel && !isAffiliate && draft.mode === 'auto';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
-  const validSubcatId = !automatic && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
+  const validSubcatId = !automatic && !isTravel && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
     ? selectedSubcatId : '';
   const activeSubcatObj = validSubcatId
     ? activeCategory.subcategories.find((s) => s.id === validSubcatId)
@@ -913,13 +919,13 @@ export const IdeaStudioPage: React.FC = () => {
       ? manualLockModeOverride.mode
       : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
   const storyboardCreditMode = resolveStoryboardCreditMode({
-    isReferenceBundleEnabled,
+    isReferenceBundleEnabled: isTravel || isReferenceBundleEnabled,
     isPaid,
     canAccessVisualBundle: hasVisualBundleAccess,
   });
   const activeReferenceBundleMode = storyboardCreditMode.activeBundleMode;
   const activeProductImgDataUrl =
-    activeReferenceBundleMode && mediaRule.supportsProductUpload
+    activeReferenceBundleMode && !isTravel && mediaRule.supportsProductUpload
       ? uploadedProductImage?.dataUrl
       : undefined;
   const affiliateBundleCost = resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
@@ -929,7 +935,7 @@ export const IdeaStudioPage: React.FC = () => {
       ? uploadedModelImage?.dataUrl
       : undefined;
   const activeCoStarImgDataUrl =
-    activeReferenceBundleMode && mediaRule.supportsCoStarUpload
+    activeReferenceBundleMode && !isTravel && mediaRule.supportsCoStarUpload
       ? uploadedCoStarImage?.dataUrl
       : undefined;
   const isEpisodicSupported = isEpisodicCategorySupported(activeCategory.id);
@@ -986,7 +992,7 @@ export const IdeaStudioPage: React.FC = () => {
       : platform === 'facebook_reels'
       ? '1:1'
       : '9:16';
-  const activePanelMode: AdaptivePanelMode =
+  const activePanelMode: AdaptivePanelMode = isTravel ? 'auto' :
     panelModeOverride && panelModeOverride.catId === activeCategory.id
       ? panelModeOverride.mode
       : 'auto';
@@ -1048,6 +1054,27 @@ export const IdeaStudioPage: React.FC = () => {
   const activeTimeTravelPreset = effectiveTimeTravelLocationId
     ? getTimeTravelLocationById(effectiveTimeTravelLocationId, allCustomTimeTravelLocations)
     : null;
+  const moment = travelEvents.find(event => event.id === effectiveTimeTravelLocationId);
+  const travelTopic = activeTimeTravelPreset
+    ? [activeTimeTravelPreset.titleId, activeTimeTravelPreset.eraBadge, moment?.peak, activeTimeTravelPreset.researchFactId].filter(Boolean).join(' · ')
+    : additionalTheme.trim();
+  const travelReading = travelSources && (
+    <p className="text-xs">
+      {travelSources.length ? 'Bacaan latar di Wikipedia · ' : 'Sumber daring tidak tersedia. Adegan bersifat ilustratif.'}
+      {travelSources.map(ref => (
+        <a key={ref.url} className="underline mr-3" href={ref.url} target="_blank" rel="noopener noreferrer">
+          {ref.title}
+        </a>
+      ))}
+    </p>
+  );
+  const travelReady = Boolean(travelTopic && hasVisualBundleAccess);
+  const prepareTravel = async () => {
+    if (activeTimeTravelPreset) return travelTopic;
+    const refs = await researchTravel(travelTopic);
+    setTravelSources(refs);
+    return researchBrief(travelTopic,refs);
+  };
   const activeCustomTimeTravelLocation =
     activeTimeTravelPreset &&
     allCustomTimeTravelLocations.some((l) => l.id === activeTimeTravelPreset.id)
@@ -1223,6 +1250,7 @@ export const IdeaStudioPage: React.FC = () => {
     setEnhanceOriginalSeed('');
     setEnhanceVariations([]);
     setProductBrandName(options?.nextBrandName ?? '');
+    setTravelSources(null);
     setSelectedTimeTravelLocationId(options?.nextTimeTravelLocationId ?? '');
     setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
@@ -1279,6 +1307,7 @@ export const IdeaStudioPage: React.FC = () => {
     nextCategoryName: string,
     showResetToast: boolean
   ) => {
+    setTravelSources(null);
     setSelectedCategoryId(nextCategoryId);
     setSelectedSubcatId(nextSubcatId);
     enterCategoryParametersView();
@@ -1423,6 +1452,7 @@ export const IdeaStudioPage: React.FC = () => {
 
     setIsGenerating(true);
     setGenerationPhase('ideas');
+    if (isTravel) setIdeas([]);
     try {
       const generated = await generateContentIdeas({
         projectId: currentProject?.id,
@@ -1437,8 +1467,8 @@ export const IdeaStudioPage: React.FC = () => {
         dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId) ? dialoguePsychology : 'auto',
         cameraMode,
         trendApproach: 'trend_first',
-        additionalTheme: automatic ? '' : additionalTheme.trim(),
-        creativeBrief: automatic ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
+        additionalTheme: isTravel ? await prepareTravel() : automatic ? '' : additionalTheme.trim(),
+        creativeBrief: automatic || isTravel ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
         targetAudience: brief.audience,
         ideaCount: clampedIdeaCount,
         storyboardType,
@@ -1908,7 +1938,7 @@ export const IdeaStudioPage: React.FC = () => {
       return;
     }
     const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
-    const userPromptText = isAffiliate
+    const userPromptText = isTravel ? travelTopic : isAffiliate
       ? [productBrandName.trim(), ...facts].join('\n')
       :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
@@ -1956,6 +1986,7 @@ export const IdeaStudioPage: React.FC = () => {
     setGenerationPhase('storyboard');
     setStoryboardProgressStage('writing');
     setStoryboardRenderExpected(Boolean(activeReferenceBundleMode));
+    if (isTravel) setIdeas([]);
     try {
       const manualSeriesBible =
         isEpisodicSupported && effectiveTotalEpisodes > 1
@@ -2027,7 +2058,7 @@ export const IdeaStudioPage: React.FC = () => {
       const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       manualIdea.targetAudience = brief.audience;
-      manualIdea.userBrief = isAffiliate
+      manualIdea.userBrief = isTravel ? await prepareTravel() : isAffiliate
         ? JSON.stringify({
             product: productBrandName.trim(),
             listingFacts: facts,
@@ -4537,7 +4568,13 @@ export const IdeaStudioPage: React.FC = () => {
                     <h1 className={`font-display text-lg sm:text-xl font-bold text-ink ${isAffiliate ? "leading-snug" : "truncate"}`}>{activeCategory.name}</h1>
                   </div>
 
-                  {isAffiliate ? (
+                  {isTravel ? <TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
+                    duration={duration} disabled={isStudioBusy}
+                    onPick={(id, text) => {
+                      setIdeas([]); setSelectedTimeTravelLocationId(id); setAdditionalTheme(text); setTravelSources(null);
+                    }}
+                    onDuration={value => {setIdeas([]); setDuration(value as DurationRange);}} />
+                  : isAffiliate ? (
                     <div className="space-y-4">
                       <Input label={t('Nama produk atau merek', 'Product or brand name')} required
                         placeholder="Contoh: Kacamata Laris Acc" maxLength={160}
@@ -4557,27 +4594,22 @@ export const IdeaStudioPage: React.FC = () => {
                       setSelectedEpisodeCountMode('manual');
                       setSelectedEpisodeCount(n as EpisodeCountPreset);
                     }}/>}
-                  {!automatic && activeCategory.id==='time-travel' && <label className="block text-sm font-semibold">Referensi tempat dan era
-                    <select className="mt-1 w-full bg-white p-3 border border-paper-line rounded-xl" value={effectiveTimeTravelLocationId || ''} onChange={e=>setSelectedTimeTravelLocationId(e.target.value)}>
-                      <option value="">Ikuti arahan saya</option>
-                      {[...TIME_TRAVEL_LOCATIONS,...allCustomTimeTravelLocations].map(loc=><option key={loc.id} value={loc.id}>{loc.titleId} · {loc.eraBadge}</option>)}
-                    </select></label>}
                   {mediaRule.supportsUpload && hasVisualBundleAccess && (
                     <details className="space-y-2 rounded-xl border border-paper-line p-3" open={isAffiliate || Boolean(activeProductImgDataUrl || activeModelImgDataUrl || activeCoStarImgDataUrl)}>
                       <summary className="cursor-pointer text-sm font-semibold text-ink">
                         <ImageIcon className="inline mr-2 w-4 h-4 text-cinema-accent" />
-                        <span>{isAffiliate ? t('Foto referensi', 'Reference photos') : t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
+                        <span>{isTravel ? 'Foto host (opsional)' : isAffiliate ? t('Foto referensi', 'Reference photos') : t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
                       </summary>
                       <div
                         className={`grid grid-cols-1 ${
-                          mediaRule.supportsCoStarUpload && mediaRule.supportsProductUpload
+                          isTravel ? '' : mediaRule.supportsCoStarUpload && mediaRule.supportsProductUpload
                             ? 'sm:grid-cols-2 lg:grid-cols-3'
                             : mediaRule.supportsProductUpload || mediaRule.supportsCoStarUpload
                             ? 'sm:grid-cols-2'
                             : ''
                         } gap-2.5`}
                       >
-                        {mediaRule.supportsProductUpload && (
+                        {!isTravel && mediaRule.supportsProductUpload && (
                           <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
                             <div className="text-xs font-semibold text-ink">{isAffiliate ? t('Foto produk (wajib)', 'Product photo (required)') : mediaRule.productSlotLabel}</div>
                             {uploadedProductImage ? (
@@ -4621,7 +4653,7 @@ export const IdeaStudioPage: React.FC = () => {
 
                         {mediaRule.supportsModelUpload && (
                           <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
-                            <div className="text-xs font-semibold text-ink">{isAffiliate ? t('Foto model (opsional)', 'Model photo (optional)') : mediaRule.modelSlotLabel}</div>
+                            <div className="text-xs font-semibold text-ink">{isTravel ? 'Gunakan foto wajah yang jelas agar host tetap konsisten.' : isAffiliate ? t('Foto model (opsional)', 'Model photo (optional)') : mediaRule.modelSlotLabel}</div>
                             {uploadedModelImage ? (
                               <div className="flex items-center justify-between gap-2">
                                 <button
@@ -4661,7 +4693,7 @@ export const IdeaStudioPage: React.FC = () => {
                           </div>
                         )}
 
-                        {mediaRule.supportsCoStarUpload && (
+                        {!isTravel && mediaRule.supportsCoStarUpload && (
                           <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
                             <div className="text-xs font-semibold text-ink">{mediaRule.coStarSlotLabel}</div>
                             {uploadedCoStarImage ? (
@@ -4775,7 +4807,7 @@ export const IdeaStudioPage: React.FC = () => {
                     />
                   )}
 
-                  {!automatic && <>
+                  {!automatic && !isTravel && <>
                   <div ref={ideaInputSectionRef} className="space-y-2">
                     <label className="text-xs font-semibold text-ink">
                       {activeCategory.id === 'affiliate-marketing'
@@ -4801,6 +4833,39 @@ export const IdeaStudioPage: React.FC = () => {
                     />
                   </div>
                   </>}
+                  {isTravel ? <>
+                    <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
+                      <strong>{moment?.label || (travelTopic ? travelLabel(travelTopic) : 'Pilih peristiwa atau tulis sendiri')}</strong>
+                      {travelTopic && <p>{moment ? [moment.place,moment.era,moment.peak].join(' · ') : travelTopic}</p>}
+                      <p>9 panel · {duration} · Puncak di panel 7 · Reaksi host dan sudut pandang matanya</p>
+                      {travelReading}
+                      {hasVisualBundleAccess ? <p className="font-bold">Total storyboard dan gambar · {activeStoryboardCost} kredit</p>
+                        : <GuardedNavLink to="/pricing" className="underline">Lihat paket yang mendukung render gambar</GuardedNavLink>}
+                    </aside>
+                    <div className="flex flex-wrap gap-3 items-center">
+                      <Button variant="ink" size="lg" disabled={!travelReady || isStudioBusy}
+                        loading={isGenerating && generationPhase==='storyboard'} onClick={handleDevelopManualIdea}>
+                        Buat Storyboard + Gambar {hasVisualBundleAccess && `(${activeStoryboardCost} kredit)`}
+                      </Button>
+                      <Button variant="secondary" size="md" disabled={!travelTopic || isStudioBusy}
+                        loading={isGenerating && generationPhase==='ideas'} onClick={()=>void handleGenerateIdeas('ai_generate')}>
+                        Cari {ideaCount} ide ({ideaCount + extraIdeaCost} kredit)
+                      </Button>
+                      <button type="button" className="text-sm underline" aria-expanded={showAdvancedParams}
+                        onClick={()=>setShowAdvancedParams(v=>!v)}>Pengaturan lanjutan</button>
+                    </div>
+                    {showAdvancedParams && <div className="flex gap-4 flex-wrap text-sm">
+                      <label>Jumlah ide <select className="p-2 border rounded-lg" value={ideaCount} onChange={e=>handleIdeaCountChange(Number(e.target.value))}>
+                        {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+                      <label>Rasio <select className="p-2 border rounded-lg" value={platform} onChange={e=>setPlatform(e.target.value as typeof platform)}>
+                        <option value="tiktok">9:16</option><option value="multi_platform">16:9</option><option value="facebook_reels">1:1</option></select></label>
+                      <label>Destinasi lainnya <select disabled={isStudioBusy} className="block max-w-full w-64 p-2 border rounded-lg" value={effectiveTimeTravelLocationId || ''}
+                        onChange={e=>{setIdeas([]);setTravelSources(null);setAdditionalTheme('');setSelectedTimeTravelLocationId(e.target.value);}}>
+                        <option value="">Pilih tempat dan era</option>
+                        {[...TIME_TRAVEL_LOCATIONS,...allCustomTimeTravelLocations].map(loc=><option key={loc.id} value={loc.id}>{loc.titleId} · {loc.eraBadge}</option>)}
+                      </select></label>
+                    </div>}
+                  </> : <>
                   <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                     <strong>Ringkasan · tanpa kredit</strong>
                     <p>{activeCategory.name} · {activeSubcatObj?.name || 'Tema otomatis'} · {duration}
@@ -4909,6 +4974,7 @@ export const IdeaStudioPage: React.FC = () => {
                     </div>
                   )}
                   </>}
+                  </>}
                 </BentoTile>
               </section>
             </>
@@ -4927,6 +4993,13 @@ export const IdeaStudioPage: React.FC = () => {
 
       {/* Unified Storyboard Image + Copy-Paste JSON Output Section (Visible only for active matching category) */}
       <div ref={storyboardResultRef}>
+        {showStoryboardResultPanel && isTravel && travelTopic && (
+          <aside className="mb-3 rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
+            <strong>{moment?.label || travelLabel(travelTopic)}</strong>
+            <p>{moment ? [moment.place, moment.era, moment.peak].join(' · ') : travelTopic}</p>
+            {travelReading}
+          </aside>
+        )}
         {showStoryboardResultPanel && (
           <StoryboardResultPanel
             isVisualBundleEnabled={activeReferenceBundleMode}

@@ -64,8 +64,9 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
     const picked = await show(viral.structuredContent.choices[0].next.arguments);
     expect(picked.structuredContent.stage).toBe('brief');
-    expect(picked.structuredContent.questions.find(q=>q.id==='action').options.map(o=>o.id)).toEqual(['ideas','storyboard','render']);
-    expect(picked.content[0].text).not.toContain('15s');
+    expect(picked.structuredContent.questions.map(q=>q.id)).toEqual(['timeTravelLocationId','duration','references']);
+    expect(picked.structuredContent.answers.action).toBe('render');
+    expect(picked.content[0].text).toContain('Detik terakhir Titanic');
   });
 
   it('keeps supplied parameters, requests selected attachments and binds confirmation to the review', async () => {

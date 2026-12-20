@@ -1,0 +1,191 @@
+import { buildStoryboardRenderPrompt } from '../lib/flowstoryboard/storyboard-image-renderer.mjs';
+import { it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { executeTool } from '../../api/mcp.js';
+import { travelEvents, travelDurations, travelLabel } from '../lib/flowstoryboard/time-travel-events.mjs';
+import { researchTravel, researchBrief } from '../lib/flowstoryboard/time-travel-research.mjs';
+import { alignTravelStory, reviewTravelIdeas } from '../lib/flowstoryboard/time-travel-review.mjs';
+import { intake } from '../lib/flowstoryboard/mcp-intake.mjs';
+import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../lib/flowstoryboard/visual-styles-registry.mjs';
+import {
+  buildTimeTravelLocationDirective,
+  getTimeTravelLocationById,
+} from '../data/time-travel-locations.mjs';
+import { buildPanelTimelineSpec } from '../lib/flowstoryboard/video-duration.mjs';
+import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
+const categoryId = 'time-travel';
+const topic = 'perjalanan ke tahun 3 juta tahun yang lalu di jakarta';
+beforeEach(() =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([])),
+  ),
+);
+afterEach(() => vi.unstubAllGlobals());
+it('locks all cards through MCP review and confirmation, with a stable surprise', () => {
+  const run = (args) => intake({ id: categoryId }, args, FLOWSTORYBOARD_STYLES_REGISTRY, []);
+  for (const id of [...travelEvents.map((e) => e.id), 'surprise']) {
+    const first = run({ answers: { timeTravelLocationId: id, references: 'skip' } }).structuredContent;
+    expect(first.stage).toBe('review');
+    const confirmed = run(first.choices[0].next.arguments).inputs;
+    const location = getTimeTravelLocationById(confirmed.timeTravelLocationId);
+    expect(location?.id).toBe(first.answers.timeTravelLocationId);
+    expect(confirmed).toMatchObject({ duration: '30s', renderImage: true, dialogueMode: 'narration' });
+  }
+  const custom = run({
+    answers: { timeTravelLocationId: 'custom', topic, duration: '45s', references: 'skip' },
+  }).structuredContent;
+  const inputs = run(custom.choices[0].next.arguments).inputs;
+  expect(inputs.duration).toBe('45s');
+  expect(inputs.topic).toBe(topic);
+  expect(inputs.timeTravelLocationId).toBeUndefined();
+});
+it('uses short queries, retains era and never injects source snippets into system directives', async () => {
+  const search = vi.fn(async () =>
+    Response.json({
+      query: { search: [{ title: 'Pliosen', pageid: 4, snippet: '<b>Pliosen</b> adalah kala geologi.' }] },
+    }),
+  );
+  const refs = await researchTravel(topic, search);
+  expect(search.mock.calls[0][0].searchParams.get('srsearch')).toBe('Pliosen');
+  expect(refs[0].url).toBe('https://id.wikipedia.org/?curid=4');
+  const brief = researchBrief(topic, refs);
+  expect(brief).toContain('kala geologi');
+  const rule = buildTimeTravelLocationDirective({ categoryId, userBrief: brief, stage: 'storyboard' });
+  expect(rule).toContain('Pliocene');
+  expect(rule).not.toMatch(/kala geologi|asteroid trail|tram ride/i);
+  expect(
+    await researchTravel(topic, async () => {
+      throw Error('offline');
+    }),
+  ).toEqual([]);
+  expect(researchBrief(topic, [])).toContain('ilustrasi hipotetis');
+  expect(travelLabel('Biak 2115')).toContain('masa depan');
+  expect(travelLabel('Malin Kundang')).toBe('Legenda');
+});
+const idea = {
+  storyBeats: [
+    'Titik membesar — Host: "Itu apa?"',
+    'Daun bergoyang',
+    'Langit berpijar — Host: "Terang sekali!"',
+  ],
+};
+it('keeps solo reactions and rechecks only repaired lines once, excluding the wrong era', async () => {
+  const review = vi
+    .fn()
+    .mockResolvedValueOnce({
+      verdicts: [
+        { index: 0, connected: true },
+        { index: 1, connected: false, patches: [{ beat: 3, line: 'Silau sekali!' }] },
+        { index: 2, connected: false },
+      ],
+    })
+    .mockResolvedValueOnce({ verdicts: [{ index: 1, connected: true }] });
+  const results = await reviewTravelIdeas([idea, idea, idea], 3, topic, review);
+  expect(review).toHaveBeenCalledTimes(2);
+  expect(review.mock.calls[1][0].allowRepair).toBe(false);
+  expect(review.mock.calls[1][0].candidates).toHaveLength(1);
+  expect(results).toHaveLength(2);
+  expect(results[0]).toEqual(idea);
+  expect(results[1].storyBeats[2]).toBe('Langit berpijar — Host: "Silau sekali!"');
+});
+it('separates a service failure from a rejected idea', async () => {
+  await expect(reviewTravelIdeas([idea], 3, topic, async () => ({}))).rejects.toMatchObject({ status: 502 });
+  await expect(
+    reviewTravelIdeas([idea], 3, topic, async () => {
+      throw { status: 429 };
+    }),
+  ).rejects.toMatchObject({ status: 429 });
+  expect(
+    await reviewTravelIdeas([idea], 3, topic, async () => ({ verdicts: [{ index: 0, connected: false }] })),
+  ).toEqual([]);
+});
+it.each(travelDurations)(
+  'synchronizes the two spoken panels and peak in Studio and MCP for %s',
+  async (duration) => {
+    const spec = buildPanelTimelineSpec(duration, 9, categoryId);
+    const scenes = spec.slots.map((_, i) => ({
+      englishAction: 'The water reaches marker ' + i,
+      englishSfx: 'Water rushing',
+      narration: i === 1 ? 'Lihat relnya!' : '',
+    }));
+    const check = vi.fn(async () => ({ visualsMatch: true, patches: [{ panel: 7, line: 'Airnya naik!' }] }));
+    expect(await alignTravelStory(scenes, spec, { brief: 'Titanic', voiced: true }, check)).toBe(true);
+    expect(check).toHaveBeenCalledTimes(1);
+    const result = compileCanonicalStoryboardBlueprint(
+      { scenes },
+      {
+        categoryId,
+        cameraMode: 'vlog_host',
+        includeVoiceover: true,
+        dialogueMode: 'narration',
+        totalSec: parseInt(duration),
+        dialogLanguage: 'indonesian',
+      },
+    );
+    const b = (
+      await executeTool(
+        'flowstoryboard_prepare_blueprint',
+        { categoryId, duration, timeTravelLocationId: 'world_titanic_1912' },
+        {},
+      )
+    ).structuredContent;
+    const expected = [spec.slots[1], spec.slots[6]];
+    expect(b.timeline.voiceover_windows).toEqual(expected);
+    const checked = await executeTool(
+      'flowstoryboard_validate',
+      {
+        category_id: categoryId,
+        duration_preset: duration,
+        image_json: b.templates.image_json,
+        video_json: b.templates.video_json,
+      },
+      {},
+    );
+    for (const video of [
+      result.videoPromptJson,
+      b.templates.video_json,
+      checked.structuredContent.canonical_video_json,
+    ]) {
+      expect(video.timeline.map((v) => v.time)).toEqual(spec.slots);
+      expect(video.audio_design.voiceover.lines.map((l) => l.time)).toEqual(expected);
+    }
+    expect(result.scenes[6].voiceoverLine).toContain('Airnya naik');
+    expect(b.templates.image_json.panels[6].time).toEqual(spec.slots[6]);
+    expect(
+      await alignTravelStory(scenes, spec, { brief: topic, voiced: true }, async () => ({
+        visualsMatch: false,
+        patches: [],
+      })),
+    ).toBe(false);
+  },
+);
+
+it('anchors the final render in the illustrated era even when a location photo is absent', () => {
+  const render = buildStoryboardRenderPrompt({
+    categoryId,
+    timeTravelLocationId: 'jakarta_pliocene',
+    imagePromptJson: { grid_layout: { total_panels: 9 } },
+  });
+  expect(render).toContain('Pliocene reconstruction');
+  expect(render).toContain('7. Iconic instant');
+});
+it('rejects a second failed repair and preserves a muted storyboard', async () => {
+  const request = vi.fn(async () => ({
+    verdicts: [{ index: 0, connected: false, patches: [{ beat: 3, line: 'Terang sekali!' }] }],
+  }));
+  expect(await reviewTravelIdeas([idea], 3, topic, request)).toEqual([]);
+  expect(request).toHaveBeenCalledTimes(2);
+  const scenes = Array.from({ length: 9 }, () => ({
+    englishAction: 'Watch the tide',
+    narration: 'Suara tambahan',
+  }));
+  expect(
+    await alignTravelStory(
+      scenes,
+      buildPanelTimelineSpec(30, 9, categoryId),
+      { brief: topic, voiced: false },
+      async () => ({ visualsMatch: true, patches: [] }),
+    ),
+  ).toBe(true);
+  expect(scenes.every((s) => !s.narration && !s.dialogue && !s.voiceoverLine)).toBe(true);
+});

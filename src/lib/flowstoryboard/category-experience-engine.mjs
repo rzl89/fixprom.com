@@ -391,14 +391,14 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
     'TIME TRAVEL SPEECH LANGUAGE: When speech is enabled, all audible dialogue, narration and voiceover must be natural Bahasa Indonesia. Never translate the actual utterance into English or code-switch, while keeping technical camera and acting directions in English where the schema requires it. When speech is disabled, do not add any.',
     'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
     'At the climax when speech is enabled, use a brief spontaneous Indonesian reaction (2–5 words) linked to the opening clue, then give the event sound a clean tail. Emphasize physical sound from visible sources. No explanatory monologue. Honor silence and timing limits.',
-    'STRICT SPOKEN CHAIN: Each later line must directly answer or develop the immediately preceding spoken line. A silent scene never resets the chain. A reaction only to a new visual event does not count as a reply. Plant a clue early so even a startled exclamation pays it off. Example: "Airnya sampai mana?" then "Sudah lewat pagar!" Then let the water and creaking metal carry the ending.',
+    'STRICT SPOKEN CHAIN applies only to an actual conversation. For a direct question, a reaction only to a new visual event does not count as the answer. Answer the immediately preceding spoken line. A silent scene never resets the chain. For host observations, narration, and the spontaneous panel 7 reaction, follow the physical event on screen instead. No artificial question or reply is needed.',
     'Answer the actual question with a complete thought before introducing a new subject. For example, after "Daunnya masih urut, Mas?" use "Ada dua yang tertukar. Lihat tandanya." A follow-up can be "Tanda ini yang duluan?" Do not simulate continuity by repeating a keyword without answering. A visitor can speak casually; locals speak according to their roles and what they could plausibly know.',
     'Even when audio is enabled, not every scene should speak. Let a look, hesitation, or physical reaction stand on its own when a line would just repeat the image. Keep spoken lines short enough to say in the time slot after allowing room for the physical action.',
     stage === 'story'
-      ? 'Preserve who said what and what each speaker knows from the idea. Re-read all spoken lines in order without the visuals and repair any disconnected pair, including any new line added during expansion. On intentionally wordless scenes leave dialogue, narration, voiceoverLine, and voiceTag empty; do not add replacement narration.'
+      ? 'Preserve who said what and what each speaker knows from the idea. Re-read all spoken lines in order together with the visuals and repair any disconnected pair, including any new line added during expansion. On intentionally wordless scenes leave dialogue, narration, voiceoverLine, and voiceTag empty; do not add replacement narration.'
       : 'For a spoken preview beat, write visual action followed by an em dash and one speaker (use Narator only for voiceover), e.g. Pembeli membalik kain — Pembeli: "Ini motif di kain saya?" The next beat can respond to that question, e.g. Siti berhenti membatik — Siti: "Iya, Bu. Yang itu saya yang bikin." For a wordless beat, give the action only, no empty speaker label or placeholder quote.',
     stage === 'ideas'
-      ? 'PREVIEW CONTINUITY CHECK: After revising for meaning, include timeTravelDialogueLinks on each idea. One entry for every spoken beat after the first, in speaking order: { "beat": 1-based storyBeats array position, "previousBeat": array position of the immediately preceding spoken beat, "anchor": exact meaningful phrase quoted from that previous line, "relation": "answer" | "challenge" | "clarify" | "follow_up" }. Do not add entries for the opener or silent beats. Example: if beats 2 and 4 speak with beat 3 silent, the only entry can be {"beat":4,"previousBeat":2,"anchor":"daunnya masih urut","relation":"answer"}. Return [] for zero or one spoken line. Do not change a natural reply merely to repeat the anchor in it.'
+      ? 'PREVIEW CONTINUITY CHECK: After revising for meaning, include timeTravelDialogueLinks on each idea. For a solo host or narration return [] instead. For exchanges include one entry for every spoken beat after the first, in speaking order: { "beat": 1-based storyBeats array position, "previousBeat": array position of the immediately preceding spoken beat, "anchor": exact meaningful phrase quoted from that previous line, "relation": "answer" | "challenge" | "clarify" | "follow_up" }. Do not add entries for the opener or silent beats. Example: if beats 2 and 4 speak with beat 3 silent, the only entry can be {"beat":4,"previousBeat":2,"anchor":"daunnya masih urut","relation":"answer"}. Return [] for zero or one spoken line. Do not change a natural reply merely to repeat the anchor in it.'
       : '',
   ].filter(Boolean).join('\n');
 }
@@ -505,8 +505,10 @@ export function hasTimeTravelDialogueChain(beats, links) {
       continue;
     }
     if (quotes.length !== 1 || quotes[0] !== line.spokenLine) return false;
-    spoken.push({ beat: index + 1, line: line.spokenLine });
+    spoken.push({ beat: index + 1, line: line.spokenLine, speaker: line.speakerLabel });
   }
+  if ((!links || (Array.isArray(links) && links.length === 0)) && spoken.length &&
+      spoken.every(({speaker})=>/^(?:host|vlogger|narator|narrator|penjelajah|presenter|vo)$/i.test(speaker))) return true;
   if (!Array.isArray(links) || links.length !== Math.max(0, spoken.length - 1)) return false;
   const relations = new Set(['answer', 'challenge', 'clarify', 'follow_up']);
   return spoken.slice(1).every((current, index) => {

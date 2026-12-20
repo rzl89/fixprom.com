@@ -1,5 +1,6 @@
+import { customResearchRule, travelDurations } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
-import { computeAutoClipSegmentationSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
+import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
@@ -100,6 +101,7 @@ const DURATION_PRESETS = {
   '10s': [1.0, 1.0, 1.2, 1.2, 1.2, 1.2, 1.2, 1.0, 1.0],
   '15s': [1.5, 1.5, 1.8, 1.8, 1.8, 1.8, 1.8, 1.5, 1.5],
   '30s': [3.0, 3.0, 3.6, 3.6, 3.6, 3.6, 3.6, 3.0, 3.0],
+  '45s': Array(9).fill(5),
   '60s': [6.0, 6.0, 7.2, 7.2, 7.2, 7.2, 7.2, 6.0, 6.0],
   '90s': [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0],
   '1-3min': [14.0, 13.0, 13.0, 13.0, 13.0, 13.5, 13.5, 13.5, 13.5],
@@ -115,11 +117,11 @@ const SECTION_INDEX = {
   negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
   final_output_plan_summary: 'Output A: Plan Summary',
   image_json_rules: 'Output B: aturan dan template Image JSON 9 panel',
-  video_json_rules: 'Output C: aturan dan template Video JSON berdurasi fleksibel (10s, 15s, 30s, 60s)',
+  video_json_rules: 'Output C: aturan dan template Video JSON berdurasi fleksibel (10s, 15s, 30s, 45s, 60s)',
   self_validation_report: 'Output D: daftar periksa validasi diri',
   google_flow_steps: 'Output E: langkah memakai di Google Flow',
   golden_rules: '14 aturan emas yang tidak boleh dilanggar',
-  custom_durations: 'EKSTENSI MCP: durasi panel dan jendela voiceover terbobot (10s, 15s, 30s, 60s), voice_profile',
+  custom_durations: 'EKSTENSI MCP: durasi panel dan jendela voiceover terbobot (10s, 15s, 30s, 45s, 60s), voice_profile',
 };
 
 // ─── Definisi Tools MCP Lengkap ──────────────────────────────────────────────
@@ -201,8 +203,8 @@ const TOOLS = [
       properties: {
         duration_preset: {
           type: 'string',
-          enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'],
-          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 60s, 90s, 1-3min)',
+          enum: ['5s', '8s', '10s', '15s', '30s', '45s', '60s', '90s', '1-3min'],
+          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 45s, 60s, 90s, 1-3min)',
         },
         panel_durations: {
           type: 'array',
@@ -238,8 +240,8 @@ const TOOLS = [
         },
         duration_preset: {
           type: 'string',
-          enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'],
-          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 60s, 90s, 1-3min)',
+          enum: ['5s', '8s', '10s', '15s', '30s', '45s', '60s', '90s', '1-3min'],
+          description: 'Preset durasi video terbobot (5s, 8s Google Flow, 10s, 15s, 30s, 45s, 60s, 90s, 1-3min)',
         },
         voiceover_language: {
           type: 'string',
@@ -418,7 +420,7 @@ const TOOLS = [
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
         projectType: { type: 'string', enum: ['ad', 'cinematic'], description: '"ad" HANYA untuk Menu 1 Product Ad atau kategori product-story/affiliate-marketing. Wajib "cinematic" untuk kategori Visual, Storytelling, Education, Social, dan How-To.' },
-        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'], description: 'Durasi total video pilihan user ("5s".."1-3min"). Jika >= 30s atau targetModel="google-veo-3-1" (>8s), server otomatis memecah menjadi segmen klip sambung <= 8d + naskah VO utuh anti-potong.' },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '45s', '60s', '90s', '1-3min'], description: 'Durasi total video pilihan user ("5s".."1-3min"). Jika >= 30s atau targetModel="google-veo-3-1" (>8s), server otomatis memecah menjadi segmen klip sambung <= 8d + naskah VO utuh anti-potong.' },
         visualStyleId: { type: 'string' },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'] },
         voiceoverLanguage: {
@@ -534,7 +536,7 @@ const TOOLS = [
         imageARef: { type: 'string' },
         imageBRef: { type: 'string' },
         visualStyleId: { type: 'string' },
-        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '60s', '90s', '1-3min'] },
+        duration: { type: 'string', enum: ['5s', '8s', '10s', '15s', '30s', '45s', '60s', '90s', '1-3min'] },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'] },
         voiceoverLanguage: { type: 'string', enum: LANGS },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
@@ -725,10 +727,11 @@ export async function executeTool(toolName, args) {
 
   // Tool 5: Validate Storyboard (+ Deterministic Canonical Sync)
   if (toolName === 'flowstoryboard_validate') {
-    let durations = args.panel_durations;
-    if (!durations && args.duration_preset && DURATION_PRESETS[args.duration_preset]) {
-      durations = DURATION_PRESETS[args.duration_preset];
-    }
+    const preset = args.duration_preset || (args.video_json?.duration_seconds + 's');
+    const travelSpec = args.category_id === 'time-travel' && travelDurations.includes(preset) && !args.panel_durations
+      ? buildPanelTimelineSpec(preset,9,'time-travel') : null;
+    const durations = args.panel_durations || travelSpec?.panelSeconds || DURATION_PRESETS[args.duration_preset];
+    const windows = args.voiceover_windows || (travelSpec ? [travelSpec.slots[1],travelSpec.slots[6]] : undefined);
     const normalizedStyle = normalizeStyleCode(
       args.style_code,
       args.image_json?.style || args.video_json?.style || ''
@@ -742,7 +745,7 @@ export async function executeTool(toolName, args) {
           voiceover_language: args.voiceover_language,
           include_voiceover: args.include_voiceover,
           panel_durations: durations,
-          voiceover_windows: args.voiceover_windows,
+          voiceover_windows: windows,
           category_id: args.category_id || (args.project_type === 'ad' ? 'product-story' : ''),
           user_dialogue_supplied: args.user_dialogue_supplied,
         })
@@ -764,7 +767,7 @@ export async function executeTool(toolName, args) {
       allowed_terms: args.allowed_terms,
       strict_word_limit: Boolean(args.strict_word_limit),
       panel_durations: durations || synced?.panel_durations,
-      voiceover_windows: args.voiceover_windows || synced?.voiceover_windows,
+      voiceover_windows: windows || synced?.voiceover_windows,
     });
 
     const fullResult = {
@@ -966,6 +969,7 @@ export async function executeTool(toolName, args) {
       ...await hostCreativeGuidance(adminSupabase, { ...inputs, category }, 'ideas'),
       buildCategoryQualityDirective(category),
       isCommercialCategory(category) ? COMMERCIAL_STORY : '',
+      category === 'time-travel' && !inputs.timeTravelLocationId && customResearchRule,
       buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
       buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode)),
       buildTimeTravelDialogueDirective(category, 'ideas'),
@@ -998,11 +1002,13 @@ export async function executeTool(toolName, args) {
 
   // Tool 13: Deterministic Zero-Cost Blueprint Compiler
   if (toolName === 'flowstoryboard_prepare_blueprint') {
-    const durKey = String(args?.duration || '15s').toLowerCase().trim();
-    const durations = DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
-    const timeline = buildTimeline(durations);
-    if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const isTimeTravelBlueprint = args?.categoryId === 'time-travel';
+    const durKey = String(args?.duration || (isTimeTravelBlueprint ? '30s' : '15s')).toLowerCase().trim();
+    const travelSpec = isTimeTravelBlueprint && travelDurations.includes(durKey)
+      ? buildPanelTimelineSpec(durKey, 9, 'time-travel') : null;
+    const durations = travelSpec?.panelSeconds || DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
+    const timeline = buildTimeline(durations, travelSpec ? [travelSpec.slots[1],travelSpec.slots[6]] : undefined);
+    if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
     const voLang = requestedVoice === 'NONE' ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
     const rawStyleId = String(args?.visualStyleId || (isTimeTravelBlueprint ? 'imax_epic_historical' : '01_cinematic_realistic'));
@@ -1164,9 +1170,15 @@ export async function executeTool(toolName, args) {
       imageJsonTemplate.panels.forEach((frame,index) => {
         const shot = witnessShot(index+1,camera);
         frame.beat = shot.beat;
+        frame.description = shot.action;
+        frame.time = timeline.slots[index];
         frame.camera = shot.angle;
         frame.shot_type = shot.pov ? 'Eye-level wide' : 'Host reaction in context';
         const clip = videoJsonTemplate.timeline[index];
+        clip.action = shot.action;
+        clip.audio = index===6
+          ? (voLang==='NONE' ? 'Event sound only' : 'Short host reaction at onset, then event sound alone')
+          : 'Match environmental sound to the visible action';
         clip.camera_move = shot.angle + (index===6 ? ', hold steady on the event' : ', follow the action');
         clip.transition_to_next = index===8 ? 'end' : 'match on action';
       });
@@ -1244,6 +1256,7 @@ export async function executeTool(toolName, args) {
       timeTravelDestination: timeTravelPreset,
       ...(isTimeTravelBlueprint ? {
         timeTravelCreativeRules: [
+          !args?.timeTravelLocationId && customResearchRule,
           buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, userBrief: args?.premise || args?.topic || args?.ideaTitle, stage: 'storyboard' }),
           buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode)),
           buildTimeTravelDialogueDirective('time-travel', 'story'),
@@ -1410,9 +1423,9 @@ export default async function handler(req, res) {
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Produk Affiliate & Iklan, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
   2. Di cabang komersial, tampilkan Affiliate Vlog UGC dan Iklan Cinematic Professional yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
-  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
+  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel langsung ringkas dengan action render kecuali ada permintaan lain.
 - Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
-- TIME TRAVEL: Use the viral brief and review. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
+- TIME TRAVEL: Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
