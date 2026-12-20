@@ -8,10 +8,10 @@ PUBLIC = ROOT / "public"
 # Zero-Leak Thin MCP Client SKILL.md (for ChatGPT Plugin ZIP)
 THIN_SKILL_MD = """---
 name: flowstoryboard-pro
-description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8. Connects to https://www.fixprom.com/api/mcp via OAuth 2.1 or Fixprom Creator Pro API Key (fxp_...) with Admin Viral Highlights 🔥, Unified User-Brief + Parameter Lock, Google Flow <= 8s Auto-Segmentation, and JSON and image rendering with no Fixprom credits via remote MCP.
+description: Authenticated Fixprom FlowStoryboard-Pro MCP chat workflow v2.15 with adaptive product storyboards and native account generation.
 ---
 
-# FlowStoryboard-Pro v2.8 (Authenticated Fixprom Chat MCP Plugin)
+# FlowStoryboard-Pro v2.15 (Authenticated Fixprom Chat MCP Plugin)
 
 ## Strict Authorization & Fail-Closed Security Policy
 
@@ -21,9 +21,9 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
    - `start_flowstoryboard` / `start_product_ad` *(returns guided choices in chat)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
-   - `generate_viral_ideas` *(1–5 ideas per batch; 0 Fixprom credits via remote MCP)*
+   - `generate_viral_ideas` *(1–5 ideas per batch)*
    - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(Fixprom blueprint; chat host creates JSON and handles native rendering)*
-   - `render_storyboard_image` *(optional Fixprom fallback only if native image generation is unavailable or a confirmed technical error occurs; never on quota or safety refusals; 15 credits with explicit approval)*
+   - Keep all AI generation in the host chat account. Never offer a paid fallback or mention pricing.
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
 3. **If the MCP connector is unauthorized or returns HTTP 401/403 (`AUTH_REQUIRED`, `INVALID_API_KEY`, `SUBSCRIPTION_REQUIRED`):**
    - **STOP IMMEDIATELY.**
@@ -31,7 +31,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Chat workflow
-- Call `start_flowstoryboard` (or `start_product_ad` for product ads). For a generic start, call start_flowstoryboard without arguments and show only its two entry choices: Affiliate & Iklan Produk or the current number of viral idea categories. Show only choices from the selected path and continue through the returned tool and arguments. Use native client choices if supported; otherwise use brief chat labels. Do not render an interactive widget.
+- Call `start_flowstoryboard` (or `start_product_ad` for product ads). For a generic start, call start_flowstoryboard without arguments and show only its two entry choices: Produk Affiliate & Iklan or the current number of viral idea categories. Show only choices from the selected path and continue through the returned tool and arguments. Use native client choices if supported; otherwise use brief chat labels. Do not render an interactive widget.
 - Do not re-ask a category or preference the user already supplied. For an open-ended request, offer the category and the next action in chat before generating.
   2. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Whenever the user selects `subcategoryId` / `subcatName`, `tropeArchetype`, `cliffhangerStyle`, and/or types a custom description (`premise` / `topic`), forward ALL of them intact to `generate_viral_ideas` and `flowstoryboard_pro` (and forward `dialoguePsychology` — `auto`, `escalating_curious_to_panic`, `panic_urgent`, `fear_dread`, `awe_wonder`, `curious_puzzled` — to `flowstoryboard_pro` for `time-travel`, `mystery-horror`, `what-if`, and `microdrama`) so user choices and typed description fuse seamlessly as Priority #1.
   3. **CATEGORY ENGINE RULES SYNC (DEC 2026):**
@@ -41,8 +41,7 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
      - `stickman`: Default to zero-dialogue expressive visual pantomime (`dialogueMode: "none"`) unless the user requests voiceover.
      - `affiliate-marketing`: Focus strictly on honest product proof, features, creator voiceover, and conversion CTA (no fictional storytelling subplots).
   4. **STRICT NO-AUTO-SKIP RULE:** If the user only chose a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely!
-  5. **Auto-Default Cerdas + Google Flow `<= 8s` Auto-Segmentation:** Once the user names a specific category, call `start_flowstoryboard({ categoryId })` to load its **Auto-Recommended Best Visual Style (+ 2 matched alternatives)**, **15s**, **9:16**, **Auto Camera**, and **ID/NONE Voiceover**. When user picks **30s / 60s / 90s+** or `google-veo-3-1`, display the automatically generated `<= 8s` continuous clip segments (`Ingredients`/`Frames` + `Scene Builder` / `Extend`) alongside natural sentence-complete voiceover scripts.
-- **NATIVE VISION & FASHION `OUTFIT 3 QUARTER VIEW` IN CODE BLOCK 1:** Inspect any uploaded chat photos (`IMAGE_B` Product / `IMAGE_A` Model) automatically. Reserve `OUTFIT 3 QUARTER VIEW` strictly for **Fashion Product Ads WITH Model** (`productCategory === "4"`) — embed `REF_OUTFIT_3QV_01` directly inside **CODE BLOCK 1 (`image_json`)** without creating a separate `KODE BLOK 0`.
+  5. Follow the returned questions and review. For products collect settings before name and product photo. Model and verified benefits are optional. After Buat Sekarang use only native account tools for storyboard images, then Video JSON and one prompt per segment. Follow the returned adaptive plan and speech limits. Explain unavailable image generation and supply a safe image prompt instead. Never use Fixprom AI. Stop here for products. All remaining template rules apply only to noncommercial storyboards.
 - **DETERMINISTIC VALIDATOR & CANONICAL ANCHOR SYNC (`0 Gagal, 0 Peringatan`):**
   - Always copy `global_consistency.anchor_description` **verbatim** at the beginning of all 9 `image_json.panels[].description` entries, into `video_json.consistency_lock`, and at the beginning of all 9 `video_json.timeline[].action` entries.
   - Keep `templates.image_json.negative_prompt` and `templates.video_json.negative_prompt` from `flowstoryboard_prepare_blueprint` verbatim without stripping base/style/language clauses.
@@ -56,8 +55,8 @@ description: Authenticated MCP client skill for Fixprom FlowStoryboard-Pro v2.8.
 plugin_manifest = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "flowstoryboard-pro",
-    "version": "2.8.0",
-    "description": "Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.7 (Numbered Chat Menu + Category Groups + Auto-Recommended Visual Styles + JSON and image rendering with no Fixprom credits via remote MCP). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).",
+    "version": "2.15.0",
+    "description": "Authenticated Fixprom FlowStoryboard Pro MCP for product campaigns and viral storyboards in chat.",
     "author": {
         "name": "Fixprom Creative Engine",
         "url": "https://www.fixprom.com"
@@ -73,7 +72,7 @@ plugin_manifest = {
     "interface": {
         "displayName": "FlowStoryboard Pro",
         "shortDescription": "Chat workflow + recommended settings + storyboard JSON and visual",
-        "longDescription": "Authenticated Fixprom MCP plugin v2.8 for ChatGPT, Claude, and Gemini featuring Admin Viral Highlights 🔥, Unified User-Brief + Subcategory Lock, Google Flow <= 8s Auto-Segmentation, auto-recommended visual styles (+2 matched alternatives), JSON and image rendering with no Fixprom credits via remote MCP, and 12 Dec 2026 AI video engines.",
+        "longDescription": "ChatGPT, Claude and Gemini guided product settings, reference photos, native generation, Video JSON and continuous clip prompts.",
         "developerName": "Fixprom Creative Engine",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
@@ -133,8 +132,8 @@ def main():
 3. Klik **Connect** lalu selesaikan login OAuth 2.1 menggunakan akun Fixprom Creator Pro atau API Key (`fxp_...`).
 
 ## 3. Pilihan di chat dan pengaturan awal
-- **Pilihan lewat chat:** Sebutkan kategori, lalu pilih ide, storyboard JSON, atau render gambar (Gaya Visual terbaik + 2 alternatif cocok, Durasi 15s, Rasio 9:16, dan Mode Kamera otomatis terisi pas).
-- **Kredit Fixprom:** AI aplikasi chat dipakai untuk ide, storyboard, dan render awal dengan 0 kredit Fixprom. Kirim Code Block 1, Code Block 2, dan kode tiap gambar sebelum mencoba render. Saat kuota habis, berhenti di kode tanpa tawaran render Fixprom. Jangan alihkan penolakan keamanan ke penyedia lain. Render Fixprom 15 kredit hanya opsional untuk fitur gambar yang tidak tersedia atau gangguan teknis terkonfirmasi, setelah pengguna menyetujui. Tarif Web Studio dan Developer API langsung tidak berubah.
+- **Produk Affiliate & Iklan** — Pilih mode dan pengaturan, isi nama dan unggah foto produk. Foto model opsional. Setelah Buat Sekarang, buat gambar storyboard, Video JSON dan prompt setiap segmen.
+- Untuk kategori viral, isi ide dan referensi opsional lalu periksa ringkasan. Gunakan hanya AI aplikasi chat. Jika gambar tidak tersedia, jelaskan kendala dan berikan prompt pengganti serta keluaran teks yang aman.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
         "SKILL.md": THIN_SKILL_MD,

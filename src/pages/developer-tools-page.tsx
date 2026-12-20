@@ -528,6 +528,22 @@ function GeminiTab() {
 
   return (
     <div className="space-y-8">
+      <Step n={1} title="Salin URL server MCP Fixprom">
+        <CodeBlock code={MCP_URL} id="gemini-chat-url" label="URL MCP" />
+      </Step>
+      <Step n={2} title="Tambahkan Fixprom ke Gemini">
+        <a href="https://gemini.google.com/apps" target="_blank" rel="noopener noreferrer" className="font-bold text-cinema-accent hover:underline">Buka aplikasi terhubung Gemini ↗</a>
+        <p className="mt-2 text-sm">Di Setelan → Aplikasi terhubung → Aplikasi kustom, pilih Tambahkan. Tempel URL lalu pilih Berikutnya. Biarkan Client ID dan rahasia klien kosong.</p>
+      </Step>
+      <Step n={3} title="Izinkan koneksi dan uji di chat baru">
+        <p className="text-sm">Periksa alamat halaman izin. Masukkan API Key aktif hanya di www.fixprom.com, jangan di chat. Setelah kembali ke Gemini, aktifkan Fixprom.</p>
+        <CodeBlock code="@Fixprom Buka pilihan kategori" id="gemini-start" label="Coba di Gemini" />
+      </Step>
+      <InfoBox type="info">
+        Menu aplikasi kustom bergantung pada akun, wilayah dan setelan Gemini. Periksa <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noopener noreferrer" className="underline">persyaratan Google</a>. Jika pengalihan ditolak, periksa URL server dan tambahkan ulang koneksi.
+      </InfoBox>
+      <details className="space-y-4">
+        <summary className="cursor-pointer font-semibold">Lanjutan · Gemini CLI</summary>
       <InfoBox type="info">
         Hubungkan <strong className="text-ink">Gemini CLI atau klien MCP HTTP</strong> langsung ke{' '}
         <code className="bg-white px-1 rounded text-ink border border-paper-line font-mono">{MCP_URL}</code>{' '}
@@ -556,6 +572,7 @@ function GeminiTab() {
         </div>
       </div>
 
+      </details>
       <div className="flex flex-wrap items-center gap-4 pt-2">
         <a
           href={`${MCP_URL}?health=1`}

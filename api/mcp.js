@@ -1,3 +1,4 @@
+import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
@@ -106,7 +107,7 @@ const DURATION_PRESETS = {
 
 const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
-  intake_step1_questions: 'Affiliate & Iklan Produk atau Ide Konten Viral',
+  intake_step1_questions: 'Produk Affiliate & Iklan atau Ide Konten Viral',
   intake_step2_path_inputs: 'Pertanyaan berkelompok dan konfirmasi pilihan pengguna',
   path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
@@ -302,7 +303,7 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    description: 'Gabungkan produk, hasil dan referensi opsional di tahap pertama. '+guide,
+    description: 'Mulai mode Iklan Cinematic Professional. '+guide,
     inputSchema: {
       type: 'object',
       properties: {
@@ -348,7 +349,7 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Guided Intake)
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai dari dua jalur lewat chat: Affiliate & Iklan Produk, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, mulai pengisian. '+guide,
+    description: 'Mulai dari dua jalur lewat chat: Produk Affiliate & Iklan, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, mulai pengisian. '+guide,
     inputSchema: {
       type: 'object',
       properties: {
@@ -356,7 +357,7 @@ const TOOLS = [
         entryPoint: {
           type: 'string',
           enum: ['commercial', 'viral'],
-          description: 'Isi hanya saat pengguna sudah memilih Affiliate & Iklan Produk (commercial) atau Kategori Ide Konten Viral (viral). Kosongkan untuk menu awal.',
+          description: 'Isi hanya saat pengguna sudah memilih Produk Affiliate & Iklan (commercial) atau Kategori Ide Konten Viral (viral). Kosongkan untuk menu awal.',
         },
         groupId: {
           type: 'string',
@@ -639,12 +640,12 @@ async function authenticateMcpRequest(authHeader, req) {
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 const workflow = {
   ...spec.sections,
-  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Only after the user chooses rendering and the JSON is visible, use native image generation. '+hostGuide),
+  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Produk memakai gambar dahulu, Video JSON dan prompt per segmen. Kategori viral memakai JSON dahulu. '+hostGuide),
   intake_step1_questions: 'Tampilkan hanya dua pilihan awal dari start_flowstoryboard lalu kategori aktif. '+guide,
   intake_step2_path_inputs: guide,
   path_a_ads: 'Gunakan start_product_ad untuk iklan produk dan start_flowstoryboard untuk Affiliate. '+guide,
   path_b_cinematic: guide,
-  reference_images: 'Tawarkan hanya slot foto dari tahap references. '+guide,
+  reference_images: 'Ikuti slot foto dari tool. '+guide,
   golden_rules: spec.sections.golden_rules.replace(/^[478]\. .*$/gm,'') + '\n' + guide,
   video_json_rules: spec.sections.video_json_rules.replace(/selected in the widget[^.]+/g,'confirmed in chat'),
 };
@@ -880,7 +881,7 @@ export async function executeTool(toolName, args) {
 
     if (!categoryId && !entryPoint) {
       return menu('entry', 'Mau mulai dari mana?', [
-        select('commercial', 'Affiliate & Iklan Produk', start({ entryPoint: 'commercial' })),
+        select('commercial', 'Produk Affiliate & Iklan', start({ entryPoint: 'commercial' })),
         select('viral', `${viral.length} Kategori Ide Konten Viral`, start({ entryPoint: 'viral' })),
       ], { viralCategoryCount: viral.length });
     }
@@ -891,7 +892,7 @@ export async function executeTool(toolName, args) {
       const visible = isCommercial ? commercial : focused ? viral.filter((c) => focused.categoryIds.includes(c.id)) : viral;
       const choices = visible.map(({ id, name }) => select(
         id,
-        id === 'affiliate-marketing' ? 'Affiliate' : id === 'product-story' ? 'Iklan Produk' : name || id,
+        productModes[id] || name || id,
         id === 'product-story' ? { tool: 'start_product_ad', arguments: args.answers ? {answers:args.answers} : {} } : start({ entryPoint, categoryId: id }),
       ));
       if (!choices.length) {
@@ -908,9 +909,12 @@ export async function executeTool(toolName, args) {
     if (!categories.some((c) => c.id === categoryId)) {
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     }
-    const gallery = commercialIds.has(categoryId) && (String(args.answers?.references || '').split(',').some(ref=>ref.trim()==='gallery') || (args.answers?.modelMode || args.modelMode) === 'gallery')
-      ? listProductAdModels(undefined, await fetchGalleryModels(adminSupabase)) : [];
-    const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS), gallery);
+    const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS));
+    if (step.product) {
+      const { instructions, ...plan } = step.product;
+      const directives = await hostCreativeGuidance(adminSupabase, step.inputs, 'storyboard');
+      return hostGeneration('storyboard', hostGuide+' '+instructions, { inputs: step.inputs, plan, directives });
+    }
     if (!step.inputs) return step;
     return executeTool(step.inputs.count ? 'generate_viral_ideas' : 'flowstoryboard_pro', step.inputs);
   }
@@ -1343,7 +1347,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       name: 'flowstoryboard-pro',
-      version: '2.14.0',
+      version: '2.15.0',
       status: 'ready',
       revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
       auth_required: 'oauth2_or_pro_apikey',
@@ -1396,26 +1400,26 @@ export default async function handler(req, res) {
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
-          version: '2.14.0',
-          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.14 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
+          version: '2.15.0',
+          description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.15 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.14 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.15 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
-  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Affiliate & Iklan Produk, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
-  2. Di cabang komersial, tampilkan Affiliate dan Iklan Produk yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
+  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Produk Affiliate & Iklan, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
+  2. Di cabang komersial, tampilkan Affiliate Vlog UGC dan Iklan Cinematic Professional yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang.
-- Tampilkan kedua JSON dan kode per gambar sebelum render.
-- TIME TRAVEL: Keep the same three steps. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
+- Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
+- TIME TRAVEL: Use the viral brief and review. The default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. Later spoken lines must continue the previous one, even after silent shots.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
-  - \`affiliate-marketing\`: Focus strictly on direct creator VO & I2V product showcase without fictional storytelling.
-  - For both commercial categories follow productAdDirective. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
+  - \`affiliate-marketing\`: Respect selected audio, focus on creator demonstration & I2V product showcase without fictional storytelling.
+  - For both commercial categories follow the returned product plan. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
   - Long durations (>= 30s) & Google Flow (\`google-veo-3-1\` > 8s): Auto-segments into continuous <= 8s clips with natural sentence-complete VO scripts.
-  - Deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
+  - For legacy templates only, deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
       },
     });
   }

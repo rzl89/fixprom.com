@@ -1,3 +1,5 @@
+import { ProductStudio } from './product-studio';
+import { isCommercialCategory } from '../lib/flowstoryboard/commercial-continuity.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
 import { compileBrief } from '@/lib/creative-brief.mjs';
 import { categoryCount } from '@/lib/creator-flow';
@@ -454,7 +456,7 @@ export const IdeaStudioPage: React.FC = () => {
   const categoryDeleteRules = useAdminStore((s) => s.settings.categoryDeleteRules);
   const legacyDeletedCategoryIds = useAdminStore((s) => s.settings.deletedCategoryIds);
   const deletedCategoryIds = getWebDeletedCategoryIds(categoryDeleteRules, legacyDeletedCategoryIds);
-  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds);
+  const activeCategoryCount = categoryCount(CONTENT_CATEGORIES, deletedCategoryIds) - Number(CONTENT_CATEGORIES.filter(c => isCommercialCategory(c.id) && !deletedCategoryIds.includes(c.id)).length === 2);
   const proPriceLabel = `Rp ${Math.round(proPriceMonthly / 1000)}rb/bln`;
   const { hiddenToolIds: hiddenAiImageToolIds, status: aiImageVisibilityStatus } = useAiImageToolsVisibility();
 
@@ -1336,7 +1338,13 @@ export const IdeaStudioPage: React.FC = () => {
     'How-To & Viral Knowledge',
   ];
 
-  const filteredCategories = localizedCategories.filter((cat) => {
+  const productIds = localizedCategories.filter(c => isCommercialCategory(c.id) &&
+    !categoryVisibility[c.id]?.studio && isCategoryAccessible(c.id)).map(c => c.id);
+  const productCardId = productIds[0] || localizedCategories.find(c => isCommercialCategory(c.id))?.id;
+  const filteredCategories = localizedCategories.filter(cat => !isCommercialCategory(cat.id) || cat.id === productCardId)
+    .map(cat => cat.id === productCardId ? { ...cat, name: 'Produk Affiliate & Iklan',
+      description: 'Affiliate Vlog UGC atau Iklan Cinematic Professional dengan foto produk Anda.' } : cat)
+    .filter((cat) => {
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
     const matchSearch =
       categorySearch === '' ||
@@ -2364,6 +2372,10 @@ export const IdeaStudioPage: React.FC = () => {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     }
   };
+
+  if (studioStep !== 'select_category' && !showStoryboardResultPanel && productIds.includes(activeCategory.id)) {
+    return <ProductStudio modes={productIds} onBack={handleReturnToCategoryGallery} />;
+  }
 
   return (
     <div className="space-y-6 pb-12">
