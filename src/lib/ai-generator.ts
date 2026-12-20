@@ -1093,6 +1093,10 @@ export async function developStoryFromIdea(
     }
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err || '');
+    // A failed listing analysis must not become a synthetic review or trigger image rendering.
+    if (idea.categoryId === 'affiliate-marketing') {
+      throw new Error(detail || 'Analisis produk belum berhasil. Silakan coba lagi.');
+    }
     if (isMicrodramaCategory) {
       // Never fabricate a microdrama storyboard from summaries. The old local fallback turned
       // the premise/title into fake "dialogue", so the TTS script could not match the final

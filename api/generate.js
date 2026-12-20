@@ -1,3 +1,4 @@
+import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
 import { COMMERCIAL_STORY } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
 /**
@@ -371,6 +372,11 @@ ${staticBlueprintSchema}`;
     buildTimeTravelDialogueDirective(categoryId, 'story'),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
     visionDirectives ? visionDirectives.trim() : null,
+    categoryId === 'affiliate-marketing' ? [
+      affiliateDirection(totalSec, includeVoiceover),
+      includeVoiceover && spec.maxTotalVoWords && 'Maximum '+spec.maxTotalVoWords+' spoken words total. Leave time for the demonstration.',
+      'Only if neither the photo nor the supplied facts identify what the product is, return {"needsProductDetail":true} instead of a storyboard.',
+    ].filter(Boolean).join(' ') : null,
   ].filter(Boolean).join('\n\n');
 
   const systemPrompt = `${categoryStaticBlock}\n\n${dynamicTail}`;
@@ -2404,6 +2410,13 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       );
 
       const rawParsed = JSON.parse(content);
+      if (ideaCatId === 'affiliate-marketing' && rawParsed?.needsProductDetail === true) {
+        return res.status(422).json({
+          success: false,
+          error: 'AFFILIATE_PRODUCT_DETAIL_REQUIRED',
+          message: 'Apa fungsi utama produk ini? Tambahkan satu kalimat pada deskripsi produk.',
+        });
+      }
 
       if (ideaCatId === 'microdrama') {
         const cast = Array.isArray(rawParsed.characters) ? rawParsed.characters : [];

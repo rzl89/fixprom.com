@@ -1,3 +1,5 @@
+import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
+import { productFields } from '../lib/flowstoryboard/product-production.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
 import { compileBrief } from '@/lib/creative-brief.mjs';
 import { categoryCount } from '@/lib/creator-flow';
@@ -358,10 +360,10 @@ function buildManualIdea(params: {
         'Beat 4 (Resolusi): Akibat akhir dan makna cerita yang terasa manusiawi.',
       ];
 
-  const derivedBeats = deriveStoryBeats(cleanUserBrief);
+  const derivedBeats = categoryId === 'affiliate-marketing' ? [] : deriveStoryBeats(cleanUserBrief);
   const storyBeats = derivedBeats.length > 0 ? derivedBeats : fallbackStoryBeats;
-  const derivedConflict = deriveConflict(cleanUserBrief);
-  const derivedEnding = deriveEnding(cleanUserBrief);
+  const derivedConflict = categoryId === 'affiliate-marketing' ? '' : deriveConflict(cleanUserBrief);
+  const derivedEnding = categoryId === 'affiliate-marketing' ? '' : deriveEnding(cleanUserBrief);
 
   return {
     id: `idea_manual_${Date.now()}`,
@@ -513,6 +515,8 @@ export const IdeaStudioPage: React.FC = () => {
       ? currentProject.selectedIdea.storyboardType
       : initialViralPreset.storyboardType
   );
+  const [affiliateStyle, setAffiliateStyle] = useState('auto');
+  const [affiliateCta, setAffiliateCta] = useState('');
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [isReferenceBundleEnabled, setIsReferenceBundleEnabled] = useState<boolean>(() =>
     Boolean(
@@ -884,7 +888,9 @@ export const IdeaStudioPage: React.FC = () => {
   const resultPresentation = getIdeaResultPresentation(activeCategory.id, language);
   const dialogLanguage = resolveCategoryDialogueLanguage(activeCategory.id, preferredDialogLanguage);
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
-  const automatic = draft.mode === 'auto';
+  const isAffiliate = activeCategory.id === 'affiliate-marketing';
+  const affiliateStyles = productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options;
+  const automatic = !isAffiliate && draft.mode === 'auto';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
   const validSubcatId = !automatic && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
     ? selectedSubcatId : '';
@@ -916,6 +922,8 @@ export const IdeaStudioPage: React.FC = () => {
     activeReferenceBundleMode && mediaRule.supportsProductUpload
       ? uploadedProductImage?.dataUrl
       : undefined;
+  const affiliateBundleCost = resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
+  const affiliateReady = Boolean(productBrandName.trim() && additionalTheme.trim() && activeProductImgDataUrl);
   const activeModelImgDataUrl =
     activeReferenceBundleMode && mediaRule.supportsModelUpload
       ? uploadedModelImage?.dataUrl
@@ -1208,6 +1216,8 @@ export const IdeaStudioPage: React.FC = () => {
     setDismissedStoryboardProjectId(null);
 
     setDraft(newDraft());
+    setAffiliateStyle('auto');
+    setAffiliateCta('');
     setSelectedSubcatId('');
     setAdditionalTheme(options?.nextIdeaText ?? '');
     setEnhanceOriginalSeed('');
@@ -1282,6 +1292,8 @@ export const IdeaStudioPage: React.FC = () => {
     setEnhanceOriginalSeed('');
     setEnhanceVariations([]);
     setProductBrandName('');
+    setAffiliateStyle('auto');
+    setAffiliateCta('');
     setIsReferenceBundleEnabled(false);
     setUploadedModelImage(null);
     setUploadedCoStarImage(null);
@@ -1888,7 +1900,14 @@ export const IdeaStudioPage: React.FC = () => {
   };
 
   const handleDevelopManualIdea = async () => {
-    const userPromptText =
+    if (isAffiliate && !affiliateReady) {
+      showToast({type:'warning', title:'Lengkapi produk', message:'Isi nama dan deskripsi, lalu unggah foto produk.'});
+      return;
+    }
+    const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
+    const userPromptText = isAffiliate
+      ? [productBrandName.trim(), ...facts].join('\n')
+      :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
@@ -1906,7 +1925,8 @@ export const IdeaStudioPage: React.FC = () => {
 
     const inputWords = additionalTheme.trim().split(/\s+/).filter(Boolean).length;
     const storyboardAction = storyboardCreditMode.storyboardAction;
-    const creditCalculation = calculateActionCredits(storyboardAction, inputWords, {
+    // The develop_story API charges a flat bundle for Affiliate, even for long listings.
+    const creditCalculation = calculateActionCredits(storyboardAction, isAffiliate ? 0 : inputWords, {
       hasVisionImages: false,
     });
     const storyboardCost = creditCalculation.totalCost;
@@ -2004,7 +2024,15 @@ export const IdeaStudioPage: React.FC = () => {
       const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       manualIdea.targetAudience = brief.audience;
-      manualIdea.userBrief = compileBrief(activeCategory.id,draft,userPromptText===brief.summary?'':userPromptText).text;
+      manualIdea.userBrief = isAffiliate
+        ? JSON.stringify({
+            product: productBrandName.trim(),
+            listingFacts: facts,
+            format: affiliateStyles.find(o => o.id === affiliateStyle)?.label,
+            speech: dialogueMode === 'auto' ? 'Kreator berbicara langsung saat demonstrasi' : dialogueMode,
+            callToAction: affiliateCta.trim() || 'Ajakan ringan sesuai produk',
+          })
+        : compileBrief(activeCategory.id,draft,userPromptText===brief.summary?'':userPromptText).text;
       const developed = await developStoryFromIdea(
         manualIdea,
         sceneCount,
@@ -2334,7 +2362,13 @@ export const IdeaStudioPage: React.FC = () => {
       navigate('/pricing');
       return;
     }
-    const dataUrl = await compressImageToDataUrl(file);
+    let dataUrl: string;
+    try {
+      dataUrl = await compressImageToDataUrl(file);
+    } catch {
+      showToast({type:'error', title:'Foto tidak dapat dibaca', message:'Pilih ulang foto produk atau model dengan format JPG, PNG, atau WebP.'});
+      return;
+    }
     if (slot === 'product') setUploadedProductImage({ name: file.name, dataUrl });
     else if (slot === 'model') setUploadedModelImage({ name: file.name, dataUrl });
     else setUploadedCoStarImage({ name: file.name, dataUrl });
@@ -4494,26 +4528,39 @@ export const IdeaStudioPage: React.FC = () => {
                         className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0"
                       />
                     )}
-                    <h1 className="font-display text-lg sm:text-xl font-bold text-ink truncate">{activeCategory.name}</h1>
+                    <h1 className={`font-display text-lg sm:text-xl font-bold text-ink ${isAffiliate ? "leading-snug" : "truncate"}`}>{activeCategory.name}</h1>
                   </div>
 
-                  <CreativeBrief key={activeCategory.id} id={activeCategory.id} draft={draft} change={setDraft}
+                  {isAffiliate ? (
+                    <div className="space-y-4">
+                      <Input label={t('Nama produk atau merek', 'Product or brand name')} required
+                        placeholder="Contoh: Kacamata Laris Acc" maxLength={160}
+                        value={productBrandName} onChange={e => setProductBrandName(e.target.value)} />
+                      <Textarea label={t('Deskripsi produk', 'Product description')} required rows={5}
+                        value={additionalTheme} onChange={e => setAdditionalTheme(e.target.value)}
+                        placeholder={t('Tempel deskripsi dari TikTok Shop atau Shopee, termasuk bahan, fitur, dan spesifikasi.', 'Paste your store listing with materials, features and specifications.')}
+                        helperText={t('AI memilih poin yang sesuai durasi dan mengubahnya menjadi dialog saat produk diperagakan.', 'AI selects details that fit the duration and matches the dialogue to the demonstration.')} />
+                      {!hasVisualBundleAccess && <GuardedNavLink to="/pricing" className="text-sm underline">
+                        {t('Foto produk wajib. Lihat paket yang mendukung unggahan foto.', 'Product photo required. See plans with photo uploads.')}
+                      </GuardedNavLink>}
+                    </div>
+                  ) : <CreativeBrief key={activeCategory.id} id={activeCategory.id} draft={draft} change={setDraft}
                     topics={activeCategory.subcategories} topic={validSubcatId} select={setSelectedSubcatId}
                     text={additionalTheme} episodes={effectiveTotalEpisodes} setEpisodes={n=>{
                       setSelectedStoryFormat(n>1?'mini_series':'microdrama');
                       setSelectedEpisodeCountMode('manual');
                       setSelectedEpisodeCount(n as EpisodeCountPreset);
-                    }}/>
+                    }}/>}
                   {!automatic && activeCategory.id==='time-travel' && <label className="block text-sm font-semibold">Referensi tempat dan era
                     <select className="mt-1 w-full bg-white p-3 border border-paper-line rounded-xl" value={effectiveTimeTravelLocationId || ''} onChange={e=>setSelectedTimeTravelLocationId(e.target.value)}>
                       <option value="">Ikuti arahan saya</option>
                       {[...TIME_TRAVEL_LOCATIONS,...allCustomTimeTravelLocations].map(loc=><option key={loc.id} value={loc.id}>{loc.titleId} · {loc.eraBadge}</option>)}
                     </select></label>}
                   {mediaRule.supportsUpload && hasVisualBundleAccess && (
-                    <details className="space-y-2 rounded-xl border border-paper-line p-3" open={Boolean(activeProductImgDataUrl || activeModelImgDataUrl || activeCoStarImgDataUrl)}>
+                    <details className="space-y-2 rounded-xl border border-paper-line p-3" open={isAffiliate || Boolean(activeProductImgDataUrl || activeModelImgDataUrl || activeCoStarImgDataUrl)}>
                       <summary className="cursor-pointer text-sm font-semibold text-ink">
                         <ImageIcon className="inline mr-2 w-4 h-4 text-cinema-accent" />
-                        <span>{t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
+                        <span>{isAffiliate ? t('Foto referensi', 'Reference photos') : t('Foto referensi (opsional)', 'Reference photos (optional)')}</span>
                       </summary>
                       <div
                         className={`grid grid-cols-1 ${
@@ -4526,7 +4573,7 @@ export const IdeaStudioPage: React.FC = () => {
                       >
                         {mediaRule.supportsProductUpload && (
                           <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
-                            <div className="text-xs font-semibold text-ink">{mediaRule.productSlotLabel}</div>
+                            <div className="text-xs font-semibold text-ink">{isAffiliate ? t('Foto produk (wajib)', 'Product photo (required)') : mediaRule.productSlotLabel}</div>
                             {uploadedProductImage ? (
                               <div className="flex items-center justify-between gap-2">
                                 <button
@@ -4568,7 +4615,7 @@ export const IdeaStudioPage: React.FC = () => {
 
                         {mediaRule.supportsModelUpload && (
                           <div className="p-3 rounded-lg bg-white border border-paper-line space-y-2">
-                            <div className="text-xs font-semibold text-ink">{mediaRule.modelSlotLabel}</div>
+                            <div className="text-xs font-semibold text-ink">{isAffiliate ? t('Foto model (opsional)', 'Model photo (optional)') : mediaRule.modelSlotLabel}</div>
                             {uploadedModelImage ? (
                               <div className="flex items-center justify-between gap-2">
                                 <button
@@ -4665,6 +4712,54 @@ export const IdeaStudioPage: React.FC = () => {
                     />
                   )}
 
+                  {isAffiliate ? (
+                    <>
+                      <fieldset className="space-y-2">
+                        <legend className="text-sm font-semibold">{t('Gaya video', 'Video style')}</legend>
+                        <div className="flex flex-wrap gap-2">
+                          {affiliateStyles.map(({id,label}) => (
+                            <button type="button" key={id} aria-pressed={affiliateStyle === id}
+                              className={`rounded-xl border px-4 py-2.5 text-sm font-medium cursor-pointer ${affiliateStyle === id ? 'bg-ink border-ink text-paper' : 'bg-white border-paper-line text-ink hover:border-ink'}`}
+                              onClick={() => {
+                                setAffiliateStyle(id);
+                                setCameraMode(id === 'pov' ? 'first_person_pov' : id === 'auto' ? 'auto' : 'vlog_host');
+                              }}>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <details className="rounded-xl border border-paper-line p-3">
+                        <summary className="cursor-pointer text-sm font-semibold">{t('Pengaturan lanjutan', 'Advanced settings')}</summary>
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                          <Select label={t('Rasio', 'Aspect ratio')} value={platform}
+                            onChange={e => setPlatform(e.target.value as Platform)}
+                            options={[{value:'tiktok',label:'9:16'}, {value:'multi_platform',label:'16:9'}, {value:'facebook_reels',label:'1:1'}]} />
+                          <Select label={t('Bahasa', 'Language')} value={dialogLanguage === 'none' ? 'indonesian' : dialogLanguage}
+                            onChange={e => setDialogLanguage(e.target.value as DialogLanguage)}
+                            options={[{value:'indonesian',label:'Indonesia'}, {value:'english',label:'English'}, {value:'javanese',label:'Jawa'}, {value:'sundanese',label:'Sunda'}, {value:'mixed',label:'Indonesia + English'}]} />
+                          <Select label={t('Suara', 'Audio')} value={dialogLanguage === 'none' ? 'none' : dialogueMode}
+                            onChange={e => {
+                              if (dialogLanguage === 'none') setDialogLanguage('indonesian');
+                              setDialogueMode(e.target.value as DialogueMode);
+                            }}
+                            options={[{value:'narration',label:'Voiceover'}, {value:'auto',label:t('Kreator bicara langsung','Creator speaking')}, {value:'none',label:t('Musik dan efek suara','Music and sound effects')}]} />
+                          <Input label={t('Ajakan beli (opsional)', 'Call to action (optional)')} value={affiliateCta}
+                            placeholder={t('Contoh: Cek keranjang kuning', 'Example: Check the basket')}
+                            maxLength={200} onChange={e => setAffiliateCta(e.target.value)} />
+                        </div>
+                      </details>
+                      <div className="flex flex-wrap justify-end items-center gap-3">
+                        {!affiliateReady && <span className="text-xs text-ink-secondary">
+                          {t('Isi nama, deskripsi, dan unggah foto produk.', 'Enter a name, description and product photo.')}
+                        </span>}
+                        <Button variant="ink" size="lg" loading={isGenerating && generationPhase === 'storyboard'}
+                          disabled={!affiliateReady || isStudioBusy} onClick={handleDevelopManualIdea}>
+                          {t('Buat Storyboard', 'Create Storyboard')} ({affiliateBundleCost} {t('Kredit','Credits')})
+                        </Button>
+                      </div>
+                    </>
+                  ) : <>
                   {isAdOrAffiliateCategory && (
                     <Input
                       label={t('Nama produk / brand (opsional)', 'Product / brand name (optional)')}
@@ -4807,6 +4902,7 @@ export const IdeaStudioPage: React.FC = () => {
                       </div>
                     </div>
                   )}
+                  </>}
                 </BentoTile>
               </section>
             </>
