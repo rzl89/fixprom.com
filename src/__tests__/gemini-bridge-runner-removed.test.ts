@@ -21,7 +21,8 @@ describe('Gemini Bridge Runner removal', () => {
     expect(developerTools).not.toMatch(/Gems? Bridge|Gemini Gem/);
     expect(developerTools).toContain("id: 'gemini'");
     expect(developerTools).toContain('GeminiTab');
-    expect(developerTools).toContain('Gemini CLI');
+    expect(developerTools).not.toMatch(/Gemini CLI|geminiMcpConfig|gemini-mcp-cfg/);
+    expect(developerTools).toContain('https://gemini.google.com/apps');
   });
 
   it('keeps Gemini CLI MCP support while dropping every bridge reference from config and docs', () => {

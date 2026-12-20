@@ -675,7 +675,9 @@ export async function developStoryFromIdea(
   ].filter(Boolean) as string[];
   const ideaWithEffectiveDuration: ContentIdea = {
     ...idea,
-    estimatedDuration: formatDurationPreset(effectiveDurationSeconds) as DurationRange,
+    estimatedDuration: isAdOrAffiliate && effectiveDuration === '45s'
+      ? '45s'
+      : formatDurationPreset(effectiveDurationSeconds) as DurationRange,
     modelReferenceImage: effectiveModelImage,
     coStarReferenceImage: effectiveCoStarImage,
     productReferenceImage: effectiveProductImage,

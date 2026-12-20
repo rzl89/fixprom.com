@@ -82,6 +82,7 @@ export type DurationRange =
   | '10s'
   | '15s'
   | '30s'
+  | '45s'
   | '60s'
   | '90s'
   | '10-15s'
