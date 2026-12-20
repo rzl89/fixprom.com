@@ -170,9 +170,9 @@ function buildWithNodeFallback() {
   const pluginManifest = {
     $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
     name: 'flowstoryboard-pro',
-    version: '2.6.0',
+    version: '2.15.0',
     description:
-      'Authenticated Fixprom FlowStoryboard Pro MCP Plugin v2.6 (24 isolated categories, 26 visual styles, optional Reference+Model Toggle: JSON and image rendering with no Fixprom credits via remote MCP, Time Travel locations, 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW in CODE BLOCK 1). Requires Fixprom Creator Pro OAuth 2.1 login or API Key (fxp_...).',
+      'Authenticated Fixprom FlowStoryboard Pro MCP for product campaigns and viral storyboards in chat.',
     author: {
       name: 'Fixprom Creative Engine',
       url: 'https://www.fixprom.com',
@@ -195,18 +195,18 @@ function buildWithNodeFallback() {
     mcpServers: './.mcp.json',
     interface: {
       displayName: 'FlowStoryboard Pro',
-      shortDescription: '1-session quick-pick workflow + photo upload in chat + 9-panel storyboard',
+      shortDescription: 'Product photos, adaptive storyboards and video prompts',
       longDescription:
-        'Authenticated Fixprom MCP plugin for ChatGPT, Claude, and Gemini with 1-session quick-pick project menu, all parameters in one message, direct chat photo upload (IMAGE_A/IMAGE_B), 9-model AI Gallery, Fashion-only OUTFIT 3 QUARTER VIEW embedded in CODE BLOCK 1, and 9-panel image & video JSON prompts.',
+        'Guided chat workflow with native generation, Video JSON and continuous clip prompts.',
       developerName: 'Fixprom Creative Engine',
       category: 'Productivity',
       capabilities: ['Interactive', 'Read', 'Write'],
       websiteURL: 'https://www.fixprom.com',
       privacyPolicyURL: 'https://www.fixprom.com/#/privacy',
       defaultPrompt: [
-        'Mulai FlowStoryboard Pro — tampilkan semua pilihan cepat parameter sekaligus dalam 1 pesan',
+        'Buka FlowStoryboard Pro lewat chat',
         'Buatkan iklan produk dengan upload foto produk dan model di chat',
-        'Buat storyboard sinematik 9 panel dari 24 kategori viral',
+        'Buat storyboard viral dengan pilihan kategori',
       ],
     },
   };
@@ -238,7 +238,7 @@ function buildWithNodeFallback() {
   const claudeZipBuf = buildZipBuffer({
     'SKILL.md': thinSkillMd,
     'README-CLAUDE.md':
-      '# FlowStoryboard Pro v2.6 - Panduan Claude Web & Claude Desktop\n\nUnggah FlowStoryboard_Pro-Claude.zip ke Claude Skills dan sambungkan https://www.fixprom.com/api/mcp di Claude Connectors.\n',
+      '# FlowStoryboard Pro v2.15 - Panduan Claude Web & Claude Desktop\n\nUnggah FlowStoryboard_Pro-Claude.zip ke Claude Skills dan sambungkan https://www.fixprom.com/api/mcp di Claude Connectors.\n',
   });
   writeFileSync(resolve(PUBLIC, 'FlowStoryboard_Pro-Claude.zip'), claudeZipBuf);
 }

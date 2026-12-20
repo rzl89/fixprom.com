@@ -75,6 +75,6 @@ describe('Remote MCP Time Travel parity', () => {
     const res = { setHeader() {}, status(code) { response = { code }; return this; }, json(data) { response.data = data; return this; } };
     await mcpHandler({ method: 'GET', query: { health: '1' }, headers: {} }, res);
     expect(response.code).toBe(200);
-    expect(response.data).toMatchObject({ version: '2.14.0', status: 'ready' });
+    expect(response.data).toMatchObject({ version: '2.15.0', status: 'ready' });
   });
 });

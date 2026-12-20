@@ -53,12 +53,12 @@ describe('Fixprom remote MCP chat flow', () => {
     const show = async (args) => (await rpc('tools/call', { name: 'start_flowstoryboard', arguments: args })).body.result;
     const home = await show({});
     expect(home.structuredContent.choices.map((choice) => choice.label)).toEqual([
-      'Affiliate & Iklan Produk', '2 Kategori Ide Konten Viral',
+      'Produk Affiliate & Iklan', '2 Kategori Ide Konten Viral',
     ]);
     expect(home.content[0].text).not.toContain('Perjalanan Waktu');
     const commercial = await show(home.structuredContent.choices[0].next.arguments);
     expect(commercial.structuredContent.choices.map((choice) => [choice.label, choice.next.tool])).toEqual([
-      ['Iklan Produk', 'start_product_ad'], ['Affiliate', 'start_flowstoryboard'],
+      ['Iklan Cinematic Professional', 'start_product_ad'], ['Affiliate Vlog UGC', 'start_flowstoryboard'],
     ]);
     const viral = await show(home.structuredContent.choices[1].next.arguments);
     expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
@@ -101,8 +101,8 @@ describe('Fixprom remote MCP chat flow', () => {
     for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
       const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
       expect(JSON.stringify(step)).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
-      expect(step.structuredContent.stage).toBe('brief');
-      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(name==='start_product_ad'?['action','references']:['references']);
+      expect(step.structuredContent.stage).toBe('video');
+      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['aspectRatio','visualStyleId','duration','dialogLanguage','dialogueMode','targetModel']);
     }
   });
 
@@ -158,5 +158,32 @@ describe('Fixprom remote MCP chat flow', () => {
       'eq.category_prompt_overrides', 'eq.category_prompt_overrides',
       'eq.trend_radar_config', 'eq.trend_radar_config',
     ]);
+  });
+});
+
+describe('Production plan in chat', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each(['affiliate-marketing','product-story'])('requires a real photo description before confirming %s', async categoryId => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
+    const ask = async (args) => (await rpc('tools/call',{name:'start_flowstoryboard',
+      arguments:{categoryId,...args}})).body.result.structuredContent;
+    const settings = await ask({});
+    const answers = Object.fromEntries(settings.questions.map(q=>[q.id,q.options[0].id]));
+    expect(answers.visualStyleId).toBe(categoryId==='product-story'?'cinematic':'pov');
+    const details = await ask({answers});
+    expect(details.questions.filter(q=>q.required).map(q=>q.id)).toEqual(['productName','imageBRef']);
+    Object.assign(answers,{productName:'Lensa',imageBRef:'skip'});
+    expect((await ask({answers})).stage).toBe('product');
+    answers.imageBRef='Lensa hitam';
+    const review = await ask({answers});
+    answers.duration='45s';
+    const edited = await ask({answers,confirmReview:review.review});
+    expect(edited.stage).toBe('review');
+    const result = await ask(edited.choices[0].next.arguments);
+    expect(result.execution).toBe('chat_host');
+    expect(result.plan.duration).toBe(45);
+    expect(result.plan.segments).toHaveLength(6);
+    expect(result.instructions).toContain('prompt gambar pengganti');
+    expect(result.templates).toBeUndefined();
   });
 });
