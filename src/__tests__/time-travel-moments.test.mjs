@@ -189,3 +189,70 @@ it('rejects a second failed repair and preserves a muted storyboard', async () =
   ).toBe(true);
   expect(scenes.every((s) => !s.narration && !s.dialogue && !s.voiceoverLine)).toBe(true);
 });
+
+it('accepts solo host variants, hyphen/quote quirks, repaired multi-speaker links, and re-indexed single verdicts', async () => {
+  const krakatauSolo = {
+    title: 'Abu Krakatau di Anyer',
+    suggestedLocation: 'Anyer, Selat Sunda, 1883',
+    storyBeats: [
+      'Di dermaga kayu dekat perahu "jukung", air surut menjauh - Penjelajah Waktu: "Lho, airnya surut sejauh itu?".',
+      'Burung laut terbang menjauhi cakrawala.',
+      'Awan abu menutup langit — Penjelajah Waktu: "Langitnya langsung gelap!"',
+    ],
+  };
+  const soloReview = vi.fn(async (payload) => {
+    expect(payload.candidates[0].invalidStructure).toBe(false);
+    expect(payload.candidates[0].title).toBe('Abu Krakatau di Anyer');
+    return { verdicts: [{ index: 0, connected: true }] };
+  });
+  const soloRes = await reviewTravelIdeas([krakatauSolo], 3, 'krakatau_selat_sunda_1883', soloReview);
+  expect(soloRes).toHaveLength(1);
+  expect(soloRes[0].storyBeats[0]).toBe(
+    'Di dermaga kayu dekat perahu \'jukung\', air surut menjauh — Penjelajah Waktu: "Lho, airnya surut sejauh itu?"',
+  );
+
+  const missingLinksExchange = {
+    title: 'Nelayan Anyer 1883',
+    suggestedLocation: 'Anyer, 1883',
+    storyBeats: [
+      'Nelayan menunjuk cakrawala - Nelayan: "Jangan tambatkan perahu di sini!"',
+      'Ombak menarik pasir pantai.',
+      'Host mundur ke bukit - Host: "Baik Pak, saya naik!"',
+    ],
+  };
+  const repairReview = vi
+    .fn()
+    .mockResolvedValueOnce({
+      verdicts: [
+        {
+          index: 0,
+          connected: false,
+          patches: [{ beat: 3, line: '"Baik Pak, saya ikut naik sekarang!"' }],
+          timeTravelDialogueLinks: [
+            { beat: 3, previousBeat: 1, anchor: 'tambatkan perahu', relation: 'answer' },
+          ],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ verdicts: [{ index: 0, connected: true }] });
+  const repaired = await reviewTravelIdeas([missingLinksExchange], 3, 'krakatau_selat_sunda_1883', repairReview);
+  expect(repaired).toHaveLength(1);
+  expect(repaired[0].storyBeats[2]).toBe('Host mundur ke bukit — Host: "Baik Pak, saya ikut naik sekarang!"');
+
+  const reindexReview = vi
+    .fn()
+    .mockResolvedValueOnce({
+      verdicts: [
+        { index: 0, connected: false },
+        {
+          index: 1,
+          connected: false,
+          patches: [{ beat: 3, line: 'Gelap sekali!' }],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ verdicts: [{ index: 0, connected: true }] });
+  const reindexed = await reviewTravelIdeas([idea, idea], 3, topic, reindexReview);
+  expect(reindexed).toHaveLength(1);
+  expect(reindexed[0].storyBeats[2]).toBe('Langit berpijar — Host: "Gelap sekali!"');
+});

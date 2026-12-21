@@ -127,6 +127,7 @@ import {
 } from '../src/lib/flowstoryboard/adaptive-panel-engine.mjs';
 import {
   buildTimeTravelLocationDirective,
+  getTimeTravelLocationById,
 } from '../src/data/time-travel-locations.mjs';
 import { buildStoryDNA, scoreStorySimilarity } from '../src/lib/flowstoryboard/story-novelty-engine.mjs';
 import {
@@ -269,10 +270,11 @@ export function buildStaticFirstIdeasSystemPrompt({
     episodicIdeasDirective ? episodicIdeasDirective.trim() : null,
     visionIdeasBlock ? visionIdeasBlock.trim() : null,
   ].filter(Boolean).join('\n\n');
+  const isTimeTravelFormat = resolveIdeaCategoryFamily(categoryId) === 'time_travel';
   const systemPrompt = [
     staticPrefix,
     '=== OUTPUT FORMAT CONTRACT ===',
-    'Return only valid JSON with one top-level key "ideas" containing an array. Each idea must include: id, title, cameraMode, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale, storyDNA, and viralMetrics.',
+    `Return only valid JSON with one top-level key "ideas" containing an array. Each idea must include: id, title, cameraMode, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale, storyDNA, and viralMetrics${isTimeTravelFormat ? ', plus timeTravelDialogueLinks' : ''}.`,
     'Write creator-facing concepts in natural Bahasa Indonesia. Keep visual execution details in the language required by the selected category and existing output schema. Do not invent facts, testimonials, prices, or claims.',
     tailBlocks,
     buildTimeTravelVlogDirective(categoryId, 'ideas', cameraMode),
@@ -1619,6 +1621,14 @@ export default async function handler(req, res) {
         'SUDUT DRAMATIK D — Eksperimen / Situasi Ekstrem Kontras Tinggi dengan Payoff Emosional Tajam',
         'SUDUT DRAMATIK E — Perspektif Karakter Tak Terduga / Misteri Objek Kunci yang Mengubah Segalanya',
       ];
+      const TIME_TRAVEL_SHARD_LENSES = [
+        'SUDUT SAKSI A — Pengamatan Solo Berbasis Petunjuk Fisik (benda, suara alam, perubahan cahaya/air) sebelum puncak peristiwa',
+        'SUDUT SAKSI B — Reaksi Manusiawi & Kontras Skala Sekitar (detail dekat tangan/objek beralih ke lanskap peristiwa utama)',
+        'SUDUT SAKSI C — Sudut Pandang Peringatan Dini & Antisipasi (tanda alam atau aktivitas lokal menjelang puncak di panel 7)',
+        'SUDUT SAKSI D — Titik Pantau Aman dari Jarak Terukur hingga Dampak Fisik & Perubahan Landmark di Akhir',
+        'SUDUT SAKSI E — Perspektif Sensorik Momen Demi Momen (suara, cahaya, dan gerak lingkungan sebelum dan sesudah puncak)',
+      ];
+      const activeShardLenses = isTimeTravelIdea ? TIME_TRAVEL_SHARD_LENSES : SHARD_SUB_LENSES;
 
       const ideaCast=dramaReferences(categoryId,payload.dramaCast,ideaModelImg,ideaCoStarImg,isSafeVisionImageSource);
       const ideaVisionParts = [
@@ -1635,11 +1645,11 @@ export default async function handler(req, res) {
           ? ''
           : isParallelShard
           ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary ${effectiveTopic ? 'Hook / Pacing Lens' : 'Angle'}: ${assignedAngles[shardIdx] || assignedAngles[0] || 'Fresh high-retention viral angle'
-          }\n- Mandatory Distinct Sub-Lens: ${SHARD_SUB_LENSES[shardIdx % SHARD_SUB_LENSES.length]}${assignedAngles.length > 1
+          }\n- Mandatory Distinct Sub-Lens: ${activeShardLenses[shardIdx % activeShardLenses.length]}${assignedAngles.length > 1
             ? effectiveTopic
               ? `\n- Other parallel variants cover: ${assignedAngles
                 .filter((_, idx) => idx !== shardIdx)
-                .join(' | ')} — KEEP 100% fidelity to the user's core subject & premise; differentiate ONLY via the 0-3s opening hook, highlighted research/creative insight, and climax!`
+                .join(' | ')} — KEEP 100% fidelity to the user's core subject & premise${isTimeTravelIdea ? ' (NEVER change the historical place, era, or witness rules)' : ''}; differentiate ONLY via the 0-3s opening hook, highlighted research/creative insight, and climax!`
               : `\n- Other parallel variants cover: ${assignedAngles
                 .filter((_, idx) => idx !== shardIdx)
                 .join(' | ')} — DO NOT overlap with their premise, setting, or protagonist occupation!`
@@ -1829,7 +1839,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       }
 
       if (isTimeTravelIdea && !isSilentIdeaMode) {
-        list = await reviewTravelIdeas(list, ideaPanelSpec.panelCount, [payload?.timeTravelLocationId,effectiveTopic].join(' '), async batch => {
+        const ttPreset = getTimeTravelLocationById(payload?.timeTravelLocationId || '');
+        const ttReviewBrief = [payload?.timeTravelLocationId, ttPreset?.titleId, ttPreset?.eraBadge, effectiveTopic]
+          .filter(Boolean)
+          .join(' ');
+        list = await reviewTravelIdeas(list, ideaPanelSpec.panelCount, ttReviewBrief, async batch => {
           const reviewed = await callOpenAI([
             {role:'system', content:reviewRule},
             {role:'user', content:JSON.stringify(batch)},

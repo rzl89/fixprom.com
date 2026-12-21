@@ -404,7 +404,10 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
 }
 
 export function parseTimeTravelSpokenBeat(text = '') {
-  const match = text.match(/^(.*?)\s+[—–]\s+([\p{L}][\p{L}\p{M}.'’ -]{0,47}):\s*["“]([^"”]+)["”]\s*$/u);
+  const clean = String(text || '').trim();
+  const match =
+    clean.match(/^(.*?)\s+[—–]\s+([\p{L}][\p{L}\p{M}\p{N}.'’() -]{0,47}):\s*["“]([^"”]+)["”][.]?\s*$/u) ||
+    clean.match(/^(.*?)\s+(?:--|-)\s+([\p{L}][\p{L}\p{M}\p{N}.'’() -]{0,47}):\s*["“]([^"”]+)["”][.]?\s*$/u);
   if (!match || !match[1].trim() || !match[3].trim()) return null;
   return { visualDesc: match[1].trim(), speakerLabel: match[2].trim(), spokenLine: match[3].trim() };
 }
@@ -507,8 +510,13 @@ export function hasTimeTravelDialogueChain(beats, links) {
     if (quotes.length !== 1 || quotes[0] !== line.spokenLine) return false;
     spoken.push({ beat: index + 1, line: line.spokenLine, speaker: line.speakerLabel });
   }
-  if ((!links || (Array.isArray(links) && links.length === 0)) && spoken.length &&
-      spoken.every(({speaker})=>/^(?:host|vlogger|narator|narrator|penjelajah|presenter|vo)$/i.test(speaker))) return true;
+  if ((!links || (Array.isArray(links) && links.length === 0)) && spoken.length) {
+    const soloRolePattern = /^(?:host|vlogger|narator|narrator|penjelajah(?:\s+waktu)?|presenter|vo|aku|saya|pembawa\s+acara|saksi)(?:\s*\((?:vo|pov|vlogger|host)\))?$/i;
+    const uniqueSpeakers = new Set(spoken.map(({ speaker }) => speaker.toLowerCase()));
+    if (spoken.every(({ speaker }) => soloRolePattern.test(speaker)) || uniqueSpeakers.size === 1) {
+      return true;
+    }
+  }
   if (!Array.isArray(links) || links.length !== Math.max(0, spoken.length - 1)) return false;
   const relations = new Set(['answer', 'challenge', 'clarify', 'follow_up']);
   return spoken.slice(1).every((current, index) => {
