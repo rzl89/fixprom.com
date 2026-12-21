@@ -225,6 +225,7 @@ export interface MicrodramaSeriesBible {
 }
 
 export interface PreviousEpisodeBridgeContext {
+  spokenTurns?: Array<{ speaker: string; line: string }>;
   fromEpisodeNumber: number;
   episodeTitle?: string;
   endingCliffhanger: string;

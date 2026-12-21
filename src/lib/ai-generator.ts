@@ -397,14 +397,16 @@ export async function generateContentIdeas(
         }));
 
         // Filter duplicates within this batch (preserve premise-faithful user-brief variants up to 0.90 Jaccard)
-        const diverseAccepted = filterDiverseBatch(
+        // Microdrama has already passed server-side dialogue review and billing.
+        // Never replace missing or paid episodes with generic, unreviewed beats.
+        const diverseAccepted = category.id === 'microdrama' ? candidateIdeas : filterDiverseBatch(
           candidateIdeas,
           targetCount,
           config.additionalTheme?.trim() ? 0.9 : 0.65
         );
 
         // If filtering removed duplicates and left fewer than targetCount, pad with distinct angle variations
-        if (diverseAccepted.length < targetCount) {
+        if (category.id !== 'microdrama' && diverseAccepted.length < targetCount) {
           const padNeed = targetCount - diverseAccepted.length;
           for (let p = 1; p <= padNeed; p++) {
             const angle = assignedAngles[(diverseAccepted.length + p - 1) % assignedAngles.length];

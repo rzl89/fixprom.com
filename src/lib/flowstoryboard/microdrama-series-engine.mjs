@@ -967,6 +967,13 @@ export function buildPreviousEpisodeBridgeContext(snapshot) {
 
   return {
     fromEpisodeNumber: Number(snapshot.episodeNumber) || 1,
+    spokenTurns: (Array.isArray(snapshot.scenes) ? snapshot.scenes : [])
+      .filter(scene => typeof scene?.dialogue === 'string' && scene.dialogue.trim())
+      .slice(-8)
+      .map(scene => ({
+        speaker: String(scene.dialogueSpeaker || '').slice(0, 64),
+        line: scene.dialogue.trim().slice(0, 360),
+      })),
     episodeTitle: snapshot.episodeTitle || '',
     endingCliffhanger: snapshot.endingCliffhanger || snapshot.panel8Summary || '',
     panel8Summary: snapshot.panel8Summary || '',

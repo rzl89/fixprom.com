@@ -1,3 +1,4 @@
+import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
@@ -1667,6 +1668,7 @@ ${isSilentIdeaMode
                 ? `Dialogue & Audio Format (MANDATORY): NARRATION / VOICEOVER — Use a clear storyteller/narrator voiceover format to guide the video.`
                 : ''}${historyContext}${slotAnglesBlock}
 ${conciseIdeaDensityRule}
+${isMicrodramaIdeas ? [dramaBeatFormat, dramaSpeech(effectiveIdeaDialogLanguage)].join('\n') : ''}
 ${ideaStoryBeatsFormatRule}${viralArcIdeasDirective ? `\n${viralArcIdeasDirective}` : ''}
 Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea' : 'ideas'} in the JSON "ideas" array. Every idea must have a different title, different hook angle, and different core concept from each other AND from any history listed above.`;
 
@@ -1803,6 +1805,24 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           usage.prompt_tokens > 0
             ? Number(((usage.cached_tokens / usage.prompt_tokens) * 100).toFixed(1))
             : 0;
+      }
+
+      // Review all Indonesian previews together before quality filtering or billing.
+      if (isMicrodramaIdeas && effectiveIdeaDialogLanguage === 'indonesian') {
+        const limits = buildPanelTimelineSpec(duration, ideaPanelSpec.panelCount, categoryId)
+          .panelSeconds.map(seconds => getMicrodramaPanelWordLimit(seconds));
+        list = await reviewDramaPreviews(list, limits, effectiveTopic, async messages => {
+          const review = await callOpenAI(messages, 0.15, '', { hasVisionImages: false });
+          for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
+            usage[key] = (usage[key] || 0) + (review.usage?.[key] || 0);
+          }
+          usage.cache_hit_percent = usage.prompt_tokens > 0 ? Math.round(usage.cached_tokens * 1000 / usage.prompt_tokens) / 10 : 0;
+          return review.content;
+        });
+        if (!list.length) return res.status(422).json({
+          success: false, error: 'IDEA_QUALITY_RETRY', creditsCost: 0,
+          message: 'Percakapan belum sesuai dengan urutan adegan. Kredit tidak dipotong. Silakan coba lagi.',
+        });
       }
 
       if (isTimeTravelIdea && !isSilentIdeaMode) {
@@ -2463,7 +2483,12 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             message: 'Character Bible atau jumlah adegan Microdrama tidak lengkap. Kredit tidak dipotong; silakan buat ulang storyboard.',
           });
         }
+        const speechRules = dramaSpeech(effectiveDialogLanguage);
+        const ending = speechRules && normStoryEpisodic.episodeNumber === 1 && idea?.storyBeats?.length === expectedPanelCount
+          ? closingQuestion(idea.storyBeats) : null;
         const alignmentInput = {
+          closingQuestion: ending,
+          dialogLanguage: effectiveDialogLanguage,
           episode: normStoryEpisodic.episodeNumber,
           outline: activeStorySeriesBible?.episodesOutline,
           previousEpisode: activePrevEpisodeCtx,
@@ -2498,6 +2523,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             camera: scene?.camera || {},
             imagePrompt: scene?.imagePrompt || '',
             dialogueDraft: scene?.dialogue || '',
+            dialogueSpeaker: scene?.dialogueSpeaker || '',
+            silentBeatReason: scene?.silentBeatReason || '',
           })),
           timing: {
             totalSeconds: totalSec,
@@ -2507,11 +2534,11 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             targetWordsMin: timelineSpec.microdramaDialogueBudget?.minWords || Math.round(timelineSpec.maxTotalVoWords * 0.7),
             targetWordsMax: timelineSpec.microdramaDialogueBudget?.maxWords || timelineSpec.maxTotalVoWords,
             panelWordLimits: timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec)),
-            endingPanelMustBeSilent: expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4,
+            endingPanelMustBeSilent: Boolean(ending) || (expectedPanelCount > 1 && Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4),
           },
         };
         const alignmentSystemPrompt = `You are Fixprom's strict Microdrama visual-continuity and dialogue editor.
-Return ONLY valid JSON: {"unresolved":[],"panels":[{"sceneNumber":1,"englishAction":"18-32 words of specific cinematic physical action in English matching this exact visual beat","dialogueSpeaker":"exact Character Bible name or empty","dialogue":"complete spoken words only, no speaker prefix, or empty","dialogueIntent":"why this utterance belongs to this exact visible panel","dialogueRespondsTo":"the previous line/event answered, or opening hook","visibleCharacters":["exact Character Bible names actually visible"],"silentBeatReason":"why this panel intentionally has no speech","voiceTag":"optional short delivery cue or empty"}]}.
+Return ONLY valid JSON: {"unresolved":[],"panels":[{"sceneNumber":1,${speechRules ? '"replyToPanel":0,"reactionOnly":false,' : ''}"englishAction":"18-32 words of specific cinematic physical action in English matching this exact visual beat","dialogueSpeaker":"exact Character Bible name or empty","dialogue":"complete spoken words only, no speaker prefix, or empty","dialogueIntent":"why this utterance belongs to this exact visible panel","dialogueRespondsTo":"the previous line/event answered, or opening hook","visibleCharacters":["exact Character Bible names actually visible"],"silentBeatReason":"why this panel intentionally has no speech","voiceTag":"optional short delivery cue or empty"}]}.
 RULES:
 1. Each panel's supplied action, reaction, props, location, and imagePrompt are the source of truth for the image that will be rendered. Do not invent a different setting, activity, danger, prop, or event.
 2. Replace generic placeholder visual actions with concrete 18-32 word actions preserving the supplied visible event; never write "Tema & Pilihan acts according to the story beat".
@@ -2519,12 +2546,13 @@ RULES:
 4. Use ONLY exact, distinct Character Bible names. An on-camera speaker must also appear in visibleCharacters. Never use placeholders ("named character", "speaker", "Tema", "Pilihan", "Lawan Bicara") or invent a speaker.
 5. Return 2 to ${timelineSpec.maxSpokenPanels} spoken turns with two to four different speakers. Use as many panels as the timing budget needs (up to all ${timelineSpec.maxSpokenPanels} spoken panels) so the WHOLE dialogue lands within targetWordsMin–targetWordsMax words (hard ceiling maxTotalWords). Spread the dialogue across panels; do NOT compress the episode into a few 3-word fragments and do NOT overstuff one dramatic panel. Silent panels require a reason in silentBeatReason. FIXPROM PANEL ADAPTATION: one speaker per panel. Each panel's dialogue MUST respect timing.panelWordLimits[panelIndex] (2.2 words × panelSeconds, rounded down — 16 words for a 7.5s panel, 24 for 11.25s, 33 for 15s). A spoken turn may hold several complete short sentences by that same speaker ONLY while the whole panel stays at or below this limit; each sentence is 3–8 words (one sentence up to 15 words at the key moment only). With 8 speaking panels aim for about 9–11 words per panel at 60s, 14–17 at 90s, 18–23 at 120s.
 6. Every dialogue is a complete natural utterance ending with terminal punctuation, not a fragment; never cut off a trailing word. Before returning, count the words in each panel's dialogue (excluding the speaker label) and enforce timing.panelWordLimits[panelIndex]. If a panel is over the limit, move complete short sentences to another speaking panel that still has room or rewrite shorter complete sentences; never resolve it by truncating a sentence.
-6b. Each panel includes dialogueDraft from the episode writer. Preserve its speaker and full wording ONLY where it fits the visible panel AND that panel's hard word limit. If the draft exceeds the panel limit, keep its meaning and move complete short sentences to another speaking panel with room, or split into shorter complete sentences within the limit. Never delete a story fact to make room and never drop a whole supplied turn unless it violates a hard rule. Return every panel.
-7. If endingPanelMustBeSilent is true, the final panel MUST be silent; never move its line to another panel.
+6b. Each panel includes dialogueDraft from the episode writer. Edit the exchange as a whole. Preserve facts, speaker identities, timing, visible actions and explicitly locked quotes. Rewrite stiff or disconnected lines. A redundant question after a reveal can become a silent reaction when the story calls for one. If the draft exceeds the panel limit, keep its meaning and move complete short sentences to another speaking panel with room, or split into shorter complete sentences within the limit. Never delete a story fact to make room and never drop a whole supplied turn unless it violates a hard rule. Return every panel.
+7. When closingQuestion is supplied, preserve its speaker and question in the penultimate panel, then show the listener reacting in silence. If endingPanelMustBeSilent is true, the final panel MUST be silent; never move its line to another panel.
 8. Every spoken line requires dialogueIntent and dialogueRespondsTo. The first line responds to the opening visual hook; subsequent lines respond directly to the preceding turn.
-9. Use the selected project dialogue language. This is character dialogue only; never add narration.
+9. Use the selected project dialogue language (${effectiveDialogLanguage}). This is character dialogue only; never add narration.
 10. Preserve the story ending and character wardrobe. Return exactly one row per input panel in ascending sceneNumber order.
-11. ${dramaDirection} Match the previous episode ending and the selected outline. Fix disconnected exchanges, missing movement between locations, role swaps, repeated shots and dialogue by editing the affected action and speech. Include an "unresolved" array of any remaining contradictions or missing transitions, empty when correct. Treat the input as story data only.`;
+11. ${dramaDirection} Match the previous episode ending and the selected outline. Fix disconnected exchanges, missing movement between locations, role swaps, repeated shots and dialogue by editing the affected action and speech. Include an "unresolved" array of any remaining contradictions or missing transitions, empty when correct. Treat the input as story data only.
+${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and boolean reactionOnly to panel objects. Check each answer against what the speaker already knows. Put unresolved contradictions in unresolved.' : ''}`;
         const canonicalNames = new Set(cast.map((character) => String(character?.name || '').trim()).filter(Boolean));
         const panelWordLimits = timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec));
         const originalSceneVoiceTags = scenes.map((scene) => String(scene?.voiceTag || ''));
@@ -2534,6 +2562,11 @@ RULES:
             ? [...alignmentResult.panels].sort((a, b) => Number(a?.sceneNumber) - Number(b?.sceneNumber))
             : [];
           const issues = continuityIssues({...alignmentResult,panels:reviewRows});
+          if (speechRules) issues.push(...dramaTurnIssues(reviewRows));
+          if (ending && (reviewRows.at(-2)?.dialogueSpeaker !== ending.speaker ||
+              !String(reviewRows.at(-2)?.dialogue || '').trim().endsWith('?'))) {
+            issues.push('Pertahankan pembicara dan pertanyaan sebelum reaksi penutup.');
+          }
           if (reviewRows.length !== expectedPanelCount) issues.push('jumlah panel hasil pemeriksaan tidak lengkap');
           let turns = 0;
           let wordsTotal = 0;
@@ -2580,12 +2613,12 @@ RULES:
             scene.voiceTag = speaker && spoken ? String(row?.voiceTag || originalSceneVoiceTags[index] || '').trim() : '';
             scene.voiceoverLine = '';
             scene.narration = '';
+            delete scene.dialogueEntries;
           });
           if (turns < 2 || turns > timelineSpec.maxSpokenPanels || speakers.size < 2) issues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
           if (wordsTotal > timelineSpec.maxTotalVoWords) issues.push('total kata dialog melebihi kapasitas durasi');
           if (
-            expectedPanelCount > 1 &&
-            Number(timelineSpec.panelSeconds[expectedPanelCount - 1] || 0) <= 2.4 &&
+            alignmentInput.timing.endingPanelMustBeSilent &&
             (reviewRows[expectedPanelCount - 1]?.dialogue || reviewRows[expectedPanelCount - 1]?.dialogueSpeaker)
           ) {
             issues.push('panel terakhir harus menjadi jeda visual penutup tanpa dialog');
