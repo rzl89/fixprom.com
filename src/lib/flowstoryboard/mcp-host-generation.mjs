@@ -1,3 +1,4 @@
+import { dramaSpeech } from './drama-dialogue.mjs';
 import {
   buildCategorySystemPrompt,
   buildLiveTrendDirectiveForCategory,
@@ -33,6 +34,8 @@ export async function hostCreativeGuidance(client, inputs, stage) {
   const trendMode = ideas ? inputs.trendApproach || 'trend_first' : 'balanced';
   return [
     buildCategorySystemPrompt(category),
+    categoryId === 'microdrama' && !silent && dramaSpeech(inputs.dialogLanguage || inputs.voiceoverLanguage || 'indonesian'),
+    categoryId === 'microdrama' && 'Di Urutan Adegan, tampilkan aksi terpisah dari Nama tokoh — “Dialog”. Pada reaksi diam cukup tulis aksi. Pertahankan sapaan serta ucapan terakhir dari episode sebelumnya dan sinkronkan dialog dengan video JSON dan prompt video.',
     buildLiveTrendDirectiveForCategory(trends, categoryId, trendMode).directiveBlock,
     ideas ? buildVisionIdeasDirective(media) : buildVisionStoryDirective(media),
     categoryId !== 'microdrama' && buildCameraModeDirective({

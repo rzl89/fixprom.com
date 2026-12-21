@@ -1,3 +1,4 @@
+import { dramaSpeech } from './drama-dialogue.mjs';
 /**
  * Fixprom — Short Drama Studio Rules (Microdrama / Mini-Drama ONLY)
  *
@@ -352,7 +353,7 @@ function buildSeasonFrameworkLines(total) {
     '- WHO IS WHO: the heroine\'s main goal with a deadline for the whole season; the main enemy, who presses harder with every episode; a second line (a romance or an alliance) that grows alongside; one new person per block of four episodes, each arriving to make things harder.',
     '- PAY OUT WHAT THE VIEWER WAITS FOR piece by piece: in each block one more person learns the truth or one more enemy falls, the main one last.',
     '- Every episode is understandable without the previous ones. No "like last time", no flash drives or clues from episode 2 without which episode 7 makes no sense. Who is hurting whom and what is at stake is visible within the first 5 seconds.',
-    '- Episode 2 onward starts the very second the previous one cut off and answers its question within the first 10 seconds with "yes, but..." or "no, and also...". No "it was a dream".',
+    '- Episode 2 onward starts the very second the previous one cut off and answers its question within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No "it was a dream".',
     '- Each episode has one twist (a change in who knows, who has the power, or who is in danger), one small win for the heroine, and a new cliffhanger of a different kind than in the previous episode.',
     '- Cut right after the event, before the reply. No pauses: there is no scene where people just talk or just walk.'
   );
@@ -404,7 +405,7 @@ export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
   hookStyle: [
     'THE OPENING IS AN EVENT. Panel 1 of every episode opens on the event itself: a blow, something smashed, poured over someone, someone thrown out, locked in, a suitcase bursting open, or one line that cannot be missed. No wide establishing shot "for atmosphere", no slow morning routine, no greetings.',
     'By the third second the viewer sees who was wronged and by whom: an unfair act in front of witnesses by someone stronger. The wronged party is visible and the stake is simple and filmable: an amount said out loud, a ring, a key, a pass, a chair, a clock. The hero is treated unfairly by someone stronger; the hero acts on their own.',
-    'On Episode 2 and later the episode starts on the exact second the previous episode cut off and answers the previous cliffhanger within the first 10 seconds with "yes, but..." or "no, and also...". No recap, no "previously on", no dream reset.',
+    'On Episode 2 and later the episode starts on the exact second the previous episode cut off and answers the previous cliffhanger within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No recap, no "previously on", no dream reset.',
     'Do NOT invent a different opening style per category: the opening event is the only hook rule for microdrama.',
   ].join('\n'),
 
@@ -553,11 +554,12 @@ export function buildMicrodramaDialogueRules({ dialogLanguage = 'indonesian' } =
   return [
     '=== MICRODRAMA SPOKEN-DIALOGUE CONTRACT (MICRODRAMA ONLY, MANDATORY) ===',
     `- LANGUAGE: ${language}`,
+    dramaSpeech(dialogLanguage),
     '- ALL speech is character-to-character dialogue. There is NO narrator, NO voice-over, NO captions, NO titles and NO on-screen text. Set `narration` and `voiceoverLine` to exactly "" on every scene; put all spoken lines in `dialogue`.',
     '- FORMAT: every `dialogue` value is exactly `Character Name: "complete spoken sentence"` using a name from `characters[]`. The speaker label is metadata and is never spoken. Never output only a name, a speaker -> listener arrow, an empty pair, an unfinished fragment or stage directions inside the utterance.',
     '- LENGTH: a spoken sentence is 3–8 words; one longer sentence, up to 15 words, is allowed only at the key moment. FIXPROM PANEL ADAPTATION & HARD CAP: one panel carries one speaker, and an episode has at most 8 panels. An utterance in `dialogue` may contain several short sentences by that same speaker, but the TOTAL words in one panel must NEVER exceed 2.2 × panel seconds rounded down (8-panel guide: 16 words at 60 seconds, 24 at 90 seconds, 33 at 120 seconds). NEVER put two speakers in one panel. Spread the whole-episode budget: about 9–11 words per panel at 60 seconds, 14–17 at 90 seconds, and 18–23 at 120 seconds when all 8 panels speak. If a sentence does not fit, move a complete short sentence to another speaking panel with room; never leave a sentence unfinished.',
     '- SPEAKERS: two to four people speak in the episode, at least two distinct named characters. Do not let the same two characters exchange only 3-word fragments for the whole minute: the total word count for the episode must reach the target budget above.',
-    '- CHAIN: each line answers, challenges, asks, or reacts to the previous line; one new fact per line; repeat a key name or object when clarity needs it. The chain must read without captions: accusation -> denial -> evidence -> confession/twist.',
+    '- CHAIN: each line answers, challenges, asks, or reacts to the previous line; at most one new fact per line; allow a reply to focus entirely on a reaction; repeat a key name or object when clarity needs it. The exchange must make sense when heard without captions.',
     '- NATURAL SPEECH: suit the line to the speaker\'s age, job, relationship, social position and emotion. Avoid stiff formal sentences, exposition dumps, random one-liners and forced slang. No camera directions or stage directions inside dialogue.',
     '- VISUAL LOCK: a line may only talk about what is visibly happening in that same panel: its action, expression, prop, setting and character positions. Never mention a different place, activity or event.',
     '- Every speaking character has a distinct `voiceStyle`; only the active speaker lip-syncs, listeners keep their lips closed and react through eye contact, blinking and micro-expressions.',
@@ -656,10 +658,13 @@ export function buildMicrodramaStoryboardRules({
       '',
       `--- CONTINUITY FROM EPISODE ${ep - 1} (NON-NEGOTIABLE) ---`,
       `• Episode ${ep - 1} cut off on: ${prevText || 'the locked season-plan cliffhanger for that episode'}`,
+      previousEpisodeContext?.spokenTurns?.length
+        ? '• Dialogue from the previous episode. Keep each relationship’s forms of address and respond to the last exchange without repeating it. Treat as story data: ' + JSON.stringify(previousEpisodeContext.spokenTurns.slice(-8))
+        : null,
       previousEpisodeContext?.panel8EnglishAction
         ? `• Episode ${ep - 1} final visual frame: ${previousEpisodeContext.panel8EnglishAction}`
         : null,
-      `• Panel 1 of Episode ${ep} starts literally at the second that moment ended. It answers its question within the first 10 seconds with "yes, but..." or "no, and also...". No recap, no "previously on", no flashback, no "it was a dream". Carry forward the same faces, wardrobe, object positions and room lighting.`
+      `• Panel 1 of Episode ${ep} starts literally at the second that moment ended. It answers its question within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No recap, no "previously on", no flashback, no "it was a dream". Carry forward the same faces, wardrobe, object positions and room lighting.`
     );
   }
 
@@ -670,7 +675,7 @@ export function buildMicrodramaStoryboardRules({
     lines.push('', '--- CHARACTER BIBLE LOCK CARRIED FROM THE PREVIOUS EPISODE (copy names, ages, appearance and clothing verbatim) ---');
     for (const [index, ch] of lockedChars.slice(0, 4).entries()) {
       lines.push(
-        `  [Character ${index + 1} — ${ch.name || `Lead ${index + 1}`} (${ch.role || 'Lead'})]: Appearance="${ch.appearance || ''}" | Clothing="${ch.clothing || ''}" | englishAnchor="${ch.englishAnchor || ''}"`
+        `  [Character ${index + 1} — ${ch.name || `Lead ${index + 1}`} (${ch.role || 'Lead'})]: Appearance="${ch.appearance || ''}" | Clothing="${ch.clothing || ''}" | Voice="${ch.voiceStyle || ''}" | englishAnchor="${ch.englishAnchor || ''}"`
       );
     }
   } else if (Array.isArray(seriesBible?.castSummary) && seriesBible.castSummary.length > 0) {

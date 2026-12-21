@@ -1,3 +1,4 @@
+import { parseDramaBeat } from '@/lib/flowstoryboard/drama-dialogue.mjs';
 import { DramaPicker } from '@/components/studio/DramaPicker';
 import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
 import { dramaBrief } from '@/lib/flowstoryboard/drama-catalog.mjs';
@@ -5291,7 +5292,10 @@ export const IdeaStudioPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {idea.storyBeats.map((beat, bIdx) => {
-                      const parsedBeat = parseStoryBeatForDisplay(beat, resultPresentation.family === 'time_travel');
+                      const dramaBeat = idea.categoryId === 'microdrama';
+                      const parsedBeat = dramaBeat
+                        ? { timeBadge: '', ...parseDramaBeat(beat) }
+                        : parseStoryBeatForDisplay(beat, resultPresentation.family === 'time_travel');
                       if (idea.categoryId === 'affiliate-marketing') {
                         const cleanVoLine =
                           parsedBeat.spokenLine ||
@@ -5321,13 +5325,15 @@ export const IdeaStudioPage: React.FC = () => {
                           </span>
                           <div className="min-w-0 space-y-1">
                             <span className="text-ink/90">
-                              {parsedBeat.visualDesc || beat.replace(/^Panel\s*\d+\s*/i, '')}
+                              {dramaBeat ? parsedBeat.visualDesc : parsedBeat.visualDesc || beat.replace(/^Panel\s*\d+\s*/i, '')}
                             </span>
                             {parsedBeat.spokenLine && (
                               <p className="text-[11px] text-cinema-accent font-medium leading-snug pt-0.5 border-t border-paper-line/70">
-                                <span className="font-semibold text-ink">
-                                  {parsedBeat.speakerLabel}:
-                                </span>{' '}
+                                {parsedBeat.speakerLabel && (
+                                  <span className="font-semibold text-ink">
+                                    {parsedBeat.speakerLabel}{dramaBeat ? ' — ' : ': '}
+                                  </span>
+                                )}
                                 &ldquo;{parsedBeat.spokenLine}&rdquo;
                               </p>
                             )}
