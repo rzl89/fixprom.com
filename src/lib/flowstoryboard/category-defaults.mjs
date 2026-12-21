@@ -60,7 +60,7 @@ export function buildCameraModeDirective({
 
   if (cat === 'time-travel') {
     return [
-      mode === 'vlog_host' ? 'MODE KAMERA & INTERAKSI WAJIB: VLOG HOST ON-CAMERA + POV' : mode === 'first_person_pov' ? 'INTERACTIVE FIRST-PERSON POV VLOGGER' : 'TIME TRAVEL CAMERA',
+      mode === 'vlog_host' ? 'MODE KAMERA & INTERAKSI WAJIB: VLOG HOST ON-CAMERA' : mode === 'first_person_pov' ? 'INTERACTIVE FIRST-PERSON POV VLOGGER' : 'TIME TRAVEL CAMERA',
       witnessCamera(mode),
       'The event drives host reactions. Do not require a conversation or a face in every frame.',
       isSilent ? 'No speech.' : 'A short first-person Indonesian reaction, then location sound.',

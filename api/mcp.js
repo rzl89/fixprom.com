@@ -904,7 +904,7 @@ export async function executeTool(toolName, args) {
       }
       return menu(
         isCommercial ? 'commercial_category' : 'viral_category',
-        isCommercial ? 'Mau buat konten Affiliate atau Iklan Produk?' : focused ? `Pilih kategori: ${focused.title}` : 'Mau cari ide untuk kategori apa?',
+        isCommercial ? 'Mau buat konten Affiliate atau Iklan Produk?' : focused ? `Pilih kategori: ${focused.title}` : 'Mau buat storyboard untuk kategori apa?',
         choices,
         { viralCategoryCount: viral.length },
       );
@@ -1196,7 +1196,7 @@ export async function executeTool(toolName, args) {
         clip.audio = index===6
           ? (voLang==='NONE' ? 'Event sound only' : 'Short host reaction at onset, then event sound alone')
           : 'Match environmental sound to the visible action';
-        clip.camera_move = shot.angle + (index===6 ? ', hold steady on the event' : ', follow the action');
+        clip.camera_move = shot.angle + ', ' + shot.movement;
         clip.transition_to_next = index===8 ? 'end' : 'match on action';
       });
     }
@@ -1442,7 +1442,7 @@ export default async function handler(req, res) {
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel dan Microdrama langsung ringkas dengan action render kecuali ada permintaan lain.
 - Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
-- TIME TRAVEL: Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Default vlog_host alternates host reactions and eye-level witness shots. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
+- TIME TRAVEL: Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Offer Campuran Vlog + POV (auto, default), Vlog Host Handheld (vlog_host) and POV Mata Host (first_person_pov). In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.

@@ -10,7 +10,7 @@ beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const categoryId = 'time-travel';
-const cameraMode = 'vlog_host';
+const cameraMode = 'auto';
 const settings = { categoryId, cameraMode };
 it.each([
   ['folklore_malin_kundang_padang', 'Malin Kundang', 'wet stone texture'],
@@ -70,7 +70,7 @@ it('compiles the nine-shot witness sequence into matching stills and timeline', 
   expect(result.imagePromptJson.panels).toHaveLength(9);
   expect(result.videoPromptJson.timeline).toHaveLength(9);
   for (const [idx, panel] of result.imagePromptJson.panels.entries()) {
-    const pov = [2, 4, 6, 7, 9].includes(idx + 1);
+    const pov = [2, 4, 5, 6, 7, 9].includes(idx + 1);
     expect(panel.camera.includes('Eye-level POV')).toBe(pov);
     expect(panel.description.includes('host behind lens')).toBe(pov);
     expect(result.scenes[idx].voiceoverLine).toBe('');
@@ -78,4 +78,29 @@ it('compiles the nine-shot witness sequence into matching stills and timeline', 
   expect(resolveEffectivePanelSpec({ categoryId, mode: 'auto' }).panelCount).toBe(9);
   expect(resolveEffectivePanelSpec({ categoryId, mode: '4' }).panelCount).toBe(4);
   expect(buildStoryboardRenderPrompt({ categoryId: 'microdrama' })).not.toContain('TIME TRAVEL EYEWITNESS');
+});
+
+it.each([
+  ['auto', [1,3,8]],
+  ['vlog_host', [1,2,3,4,5,6,7,8,9]],
+  ['first_person_pov', []],
+])('matches camera and timing across web and MCP for %s', async (mode,faces)=>{
+  const scenes=Array.from({length:9},(_,i)=>({englishAction:'Ash advances over the fishing boats '+i,camera:{angle:'Selfie',movement:'Drone orbit'}}));
+  const args={ categoryId,cameraMode:mode,timeTravelLocationId:'krakatau_selat_sunda_1883',duration:'30s' };
+  const result=compileCanonicalStoryboardBlueprint({scenes},{...args,totalSec:30,includeVoiceover:false});
+  const mcp=await executeTool('flowstoryboard_prepare_blueprint',args,{});
+  for(const [i,panel] of result.imagePromptJson.panels.entries()){
+    const pov=!faces.includes(i+1);
+    const clip=result.videoPromptJson.timeline[i];
+    expect(panel.camera.includes('Eye-level POV')).toBe(pov);
+    expect(clip.camera_move.includes('Eye-level POV')).toBe(pov);
+    expect(clip.camera_move).not.toContain('Drone orbit');
+    const templates=mcp.structuredContent.templates;
+    expect(templates.image_json.panels[i].camera.includes('Eye-level POV')).toBe(pov);
+    expect(templates.video_json.timeline[i].camera_move.includes('Eye-level POV')).toBe(pov);
+    if(i===6){
+      expect(clip.camera_move).toContain('hold steady');
+      expect(templates.video_json.timeline[i].camera_move).toContain('hold steady');
+    }
+  }
 });

@@ -806,7 +806,7 @@ export async function developStoryFromIdea(
       }
       if (data.success && data.package) {
         if (typeof window !== 'undefined' && typeof data.newBalance === 'number') {
-          useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, 'develop_story', data.creditsCost ?? 3);
+          useSubscriptionStore.getState().syncCreditsBalance(data.newBalance, data.creditsCost === 0 ? undefined : 'develop_story', data.creditsCost ?? 3);
         }
         const pkg = data.package;
         // Support both pkg.characters (array) and legacy pkg.character (single object)
@@ -1833,7 +1833,7 @@ export async function renderStoryboardImageForProject(params: {
   if (typeof window !== 'undefined' && typeof data.newBalance === 'number' && charged > 0) {
     useSubscriptionStore
       .getState()
-      .syncCreditsBalance(data.newBalance, 'storyboard_render_medium', charged);
+      .syncCreditsBalance(data.newBalance, data.bundledFromStoryboard ? 'generate_storyboard_bundle' : 'storyboard_render_medium', charged);
   }
 
   return {

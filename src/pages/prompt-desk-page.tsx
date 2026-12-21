@@ -804,22 +804,23 @@ export const PromptDeskPage: React.FC = () => {
         referenceLockMode: activeReferenceLockMode,
         storyboardRenderedImage: undefined,
         storyboardRenderedAt: undefined,
+        status: canRenderVisuals ? 'draft' : 'completed',
         pendingAutoStoryboardRender: shouldAutoRenderRegen,
         pendingStoryboardBundleToken: shouldAutoRenderRegen ? developed.bundleRenderToken : undefined,
       });
 
       incrementStoryboardCount();
-      await deductCredits(
-        regenerateStoryboardCost,
-        canRenderVisuals ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
-      );
+      if (!canRenderVisuals) await deductCredits(regenerateStoryboardCost, 'regenerate_storyboard');
 
       const lockedCount = scenes.filter((s) => s.locked).length;
       showToast({
         type: 'success',
-        title: 'Storyboard Berhasil Digenerate Ulang!',
-        message:
-          lockedCount > 0
+        title: canRenderVisuals ? 'Naskah siap' : 'Storyboard selesai dibuat ulang',
+        message: canRenderVisuals
+          ? shouldAutoRenderRegen && developed.bundleRenderToken
+            ? 'Gambar sedang dibuat. Kredit dipotong setelah gambar berhasil dibuat.'
+            : 'Sesi gambar tidak tersedia. Naskah disimpan sebagai draf.'
+          : lockedCount > 0
             ? `Variasi alur baru diterapkan (${lockedCount} adegan terkunci tetap dipertahankan). (-${regenerateStoryboardCost} Kredit AI)`
             : `Variasi ${panelCount} adegan storyboard dan character bible telah dirancang ulang. (-${regenerateStoryboardCost} Kredit AI)`,
       });
@@ -1153,9 +1154,10 @@ export const PromptDeskPage: React.FC = () => {
       });
 
       sessionLosslessStoryboardPng.set(currentProject.id, rendered.imageDataUrl);
-      const compactStorageImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+      const compactStorageImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
 
       useProjectStore.getState().updateCurrentProject({
+        ...(isAutoTrigger ? { status: 'completed' as const } : {}),
         storyboardRenderedImage: compactStorageImg,
         storyboardRenderedAt: new Date().toISOString(),
         storyboardRenderedModel: rendered.modelUsed,
@@ -1176,7 +1178,7 @@ export const PromptDeskPage: React.FC = () => {
     } catch (err: any) {
       if (err?.code === 'STORYBOARD_BUNDLE_UNAVAILABLE' || err?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') {
         useProjectStore.getState().updateCurrentProject({
-          pendingStoryboardBundleToken: err.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' ? bundleToken : undefined,
+          pendingStoryboardBundleToken: err.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' && !bundleToken?.includes('.r2-') ? bundleToken : undefined,
         });
       }
       const msg = err?.message || 'Gagal merender gambar storyboard final.';
@@ -1223,7 +1225,7 @@ export const PromptDeskPage: React.FC = () => {
     }
     if (isRenderingStoryboardImage || !masterImageJson?.panels?.length) return;
 
-    const guardKey = `${currentProject.id}_${scenes.length}_${currentProject.storyboardPlanSummary?.[0] || ''}`;
+    const guardKey = currentProject.pendingStoryboardBundleToken || currentProject.id;
     if (autoRenderGuardRef.current === guardKey) return;
     autoRenderGuardRef.current = guardKey;
 

@@ -686,9 +686,9 @@ export function compileCanonicalStoryboardBlueprint(
         : effectiveCameraMode === 'vlog_host' && !/vlog|selfie|handheld/i.test(rawAngle)
         ? 'Handheld selfie vlog eye-level'
         : rawAngle;
-    const shot = witness?.pov ? 'Eye-level environmental wide' : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
-    const movement = String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
-    const framing = String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
+    const shot = witness ? (witness.pov ? 'Eye-level environmental wide' : 'Wide handheld selfie') : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
+    const movement = witness?.movement || String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
+    const framing = witness ? (witness.pov ? 'Unobstructed host sightline' : 'Host at frame edge with event in depth') : String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
     const lighting = String(
       rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast'
     ).trim();
@@ -1026,8 +1026,8 @@ export function compileCanonicalStoryboardBlueprint(
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
       action: vendorTimelineShot.action,
-      camera_move: vendorTimelineShot.cameraMove,
-      motion_intensity: isScenicLoopSingle ? 'low' : motionIntensity,
+      camera_move: isTimeTravelVlog && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
+      motion_intensity: isScenicLoopSingle || (isTimeTravelVlog && expectedPanelCount === 9 && panelNum === 7) ? 'low' : motionIntensity,
       transition_to_next: isScenicLoopSingle
         ? 'seamless loop bridge back to 0.0s opening frame'
         : isLast

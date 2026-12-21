@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import handler, { mintStoryboardBundleToken } from '../../api/generate.js';
 import { callOpenAIResponsesImageTool } from '../lib/flowstoryboard/responses-image-client.mjs';
 
-const { charge } = vi.hoisted(() => ({ charge: vi.fn() }));
+const { charge, steps } = vi.hoisted(() => ({ charge: vi.fn(), steps: vi.fn() }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
     rpc: async (name, params) => {
+      if (name === 'storyboard_reservation') {
+        steps(params.p_step,params.p_action,params.p_user);
+        return {data: {ok:true,balance:params.p_step==='finish'?257:272}};
+      }
       if (name !== 'deduct_user_credits') return { data: false };
       charge(params.deduct_amount);
       return { data: { success: true, balance: 257 } };
@@ -82,7 +86,33 @@ describe('Storyboard render access and billing', () => {
     vi.unstubAllEnvs();
     send.mockReset();
     charge.mockClear();
+    steps.mockClear();
   });
+  it('settles a reserved ticket once after a transient rejection and refuses replay', async () => {
+    const action = '1'.repeat(24);
+    const token = mintStoryboardBundleToken('test-user', 'r2-' + action);
+    send.mockResolvedValueOnce(Response.json({error:{message:'temporary'}},{status:503}))
+      .mockResolvedValueOnce(success());
+    const result = await render(token);
+    expect(result.body).toMatchObject({ success:true, creditsCost:15, newBalance:257, imageDataUrl:png });
+    expect((await render(token)).statusCode).toBe(409);
+    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['finish',action,'test-user']]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
+  it.each([[503,2],[429,1],[401,1],[403,1]])('releases a failed bundle on HTTP %i', async (status,attempts) => {
+    const action=status.toString().padStart(24,'0');
+    const token=mintStoryboardBundleToken('test-user','r2-'+action);
+    send.mockImplementation(async()=>Response.json({error:{message:'unavailable'}},{status}));
+    const result=await render(token);
+    expect(result.body.success).toBe(false);
+    expect(result.body.message).toContain('Tidak ada kredit');
+    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
+    expect(send).toHaveBeenCalledTimes(attempts);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
   it('recovers the four-panel edit without changing the prompt, references, account or price', async () => {
     send.mockResolvedValueOnce(unavailable()).mockResolvedValueOnce(success());
     const result = await render();

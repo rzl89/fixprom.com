@@ -87,7 +87,7 @@ export function CreativeBrief({
             className="rounded-lg px-1 py-3 text-xs sm:text-sm font-semibold aria-pressed:bg-ink aria-pressed:text-white hover:underline"
             onClick={() => update({ mode: m })}
           >
-            {['Beri Saya Ide', 'Bantu Susun Ide', 'Saya Sudah Punya Ide'][i]}
+            {['Tema otomatis', 'Pilih detail', 'Tulis sendiri'][i]}
           </button>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { TravelCameraPicker, travelCameras } from '@/components/studio/TravelCameraPicker';
 import { parseDramaBeat } from '@/lib/flowstoryboard/drama-dialogue.mjs';
 import { DramaPicker } from '@/components/studio/DramaPicker';
 import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
@@ -64,7 +65,6 @@ import {
   mergeAndSaveLocalStudioPreferences,
 } from '@/lib/studio-preferences';
 import {
-  generateContentIdeas,
   developStoryFromIdea,
   enhanceUserIdea,
   generateTimeTravelLocations,
@@ -692,7 +692,7 @@ export const IdeaStudioPage: React.FC = () => {
     }
     return 'auto';
   });
-  const [cameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
+  const [generalCameraMode, setCameraMode] = useState<CameraPerspectiveMode>(() => {
     if (isHydratingMatchingProject && currentProject?.cameraMode) {
       return currentProject.cameraMode;
     }
@@ -724,7 +724,6 @@ export const IdeaStudioPage: React.FC = () => {
       isOriginal?: boolean;
     }>
   >([]);
-  const [ideaCount, setIdeaCount] = useState<number>(() => initialViralPreset.defaultIdeaCount);
   const [isEnhancingIdea, setIsEnhancingIdea] = useState(false);
   const [generationPhase, setGenerationPhase] = useState<'ideas' | 'enhance' | 'storyboard' | null>(null);
   // Real stage signals for the animated processing infographic (no timer-driven fake progress).
@@ -775,12 +774,6 @@ export const IdeaStudioPage: React.FC = () => {
           setDialogLanguage(detail.defaultDialogLanguage);
         }
         if (detail.defaultDialogueMode) setDialogueMode(detail.defaultDialogueMode);
-        if (detail.defaultIdeaCount) {
-          const nextCount = Number(detail.defaultIdeaCount);
-          if (Number.isFinite(nextCount) && nextCount >= 1 && nextCount <= 5) {
-            setIdeaCount(Math.round(nextCount));
-          }
-        }
       }
     };
     window.addEventListener('fixprom:studio-prefs-updated', handlePrefsUpdated);
@@ -795,11 +788,6 @@ export const IdeaStudioPage: React.FC = () => {
     mergeAndSaveLocalStudioPreferences({ defaultModelId: newModelId });
   };
 
-  const handleIdeaCountChange = (rawVal: number) => {
-    const nextCount = Math.min(Math.max(Math.round(Number(rawVal) || 1), 1), 5);
-    setIdeaCount(nextCount);
-    mergeAndSaveLocalStudioPreferences({ defaultIdeaCount: nextCount }, { dispatchEvent: false });
-  };
 
   const isUsingManualOverride =
     manualVisualStyle !== null &&
@@ -911,6 +899,10 @@ export const IdeaStudioPage: React.FC = () => {
   const isAffiliate = activeCategory.id === 'affiliate-marketing';
   const affiliateStyles = productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options;
   const isTravel = activeCategory.id === 'time-travel';
+  const [travelCamera, setTravelCamera] = useState<CameraPerspectiveMode>(() =>
+    isHydratingMatchingProject && currentProject?.categoryId === 'time-travel' &&
+    ['vlog_host','first_person_pov'].includes(currentProject.cameraMode || '') ? currentProject.cameraMode! : 'auto');
+  const cameraMode = isTravel ? travelCamera : generalCameraMode;
   const [travelSources, setTravelSources] = useState<{title:string;text:string;url:string}[] | null>(null);
   const dramaCast=isMicrodramaCategory?drama.cast.map(({name,role,relationship,photo},i)=>({
     name,role,relationship,photo:hasVisualBundleAccess && i>=2?photo:undefined,
@@ -1042,7 +1034,6 @@ export const IdeaStudioPage: React.FC = () => {
     setDialogueMode(activeViralPreset.dialogueMode);
     setCommercialStoryboardType(activeViralPreset.storyboardType);
     setSelectedEpisodeCount(activeViralPreset.defaultEpisodes);
-    setIdeaCount(activeViralPreset.defaultIdeaCount);
     setTargetModelOverride(null);
     setPanelModeOverride(null);
     setManualVisualStyle(null);
@@ -1190,7 +1181,7 @@ export const IdeaStudioPage: React.FC = () => {
         setSelectedCategoryId(currentProject.categoryId);
       }
       setTimeout(() => {
-        storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        (storyboardResultRef.current?.querySelector('[data-storyboard-image]') ?? storyboardResultRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     }
   }, [location.search, currentProject?.id, currentProject?.categoryId, currentProject?.scenes?.length, isCategoryAccessible]);
@@ -1371,7 +1362,6 @@ export const IdeaStudioPage: React.FC = () => {
     setCameraMode(nextPreset.cameraMode);
     setDialogLanguage(nextPreset.dialogLanguage);
     setDialogueMode(nextPreset.dialogueMode);
-    setIdeaCount(nextPreset.defaultIdeaCount);
     setIdeas([]);
 
     if (location.search.includes('view=result')) {
@@ -1422,142 +1412,13 @@ export const IdeaStudioPage: React.FC = () => {
 
   const ideasResultRef = useRef<HTMLElement | null>(null);
 
-  const ideaWordsCount = automatic ? 0 : (isMicrodramaCategory ? dramaText : additionalTheme).trim().split(/\s+/).filter(Boolean).length;
-  const extraIdeaCost = calculateActionCredits('generate_ideas',ideaWordsCount).extraCredits;
-  const handleGenerateIdeas = async (modeOverride?: 'ai_generate' | 'manual_input') => {
-    const activeIdeaMode = modeOverride ?? (draft.mode === 'own' ? 'manual_input' : 'ai_generate');
-    if (categoryVisibility[selectedCategoryId]?.studio) {
-      showToast({
-        type: 'warning',
-        title: t('Sedang Maintenance', 'Under Maintenance'),
-        message: t(
-          `Kategori "${activeCategory.name}" sedang dalam perbaikan sementara. Silakan pilih kategori lain.`,
-          `Category "${activeCategory.name}" is currently under maintenance. Please choose another category.`
-        ),
-      });
-      return;
-    }
-    // Check Free Trial / category access (all categories open during active 24h trial)
-    if (!isCategoryAccessible(selectedCategoryId)) {
-      showToast({
-        type: 'warning',
-        title: t('Masa Free Trial Berakhir', 'Free Trial Ended'),
-        message: `Masa berlaku Free Trial 24 jam Anda telah berakhir. Upgrade ke Creator Pro (${proPriceLabel}) untuk membuka kembali seluruh kategori.`,
-      });
-      navigate('/pricing');
-      return;
-    }
-
-    const inputWords = ideaWordsCount;
-    // Murni 1 ide = 1 kredit (1–5 kredit sesuai dropdown jumlah ide)
-    const clampedIdeaCount = isMicrodramaCategory ? 3 : Math.min(Math.max(ideaCount, 1), 5);
-    const ideaCreditsCost = clampedIdeaCount + extraIdeaCost;
-
-    // Check Credits
-    if (!hasSufficientCredits(ideaCreditsCost)) {
-      showToast({
-        type: 'warning',
-        title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
-        message: isPaid
-          ? t(
-              'Saldo kredit Anda tidak mencukupi untuk aksi ini. Silakan Top-Up kredit tambahan untuk melanjutkan.',
-              'Not enough credits for this action. Please top up your credit balance to continue.'
-            )
-          : t(
-              'Kuota kredit Free Trial Anda telah habis. Tingkatkan ke Creator Pro atau Studio Business untuk melanjutkan.',
-              'Your Free Trial credits are exhausted. Upgrade to Creator Pro or Studio Business to continue.'
-            ),
-      });
-      navigate('/pricing');
-      return;
-    }
-
-    setIsGenerating(true);
-    setGenerationPhase('ideas');
-    if (isTravel) setIdeas([]);
-    try {
-      const generated = await generateContentIdeas({
-        projectId: currentProject?.id,
-        categoryId: selectedCategoryId,
-        subcategoryId: validSubcatId,
-        platform,
-        duration,
-        visualStyle,
-        contextProfile: CONTEXT_PRESETS[contextPreset],
-        dialogLanguage,
-        dialogueMode,
-        dialoguePsychology: isDialoguePsychologyCategory(selectedCategoryId) ? dialoguePsychology : 'auto',
-        cameraMode,
-        trendApproach: 'trend_first',
-        dramaCast,
-        additionalTheme: isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : automatic ? '' : additionalTheme.trim(),
-        creativeBrief: automatic || isMicrodramaCategory || isTravel ? undefined : {values:draft.values,locks:draft.locks,vary:draft.vary},
-        targetAudience: brief.audience,
-        ideaCount: clampedIdeaCount,
-        storyboardType,
-        ideaMode: activeIdeaMode,
-        productBrandName: productBrandName.trim(),
-        targetModel,
-        creativeFramework: activeCategory.creativeFramework,
-        hookStyle: activeCategory.hookStyle,
-        globalGuidance: activeCategory.globalGuidance,
-        productImage: activeProductImgDataUrl,
-        modelImage: activeModelImgDataUrl,
-        coStarImage: activeCoStarImgDataUrl,
-        referenceLockMode: effectiveReferenceLockMode,
-        panelMode: activePanelMode,
-        targetSceneCount: activePanelSpec.panelCount,
-        timeTravelLocationId: effectiveTimeTravelLocationId,
-        customTimeTravelLocation: activeCustomTimeTravelLocation,
-        tropeArchetype: effectiveTropeArchetype,
-        cliffhangerStyle: effectiveCliffhangerStyle,
-        episodicConfig: activeEpisodicConfig,
-        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
-      });
-
-      if (showStoryboardResultPanel) {
-        clearSessionStoryboardLosslessPngExcept();
-        useProjectStore.getState().archiveCurrentProjectToHistory();
-        setActiveSessionStoryboardId(null);
-      }
-      setIdeas(isMicrodramaCategory ? generated.map(idea=>({...idea,dramaCast})) : generated);
-
-      const actualChargedCredits = Math.min(ideaCreditsCost, Math.max(1, generated.length) + extraIdeaCost);
-
-      // Deduct credits atomically (1 ide = 1 kredit)
-      await deductCredits(actualChargedCredits, 'generate_ideas', {
-        wordCount: inputWords,
-      });
-
-      showToast({
-        type: 'success',
-        title: `${generated.length} Ide Berhasil Dihasilkan!`,
-        message: `Kategori: ${activeCategory.name} dengan profil ${CONTEXT_PRESETS[contextPreset].name}. (-${actualChargedCredits} Kredit AI)`,
-      });
-
-      setTimeout(() => {
-        ideasResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 80);
-      flashProcessingDone('ideas');
-    } catch (err: any) {
-      showToast({
-        type: 'error',
-        title: 'Gagal Menghasilkan Ide',
-        message: err.message || 'Terjadi kesalahan pada engine generator.',
-      });
-    } finally {
-      setIsGenerating(false);
-      setGenerationPhase(null);
-    }
-  };
-
   const handleDevelopIdea = async (idea: ContentIdea) => {
     const ideaWords = `${idea.title} ${idea.hook} ${idea.premise} ${idea.synopsis}`.split(/\s+/).filter(Boolean).length;
     const storyboardAction = storyboardCreditMode.storyboardAction;
     const creditCalculation = calculateActionCredits(storyboardAction, ideaWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = creditCalculation.totalCost;
+    const storyboardCost = activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
     // Check Credits
     if (!hasSufficientCredits(storyboardCost)) {
@@ -1752,7 +1613,7 @@ export const IdeaStudioPage: React.FC = () => {
       );
       setStoryboardRenderExpected(shouldAutoRenderImage);
 
-      // Simultaneous 1-click execution: render the 8/9-panel Storyboard Image right inside the same 15-Credit flow
+      // Keep script and image on the same signed ticket.
       let retryBundle: string | undefined;
       let compactRenderedImg: string | undefined;
       let losslessPng: string | undefined;
@@ -1761,6 +1622,7 @@ export const IdeaStudioPage: React.FC = () => {
       let renderedCanvasSize: string | undefined;
       let imageRenderWarning = '';
 
+      if (activeReferenceBundleMode && !shouldAutoRenderImage) imageRenderWarning = 'Naskah disimpan sebagai draf. Sesi gambar tidak tersedia.';
       if (shouldAutoRenderImage) {
         setStoryboardProgressStage('rendering');
         try {
@@ -1789,15 +1651,15 @@ export const IdeaStudioPage: React.FC = () => {
             bundleRenderToken: developed.bundleRenderToken,
           });
           losslessPng = rendered.imageDataUrl;
-          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
-          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' && !developed.bundleRenderToken?.includes('.r2-')) retryBundle = developed.bundleRenderToken;
           imageRenderWarning =
             imgErr?.message ||
-            'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
+            'Gambar belum tersedia. Naskah disimpan sebagai draf.';
         }
       }
 
@@ -1837,7 +1699,7 @@ export const IdeaStudioPage: React.FC = () => {
       useProjectStore.getState().updateCurrentProject({
         name: idea.title,
         categoryId: idea.categoryId,
-        status: 'completed',
+        status: imageRenderWarning ? 'draft' : 'completed',
         targetModel: activeModel,
         platform,
         cameraMode: idea.cameraMode && idea.cameraMode !== 'auto' ? idea.cameraMode : cameraMode,
@@ -1920,28 +1782,23 @@ export const IdeaStudioPage: React.FC = () => {
       });
       setIdeas([]);
 
-      // 4. Increment usage counter & deduct credits with audit metadata
-      incrementStoryboardCount();
-      await deductCredits(storyboardCost, storyboardAction, {
-        wordCount: ideaWords,
-        isExtended: creditCalculation.isExtended,
-      });
+      if (!imageRenderWarning) incrementStoryboardCount();
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
-        title: compactRenderedImg
+        title: imageRenderWarning ? 'Naskah tersimpan sebagai draf' : compactRenderedImg
           ? 'Gambar Storyboard & Prompt JSON Siap Bersamaan!'
           : 'Naskah & Prompt JSON Storyboard Siap!',
         message: imageRenderWarning
           ? imageRenderWarning
           : compactRenderedImg
           ? `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Storyboard'} visual + Prompt JSON siap di bawah! (-${storyboardCost} Kredit AI)`
-          : `${isAdOrAffiliate ? '9-Panel Commercial JSON' : '8-Panel Storyboard JSON'} siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
+          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
       });
 
       // 5. Smoothly scroll down to the Unified Storyboard Result Panel right on this page
       setTimeout(() => {
-        storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        (storyboardResultRef.current?.querySelector('[data-storyboard-image]') ?? storyboardResultRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
       flashProcessingDone('storyboard');
     } catch (err: any) {
@@ -1956,7 +1813,9 @@ export const IdeaStudioPage: React.FC = () => {
     }
   };
 
+  const submittingStoryboard = useRef(false);
   const handleDevelopManualIdea = async () => {
+    if (isStudioBusy || submittingStoryboard.current) return;
     if (isAffiliate && !affiliateReady) {
       showToast({type:'warning', title:'Lengkapi produk', message:'Isi nama dan deskripsi, lalu unggah foto produk.'});
       return;
@@ -1965,17 +1824,18 @@ export const IdeaStudioPage: React.FC = () => {
     const userPromptText = isMicrodramaCategory ? premise(drama) : isTravel ? travelTopic : isAffiliate
       ? [productBrandName.trim(), ...facts].join('\n')
       :
+      automatic ? [activeCategory.name, productBrandName.trim(), 'Pilih satu tema yang spesifik dan langsung susun storyboard lengkap.'].filter(Boolean).join('. ') :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
         : activeSubcatObj
         ? activeSubcatObj.description || activeSubcatObj.name
-        : '');
+        : draft.mode==='guided' ? 'Buat satu storyboard langsung dari tema ' + activeCategory.name : '');
     if (!userPromptText) {
       showToast({
         type: 'warning',
         title: 'Naskah / Ide Masih Kosong',
-        message: 'Silakan tuliskan naskah cerita, pilih lokasi Time Travel, atau generate ide AI terlebih dahulu.',
+        message: 'Silakan tuliskan naskah cerita, pilih lokasi Time Travel, atau pilih tema otomatis.',
       });
       return;
     }
@@ -1986,7 +1846,7 @@ export const IdeaStudioPage: React.FC = () => {
     const creditCalculation = calculateActionCredits(storyboardAction, isAffiliate ? 0 : inputWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = creditCalculation.totalCost;
+    const storyboardCost = activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
     if (!hasSufficientCredits(storyboardCost)) {
       showToast({
@@ -2006,6 +1866,7 @@ export const IdeaStudioPage: React.FC = () => {
       return;
     }
 
+    submittingStoryboard.current = true;
     setIsGenerating(true);
     setGenerationPhase('storyboard');
     setStoryboardProgressStage('writing');
@@ -2091,7 +1952,7 @@ export const IdeaStudioPage: React.FC = () => {
             speech: dialogueMode === 'auto' ? 'Kreator berbicara langsung saat demonstrasi' : dialogueMode,
             callToAction: affiliateCta.trim() || 'Ajakan ringan sesuai produk',
           })
-        : compileBrief(activeCategory.id,draft,userPromptText===brief.summary?'':userPromptText).text;
+        : automatic ? userPromptText : compileBrief(activeCategory.id,draft,userPromptText===brief.summary?'':userPromptText).text;
       const developed = await developStoryFromIdea(
         manualIdea,
         sceneCount,
@@ -2149,6 +2010,7 @@ export const IdeaStudioPage: React.FC = () => {
       let renderedCanvasSize: string | undefined;
       let imageRenderWarning = '';
 
+      if (activeReferenceBundleMode && !shouldAutoRenderManual) imageRenderWarning = 'Naskah disimpan sebagai draf. Sesi gambar tidak tersedia.';
       if (shouldAutoRenderManual) {
         setStoryboardProgressStage('rendering');
         try {
@@ -2171,15 +2033,15 @@ export const IdeaStudioPage: React.FC = () => {
             bundleRenderToken: developed.bundleRenderToken,
           });
           losslessPng = rendered.imageDataUrl;
-          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
-          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' && !developed.bundleRenderToken?.includes('.r2-')) retryBundle = developed.bundleRenderToken;
           imageRenderWarning =
             imgErr?.message ||
-            'Prompt JSON siap, namun render gambar tertunda sementara — silakan klik Render Gambar di panel hasil.';
+            'Gambar belum tersedia. Naskah disimpan sebagai draf.';
         }
       }
 
@@ -2217,7 +2079,7 @@ export const IdeaStudioPage: React.FC = () => {
       useProjectStore.getState().updateCurrentProject({
         name: manualIdea.title,
         categoryId: activeCategory.id,
-        status: 'completed',
+        status: imageRenderWarning ? 'draft' : 'completed',
         targetModel: activeModel,
         platform,
         cameraMode,
@@ -2276,26 +2138,22 @@ export const IdeaStudioPage: React.FC = () => {
       });
       setIdeas([]);
 
-      incrementStoryboardCount();
-      await deductCredits(storyboardCost, storyboardAction, {
-        wordCount: inputWords,
-        isExtended: creditCalculation.isExtended,
-      });
+      if (!imageRenderWarning) incrementStoryboardCount();
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
-        title: compactRenderedImg
+        title: imageRenderWarning ? 'Naskah tersimpan sebagai draf' : compactRenderedImg
           ? 'Gambar Storyboard & Prompt JSON Siap Bersamaan!'
           : 'Naskah & Prompt JSON Storyboard Siap!',
         message: imageRenderWarning
           ? imageRenderWarning
           : compactRenderedImg
-          ? `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Cinematic Storyboard'} visual + Prompt JSON siap di bawah! (-${storyboardCost} Kredit AI)`
-          : `${isAdOrAffiliate ? '9-Panel Commercial JSON' : '8-Panel Storyboard JSON'} siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
+          ? `${developed.scenes.length} panel visual + Prompt JSON siap di bawah! (-${storyboardCost} Kredit AI)`
+          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
       });
 
       setTimeout(() => {
-        storyboardResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        (storyboardResultRef.current?.querySelector('[data-storyboard-image]') ?? storyboardResultRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
       flashProcessingDone('storyboard');
     } catch (err: any) {
@@ -2305,6 +2163,7 @@ export const IdeaStudioPage: React.FC = () => {
         message: err.message || 'Terjadi kesalahan pada engine storyboard.',
       });
     } finally {
+      submittingStoryboard.current = false;
       setIsGenerating(false);
       setGenerationPhase(null);
     }
@@ -3359,7 +3218,6 @@ export const IdeaStudioPage: React.FC = () => {
                     : dialogLanguage === 'mixed'
                     ? 'Campuran'
                     : 'ID'}{' '}
-                  {activeCategory.id === 'affiliate-marketing' ? '· Affiliate' : `· ${ideaCount} Ide ·`}{' '}
                   {targetModel === 'universal-neutral'
                     ? 'Universal AI'
                     : MODEL_CAPABILITIES.find((m) => m.modelId === targetModel)?.displayName.split('(')[0].trim() || targetModel}
@@ -3460,20 +3318,6 @@ export const IdeaStudioPage: React.FC = () => {
                       </div>
                     )}
 
-                  {activeCategory.id !== 'affiliate-marketing' && (
-                    <Select
-                      label="Jumlah Ide AI (1 Ide = 1 Kredit)"
-                      value={String(ideaCount)}
-                      onChange={(e) => handleIdeaCountChange(Number(e.target.value))}
-                      options={[
-                        { value: '1', label: '1 Ide AI (1 Kredit)' },
-                        { value: '2', label: '2 Ide AI (2 Kredit) · Default Cepat' },
-                        { value: '3', label: '3 Ide AI (3 Kredit)' },
-                        { value: '4', label: '4 Ide AI (4 Kredit)' },
-                        { value: '5', label: '5 Ide AI (5 Kredit)' },
-                      ]}
-                    />
-                  )}
 
                   <div className="space-y-1.5">
                     <Select
@@ -4454,8 +4298,8 @@ export const IdeaStudioPage: React.FC = () => {
                   activeCategory.id === 'affiliate-marketing'
                     ? 'Isi detail produk dan fokus promosi. Klik "Susun Image-to-Video"; AI akan menyusun storyboard sekaligus voiceover secara otomatis dalam satu proses.'
                     : isAdOrAffiliateCategory
-                    ? 'Ketik topik/produk Anda lalu buka "Butuh variasi ide?" untuk variasi sudut iklan, atau klik "Langsung Susun Storyboard".'
-                    : `Kosongkan agar AI meriset ${ideaCount} ide viral untuk kategori "${activeCategory.name}", atau ketik ide mandiri Anda sendiri. Buka "Butuh variasi ide?" bila ingin variasi sudut.`
+                    ? 'Masukkan detail produk untuk menyusun storyboard iklan.'
+                    : 'Pilih tema atau masukkan topik untuk menyusun storyboard.'
                 }
                 value={additionalTheme}
                 onChange={(e) => {
@@ -4512,31 +4356,6 @@ export const IdeaStudioPage: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-4 border-t border-paper-line">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-              {activeCategory.id !== 'affiliate-marketing' && (
-                <details className="group w-full sm:w-auto rounded-xl border border-paper-line bg-white">
-                  <summary className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs font-semibold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span>{t('Butuh variasi ide?', 'Need idea variations?')}</span>
-                    <ChevronDown className="w-4 h-4 shrink-0 text-ink-secondary transition-transform group-open:rotate-180" />
-                  </summary>
-                  <div className="px-3 pb-3">
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      loading={isGenerating && generationPhase === 'ideas'}
-                      disabled={isGenerating || isEnhancingIdea}
-                      icon={<Sparkles className="w-4 h-4 text-cinema-accent" />}
-                      onClick={() => void handleGenerateIdeas('ai_generate')}
-                      className="w-full font-semibold"
-                    >
-                      {t(
-                        `Generate ${ideaCount} Ide AI (${ideaCount} Kredit)`,
-                        `Generate ${ideaCount} AI Ideas (${ideaCount} Credits)`
-                      )}
-                    </Button>
-                  </div>
-                </details>
-              )}
-
               <Button
                 variant="ink"
                 size="lg"
@@ -4553,7 +4372,7 @@ export const IdeaStudioPage: React.FC = () => {
                   : activeReferenceBundleMode
                   ? effectiveTotalEpisodes > 1
                     ? `Susun Ep 1/${effectiveTotalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`
-                    : `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                    : `Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`
                   : effectiveTotalEpisodes > 1
                   ? `Susun Storyboard Ep 1/${effectiveTotalEpisodes} (${activeStoryboardCost} Kredit)`
                   : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
@@ -4601,21 +4420,23 @@ export const IdeaStudioPage: React.FC = () => {
 
                   {isMicrodramaCategory ? <DramaPicker
                     value={drama} episodes={effectiveTotalEpisodes} duration={duration} style={selectedCulturalStylePreset}
-                    busy={isStudioBusy} allowed={hasVisualBundleAccess} cost={activeStoryboardCost} extra={extraIdeaCost}
+                    busy={isStudioBusy} allowed={hasVisualBundleAccess} cost={activeStoryboardCost}
                     change={next=>{setIdeas([]);setDrama(next);setAdditionalTheme(premise(next));}}
                     format={(n,d,style)=>{
                       setIdeas([]);setSelectedEpisodeCountMode('manual');
                       setSelectedEpisodeCount(n as EpisodeCountPreset);setSelectedStoryFormat(n>=8?'mini_series':'microdrama');
                       setDuration(d as DurationRange); setSelectedCulturalStylePreset(style as MicrodramaCulturalStylePreset);
                     }}
-                    ideas={()=>void handleGenerateIdeas('ai_generate')} create={()=>void handleDevelopManualIdea()}
+                    create={()=>void handleDevelopManualIdea()}
                   /> : <>
-                  {isTravel ? <TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
+                  {isTravel ? <><TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
                     duration={duration} disabled={isStudioBusy}
                     onPick={(id, text) => {
                       setIdeas([]); setSelectedTimeTravelLocationId(id); setAdditionalTheme(text); setTravelSources(null);
                     }}
                     onDuration={value => {setIdeas([]); setDuration(value as DurationRange);}} />
+                    <TravelCameraPicker value={travelCamera} change={setTravelCamera} disabled={isStudioBusy} />
+                  </>
                   : isAffiliate ? (
                     <div className="space-y-4">
                       <Input label={t('Nama produk atau merek', 'Product or brand name')} required
@@ -4879,7 +4700,7 @@ export const IdeaStudioPage: React.FC = () => {
                     <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                       <strong>{moment?.label || (travelTopic ? travelLabel(travelTopic) : 'Pilih peristiwa atau tulis sendiri')}</strong>
                       {travelTopic && <p>{moment ? [moment.place,moment.era,moment.peak].join(' · ') : travelTopic}</p>}
-                      <p>9 panel · {duration} · Puncak di panel 7 · Reaksi host dan sudut pandang matanya</p>
+                      <p>9 panel · {duration} · Puncak di panel 7 · {travelCameras.find(([id])=>id===travelCamera)?.[1]}</p>
                       {travelReading}
                       {hasVisualBundleAccess ? <p className="font-bold">Total storyboard dan gambar · {activeStoryboardCost} kredit</p>
                         : <GuardedNavLink to="/pricing" className="underline">Lihat paket yang mendukung render gambar</GuardedNavLink>}
@@ -4889,16 +4710,10 @@ export const IdeaStudioPage: React.FC = () => {
                         loading={isGenerating && generationPhase==='storyboard'} onClick={handleDevelopManualIdea}>
                         Buat Storyboard + Gambar {hasVisualBundleAccess && `(${activeStoryboardCost} kredit)`}
                       </Button>
-                      <Button variant="secondary" size="md" disabled={!travelTopic || isStudioBusy}
-                        loading={isGenerating && generationPhase==='ideas'} onClick={()=>void handleGenerateIdeas('ai_generate')}>
-                        Cari {ideaCount} ide ({ideaCount + extraIdeaCost} kredit)
-                      </Button>
                       <button type="button" className="text-sm underline" aria-expanded={showAdvancedParams}
                         onClick={()=>setShowAdvancedParams(v=>!v)}>Pengaturan lanjutan</button>
                     </div>
                     {showAdvancedParams && <div className="flex gap-4 flex-wrap text-sm">
-                      <label>Jumlah ide <select className="p-2 border rounded-lg" value={ideaCount} onChange={e=>handleIdeaCountChange(Number(e.target.value))}>
-                        {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
                       <label>Rasio <select className="p-2 border rounded-lg" value={platform} onChange={e=>setPlatform(e.target.value as typeof platform)}>
                         <option value="tiktok">9:16</option><option value="multi_platform">16:9</option><option value="facebook_reels">1:1</option></select></label>
                       <label>Destinasi lainnya <select disabled={isStudioBusy} className="block max-w-full w-64 p-2 border rounded-lg" value={effectiveTimeTravelLocationId || ''}
@@ -4908,6 +4723,13 @@ export const IdeaStudioPage: React.FC = () => {
                       </select></label>
                     </div>}
                   </> : <>
+                  {hasVisualBundleAccess && !uploadedModelImage && !uploadedProductImage && !uploadedCoStarImage && (
+                    <label className="inline-flex gap-2 items-center text-sm font-semibold cursor-pointer">
+                      <input type="checkbox" checked={activeReferenceBundleMode} disabled={isStudioBusy}
+                        onChange={e => setIsReferenceBundleEnabled(e.target.checked)} />
+                      Sertakan gambar storyboard (total 15 kredit)
+                    </label>
+                  )}
                   <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                     <strong>Ringkasan · tanpa kredit</strong>
                     <p>{activeCategory.name} · {activeSubcatObj?.name || 'Tema otomatis'} · {duration}
@@ -4921,18 +4743,6 @@ export const IdeaStudioPage: React.FC = () => {
                   </aside>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      <div className="flex gap-2 items-center flex-wrap">
-                        <select aria-label="Jumlah ide" className="text-sm border border-paper-line p-2 rounded-xl" value={ideaCount}
-                          onChange={e=>handleIdeaCountChange(Number(e.target.value))}>
-                          {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} ide</option>)}
-                        </select>
-                        <Button variant={draft.mode==='own'?'secondary':'ink'} size="md"
-                          loading={isGenerating && generationPhase==='ideas'}
-                          disabled={isGenerating || isEnhancingIdea || (draft.mode==='own' && !additionalTheme.trim())}
-                          onClick={()=>void handleGenerateIdeas('ai_generate')}>
-                          {draft.mode==='own' ? t('Butuh variasi ide?', 'Need idea variations?') : 'Buat ide'} ({ideaCount + extraIdeaCost} kredit)
-                        </Button>
-                      </div>
                       <button
                         type="button"
                         onClick={() => setShowAdvancedParams((v) => !v)}
@@ -4944,11 +4754,11 @@ export const IdeaStudioPage: React.FC = () => {
                       </button>
                     </div>
 
-                    {!automatic && <Button
+                    <Button
                       variant="ink"
                       size="lg"
                       loading={isGenerating && generationPhase === 'storyboard'}
-                      disabled={isGenerating || isEnhancingIdea || (!additionalTheme.trim() && (draft.mode==='own' || !(brief.summary || activeSubcatObj || productBrandName.trim() || activeTimeTravelPreset)))}
+                      disabled={isStudioBusy || (draft.mode==='own' && !additionalTheme.trim())}
                       icon={<ArrowRight className="w-4 h-4 text-paper" />}
                       onClick={handleDevelopManualIdea}
                       className="w-full sm:w-auto font-semibold"
@@ -4960,11 +4770,11 @@ export const IdeaStudioPage: React.FC = () => {
                         : activeReferenceBundleMode
                         ? effectiveTotalEpisodes > 1
                           ? `Susun Ep 1/${effectiveTotalEpisodes} + Gambar (${activeStoryboardCost} Kredit)`
-                          : `Susun Storyboard + Gambar (${activeStoryboardCost} Kredit)`
+                          : `Buat Storyboard + Gambar (${activeStoryboardCost} Kredit)`
                         : effectiveTotalEpisodes > 1
                         ? `Susun Storyboard Ep 1/${effectiveTotalEpisodes} (${activeStoryboardCost} Kredit)`
                         : `Susun Storyboard (${activeStoryboardCost} Kredit)`}
-                    </Button>}
+                    </Button>
                   </div>
 
                   {showAdvancedParams && (
@@ -5030,7 +4840,6 @@ export const IdeaStudioPage: React.FC = () => {
           completed={processingOverlayCompleted}
           storyboardStage={storyboardProgressStage}
           renderExpected={storyboardRenderExpected}
-          ideaCount={ideaCount}
         />
       )}
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, ChevronDown, ImagePlus, PenLine, Shuffle, Sparkles, X } from 'lucide-react';
+import { Check, ChevronDown, ImagePlus, PenLine, Shuffle, X } from 'lucide-react';
 import {
   dramas,
   dramaStyles,
@@ -22,8 +22,6 @@ type Props = {
   busy: boolean;
   allowed: boolean;
   cost: number;
-  extra: number;
-  ideas: () => void;
   create: () => void;
 };
 const field = 'w-full rounded-lg border border-paper-line bg-white p-2.5 text-sm font-normal';
@@ -40,8 +38,6 @@ export function DramaPicker({
   busy,
   allowed,
   cost,
-  extra,
-  ideas,
   create,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -213,10 +209,6 @@ export function DramaPicker({
         <p className="text-sm font-semibold" role="status">
           {chosen ? chosen.title : d.id === 'own' ? 'Cerita sendiri' : 'Belum ada cerita yang dipilih'}
         </p>
-        <button type="button" className={chip(false)} onClick={ideas} disabled={invalid}>
-          <Sparkles size={16} />
-          Cari 3 ide AI ({3 + extra} kredit)
-        </button>
       </div>
       <div className="flex flex-wrap gap-5 justify-between border-t border-paper-line pt-4">
         {[

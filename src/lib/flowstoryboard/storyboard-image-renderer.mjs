@@ -285,7 +285,7 @@ export function buildStoryboardRenderPrompt({
       .filter(Boolean)
       .join('; ');
 
-    panelLines.push(`Panel ${pNum} (${view?.pov ? 'Eye-level wide' : shot}, ${cam} — ${beat}): ${act}. [${actingTag}]`);
+    panelLines.push(`Panel ${pNum} (${view ? (view.pov ? 'Eye-level wide' : 'Host in wide selfie') : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({

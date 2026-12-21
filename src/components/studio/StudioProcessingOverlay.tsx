@@ -198,7 +198,7 @@ export const StudioProcessingOverlay: React.FC<StudioProcessingOverlayProps> = (
     : storyboardStage === 'rendering'
     ? t('Merender gambar storyboard...', 'Rendering storyboard image...')
     : storyboardStage === 'finalizing'
-    ? t('Menyiapkan panel hasil...', 'Preparing your result...')
+    ? t('Menyimpan storyboard...', 'Saving storyboard...')
     : t('Menyusun cerita & karakter...', 'Writing story & characters...');
 
   const activeStep = completed
