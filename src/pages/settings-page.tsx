@@ -988,22 +988,6 @@ export const SettingsPage: React.FC = () => {
                   ]}
                 />
 
-                <Select
-                  label={t('Default Jumlah Ide AI (1 Ide = 1 Kredit)', 'Default AI Idea Count (1 Idea = 1 Credit)')}
-                  value={String(draftPrefs.defaultIdeaCount)}
-                  onChange={(e) =>
-                    setDraftPrefs((prev) => ({
-                      ...prev,
-                      defaultIdeaCount: Number(e.target.value) || 3,
-                    }))
-                  }
-                  options={[
-                    { value: '1', label: t('1 Ide AI (1 Kredit)', '1 AI Idea (1 Credit)') },
-                    { value: '2', label: t('2 Ide AI (2 Kredit)', '2 AI Ideas (2 Credits)') },
-                    { value: '3', label: t('3 Ide AI (3 Kredit — Direkomendasikan)', '3 AI Ideas (3 Credits — Recommended)') },
-                    { value: '5', label: t('5 Ide AI (5 Kredit)', '5 AI Ideas (5 Credits)') },
-                  ]}
-                />
               </div>
             </div>
 

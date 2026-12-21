@@ -32,7 +32,9 @@ describe('Simplified Idea Studio UI', () => {
     expect(page).toContain('minimalStyleChoices');
     expect(page).toContain('styleRecommendation.alternatives');
     expect(page).toContain("t('Gaya visual rekomendasi', 'Recommended visual style')");
-    expect(page).toContain("t('Butuh variasi ide?', 'Need idea variations?')");
+    expect(page).not.toMatch(/Butuh variasi ide|Jumlah ide|handleGenerateIdeas|Cari \{ideaCount\}/i);
+    expect(page).toContain('handleDevelopManualIdea');
+    expect(read('src/components/studio/DramaPicker.tsx')).not.toContain('Cari 3 ide AI');
     expect(page).toContain("t('Foto referensi (opsional)', 'Reference photos (optional)')");
     expect(page).toContain('setIsReferenceBundleEnabled(true)');
     expect(page).toContain('handleMinimalReferenceRemove');
@@ -70,7 +72,7 @@ describe('Simplified Idea Studio UI', () => {
     expect(page).toContain("setStoryboardProgressStage('rendering')");
     expect(page).toContain("setStoryboardProgressStage('finalizing')");
     expect(page).toContain("flashProcessingDone('storyboard')");
-    expect(page).toContain("flashProcessingDone('ideas')");
+    expect(page).not.toContain("flashProcessingDone('ideas')");
     expect(page).toContain("flashProcessingDone('time_travel')");
     expect(page).toContain('storyboardRenderExpected');
     expect(page).toContain('renderExpected={storyboardRenderExpected}');
@@ -123,7 +125,7 @@ describe('Simplified Idea Studio UI', () => {
       })
     );
     expect(noRender).not.toContain('Render Gambar');
-    expect(noRender).toContain('Menyiapkan panel hasil');
+    expect(noRender).toContain('Menyimpan storyboard');
 
     const done = renderToStaticMarkup(
       React.createElement(StudioProcessingOverlay, {

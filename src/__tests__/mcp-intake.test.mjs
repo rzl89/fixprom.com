@@ -13,7 +13,7 @@ describe('Brief and review', () => {
     ({ id }) => {
       const first = run(id, {}).structuredContent;
       expect(first.stage).toBe('brief');
-      expect(first.questions.map((q) => q.id)).toEqual(id==='microdrama'?['genre','dramaStory','totalEpisodes','duration','culturalStylePreset','references']:id === 'time-travel' ? ['timeTravelLocationId','duration','references'] : ['topic', 'action', 'references']);
+      expect(first.questions.map((q) => q.id)).toEqual(id==='microdrama'?['genre','dramaStory','totalEpisodes','duration','culturalStylePreset','references']:id === 'time-travel' ? ['timeTravelLocationId','duration','cameraMode','references'] : ['topic', 'action', 'references']);
       const media = getCategoryMediaRule(id);
       const keys = first.referenceSlots.map((s) => s.id);
       expect(keys.includes('imageARef')).toBe(Boolean(media.supportsModelUpload));

@@ -152,7 +152,6 @@ ${buildMcpAppBridgeSnippet()}
     cameraMode: 'auto',
     dialogLanguage: 'indonesian',
     dialogueMode: 'auto',
-    ideaCount: 3,
     targetModel: 'universal-neutral',
     timeTravelLocationId: '',
     topicText: '',
@@ -470,8 +469,8 @@ ${buildMcpAppBridgeSnippet()}
   function currentText(){ return state.briefMode==='auto' ? undefined : state.topicText || undefined; }
   function renderBrief(){
     addPillGroup(bodyEl,'Mulai dari',[
-      {label:'Beri Saya Ide',value:'auto'},{label:'Bantu Susun Ide',value:'guided'},
-      {label:'Saya Sudah Punya Ide',value:'own'}
+      {label:'Tema otomatis',value:'auto'},{label:'Pilih detail',value:'guided'},
+      {label:'Tulis sendiri',value:'own'}
     ],state.briefMode,function(mode){state.briefMode=mode;state.ideas=[];});
     if(state.briefMode==='auto') return;
     var cat=DATA.categories.find(function(c){return c.id===state.categoryId;}) || {};
@@ -677,13 +676,6 @@ ${buildMcpAppBridgeSnippet()}
         ], state.dialogueMode, function(v){ state.dialogueMode = v; });
       }
 
-      addPillGroup(drawer, 'Jumlah Ide AI', [
-        { value: 1, label: '1 Ide' },
-        { value: 2, label: '2 Ide' },
-        { value: 3, label: '3 Ide' },
-        { value: 5, label: '5 Ide' }
-      ], state.ideaCount, function(v){ state.ideaCount = Number(v); });
-
       addPillGroup(drawer, 'Target Model AI Video (12 Engine)', DATA.videoModels.map(function(m){
         return { value: m.id, label: m.label };
       }), state.targetModel, function(v){ state.targetModel = v; });
@@ -737,14 +729,9 @@ ${buildMcpAppBridgeSnippet()}
     genSbBtn.addEventListener('click', function(){ submitStoryboard(null); });
     actRow.appendChild(genSbBtn);
 
-    var genIdeasBtn = el('button', 'btn-secondary', '💡 Cari ' + state.ideaCount + ' Ide Konten Dulu');
-    genIdeasBtn.type = 'button';
-    genIdeasBtn.disabled = state.busy;
-    genIdeasBtn.addEventListener('click', fetchIdeasInsideWidget);
-    actRow.appendChild(genIdeasBtn);
     function validate(){
       var missing=state.briefMode==='own' && !state.topicText.trim();
-      genSbBtn.disabled=genIdeasBtn.disabled=state.busy || missing;
+      genSbBtn.disabled=state.busy || missing;
     }
     inp.addEventListener('input',validate); validate();
     bodyEl.appendChild(actRow);
@@ -752,33 +739,6 @@ ${buildMcpAppBridgeSnippet()}
     if (state.statusText){
       bodyEl.appendChild(el('div', 'status-msg', state.statusText));
     }
-  }
-
-  async function fetchIdeasInsideWidget(){
-    state.busy = true;
-    state.statusText = 'Sedang men-generate ' + state.ideaCount + ' ide viral...';
-    render();
-    try {
-      var res = await bridge.callTool('generate_viral_ideas', {
-        category: state.categoryId,
-        ...briefArgs(), topic: currentText(),
-        count: state.ideaCount,
-        duration: state.duration,
-        cameraMode: state.cameraMode,
-        dialogLanguage: state.dialogLanguage,
-        dialogueMode: state.dialogueMode,
-        targetModel: state.targetModel,
-        timeTravelLocationId: state.categoryId === 'time-travel' ? state.timeTravelLocationId : undefined
-      });
-      var list = (res && res.data && Array.isArray(res.data.ideas)) ? res.data.ideas : [];
-      state.ideas = list.slice(0, state.ideaCount);
-      state.statusText = state.ideas.length ? 'Pilih salah satu kartu ide di atas untuk langsung menyusun storyboard!' : 'Ide siap dikirim lewat chat.';
-    } catch (err) {
-      await sendPromptToHost('generate_ideas', null);
-      return;
-    }
-    state.busy = false;
-    render();
   }
 
   async function submitStoryboard(pickedIdea){
@@ -813,18 +773,7 @@ ${buildMcpAppBridgeSnippet()}
       premise: pickedIdea ? [currentText(),pickedIdea.hook,pickedIdea.premise].filter(Boolean).join(' ') : currentText()
     };
 
-    var prompt = mode === 'generate_ideas'
-      ? 'Panggil generate_viral_ideas dengan parameter pilihan tombol saya berikut tanpa menanyakan ulang parameter: ' + JSON.stringify({
-          category: state.categoryId,
-          ...briefArgs(), topic: currentText(),
-          count: state.ideaCount,
-          duration: state.duration,
-          cameraMode: state.cameraMode,
-          dialogLanguage: state.dialogLanguage,
-          dialogueMode: state.dialogueMode,
-          targetModel: state.targetModel
-        })
-      : 'Susun storyboard lengkap Fixprom FlowStoryboard Pro sekarang menggunakan parameter pilihan tombol saya (jangan menanyakan ulang parameter apa pun; periksa otomatis foto IMAGE_B / IMAGE_A di lampiran chat jika ada): ' + JSON.stringify(params);
+    var prompt = 'Susun storyboard lengkap Fixprom FlowStoryboard Pro sekarang menggunakan parameter pilihan tombol saya (jangan menanyakan ulang parameter apa pun; periksa otomatis foto IMAGE_B / IMAGE_A di lampiran chat jika ada): ' + JSON.stringify(params);
 
     try {
       await bridge.updateModelContext(prompt, params);

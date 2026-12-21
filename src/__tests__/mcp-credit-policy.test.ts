@@ -72,7 +72,7 @@ describe('Fixprom remote MCP credit policy', () => {
     const html = buildMcpQuickStudioHtml({});
     expect(html).toContain('Susun Storyboard Sekarang');
     expect(html).toContain('Susun Storyboard + Render Visual');
-    expect(html).toContain('Ide Konten Dulu');
+    expect(html).not.toMatch(/Ide Konten Dulu|Jumlah Ide AI/);
     expect(html).not.toMatch(/kredit/i);
   });
 });

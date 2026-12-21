@@ -666,7 +666,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       });
 
       setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, activeEpisodeNumber);
-      const compactImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+      const compactImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
       const renderedNow = new Date().toISOString();
       const existingCompleted = currentProject.completedEpisodes || {};
       const updatedActiveSnap = existingCompleted[activeEpisodeNumber]
@@ -869,12 +869,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             rendered.imageDataUrl,
             activeEpisodeNumber
           );
-          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
-          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' && !developed.bundleRenderToken?.includes('.r2-')) retryBundle = developed.bundleRenderToken;
           setRenderError(
             imgErr?.message ||
               'Naskah & JSON berhasil diperbarui, namun render gambar gagal sementara. Silakan klik Render Ulang Gambar.'
@@ -907,7 +907,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           : undefined;
 
       useProjectStore.getState().updateCurrentProject({
-        status: 'completed',
         characters: developed.characters,
         worldBible: developed.worldBible,
         scenes: developed.scenes,
@@ -921,6 +920,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
+        status: effectiveBundleMode && !compactRenderedImg ? 'draft' : 'completed',
         pendingStoryboardBundleToken: retryBundle,
         ...(refreshedSnap
           ? {
@@ -932,11 +932,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           : {}),
       });
 
+      if (effectiveBundleMode && !compactRenderedImg) {
+        showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
+        return;
+      }
       incrementStoryboardCount();
-      await deductCredits(
-        regenerateCost,
-        effectiveBundleMode ? 'regenerate_storyboard_bundle' : 'regenerate_storyboard'
-      );
+      if (!effectiveBundleMode) await deductCredits(regenerateCost, 'regenerate_storyboard');
 
       showToast({
         type: 'success',
@@ -1236,12 +1237,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             bundleRenderToken: developed.bundleRenderToken,
           });
           setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, targetEpNum);
-          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88);
+          compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
           renderedCanvasSize = rendered.size;
         } catch (imgErr: any) {
-          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') retryBundle = developed.bundleRenderToken;
+          if (imgErr?.code === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE' && !developed.bundleRenderToken?.includes('.r2-')) retryBundle = developed.bundleRenderToken;
           setRenderError(
             imgErr?.message ||
               `Naskah & JSON Episode ${targetEpNum} siap, namun render gambar gagal sementara. Silakan klik Render Ulang Gambar.`
@@ -1269,7 +1270,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       });
 
       useProjectStore.getState().updateCurrentProject({
-        status: 'completed',
         activeEpisodeNumber: targetEpNum,
         seriesBible: activeSeriesBible,
         episodicConfig: {
@@ -1293,6 +1293,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
+        status: effectiveBundleMode && !compactRenderedImg ? 'draft' : 'completed',
         pendingStoryboardBundleToken: retryBundle,
         completedEpisodes: {
           ...mergedCompleted,
@@ -1300,11 +1301,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         },
       });
 
+      if (effectiveBundleMode && !compactRenderedImg) {
+        showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
+        return;
+      }
       incrementStoryboardCount();
-      await deductCredits(
-        regenerateCost,
-        effectiveBundleMode ? 'develop_story_with_render_bundle' : 'develop_story'
-      );
+      if (!effectiveBundleMode) await deductCredits(regenerateCost, 'develop_story');
 
       showToast({
         type: 'success',
@@ -1684,10 +1686,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         </div>
         )}
 
-        {/* Side-by-Side Output: LEFT = Storyboard Image | RIGHT = Copy-Paste JSON Prompts */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT (5 cols): Rendered Storyboard Contact Sheet Image */}
-          <div className="lg:col-span-5 space-y-3">
+          <div data-storyboard-image className="lg:col-span-12 space-y-3 scroll-mt-24">
             <div className="p-3.5 rounded-xl bg-paper border border-paper-line space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-ink flex items-center gap-1.5">
@@ -1719,7 +1719,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     <img
                       src={activeStoryboardImage}
                       alt={`Storyboard ${currentProject.name}`}
-                      className="max-h-140 w-auto object-contain mx-auto"
+                      className="max-h-[78vh] w-full object-contain mx-auto"
                     />
                     <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1.5 rounded-lg bg-ink/85 text-paper text-xs font-medium flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
                       <ZoomIn className="w-3.5 h-3.5" />
@@ -1852,6 +1852,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       {renderError}
                     </div>
                   )}
+                  {currentProject.status === 'draft' && !pendingRender ? (
+                    <p className="text-sm text-ink-secondary">Naskah tersimpan sebagai draf. Gambar belum tersedia. Buka Ubah pengaturan untuk membuat paket baru.</p>
+                  ) : (
                   <Button
                     variant="ink"
                     size="sm"
@@ -1869,13 +1872,13 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       ? pendingRender ? 'Coba lagi dengan paket' : 'Render Gambar Storyboard (15 Kredit)'
                       : 'Buka Render Gambar di Creator Pro'}
                   </Button>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* RIGHT (7 cols): Ready-to-Copy-Paste JSON Prompts */}
-          <div className="lg:col-span-7 space-y-3">
+          <div className="lg:col-span-12 space-y-3 min-w-0">
             {/* Tab Bar: Affiliate displays ONLY 1 output tab ("Prompt Image-to-Video & Voiceover") without CODE BLOCK 1/2 labels */}
             {isAffiliateCategory ? (
               <div className="flex items-center gap-1.5 p-1 rounded-xl bg-paper border border-paper-line">

@@ -155,8 +155,8 @@ import {
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVveG9saml1Y2V6d2RwcWZudWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTM4NzQsImV4cCI6MjExMDMyOTg3NH0.KR2gmO2jx0rQ4msUcFZmct9_eMzeLyqImUADqlnLWfo';
 
-// Short-lived single-use HMAC pre-paid bundle tokens so the 15-credit Storyboard + Image bundle
-// deducts exactly 15 credits once during `develop_story` and redeems `render_storyboard_image` cleanly.
+// Signed render tickets. The r2- prefix binds a server-side reservation to this user and action.
+// Previously issued prepaid tickets remain valid until their original expiry.
 const consumedBundleNonces = new Map();
 const BUNDLE_TOKEN_TTL_MS = 4 * 60 * 1000;
 
@@ -762,6 +762,13 @@ export default async function handler(req, res) {
   // Model default: strictly follows Admin Panel llm_config.defaultModel (supports Gemini Free & OpenAI).
   const { action, payload } = req.body || {};
   const meter = createMeter(vaultSupabase, authData.user.id, action, payload?.categoryId || payload?.idea?.categoryId);
+  async function reservation(step) {
+    const { data, error } = await vaultSupabase.rpc('storyboard_reservation', {
+      p_user: authData.user.id, p_action: meter.actionId, p_step: step, p_category: meter.category,
+    });
+    if (error) throw new Error('Status paket belum dapat diperiksa. Muat ulang saldo sebelum mencoba lagi.');
+    return data;
+  }
 
   async function getRequestLlmConfig() {
     if (!requestLlmConfig) {
@@ -2778,6 +2785,22 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         });
       }
 
+      // Reserve only for billable web bundles. Drafts and failed renders never create a debit.
+      const reserve = isPaidBundleActive &&
+        !storyAuthCtx.isByok && storyAuthCtx.currentBalance >= requiredStoryCredits && !!storyAuthCtx.profile;
+      if (reserve) {
+        const token = mintStoryboardBundleToken(authData.user.id, 'r2-' + meter.actionId);
+        if (!token) return res.status(503).json({ error: 'BUNDLE_SIGNING_UNAVAILABLE' });
+        const held = await reservation('hold');
+        if (!held?.ok) return res.status(409).json({
+          error: 'BUNDLE_HOLD_FAILED', message: 'Kredit tersedia tidak cukup atau masih digunakan untuk paket lain.',
+        });
+        return res.status(200).json({
+          success: true, package: parsed, modelUsed, usage, visionApiUsed: hasVisionImages,
+          ...(isMicrodramaStory && activeStorySeriesBible ? { seriesBible: activeStorySeriesBible } : {}),
+          includedImageRender: true, bundleRenderToken: token, creditsCost: 0, newBalance: held.balance,
+        });
+      }
       const { newBalance: storyNewBalance, chargedCredits: storyCharged } = await chargeAccountCredits(
         storyAuthCtx,
         requiredStoryCredits,
@@ -3873,7 +3896,9 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           message: 'Sesi render paket telah berakhir atau sudah dipakai. Tidak ada kredit tambahan yang dipotong. Render baru dikenakan biaya sesuai tombol.',
         });
       }
-      if (isRedeemedFromPaidBundle) meter.actionId = bundleRenderToken.trim().split('.')[2];
+      const nonce = isRedeemedFromPaidBundle ? bundleRenderToken.trim().split('.')[2] : '';
+      const reserved = nonce.startsWith('r2-');
+      if (nonce) meter.actionId = reserved ? nonce.slice(3) : nonce;
       const requiredCredits = isRedeemedFromPaidBundle
         ? 0
         : STORYBOARD_RENDER_CREDIT_COSTS.medium;
@@ -3888,7 +3913,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       ]);
       if (!authCtx) return;
 
-      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
+      const render = () => runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateStoryboardGridImage({
           dramaCast: payload.dramaCast,
           imagePromptJson,
@@ -3910,20 +3935,47 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         })
       );
 
+      if (reserved && !(await reservation('start'))?.ok) {
+        return res.status(409).json({ success:false, error:'STORYBOARD_BUNDLE_UNAVAILABLE',
+          message:'Paket sudah digunakan atau kedaluwarsa. Tidak ada potongan baru.' });
+      }
+      let result;
+      let receipt;
+      try {
+        result = await render();
+        // Retry only explicit transient rejections, never an ambiguous timeout or policy/quota denial.
+        if (isRedeemedFromPaidBundle && !result.ok && ['IMAGE_EDIT_HTTP_502','IMAGE_EDIT_HTTP_503'].includes(result.reason)) {
+          result = await render();
+        }
+        if (result.ok && (!result.imageDataUrl || Buffer.byteLength(result.imageDataUrl) > 4_300_000)) {
+          result = { ok:false, status:502, reason:'IMAGE_DELIVERY_FAILED', error:'Gambar kosong atau terlalu besar untuk dikirim.' };
+        }
+        if (reserved && result.ok) {
+          receipt = await reservation('finish');
+          if (!receipt?.ok) return res.status(409).json({ success:false, error:'BUNDLE_SETTLEMENT_FAILED',
+            message:'Paket tidak dapat diselesaikan. Periksa saldo sebelum mencoba lagi.' });
+        }
+      } finally {
+        if (reserved && !result?.ok) await reservation('release');
+      }
+
       if (!result.ok) {
         // The provider rejected the image tool before rendering. Keep the original
         // signed expiry and allow a manual retry of this verified bundle only.
-        if (isRedeemedFromPaidBundle && result.reason === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') {
+        if (isRedeemedFromPaidBundle && !reserved && result.reason === 'STORYBOARD_IMAGE_MODEL_UNAVAILABLE') {
           consumedBundleNonces.delete(bundleRenderToken.trim().split('.')[2]);
         }
         return res.status(result.status || 500).json({
           success: false,
           error: result.reason || 'STORYBOARD_IMAGE_RENDER_FAILED',
-          message: result.error || 'Gagal merender gambar storyboard final.',
+          message: reserved
+            ? 'Gambar gagal dibuat. Naskah disimpan sebagai draf. Tidak ada kredit yang dipotong.'
+            : result.error || 'Gagal merender gambar storyboard final.',
         });
       }
 
       const { newBalance, chargedCredits } =
+        receipt?.ok ? { newBalance: receipt.balance, chargedCredits: STORYBOARD_BUNDLE_CREDIT_COST } :
         requiredCredits > 0
           ? await chargeCreatorProCredits(
             authCtx,
@@ -3961,7 +4013,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       return res.status(200).json({
         success: true,
         imageDataUrl: result.imageDataUrl,
-        promptUsed: result.promptUsed,
+        ...(reserved ? {} : { promptUsed: result.promptUsed }),
         modelUsed: result.modelUsed,
         quality: 'medium',
         panelCount: result.panelCount,

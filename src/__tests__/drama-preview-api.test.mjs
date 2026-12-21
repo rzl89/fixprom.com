@@ -1,11 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import handler from '../../api/generate.js';
 
-const { charge } = vi.hoisted(() => ({ charge: vi.fn() }));
+const { charge, hold } = vi.hoisted(() => ({ charge: vi.fn(), hold: vi.fn() }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
     rpc: async (name, params) => {
+      if (name === 'storyboard_reservation') {
+        hold(params);
+        return { data: { ok: true, balance: 272 } };
+      }
       if (name !== 'deduct_user_credits') return { data: false };
       charge(params.deduct_amount);
       return { data: { success: true, balance: 257 } };
@@ -39,6 +43,7 @@ const idea = {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  hold.mockReset();
   charge.mockReset();
 });
 it.each([true, false])('only bills verified dialogue when connected=%s', async (connected) => {
@@ -173,7 +178,11 @@ it.each([true, false])(
     if (repaired) {
       expect(res.body.package.scenes[6].dialogue).toContain(lines[6][2]);
       expect(res.body.package.scenes[7].dialogue).toBeFalsy();
-      expect(charge).toHaveBeenCalledTimes(1);
-    } else expect(charge).not.toHaveBeenCalled();
+      expect(hold).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({p_step:'hold',p_user:'test-user'}));
+      expect(res.body.creditsCost).toBe(0);
+      expect(res.body.newBalance).toBe(272);
+      expect(res.body.bundleRenderToken).toContain('.r2-' + hold.mock.calls[0][0].p_action + '.');
+    } else expect(hold).not.toHaveBeenCalled();
+    expect(charge).not.toHaveBeenCalled();
   },
 );

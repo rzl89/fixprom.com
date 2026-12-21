@@ -72,7 +72,7 @@ describe('Core Production Parameters End-to-End Audit (Visual Style, Camera Mode
       cameraMode: 'vlog_host',
       hasModelImage: true,
     });
-    expect(vlogRenderPrompt).toContain('MIXED WITNESS POV');
+    expect(vlogRenderPrompt).toContain('HANDHELD HOST VLOG');
   });
 
   it('keeps stylized 2D/Stickman/3D image render prompts free of hardcoded photographic/live-action wording and includes negative_prompt', () => {

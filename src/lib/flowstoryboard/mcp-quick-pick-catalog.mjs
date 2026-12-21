@@ -431,9 +431,8 @@ export function buildGuidedQuickPickStepText({
       `- 🎥 **Kamera & Rasio:** Kamera \`Otomatis Sesuai Kategori\` • Durasi \`15s\` • Rasio \`9:16\`\n` +
       `- 🎙️ **Suara & Engine:** Voiceover \`${defaults.voiceoverLanguage}\` • Engine Video \`Universal AI\`\n\n` +
       `### Balas nomor atau sebutkan pilihan di chat:\n` +
-      `1. **Cari 3 Ide**\n` +
-      `2. **Susun Storyboard JSON**\n` +
-      `3. **Susun Storyboard + Render Gambar**\n` +
+      `1. **Susun Storyboard JSON**\n` +
+      `2. **Susun Storyboard + Render Gambar**\n` +
       `Gunakan hanya fitur bawaan aplikasi chat pengguna. Jika gambar tidak tersedia, simpan JSON dan prompt di chat.\n` +
       `Pengaturan bisa diubah kalau diperlukan. ${defaults.categoryId === 'time-travel' ? 'Suara: Bahasa Indonesia atau tanpa dialog.' : ''}\n\n` +
       `*(Panduan Asisten: Terima nomor atau permintaan dalam bahasa biasa. Jangan tanyakan pengaturan yang sudah disebut user.)*`
