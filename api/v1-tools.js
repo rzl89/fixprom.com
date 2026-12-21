@@ -1,3 +1,4 @@
+import { createMeter } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { reviewRule, reviewTravelIdeas } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief, fieldsFor } from '../src/lib/creative-brief.mjs';
@@ -312,12 +313,12 @@ function hasGatewayCredits(auth, standardCost) {
   return due === 0 || Number(auth.credits || 0) >= due;
 }
 
-async function deductGatewayCredits(userId, creditsCharged, actionName, reason) {
+async function deductGatewayCredits(meter, userId, creditsCharged, actionName, reason) {
   if (!userId || creditsCharged <= 0) return { ok: true, charged: 0 };
   const { data: deductRes, error: deductErr } = await supabase.rpc('deduct_user_credits', {
     deduct_amount: creditsCharged,
     action_name: actionName,
-    meta: { reason, source: 'v1_tools' },
+    meta: { reason, source: 'v1_tools', usage_action_id: meter.actionId, usage_category: meter.category },
     target_user_id: userId,
   });
   if (!deductErr && deductRes?.success) {
@@ -573,7 +574,7 @@ export function alignGatewayTimeTravelStoryboard(videoJson, { includeVo, vlog, d
   return panelSpeech;
 }
 
-async function reviewGatewayTimeTravelSpeech({ model, apiKey, candidates, useGemini }) {
+async function reviewGatewayTimeTravelSpeech({ fetchImpl, model, apiKey, candidates, useGemini }) {
   const messages = [
     { role: 'system', content: reviewRule },
     { role: 'user', content: JSON.stringify(candidates) },
@@ -583,7 +584,7 @@ async function reviewGatewayTimeTravelSpeech({ model, apiKey, candidates, useGem
     if (!r.ok) return null;
     return typeof r.content === 'string' ? JSON.parse(r.content) : r.content;
   }
-  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+  const r = await fetchImpl('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ model, messages, response_format: { type: 'json_object' } }),
@@ -720,6 +721,9 @@ export default async function handler(req, res) {
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
       : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && visionCustomKey ? visionCustomKey : platformVisionCtx.apiKey) || '';
+    const meter = createMeter(supabase, auth.user?.id, action, categoryId);
+    const keySource = auth.isByok ? 'client_custom' : platformVisionCtx.source;
+    const meterFetch = meter.fetchFor(keySource, 'vision', platformVisionCtx.fallbackApiKey);
     const resolvedProductImg =
       [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedModelImg =
@@ -727,6 +731,7 @@ export default async function handler(req, res) {
     const vision = await enrichVisionAttachments({
       productImage: resolvedProductImg,
       modelImage: resolvedModelImg,
+      fetchImpl: meterFetch,
       apiKey: openAiKey,
       llmConfig,
     });
@@ -734,7 +739,7 @@ export default async function handler(req, res) {
     const creditsCharged =
       vision.used && auth.user ? gatewayCreditCost(auth, 1) : 0;
     if (creditsCharged > 0) {
-      const chargeRes = await deductGatewayCredits(
+      const chargeRes = await deductGatewayCredits(meter,
         auth.user.id,
         creditsCharged,
         'analyze_vision_assets',
@@ -797,6 +802,9 @@ export default async function handler(req, res) {
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
       : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformImgCtx.apiKey) || '';
+    const meter = createMeter(supabase, auth.user?.id, action, categoryId);
+    const keySource = auth.isByok ? 'client_custom' : platformImgCtx.source;
+    const meterFetch = meter.fetchFor(keySource, 'image', platformImgCtx.fallbackApiKey);
     const resolvedModelImg = [modelImage, imageADataUrl, imageAUrl].find((u) => isSafeVisionImageSource(u)) || '';
     const resolvedProductImg = [productImage, imageBDataUrl, imageBUrl].find((u) => isSafeVisionImageSource(u)) || '';
 
@@ -813,6 +821,7 @@ export default async function handler(req, res) {
       cameraMode,
       timeTravelLocationId: categoryId === 'time-travel' ? timeTravelLocationId : '',
       llmConfig,
+      fetchImpl: meterFetch,
       apiKey: openAiKey,
     });
     if (
@@ -835,6 +844,7 @@ export default async function handler(req, res) {
         cameraMode,
         timeTravelLocationId: categoryId === 'time-travel' ? timeTravelLocationId : '',
         llmConfig,
+        fetchImpl: meter.fetchFor('server_env_failover', 'image'),
         apiKey: platformImgCtx.fallbackApiKey,
       });
     }
@@ -849,7 +859,7 @@ export default async function handler(req, res) {
 
     const creditsCharged = auth.user ? gatewayCreditCost(auth, STORYBOARD_BUNDLE_CREDIT_COST) : 0;
     if (creditsCharged > 0) {
-      const chargeRes = await deductGatewayCredits(
+      const chargeRes = await deductGatewayCredits(meter,
         auth.user.id,
         creditsCharged,
         'render_storyboard_image',
@@ -961,6 +971,9 @@ export default async function handler(req, res) {
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
       : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
+    const meter = createMeter(supabase, auth.user?.id, action, category);
+    const keySource = auth.isByok ? 'client_custom' : platformCtx.source;
+    const meterFetch = meter.fetchFor(keySource, 'text', platformCtx.fallbackApiKey);
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -1176,7 +1189,7 @@ Target Durasi: ${duration}`;
         };
 
         const sendIdeaReq = (bodyObj, keyOverride = openAiKey) =>
-          fetch('https://api.openai.com/v1/chat/completions', {
+          meterFetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1246,6 +1259,7 @@ Target Durasi: ${duration}`;
           try {
             finalIdeasArray = await reviewTravelIdeas(finalIdeasArray, panelTargetCount, rawIdeaTimeTravelLoc+' '+topic,
               candidates => reviewGatewayTimeTravelSpeech({
+                fetchImpl: meter.fetchFor(keySource, 'review', platformCtx.fallbackApiKey),
                 model: activeIdeaModel, apiKey: ideaReviewKey, candidates,
                 useGemini: resolveLlmProviderFromModel(activeIdeaModel) === 'gemini' || String(ideaReviewKey).trim().startsWith('AIza'),
               }));
@@ -1266,7 +1280,7 @@ Target Durasi: ${duration}`;
         auth.user ? gatewayCreditCost(auth, Math.min(safeCount, Math.max(1, finalIdeasArray.length))) : 0;
 
       if (creditsCharged > 0) {
-        const chargeRes = await deductGatewayCredits(
+        const chargeRes = await deductGatewayCredits(meter,
           auth.user.id,
           creditsCharged,
           'generate_viral_ideas',
@@ -1555,6 +1569,9 @@ Target Durasi: ${duration}`;
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
       : await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'text' });
     const openAiKey = (auth.isByok && customApiKey ? customApiKey : platformCtx.apiKey) || '';
+    const meter = createMeter(supabase, auth.user?.id, action, categoryId);
+    const keySource = auth.isByok ? 'client_custom' : platformCtx.source;
+    const meterFetch = meter.fetchFor(keySource, 'text', platformCtx.fallbackApiKey);
     if (!openAiKey) {
       return res.status(500).json({
         success: false,
@@ -1999,7 +2016,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         };
 
         const sendStoryReq = (bodyObj, keyOverride = openAiKey) =>
-          fetch('https://api.openai.com/v1/chat/completions', {
+          meterFetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -2094,6 +2111,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
             !/["“”|]/u.test(row.line) && !isStageDirectionNotDialogue(row.line);
         });
         const review = validSpeakers && fits ? await reviewGatewayTimeTravelSpeech({
+          fetchImpl: meter.fetchFor(keySource, 'review', platformCtx.fallbackApiKey),
           model: activeStoryModel, apiKey: storyReviewKey, candidates: [{ index: 0, lines: speech }],
           useGemini: resolveLlmProviderFromModel(activeStoryModel) === 'gemini' || String(storyReviewKey).trim().startsWith('AIza'),
         }).catch(() => null) : null;
@@ -2305,6 +2323,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
           productBrandName: brandName || productName || '',
           timeTravelLocationId: categoryId === 'time-travel' ? rawStoryTimeTravelLoc : '',
           llmConfig,
+          fetchImpl: meter.fetchFor(auth.isByok ? 'client_custom' : imageCtx.apiKey ? imageCtx.source : keySource, 'image'),
           apiKey: imageOpenAiKey,
         });
         if (renderOut.ok) {
@@ -2319,7 +2338,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
       const creditsCharged = auth.user ? gatewayCreditCost(auth, storyboardCreditCost) : 0;
       if (creditsCharged > 0) {
-        const chargeRes = await deductGatewayCredits(
+        const chargeRes = await deductGatewayCredits(meter,
           auth.user.id,
           creditsCharged,
           'generate_storyboard',

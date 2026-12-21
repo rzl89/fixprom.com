@@ -1,3 +1,4 @@
+import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
@@ -170,14 +171,13 @@ function getBundleSigningSecret() {
   );
 }
 
-export function mintStoryboardBundleToken(userId) {
+export function mintStoryboardBundleToken(userId, nonce = crypto.randomBytes(12).toString('hex')) {
   const secret = getBundleSigningSecret();
   if (!secret || !userId) return undefined;
   const now = Date.now();
   for (const [nonceKey, exp] of consumedBundleNonces.entries()) {
     if (exp <= now) consumedBundleNonces.delete(nonceKey);
   }
-  const nonce = crypto.randomBytes(12).toString('hex');
   const exp = now + BUNDLE_TOKEN_TTL_MS;
   const body = `${userId}.${exp}.${nonce}`;
   const sig = crypto.createHmac('sha256', secret).update(body).digest('hex');
@@ -759,6 +759,7 @@ export default async function handler(req, res) {
 
   // Model default: strictly follows Admin Panel llm_config.defaultModel (supports Gemini Free & OpenAI).
   const { action, payload } = req.body || {};
+  const meter = createMeter(vaultSupabase, authData.user.id, action, payload?.categoryId || payload?.idea?.categoryId);
 
   async function getRequestLlmConfig() {
     if (!requestLlmConfig) {
@@ -824,7 +825,8 @@ export default async function handler(req, res) {
       const timer = setTimeout(() => ctrl.abort(), sliceMs);
       try {
         clientRequestId = crypto.randomUUID();
-        return await fetch('https://api.openai.com/v1/chat/completions', {
+        const meteredFetch = meter.fetchFor(apiKeySource, options.phase || 'text');
+        return await meteredFetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1152,7 +1154,7 @@ export default async function handler(req, res) {
         const { data: deductRes, error: deductErr } = await authCtx.authedSupabase.rpc('deduct_user_credits', {
           deduct_amount: requiredCredits,
           action_name: actionName,
-          meta,
+          meta: { ...meta, usage_action_id: meter.actionId, usage_category: meter.category },
           target_user_id: authData.user.id,
         });
         if (!deductErr && deductRes?.success) {
@@ -1188,7 +1190,7 @@ export default async function handler(req, res) {
               : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
       const activeSlot =
         ctx.source === 'admin_gemini' ? 'gemini' : ctx.source === 'admin_image' ? 'image' : 'primary';
-      let result = await run(ctx.apiKey);
+      let result = await run(ctx.apiKey, meter.fetchFor(ctx.source, purpose));
       if (result?.ok && String(ctx.source).startsWith('admin_')) {
         markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: activeSlot, status: 200 });
       } else if (
@@ -1205,7 +1207,7 @@ export default async function handler(req, res) {
         console.error(
           `[${useGeminiTool ? 'gemini' : 'openai'}] tool_failover action=${action} purpose=${purpose} fromSource=${ctx.source} status=${result?.status}`
         );
-        result = await run(ctx.fallbackApiKey);
+        result = await run(ctx.fallbackApiKey, meter.fetchFor('server_env_failover', purpose));
       }
       return result;
     }
@@ -1319,6 +1321,7 @@ export default async function handler(req, res) {
       ]);
       if (!ideaAuthCtx) return;
 
+      meter.category = identifier(categoryId);
       const categoryPrompt = resolveCategoryPrompt(categoryId, categoryPromptOverrides);
       if (!categoryPrompt) {
         return res.status(400).json({
@@ -1812,7 +1815,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         const limits = buildPanelTimelineSpec(duration, ideaPanelSpec.panelCount, categoryId)
           .panelSeconds.map(seconds => getMicrodramaPanelWordLimit(seconds));
         list = await reviewDramaPreviews(list, limits, effectiveTopic, async messages => {
-          const review = await callOpenAI(messages, 0.15, '', { hasVisionImages: false });
+          const review = await callOpenAI(messages, 0.15, '', { hasVisionImages: false, phase: 'review' });
           for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
             usage[key] = (usage[key] || 0) + (review.usage?.[key] || 0);
           }
@@ -1830,7 +1833,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           const reviewed = await callOpenAI([
             {role:'system', content:reviewRule},
             {role:'user', content:JSON.stringify(batch)},
-          ], 0.1);
+          ], 0.1, '', { phase: 'review' });
           for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
             usage[key] = (usage[key] || 0) + (reviewed.usage?.[key] || 0);
           }
@@ -2272,7 +2275,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           totalEpisodes: normStoryEpisodic.totalEpisodes,
           storyType: normStoryEpisodic.storyType,
           culture:normStoryEpisodic.culturalStylePreset,seconds:totalSec,title:idea.title,premise:resolvedUserBrief||idea.premise,
-        },callOpenAI);
+        }, (messages, temperature) => callOpenAI(messages, temperature, '', { phase: 'outline' }));
       }
       const activePrevEpisodeCtx =
         rawStoryEpisodic?.previousEpisodeContext || null;
@@ -2454,7 +2457,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             const response = await callOpenAI([
               { role: 'system', content: sceneReviewRule },
               { role: 'user', content: JSON.stringify(data) },
-            ], 0.1);
+            ], 0.1, '', { phase: 'review' });
             for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
               usage[key] = (usage[key] || 0) + (response.usage?.[key] || 0);
             }
@@ -2664,7 +2667,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
               alignmentMessages,
               0.15,
               '',
-              { hasVisionImages: false }
+              { hasVisionImages: false, phase: 'review' }
             );
             alignmentText = alignmentResponse?.content || '';
           } catch (alignmentError) {
@@ -2783,7 +2786,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         isPaidBundleActive &&
         (storyAuthCtx.isAdmin || storyAuthCtx.isByok || storyCharged === requiredStoryCredits);
       const bundleRenderToken = canIssueBundleToken
-        ? mintStoryboardBundleToken(authData.user.id)
+        ? mintStoryboardBundleToken(authData.user.id, meter.actionId)
         : undefined;
       return res.status(200).json({
         success: true,
@@ -3099,7 +3102,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
 
       const llmConfig = await getRequestLlmConfig();
       const galleryModels = faceMode === 'gallery' ? await fetchGalleryModels(authCtx.authedSupabase) : undefined;
-      const result = await runToolWithKeyFailover('image', (key) =>
+      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateFashion3QuarterViewImage({
           faceImage,
           outfitImage,
@@ -3116,6 +3119,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           llmConfig,
           models: galleryModels,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3177,7 +3181,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-ad-storyboard', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const planResult = await runToolWithKeyFailover('text', (key) =>
+      const planResult = await runToolWithKeyFailover('text', (key, fetchImpl) =>
         createProductAdStoryboardPlan({
           productAImage,
           productBImage,
@@ -3185,6 +3189,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           aspectRatio,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
       if (!planResult.ok) {
@@ -3195,7 +3200,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         });
       }
 
-      const imageResult = await runToolWithKeyFailover('image', (key) =>
+      const imageResult = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         renderProductAdStoryboardImage({
           plan: planResult.plan,
           productAImage,
@@ -3204,6 +3209,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           aspectRatio,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
       if (!imageResult.ok) {
@@ -3324,7 +3330,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         if (!result.ok) return res.status(result.status || 502).json({ success: false, error: result.reason || 'RENDERFUL_GENERATION_FAILED', message: result.error || 'Renderful gagal menghasilkan gambar.', creditsCharged: 0 });
         return res.status(200).json({ success: true, imageDataUrl: result.imageDataUrl, promptUsed: result.promptUsed, quality: result.quality, aspectRatio: result.aspectRatio, size: result.size, creditsCost: 0, newBalance: authCtx.currentBalance, toolId: result.toolId, providerId: 'renderful', model: renderfulModel, taskId: result.taskId });
       }
-      const result = await runToolWithKeyFailover('image', (key) =>
+      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generatePackshotImage({
           referenceImages,
           productName,
@@ -3341,6 +3347,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           visionTemperature: llmConfig.visionTemperature,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3398,7 +3405,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-packshot-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await runToolWithKeyFailover('text', (key) =>
+      const result = await runToolWithKeyFailover('text', (key, fetchImpl) =>
         inspectPackshotWithVisionQa({
           referenceImages,
           packshotImage,
@@ -3409,6 +3416,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           visionTemperature: llmConfig.visionTemperature,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3460,13 +3468,14 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'character-turnaround-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await runToolWithKeyFailover('text', (key) =>
+      const result = await runToolWithKeyFailover('text', (key, fetchImpl) =>
         extractCharacterCanonWithVision({
           referenceImage,
           characterId,
           characterNotes,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3533,7 +3542,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'character-turnaround-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const result = await runToolWithKeyFailover('image', (key) =>
+      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateCharacterTurnaroundImage({
           mode,
           purposeId,
@@ -3550,6 +3559,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           quality: resolvedQuality,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3615,7 +3625,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
 
       const llmConfig = await getRequestLlmConfig();
       const promptOverride = await getAiImagePromptOverride(toolId);
-      const result = await runToolWithKeyFailover('image', (key) =>
+      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateNanoBananaImage({
           toolId,
           variantId,
@@ -3625,6 +3635,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           aspectRatio,
           llmConfig,
           apiKey: key,
+          fetchImpl,
           promptOverride,
         })
       );
@@ -3752,7 +3763,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!creditCtx) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const decoded = await runToolWithKeyFailover('text', (key) =>
+      const decoded = await runToolWithKeyFailover('text', (key, fetchImpl) =>
         decodeImageVisualLayers({
           imageDataUrl: normalized.imageDataUrl,
           imageHash: serverImageHash,
@@ -3765,6 +3776,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           supabaseClient: creditCtx.authedSupabase,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
@@ -3847,6 +3859,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           message: 'Sesi render paket telah berakhir atau sudah dipakai. Tidak ada kredit tambahan yang dipotong. Render baru dikenakan biaya sesuai tombol.',
         });
       }
+      if (isRedeemedFromPaidBundle) meter.actionId = bundleRenderToken.trim().split('.')[2];
       const requiredCredits = isRedeemedFromPaidBundle
         ? 0
         : STORYBOARD_RENDER_CREDIT_COSTS.medium;
@@ -3861,7 +3874,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       ]);
       if (!authCtx) return;
 
-      const result = await runToolWithKeyFailover('image', (key) =>
+      const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateStoryboardGridImage({
           dramaCast: payload.dramaCast,
           imagePromptJson,
@@ -3879,6 +3892,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           customTimeTravelLocation,
           llmConfig,
           apiKey: key,
+          fetchImpl,
         })
       );
 
