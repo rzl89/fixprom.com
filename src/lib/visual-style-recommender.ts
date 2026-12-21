@@ -1,3 +1,4 @@
+import { webSubcategories } from './flowstoryboard/web-subcategories.mjs';
 import type { VisualStyle } from '@/types';
 import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
 
@@ -376,7 +377,7 @@ export function recommendVisualStyle(params: {
   const trimmedTopic = (params.topic || '').trim();
   if (trimmedTopic.length >= 4) {
     for (const rule of TOPIC_KEYWORD_RULES) {
-      if (rule.keywords.test(trimmedTopic)) {
+      if (rule.keywords.test(trimmedTopic) && rule.styleId === catRule?.styleId) {
         return {
           styleId: rule.styleId,
           alternatives: dedupeAlternatives(rule.styleId, baseAlts),
@@ -388,7 +389,7 @@ export function recommendVisualStyle(params: {
     }
   }
 
-  if (params.subcategoryId && SUBCATEGORY_STYLE_MAP[params.subcategoryId]) {
+  if (params.subcategoryId && Object.hasOwn(webSubcategories[normalizedCategoryId] || {},params.subcategoryId) && SUBCATEGORY_STYLE_MAP[params.subcategoryId]) {
     const subRule = SUBCATEGORY_STYLE_MAP[params.subcategoryId];
     return {
       styleId: subRule.styleId,

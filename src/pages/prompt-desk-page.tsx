@@ -325,10 +325,9 @@ export const PromptDeskPage: React.FC = () => {
 
   const isAdCategory =
     currentProject?.categoryId === 'affiliate-marketing' ||
-    currentProject?.categoryId === 'product-story' ||
-    currentProject?.selectedIdea?.storyboardType === 'ad';
+    currentProject?.categoryId === 'product-story';
   const deskMediaRule = getCategoryMediaRule(
-    currentProject?.categoryId || 'time-travel',
+    currentProject?.categoryId || '',
     isAdCategory ? 'ad' : 'clip'
   );
   const activeModelRefImg =
@@ -346,7 +345,7 @@ export const PromptDeskPage: React.FC = () => {
   );
   const hasVisionRefs = Boolean(activeModelRefImg || activeProductRefImg);
   const regenerateStoryboardCost = canRenderVisuals ? 15 : hasVisionRefs ? 4 : 3;
-  const deskActingSpec = getCategoryModelActingSpec(currentProject?.categoryId || 'time-travel', {
+  const deskActingSpec = getCategoryModelActingSpec(currentProject?.categoryId || '', {
     referenceLockMode: activeReferenceLockMode,
     cameraMode: currentProject?.cameraMode,
   });
@@ -678,6 +677,10 @@ export const PromptDeskPage: React.FC = () => {
   };
 
   const getIdeaContext = (): ContentIdea => {
+    if (!currentProject?.categoryId || !getCategoryById(currentProject.categoryId) ||
+        (currentProject.selectedIdea && currentProject.selectedIdea.categoryId !== currentProject.categoryId)) {
+      throw new Error('Kategori ide dan proyek tidak cocok. Buka kembali proyek yang sesuai.');
+    }
     if (currentProject?.selectedIdea) {
       return {
         ...currentProject.selectedIdea,
@@ -691,7 +694,7 @@ export const PromptDeskPage: React.FC = () => {
       currentProject?.categoryId === 'product-story';
     return {
       id: `idea_${currentProject?.id || 'proj'}_${Date.now()}`,
-      categoryId: currentProject?.categoryId || 'time-travel',
+      categoryId: currentProject?.categoryId || '',
       title: currentProject?.name || 'Proyek Video Pendek',
       hook: currentProject?.scenes[0]?.summary || 'Hook pembuka visual dramatis 1-3 detik...',
       premise: currentProject?.name || 'Premis cerita video pendek',
@@ -748,9 +751,8 @@ export const PromptDeskPage: React.FC = () => {
       const idea = getIdeaContext();
       const isAd =
         currentProject.categoryId === 'affiliate-marketing' ||
-        currentProject.categoryId === 'product-story' ||
-        idea.storyboardType === 'ad';
-      const targetSceneCount = isAd ? 9 : 8;
+        currentProject.categoryId === 'product-story';
+      const targetSceneCount = scenes.length || (isAd || currentProject.categoryId==='time-travel' ? 9 : 8);
       const developed = await developStoryFromIdea(
         idea,
         targetSceneCount,
@@ -865,9 +867,8 @@ export const PromptDeskPage: React.FC = () => {
       const idea = getIdeaContext();
       const isAd =
         currentProject.categoryId === 'affiliate-marketing' ||
-        currentProject.categoryId === 'product-story' ||
-        idea.storyboardType === 'ad';
-      const targetSceneCount = isAd ? 9 : 8;
+        currentProject.categoryId === 'product-story';
+      const targetSceneCount = scenes.length || (isAd || currentProject.categoryId==='time-travel' ? 9 : 8);
       const developed = await developStoryFromIdea(
         idea,
         targetSceneCount,
@@ -1347,7 +1348,8 @@ export const PromptDeskPage: React.FC = () => {
             size="sm"
             icon={<Sparkles className="w-3.5 h-3.5 text-cinema-accent" />}
             onClick={() => {
-              const catId = currentProject?.categoryId || 'microdrama';
+              const catId = currentProject?.categoryId;
+              if (!catId) return;
               const catName = getCategoryById(catId)?.name || 'Storyboard';
               const bundle = getCategoryToolRecommendations(catId, 'id');
               const picked =

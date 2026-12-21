@@ -56,7 +56,7 @@ describe('Visual Style Recommender & 27-Style Registry (Short Drama Studio editi
   it('detects free-text topics and recommends matching December 2026 styles', () => {
     expect(
       recommendVisualStyle({ categoryId: 'product-story', topic: 'review skincare serum ugc tiktok shop' }).styleId
-    ).toBe('ugc_handheld');
+    ).toBe('quiet_luxury_editorial');
 
     // Microdrama always recommends its dedicated Short Drama Studio style; older styles stay selectable.
     const microNoir = recommendVisualStyle({ categoryId: 'microdrama', topic: 'kasus misteri detektif malam hari' });

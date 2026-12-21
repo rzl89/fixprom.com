@@ -40,7 +40,10 @@ export function CreativeBrief({
   const suggestions = Object.entries(suggestFields(id, text)).filter(([key]) => !values[key]);
   const field = (key: string) => {
     const locked = locks.includes(key);
-    const options: string[] = choices[key] || [];
+    const commercial = id === 'product-story' || id === 'affiliate-marketing';
+    const options: string[] = (choices[key] || []).filter((value: string) =>
+      commercial || !['Meningkatkan penjualan', 'Tertarik membeli'].includes(value)
+    );
     return (
       <div className="min-w-0" key={key}>
         <label className="text-xs font-semibold" htmlFor={'brief-' + fields.indexOf(key)}>

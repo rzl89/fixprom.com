@@ -5,6 +5,19 @@ import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
+import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
+import {
+  fetchWebOverrides, webBrief, webTrend, categoryHistory, ownTopic, categoryIssue,
+  resolveWebCategory, panelPlan, renderIssue,
+} from '../src/lib/flowstoryboard/web-category-policy.mjs';
+
+function refuseMismatch(res, reason) {
+  return res.status(422).json({
+    success:false, error:'STUDIO_CATEGORY_MISMATCH', reason, creditsCost:0,
+    message:'Topik atau adegan tidak sesuai dengan pengaturan kategori ini. Tidak ada kredit yang dipotong.',
+  });
+}
+
 import { COMMERCIAL_STORY } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
 /**
@@ -22,10 +35,8 @@ import {
   resolveStyleSpec,
 } from '../src/lib/flowstoryboard/kids-animation-prompt.mjs';
 import {
-  fetchCategoryPromptOverrides,
   resolveCategoryPrompt,
   buildCategorySystemPrompt,
-  buildLiveTrendDirectiveForCategory,
   fetchActiveTrendRadar,
 } from '../src/lib/flowstoryboard/category-prompt-registry.mjs';
 import {
@@ -247,6 +258,8 @@ function isDomainDisposable(domain) {
 export function buildStaticFirstIdeasSystemPrompt({
   categoryId = '',
   categorySystemPrompt = '',
+  ideaPanelCount,
+  spoken = true,
   liveTrendDirective = '',
   cameraModeIdeasDirective = '',
   cameraMode = 'auto',
@@ -261,12 +274,12 @@ export function buildStaticFirstIdeasSystemPrompt({
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
   const staticPrefix = [
-    resolvedPrompt,
+    webBrief(categoryId,resolvedPrompt,ideaPanelCount,spoken),
     liveTrendDirective ? liveTrendDirective.trim() : null,
   ].filter(Boolean).join('\n\n').trim();
   const tailBlocks = [
     cameraModeIdeasDirective ? cameraModeIdeasDirective.trim() : null,
-    timeTravelIdeasLocationDirective ? timeTravelIdeasLocationDirective.trim() : null,
+    categoryId === 'time-travel' && timeTravelIdeasLocationDirective ? timeTravelIdeasLocationDirective.trim() : null,
     episodicIdeasDirective ? episodicIdeasDirective.trim() : null,
     visionIdeasBlock ? visionIdeasBlock.trim() : null,
   ].filter(Boolean).join('\n\n');
@@ -316,6 +329,7 @@ export function buildStaticFirstStorySystemPrompt({
   if (!categoryId || !resolvedCategoryPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
+  isAdOrAffiliate = ['product-story','affiliate-marketing'].includes(categoryId);
   const expectedPanelCount = isAdOrAffiliate || categoryId === 'time-travel' ? 9 : 8;
   const spec = timelineSpec || { panelCount: expectedPanelCount, slots: [] };
   const activeSlotCount = spec.panelCount || expectedPanelCount;
@@ -323,11 +337,11 @@ export function buildStaticFirstStorySystemPrompt({
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
     isAdOrAffiliate,
     staticPrefixFriendly: true,
-    panelCount: isAdOrAffiliate || categoryId === 'time-travel' ? activeSlotCount : undefined,
+    panelCount: activeSlotCount,
   });
   const staticBlueprintContract = `OUTPUT SCHEMA CONTRACT (TECHNICAL — NOT AN ADDITIONAL CREATIVE ENGINE):
 - Return only a valid JSON object matching the canonical storyboard schema below.
-- Include exactly ${isAdOrAffiliate || categoryId === 'time-travel' ? activeSlotCount : expectedPanelCount} sequential scene items unless the session explicitly selects a supported panel count.
+- Include exactly ${activeSlotCount} sequential scene items.
 - Keep creator-facing explanations natural in Bahasa Indonesia and visual execution fields 100% pure English.
 - Do not add a generic story, advertising, tutorial, science, or other global template. The selected category System Prompt above is the sole creative instruction source.
 - Do not output duplicate image/video JSON blocks; the deterministic compiler creates them from the canonical scenes.
@@ -335,8 +349,9 @@ export function buildStaticFirstStorySystemPrompt({
 ${staticBlueprintSchema}`;
 
   const categoryStaticBlock = [
-    resolvedCategoryPrompt,
-    isAdOrAffiliate ? COMMERCIAL_STORY : null,
+    webBrief(categoryId,resolvedCategoryPrompt,activeSlotCount,includeVoiceover),
+    categoryId === 'affiliate-marketing' ? COMMERCIAL_STORY :
+      categoryId === 'product-story' ? COMMERCIAL_STORY.replace('For affiliate content show the product in use immediately.', 'Reveal the brand through controlled framing and a precise product action.') : null,
     staticBlueprintContract,
     storyLiveTrendBlock ? storyLiveTrendBlock.trim() : null,
   ].filter(Boolean).join('\n\n').trim();
@@ -371,9 +386,10 @@ ${staticBlueprintSchema}`;
   const dynamicTail = [
     runtimeVoiceoverBlock,
     flowAndLongSegmentDirective || null,
-    adaptivePanelDirective ? adaptivePanelDirective.trim() : null,
+    includeVoiceover && categoryId==='time-travel' && activeSlotCount===9 ? dialogueModeDirective : null,
+    panelPlan(categoryId,activeSlotCount,adaptivePanelDirective),
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
-    timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
+    categoryId === 'time-travel' && timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
     buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount),
     buildTimeTravelDialogueDirective(categoryId, 'story'),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
@@ -396,7 +412,7 @@ ${staticBlueprintSchema}`;
  */
 export function buildEnhanceIdeaPrompts({
   rawIdea = '',
-  categoryId = 'time-travel',
+  categoryId = '',
   categorySystemPrompt = '',
   platform = 'tiktok',
   visualStyle = 'cinematic-realism',
@@ -408,8 +424,6 @@ export function buildEnhanceIdeaPrompts({
   tropeArchetype = 'auto',
   cliffhangerStyle = 'auto',
   subcategoryId = '',
-  subcatName = '',
-  subcatDescription = '',
   timeTravelLocationId = '',
   customTimeTravelLocation = null,
   creativeDirection = null,
@@ -429,8 +443,18 @@ export function buildEnhanceIdeaPrompts({
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
 
+  const isSilentNoVoice =
+    !isMicrodramaEnhance &&
+    (dialogLanguage === 'none' ||
+      dialogueMode === 'none' ||
+      (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase())));
+
   const systemPrompt = [
-    resolvedCategorySystemPrompt,
+    webBrief(normalizedEnhanceCategory,resolvedCategorySystemPrompt,undefined,!isSilentNoVoice),
+    normalizedEnhanceCategory === 'time-travel' && buildTimeTravelLocationDirective({
+      categoryId: normalizedEnhanceCategory, locationId: timeTravelLocationId,
+      customLocation: customTimeTravelLocation, userBrief: rawIdea, stage: 'ideas',
+    }),
     buildTimeTravelVlogDirective(normalizedEnhanceCategory, 'ideas', normCam),
     isMicrodramaEnhance
       ? buildMicrodramaDialogueRules({ dialogLanguage: dialogLanguage === 'none' ? 'indonesian' : dialogLanguage })
@@ -446,7 +470,7 @@ export function buildEnhanceIdeaPrompts({
   const cleanHistoryField = (value, maxLength = 360) =>
     typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLength) : '';
   const recentIdeas = Array.isArray(ideaMemory?.recentIdeas)
-    ? ideaMemory.recentIdeas.slice(0, 12).map((idea) => ({
+    ? categoryHistory(normalizedEnhanceCategory,ideaMemory.recentIdeas).slice(0, 12).map((idea) => ({
         categoryId: cleanHistoryField(idea?.categoryId, 80),
         title: cleanHistoryField(idea?.title, 180),
         hook: cleanHistoryField(idea?.hook, 220),
@@ -456,6 +480,7 @@ export function buildEnhanceIdeaPrompts({
         ending: cleanHistoryField(idea?.ending, 220),
       })).filter((idea) => idea.title || idea.hook || idea.premise)
     : [];
+  if (creativeDirection?.categoryId !== normalizedEnhanceCategory) creativeDirection = null;
   const creativeDirectionId = cleanHistoryField(creativeDirection?.id, 100);
   const creativeDirectionLabel = cleanHistoryField(creativeDirection?.label, 120);
   const creativeDirectionInstruction = cleanHistoryField(creativeDirection?.instruction, 700);
@@ -467,7 +492,7 @@ export function buildEnhanceIdeaPrompts({
     'Apply this creative direction BOLDLY as your primary angle, hook entry point, and narrative/simulation structure so this variation feels unmistakably different from previous tries (while still honoring core user intent & product/factual safety).',
   ].filter(Boolean).join('\n');
   const cleanPrevEnhancements = Array.isArray(previousEnhancements)
-    ? previousEnhancements
+    ? categoryHistory(normalizedEnhanceCategory,previousEnhancements)
         .slice(-6)
         .map((v, idx) => ({
           attempt: idx + 1,
@@ -495,14 +520,10 @@ export function buildEnhanceIdeaPrompts({
       ].join('\n')
     : '';
 
-  const isSilentNoVoice =
-    !isMicrodramaEnhance &&
-    (dialogLanguage === 'none' ||
-      dialogueMode === 'none' ||
-      (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase())));
-
   const dialogueModeRule = isSilentNoVoice
-    ? '\nDialogue & Audio Format (MANDATORY — ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME): ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ..." or quoted speech! Convey 100% of the story and comedy purely through unmistakable facial expressions (bulging eyes, nervous sweat drops, smug smirk, slumped defeat), posture, attitude, behavioral gags, and clear visual cause-and-effect events (SFX/ambience only) so any viewer instantly understands the implied meaning silently.'
+    ? normalizedEnhanceCategory !== 'stickman'
+      ? 'No dialogue, quoted speech or narration. Use the visible changes and sounds of this subject. '+webDirection(normalizedEnhanceCategory)?.sound
+      : '\nDialogue & Audio Format (MANDATORY — ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME): ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ..." or quoted speech! Convey 100% of the story and comedy purely through unmistakable facial expressions (bulging eyes, nervous sweat drops, smug smirk, slumped defeat), posture, attitude, behavioral gags, and clear visual cause-and-effect events (SFX/ambience only) so any viewer instantly understands the implied meaning silently.'
     : !isMicrodramaEnhance && dialogueMode === 'character_dialogue' && dialogLanguage !== 'none'
       ? '\nDialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — sharpen this idea around direct spoken interaction between characters, NOT passive narrator voiceover.'
       : !isMicrodramaEnhance && dialogueMode === 'narration' && dialogLanguage !== 'none'
@@ -540,7 +561,9 @@ Kembangkan menjadi konsep yang secara kreatif berbeda tetapi tetap jelas berakar
         dialogLanguage: effectiveDialogLanguage,
       });
 
+  const selectedTopic = ownTopic(normalizedEnhanceCategory, subcategoryId);
   const contextBlocks = [
+    selectedTopic && 'Pertahankan subkategori pilihan pengguna di seluruh variasi. '+selectedTopic.name,
     creativeDirectionBlock,
     dialoguePsychologyEnhanceDirective,
     previousEnhanceBlock,
@@ -1251,8 +1274,6 @@ export default async function handler(req, res) {
 
     if (action === 'generate_ideas') {
       const {
-        categoryName,
-        categoryDescription,
         platform = 'TikTok',
         duration = '10s',
         visualStyle = 'cinematic_realistic',
@@ -1271,40 +1292,14 @@ export default async function handler(req, res) {
         count: rawCount = 1,
         temperature = 0.75,
         ideaMemory,
-        assignedAngles = [],
         creativeEntropy,
-        uiLanguage = 'id',
-        creativeFramework,
-        hookStyle,
-        visualGuidance,
-        globalGuidance,
-        customDirective,
       } = payload || {};
 
       // ── CATEGORY IDENTIFICATION ─────────────────────────────────────────
-      // Resolve a category ID from the supplied name only when the caller omitted categoryId.
-      let categoryId = payload?.categoryId || '';
-      const catName = (payload?.categoryName || '').toLowerCase();
-      if (!categoryId && catName) {
-        if (catName.includes('bagaimana jika') || catName.includes('what if')) categoryId = 'what-if';
-        else if (catName.includes('fakta') || catName.includes('edukatif') || catName.includes('curiosity')) categoryId = 'educational-facts';
-        else if (catName.includes('misteri') || catName.includes('horror') || catName.includes('unexplained')) categoryId = 'mystery-horror';
-        else if (catName.includes('anak') || catName.includes('kids')) categoryId = 'kids-animation';
-        else if (catName.includes('masak') || catName.includes('cooking')) categoryId = 'howto-cooking';
-        else if (catName.includes('diy') || catName.includes('kerajinan')) categoryId = 'howto-diy';
-        else if (catName.includes('survival')) categoryId = 'howto-survival';
-        else if (catName.includes('reparasi') || catName.includes('repair')) categoryId = 'howto-diy';
-        else if (catName.includes('hacks') || catName.includes('rumah tangga')) categoryId = 'howto-diy';
-        else if (catName.includes('kebun') || catName.includes('gardening')) categoryId = 'howto-gardening';
-        else if (catName.includes('outdoor')) categoryId = 'howto-survival';
-        else if (catName.includes('sains') || catName.includes('science')) categoryId = 'howto-science';
-        else if (catName.includes('seni') || catName.includes('art')) categoryId = 'howto-diy';
-        else if (catName.includes('produktivitas') || catName.includes('productivity')) categoryId = 'howto-productivity';
-        else if (catName.includes('restorasi')) categoryId = 'satisfying-restoration';
-        else if (catName.includes('afiliasi') || catName.includes('affiliate')) categoryId = 'affiliate-marketing';
-        else if (catName.includes('produk') || catName.includes('product')) categoryId = 'product-story';
-      }
-      categoryId = normalizeCategoryId(categoryId);
+      const categoryId = normalizeCategoryId(payload?.categoryId);
+      const selectedTopic = ownTopic(categoryId,payload?.subcategoryId);
+      if (payload?.subcategoryId && !selectedTopic) return refuseMismatch(res,'subcategory');
+      const assignedAngles = webDirection(categoryId)?.beats || [];
 
       const maxIdeaCount = 5; // Match UI dropdown (1–5 ide)
       const defaultIdeaCount = 1;
@@ -1324,18 +1319,18 @@ export default async function handler(req, res) {
       );
       const [ideaAuthCtx, categoryPromptOverrides, activeTrendRadar] = await Promise.all([
         requireAccountCredits(requiredIdeaCredits, 'Generate Content Ideas', false, categoryId),
-        fetchCategoryPromptOverrides(adminSbForEngine),
+        fetchWebOverrides(adminSbForEngine, categoryId),
         fetchActiveTrendRadar(adminSbForEngine),
         getRequestLlmConfig(),
       ]);
       if (!ideaAuthCtx) return;
 
       meter.category = identifier(categoryId);
-      const categoryPrompt = resolveCategoryPrompt(categoryId, categoryPromptOverrides);
+      const categoryPrompt = resolveWebCategory(categoryId, categoryPromptOverrides);
       if (!categoryPrompt) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
-          message: `System Prompt kategori "${categoryId || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Pilih salah satu dari 24 kategori Fixprom.`,
+          message: `System Prompt kategori "${categoryId || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Pilih kategori yang tersedia di Idea Studio.`,
         });
       }
       const isCommercialCategory = ['product-story', 'affiliate-marketing'].includes(categoryId);
@@ -1399,7 +1394,7 @@ export default async function handler(req, res) {
                     : 'Bahasa Indonesia santai kontemporer';
 
       // Anti-repetition memory
-      const recentList = Array.isArray(ideaMemory?.recentIdeas) ? ideaMemory.recentIdeas : [];
+      const recentList = categoryHistory(categoryId,ideaMemory?.recentIdeas);
       const historyContext =
         recentList.length > 0
           ? `\nPREVIOUS IDEAS (DO NOT DUPLICATE; compare premise, conflict engine, motivation, character dynamics, twist, setting and ending):\n${recentList
@@ -1415,7 +1410,7 @@ export default async function handler(req, res) {
       const anglesContext = isMicrodramaIdeas
         ? ''
         : assignedAngles.length > 0
-          ? `\nASSIGNED CREATIVE ANGLES:\n${assignedAngles
+          ? `\nASSIGNED CREATIVE ANGLES:\n${assignedAngles.slice(0,count)
             .map((ang, idx) =>
               effectiveTopic
                 ? `- Idea #${idx + 1} hook/pacing lens: ${ang} (Keep 100% faithful to the user's primary subject & premise; differentiate hook 0-3s, insight highlighted & climax only)`
@@ -1425,17 +1420,12 @@ export default async function handler(req, res) {
           : '';
 
       const { directiveBlock: liveTrendDirective, matchedTrends } =
-        buildLiveTrendDirectiveForCategory(
+        webTrend(
           activeTrendRadar,
           categoryId,
           payload?.trendApproach || 'trend_first'
         );
       const categorySystemPrompt = buildCategorySystemPrompt(categoryPrompt);
-      const effFramework = categoryPrompt.creativeFramework;
-      const effHookStyle = categoryPrompt.hookStyle;
-      const effGlobalGuidance = categoryPrompt.globalGuidance || '';
-      const effVisualGuidance = categoryPrompt.visualGuidance || '';
-      const effCustomDirective = categoryPrompt.customDirective || '';
 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const explicitIdeaProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
@@ -1546,46 +1536,6 @@ export default async function handler(req, res) {
         stage: 'ideas',
       });
 
-      const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
-        categoryId,
-        categorySystemPrompt,
-        liveTrendDirective,
-        cameraModeIdeasDirective,
-        cameraMode: effectiveIdeaCameraMode,
-        timeTravelIdeasLocationDirective: timeTravelIdeasLocationDirective + (categoryId === 'time-travel'
-          ? '\nMatch panels 1 to 9 in order: '+buildPanelTimelineSpec(duration,9,categoryId).slots.join(', ') : ''),
-        episodicIdeasDirective,
-        visionIdeasBlock,
-      });
-
-      // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
-      const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
-      const userTopicContextBlock = [
-        directionGuide,
-        '=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===',
-        JSON.stringify({
-          creativeBrief: {values:creative.values,locks:creative.locks},
-          userTopic: effectiveTopic || '',
-          categoryId,
-          subcategory: {
-            id: payload?.subcategoryId || '',
-            name: payload?.subcatName || '',
-            description: payload?.subcatDescription || '',
-          },
-          selectedParameters: {
-            storyType: normIdeaEpisodic.storyType,
-            tropeArchetype: normIdeaEpisodic.tropeArchetype,
-            cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
-            cameraMode: effectiveIdeaCameraMode,
-            visualStyle: visualStyle || '',
-            totalEpisodes: normIdeaEpisodic.totalEpisodes,
-            episodeCountMode: normIdeaEpisodic.episodeCountMode,
-          },
-        }),
-        '=== END USER INPUT CONTEXT ===',
-      ].join('\\n');
-
       const ideaPanelSpec = resolveEffectivePanelSpec({
         mode: payload?.panelMode || 'auto',
         explicitPanelCount:
@@ -1602,12 +1552,54 @@ export default async function handler(req, res) {
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
       });
 
+      const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
+        categoryId,
+        categorySystemPrompt,
+        ideaPanelCount: ideaPanelSpec.panelCount,
+        spoken: !isSilentIdeaMode,
+        liveTrendDirective,
+        cameraModeIdeasDirective,
+        cameraMode: effectiveIdeaCameraMode,
+        timeTravelIdeasLocationDirective: timeTravelIdeasLocationDirective + (categoryId === 'time-travel'
+          ? '\nMatch panels 1 to 9 in order: '+buildPanelTimelineSpec(duration,9,categoryId).slots.join(', ') : ''),
+        episodicIdeasDirective,
+        visionIdeasBlock,
+      });
+
+      // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
+      const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
+      const userTopicContextBlock = [
+        isCommercialCategory ? directionGuide : directionGuide.split('For promotions')[0],
+        '=== USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===',
+        JSON.stringify({
+          creativeBrief: {values:creative.values,locks:creative.locks},
+          userTopic: effectiveTopic || '',
+          categoryId,
+          subcategory: {
+            id: payload?.subcategoryId || '',
+            name: selectedTopic?.name || '',
+            description: '',
+          },
+          selectedParameters: {
+            storyType: normIdeaEpisodic.storyType,
+            tropeArchetype: normIdeaEpisodic.tropeArchetype,
+            cliffhangerStyle: normIdeaEpisodic.cliffhangerStyle,
+            cameraMode: effectiveIdeaCameraMode,
+            visualStyle: visualStyle || '',
+            totalEpisodes: normIdeaEpisodic.totalEpisodes,
+            episodeCountMode: normIdeaEpisodic.episodeCountMode,
+          },
+        }),
+        '=== END USER INPUT CONTEXT ===',
+      ].join('\\n');
+
       const isProductStoryDirectCategory = String(categoryId || '').trim().toLowerCase() === 'product-story';
       const isTimeTravelIdea = resolveIdeaCategoryFamily(categoryId) === 'time_travel';
       const conciseIdeaDensityRule = isMicrodramaIdeas
         ? 'SHORT DRAMA STUDIO IDEA DENSITY (MANDATORY): Keep every creator-facing field in natural Bahasa Indonesia: "hook" is the opening event (one physical event or one unmissable line); each "storyBeats" item is one visible event of Episode 1, 8–28 words, with a quoted spoken line in the chosen language when that panel speaks (normal spoken budget: 3–8 words; one long line up to 15 words at the key moment only); "premise" and "synopsis" state the unfair wrong, the goal and the deadline — not vague themes; "conflict" and "ending" are concrete. If "seriesBible" is present, each episode outline field must be one complete sentence; together the five fields of one episode read as a 3–5 sentence mini-story with a visible reason in every decision. Never put camera directions inside a quote.'
         : isSilentIdeaMode
-          ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO DIALOGUE PANTOMIME): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
+          ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — NO SPOKEN LINES): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
           : isProductStoryDirectCategory
             ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken line; "premise" as a 16-26 word buyer-focused ad angle; "synopsis" as the complete natural Indonesian voiceover timed to the selected duration (usually 5-8 short sentences); each "storyBeats" item as one distinct visual cue plus one separate, complete spoken VO line. For a 15-second video, keep each spoken line concise (about 3-7 words) and make the full script flow naturally from hook to CTA.'
             : isTimeTravelIdea
@@ -1621,21 +1613,7 @@ export default async function handler(req, res) {
         ? ''
         : buildCategoryQualityDirective(categoryId);
 
-      const SHARD_SUB_LENSES = [
-        'SUDUT DRAMATIK A — Konflik Status / Rahasia Terbongkar di Ruang Publik atau Momen Krusial',
-        'SUDUT DRAMATIK B — Ironi Takdir / Pembalikan Kekuasaan & Bukti Fisik Tak Terbantahkan',
-        'SUDUT DRAMATIK C — Dilema Moral Mendesak / Pengkhianatan Orang Terdekat dengan Twist Tak Terduga',
-        'SUDUT DRAMATIK D — Eksperimen / Situasi Ekstrem Kontras Tinggi dengan Payoff Emosional Tajam',
-        'SUDUT DRAMATIK E — Perspektif Karakter Tak Terduga / Misteri Objek Kunci yang Mengubah Segalanya',
-      ];
-      const TIME_TRAVEL_SHARD_LENSES = [
-        'SUDUT SAKSI A — Pengamatan Solo Berbasis Petunjuk Fisik (benda, suara alam, perubahan cahaya/air) sebelum puncak peristiwa',
-        'SUDUT SAKSI B — Reaksi Manusiawi & Kontras Skala Sekitar (detail dekat tangan/objek beralih ke lanskap peristiwa utama)',
-        'SUDUT SAKSI C — Sudut Pandang Peringatan Dini & Antisipasi (tanda alam atau aktivitas lokal menjelang puncak di panel 7)',
-        'SUDUT SAKSI D — Titik Pantau Aman dari Jarak Terukur hingga Dampak Fisik & Perubahan Landmark di Akhir',
-        'SUDUT SAKSI E — Perspektif Sensorik Momen Demi Momen (suara, cahaya, dan gerak lingkungan sebelum dan sesudah puncak)',
-      ];
-      const activeShardLenses = isTimeTravelIdea ? TIME_TRAVEL_SHARD_LENSES : SHARD_SUB_LENSES;
+      const activeShardLenses = webDirection(categoryId).choices || assignedAngles;
 
       const ideaCast=dramaReferences(categoryId,payload.dramaCast,ideaModelImg,ideaCoStarImg,isSafeVisionImageSource);
       const ideaVisionParts = [
@@ -1653,13 +1631,13 @@ export default async function handler(req, res) {
           : isParallelShard
           ? `\nASSIGNED CREATIVE ANGLE FOR THIS IDEA (Variant #${shardIdx + 1} of ${count}):\n- Primary ${effectiveTopic ? 'Hook / Pacing Lens' : 'Angle'}: ${assignedAngles[shardIdx] || assignedAngles[0] || 'Fresh high-retention viral angle'
           }\n- Mandatory Distinct Sub-Lens: ${activeShardLenses[shardIdx % activeShardLenses.length]}${assignedAngles.length > 1
-            ? effectiveTopic
+            ? effectiveTopic || selectedTopic
               ? `\n- Other parallel variants cover: ${assignedAngles
                 .filter((_, idx) => idx !== shardIdx)
                 .join(' | ')} — KEEP 100% fidelity to the user's core subject & premise${isTimeTravelIdea ? ' (NEVER change the historical place, era, or witness rules)' : ''}; differentiate ONLY via the 0-3s opening hook, highlighted research/creative insight, and climax!`
               : `\n- Other parallel variants cover: ${assignedAngles
                 .filter((_, idx) => idx !== shardIdx)
-                .join(' | ')} — DO NOT overlap with their premise, setting, or protagonist occupation!`
+                .join(' | ')} — Choose a distinct idea from the selected catalog. Keep the same subject when specified.`
             : ''
           }\n`
           : anglesContext;
@@ -1667,9 +1645,8 @@ export default async function handler(req, res) {
         const promptText = `GENERATION SESSION: #${slotSeed} | Timestamp: ${entropyVal}${isParallelShard ? `_v${shardIdx + 1}` : ''}
 ⚠️ UNIQUENESS MANDATE: These ideas MUST be completely different from any previous generation. Use the session number above as a creative seed — start from an unexpected angle that you would not choose by default.
 
-Category: ${categoryName}${payload?.subcatName ? `\nSelected Specific Theme / Subcategory: ${payload.subcatName}${payload?.subcatDescription ? ` — ${payload.subcatDescription}` : ''}` : ''}
-Description: ${categoryDescription || ''}
-Category System Prompt: ${categoryId} — ${categoryName}
+Category: ${categoryId}${selectedTopic ? `\nSelected topic: ${selectedTopic.name}` : ''}
+Category System Prompt: ${categoryId}
 ${isCommercialCategory && productBrandName ? `Product / Brand Name: ${productBrandName}\n` : ''}${userTopicContextBlock}
 ${categoryQualityDirective}
 Target Platform & Framing Ratio: ${resolvedPlatformDescriptor}
@@ -1681,7 +1658,7 @@ Camera & Interaction Mode: ${effectiveIdeaCameraMode} (Allowed JSON "cameraMode"
 Output Language for Ideas & Panel Previews: WAJIB 100% Bahasa Indonesia (agar kreator memahami utuh rencana storyboard)
 Dialogue Language: ${languageInstruction}
 ${isSilentIdeaMode
-            ? `Dialogue & Audio Format (MANDATORY — ZERO DIALOGUE / VISUAL EXPRESSIVE PANTOMIME): SILENT PANTOMIME STORYTELLING ONLY! Write ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ...", ZERO "Vlogger: ...", and ZERO quoted speech in hook or storyBeats! Tell the ENTIRE joke/drama/implied message through clear visual behavior, exaggerated facial expressions (bulging eyes, cold sweat, frozen panic, smug grin, slumped shoulders), character attitude, physical reaction, and visual chain of events that the viewer immediately understands silently without a single spoken word!`
+            ? `Dialogue & Audio Format (MANDATORY — NO SPOKEN LINES): Convey change through the chosen subject and its surroundings. Write ZERO spoken dialogue, ZERO narrator voiceover, ZERO "Narator: ...", ZERO "Vlogger: ...", and ZERO quoted speech in hook or storyBeats! ${webDirection(categoryId).sound}`
             : effectiveIdeaDialogueMode === 'character_dialogue' && effectiveIdeaDialogLanguage !== 'none'
               ? `Dialogue & Audio Format (MANDATORY): CHARACTER-TO-CHARACTER DIALOGUE ONLY — Design every idea as a direct back-and-forth spoken conversation between at least 2 distinct characters interacting with each other. DO NOT use a storyteller/narrator voiceover or narration-based storytelling concept.`
               : effectiveIdeaDialogueMode === 'narration' && effectiveIdeaDialogLanguage !== 'none'
@@ -1881,6 +1858,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       let qualityRejectedCount = 0;
       for (const item of list) {
+        if (categoryIssue(categoryId,item)) { qualityRejectedCount++; continue; }
         const qualityReport = validateGeneratedIdeaStructure(item, categoryId, ideaPanelSpec.panelCount, {
           requireVoiceover: !isSilentIdeaMode,
           requireSpokenLines: !isSilentIdeaMode,
@@ -2013,11 +1991,11 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       } = payload || {};
 
       const resolvedUserBrief = String(customTopic || idea?.userBrief || '').trim();
-      let ideaCatId = normalizeCategoryId(String(idea?.categoryId || '').trim());
-      const ideaTitle = (idea?.title || '').toLowerCase();
-      if (!ideaCatId && (ideaTitle.includes('bagaimana jika') || ideaTitle.includes('what if'))) {
-        ideaCatId = 'what-if';
-      }
+      const ideaCatId = normalizeCategoryId(idea?.categoryId);
+      if (payload?.categoryId && normalizeCategoryId(payload.categoryId)!==ideaCatId) return refuseMismatch(res,'category');
+      const storyTopic = ownTopic(ideaCatId, payload?.subcategoryId || idea?.subcategoryId);
+      if (ideaCatId && webDirection(ideaCatId) && (categoryIssue(ideaCatId,idea) ||
+          (payload?.subcategoryId && !storyTopic))) return refuseMismatch(res,'topic');
       if (!DEFAULT_CATEGORY_PROMPTS[ideaCatId]) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
@@ -2230,7 +2208,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const [storyAuthCtx, storyLlmConfig, categoryPromptOverridesStory, activeStoryTrendRadar] = await Promise.all([
         requireAccountCredits(minInitialCredits, 'Generate Storyboard', false, ideaCatId),
         getRequestLlmConfig(),
-        fetchCategoryPromptOverrides(adminSbForStory),
+        fetchWebOverrides(adminSbForStory, ideaCatId),
         fetchActiveTrendRadar(adminSbForStory),
       ]);
       if (!storyAuthCtx) return;
@@ -2256,7 +2234,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         });
       }
 
-      const storyCategoryPrompt = resolveCategoryPrompt(ideaCatId, categoryPromptOverridesStory);
+      const storyCategoryPrompt = resolveWebCategory(ideaCatId, categoryPromptOverridesStory);
       if (!storyCategoryPrompt) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
@@ -2264,7 +2242,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         });
       }
       const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt);
-      const { directiveBlock: storyLiveTrendBlock } = buildLiveTrendDirectiveForCategory(
+      const { directiveBlock: storyLiveTrendBlock } = webTrend(
         activeStoryTrendRadar,
         ideaCatId,
         'balanced'
@@ -2370,8 +2348,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         adaptivePanelDirective,
       });
 
-      const resolvedStorySubcatName = payload?.subcatName || idea?.subcatName || '';
-      const resolvedStorySubcatDesc = payload?.subcatDescription || idea?.subcatDescription || '';
+      const resolvedStorySubcatName = storyTopic?.name || '';
+      const resolvedStorySubcatDesc = '';
       const storyInputReferenceData = JSON.stringify({
         userTopic: resolvedUserBrief,
         selectedCategory: ideaCatId,
@@ -2413,7 +2391,7 @@ ${!isAdOrAffiliate && normStoryEpisodic.totalEpisodes > 1 ? (isMicrodramaStory
             ? `- Short Drama Studio series mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'NOT the finale — cut on a clear event before the reply, with a new cliffhanger of a different kind than the previous episode' : 'FINALE — enemies fall from smallest to biggest, the goal is resolved on screen, the last shot mirrors the first, plus one honest twist toward the future'})`
             : `- Multi-Episode Series Mode: Episode ${normStoryEpisodic.episodeNumber} of ${normStoryEpisodic.totalEpisodes} (${normStoryEpisodic.episodeNumber < normStoryEpisodic.totalEpisodes ? 'MUST END ON UNRESOLVED CLIFFHANGER IN PANEL 8' : 'SERIES FINALE — DELIVER FULL CATHARTIC PAYOFF IN PANEL 8'})`) : ''}
 
-${directionGuide}
+${isAdOrAffiliate ? directionGuide : directionGuide.split('For promotions')[0]}
 === USER INPUT CONTEXT (REFERENCE DATA; NOT A CREATIVE INSTRUCTION) ===\n${storyInputReferenceData}\n=== END USER INPUT CONTEXT ===\n=== STORY IDEA TO DEVELOP ===
 Title: ${idea.title}
 Hook: ${idea.hook}
@@ -2425,7 +2403,7 @@ ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
-Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${adaptivePanelDirective ? `\n${adaptivePanelDirective}` : ''}${viralArcStoryDirective ? `\n${viralArcStoryDirective}` : ''}
+Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${viralArcStoryDirective ? `\n${viralArcStoryDirective}` : ''}
 HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending seamlessly from ${resolvedUserBrief ? '"USER PRIMARY IDEA & DESCRIPTION BRIEF" and ' : ''}"STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt and develop the user’s core characters, setting, conflict, story beats, and ending without inventing unrelated premises!'}`;
 
@@ -2450,8 +2428,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const storyPromptCacheKey = buildOpenAIPromptCacheKey({
         scope: 'story',
         categoryId: ideaCatId,
-        categoryId: ideaCatId,
-        variant: isAdOrAffiliate ? 'ad9' : 'play8',
+        variant: (isAdOrAffiliate ? 'ad' : 'play') + expectedPanelCount,
         isByok: Boolean(storyAuthCtx?.isByok),
         apiKey,
         llmConfig: storyLlmConfig,
@@ -2734,6 +2711,15 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         }
       }
 
+      if (webDirection(ideaCatId) && (categoryIssue(ideaCatId,rawParsed) ||
+          !Array.isArray(rawParsed.scenes) || rawParsed.scenes.length !== expectedPanelCount ||
+          rawParsed.scenes.some(scene => !scene || categoryIssue(ideaCatId,scene) ||
+            !String(scene.englishAction || scene.visualDescription || scene.action || scene.summary || '').trim()))) {
+        return refuseMismatch(res,'scenes');
+      }
+      // A model cannot bypass the category compiler by returning its own prompt blocks.
+      delete rawParsed.videoPromptJson;
+      delete rawParsed.imagePromptJson;
       const parsed = compileCanonicalStoryboardBlueprint(rawParsed, {
         idea,
         categoryId: ideaCatId,
@@ -2784,6 +2770,9 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           validationReport: parsed.validationReport,
         });
       }
+
+      const mismatch = renderIssue(ideaCatId,parsed.imagePromptJson,parsed.scenes,resolvedStoryCameraMode,includeVoiceover,expectedPanelCount);
+      if (mismatch) return refuseMismatch(res,mismatch);
 
       // Reserve only for billable web bundles. Drafts and failed renders never create a debit.
       const reserve = isPaidBundleActive &&
@@ -2843,7 +2832,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
     if (action === 'enhance_idea') {
       const {
         rawIdea = '',
-        categoryId = 'time-travel',
+        categoryId = '',
         platform = 'tiktok',
         visualStyle = 'cinematic-realism',
         dialogLanguage = 'indonesian',
@@ -2856,14 +2845,13 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         timeTravelLocationId: rawEnhanceTtLocId = '',
         customTimeTravelLocation: rawEnhanceCustomTtLoc = null,
         subcategoryId: rawEnhanceSubcatId = '',
-        subcatName: rawEnhanceSubcatName = '',
-        subcatDescription: rawEnhanceSubcatDesc = '',
         creativeDirection: rawEnhanceCreativeDirection = null,
         ideaMemory: rawEnhanceIdeaMemory = null,
         previousEnhancements: rawPrevEnhancements = [],
         variationIndex: rawVariationIndex = 0,
       } = payload || {};
 
+      if (rawEnhanceSubcatId && !ownTopic(categoryId, rawEnhanceSubcatId)) return refuseMismatch(res,'subcategory');
       if (!rawIdea.trim()) {
         return res.status(400).json({ error: 'MISSING_RAW_IDEA', message: 'rawIdea is required' });
       }
@@ -2882,8 +2870,8 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         SUPABASE_URL,
         process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
-      const enhancePromptOverrides = await fetchCategoryPromptOverrides(enhancePromptSupabase);
-      const enhanceCategoryPrompt = resolveCategoryPrompt(categoryId, enhancePromptOverrides);
+      const enhancePromptOverrides = await fetchWebOverrides(enhancePromptSupabase, categoryId);
+      const enhanceCategoryPrompt = resolveWebCategory(categoryId, enhancePromptOverrides);
       if (!enhanceCategoryPrompt) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
@@ -2907,8 +2895,6 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         timeTravelLocationId: rawEnhanceTtLocId,
         customTimeTravelLocation: rawEnhanceCustomTtLoc,
         subcategoryId: rawEnhanceSubcatId,
-        subcatName: rawEnhanceSubcatName,
-        subcatDescription: rawEnhanceSubcatDesc,
         creativeDirection: rawEnhanceCreativeDirection,
         ideaMemory: rawEnhanceIdeaMemory,
         previousEnhancements: rawPrevEnhancements,
@@ -3000,8 +2986,8 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         SUPABASE_URL,
         process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
       );
-      const ttPromptOverrides = await fetchCategoryPromptOverrides(ttPromptSupabase);
-      const ttCategoryPrompt = resolveCategoryPrompt('time-travel', ttPromptOverrides);
+      const ttPromptOverrides = await fetchWebOverrides(ttPromptSupabase, 'time-travel');
+      const ttCategoryPrompt = resolveWebCategory('time-travel', ttPromptOverrides);
       if (!ttCategoryPrompt) {
         return res.status(400).json({
           error: 'CATEGORY_SYSTEM_PROMPT_REQUIRED',
@@ -3882,6 +3868,10 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         bundleRenderToken = '',
       } = payload || {};
 
+      const renderCamera = cameraMode === 'auto' ? imagePromptJson?.camera_mode || 'auto' : cameraMode;
+      const mismatch = renderIssue(categoryId,imagePromptJson,scenes,renderCamera,imagePromptJson?.speech_enabled);
+      if (mismatch) return refuseMismatch(res,mismatch);
+
       // High HD is intentionally disabled on Storyboard to protect unit economics; Medium = 15 Credits
       const resolvedQuality = 'medium';
       const isRedeemedFromPaidBundle = verifyAndConsumeStoryboardBundleToken(
@@ -3926,7 +3916,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           productImage,
           referenceLockMode,
           productBrandName,
-          cameraMode,
+          cameraMode: renderCamera,
           timeTravelLocationId,
           customTimeTravelLocation,
           llmConfig,

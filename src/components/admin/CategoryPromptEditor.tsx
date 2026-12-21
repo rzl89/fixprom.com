@@ -1,3 +1,4 @@
+import { adminIssues } from '@/lib/flowstoryboard/web-category-policy.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { useAdminStore } from '@/stores/admin-store';
@@ -265,6 +266,7 @@ export const CategoryPromptEditor: React.FC = () => {
     return <BentoTile className="p-5 bg-[#111115] border-white/10">Tidak ada definisi kategori yang tersedia.</BentoTile>;
   }
 
+  const review = adminIssues(activeCategoryRaw.id,draftOverrides.categories?.[activeCategoryRaw.id]);
   const defaultPrompt = DEFAULT_CATEGORY_PROMPTS[activeCategoryRaw.id] || {};
   const previewText = [
     ['Creative Framework', defaultPrompt.creativeFramework],
@@ -344,6 +346,20 @@ export const CategoryPromptEditor: React.FC = () => {
         </BentoTile>
 
         <BentoTile className="lg:col-span-8 p-5 bg-[#111115] border-white/10 space-y-5">
+          {review.length > 0 && (
+            <aside role="status" className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+              <strong>Periksa prompt {activeCategoryRaw.name}</strong>
+              <p>{review.join('. ')}. Versi tersimpan tetap utuh.</p>
+              {review.some(issue=>!issue.startsWith('Istilah')) && <p>Web memakai aturan bawaan kategori ini selama konflik belum diperbaiki.</p>}
+            </aside>
+          )}
+          {activeCategoryRaw.id === 'stickman' && (
+            <details className="text-sm text-zinc-200">
+              <summary className="cursor-pointer text-amber-300">Usulan panduan Stickman untuk ditinjau</summary>
+              <p className="mt-2">Mulai dengan satu masalah sehari-hari. Perlihatkan niat tokoh lewat pose, hambatan lewat satu benda, lalu tahan gerak sesaat sebelum lelucon visual. Jaga ketebalan garis dan bentuk tokoh. Gunakan efek bunyi singkat. Tambahkan dialog hanya jika diminta.</p>
+              <p className="mt-2 text-zinc-400">Usulan ini belum diterapkan pada prompt tersimpan.</p>
+            </details>
+          )}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
             <div>
               <div className="flex items-center gap-2 flex-wrap">

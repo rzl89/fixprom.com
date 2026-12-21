@@ -220,6 +220,7 @@ describe('Category Prompt Integration and Production Rules', () => {
       cliffhangerStyle: 'shock_reveal',
       timeTravelLocationId: 'world_titanic_1912',
       creativeDirection: {
+        categoryId: 'time-travel',
         id: 'unexpected-witness',
         label: 'Sudut Saksi Tak Terduga',
         instruction: 'Gunakan sudut saksi yang mengubah pemahaman penonton.',
@@ -253,6 +254,7 @@ describe('Category Prompt Integration and Production Rules', () => {
       rawIdea: 'bagaimana jika manusia hidup dalam dunia kuantum seperti pada film antman',
       categoryId: 'what-if',
       previousEnhancements: [{
+        categoryId: 'what-if',
         directionId: 'assumption-break-countdown',
         hookLine: 'Kamu pikir mengecil seukuran atom itu keren? Detik ke-3 kamu kehilangan napas!',
         text: 'Variasi sebelumnya tentang hitung mundur oksigen.',
@@ -334,7 +336,7 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(storyDirection.id).toBe('same-type-new-surface');
     expect(factualDirection.id).toBe('misconception-check');
     expect(howtoDirection.id).toBe('diagnosis-first');
-    expect(commercialDirection.id).toBe('buyer-objection');
+    expect(commercialDirection.id).toBe('product-story-angle-0');
     expect(new Set([
       storyDirection.id,
       factualDirection.id,

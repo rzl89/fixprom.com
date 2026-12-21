@@ -723,6 +723,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       return;
     }
 
+    if (!getCategoryById(currentProject.categoryId) ||
+        (currentProject.selectedIdea && currentProject.selectedIdea.categoryId!==currentProject.categoryId)) {
+      showToast({type:'warning', title:'Kategori tidak cocok', message:'Buka kembali ide dari kategori proyek ini.'});
+      return;
+    }
     const fallbackIdea: ContentIdea = currentProject.selectedIdea || {
       id: `idea_${Date.now()}`,
       title: currentProject.name,
@@ -1086,6 +1091,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       activeSeriesBible.episodesOutline[targetEpNum - 1] ||
       activeSeriesBible.episodesOutline[0];
 
+    if (!getCategoryById(currentProject.categoryId) ||
+        (currentProject.selectedIdea && currentProject.selectedIdea.categoryId!==currentProject.categoryId)) {
+      showToast({type:'warning', title:'Kategori tidak cocok', message:'Buka kembali ide dari kategori proyek ini.'});
+      return;
+    }
     const baseIdea = currentProject.selectedIdea;
     const episodeIdea: ContentIdea = {
       ...(baseIdea || {

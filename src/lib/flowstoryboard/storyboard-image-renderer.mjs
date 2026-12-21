@@ -1,3 +1,5 @@
+import { webDirection } from './web-category-direction.mjs';
+import { getCategoryNegativePrompt } from './category-defaults.mjs';
 import { dramaReferences } from './drama-production.mjs';
 import { momentDetails } from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
@@ -139,6 +141,7 @@ export function buildStoryboardRenderPrompt({
     Number(imagePromptJson?.grid_layout?.total_panels) || rawPanels.length || 8;
   const totalPanels = normalizeSupportedPanelCount(rawTotalPanels, rawTotalPanels === 9);
   const isPlaybook8 = totalPanels !== 9;
+  const direction = webDirection(categoryId);
   const travel = categoryId === 'time-travel';
 
   const style = compactText(
@@ -148,7 +151,7 @@ export function buildStoryboardRenderPrompt({
   const aspectRatio = String(imagePromptJson?.aspect_ratio || (isPlaybook8 ? '9:16' : '16:9')).trim();
   const anchor = compactText(
     imagePromptJson?.global_consistency?.anchor_description ||
-      'Consistent protagonist with identical facial bone structure across all panels',
+      direction?.subject || 'Maintain consistent subject features',
     340
   );
   const lighting = compactText(
@@ -181,11 +184,15 @@ export function buildStoryboardRenderPrompt({
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const normCamMode = String(cameraMode || 'auto').trim().toLowerCase();
   const isStylized = isStylizedArtStyle(style, categoryId);
-  const negativeGuardrail = compactText(imagePromptJson?.negative_prompt || '', 260);
+  // Keep category exclusions even on older projects. Never truncate them behind grid rules.
+  const exclusions = getCategoryNegativePrompt(categoryId);
+  const negativeGuardrail = [exclusions, String(imagePromptJson?.negative_prompt || '').replace(exclusions, '')]
+    .filter(Boolean).join(', ').replace(/,\s*$/, '');
 
   const cameraPerspectiveLock = travel
     ? [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
-    :     normCamMode === 'first_person_pov'
+    : direction && normCamMode === 'cinematic_third_person' ? direction.camera
+    : normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
       : normCamMode === 'vlog_host'
       ? 'CAMERA PERSPECTIVE LOCK (ON-CAMERA SELFIE / HANDHELD VLOG HOST): Render authentic wide handheld selfie/vlog framing (20-24mm) where the main host is visible on-camera walking through the setting and actively conversing face-to-face with characters/subjects in the scene.'
@@ -260,11 +267,9 @@ export function buildStoryboardRenderPrompt({
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
     const reactCue = compactText(p.reaction || sc?.reaction || '', 75);
-    const hasSpokenLine = Boolean(
-      (p.voiceover && String(p.voiceover).trim()) ||
-        (sc?.dialogue && String(sc.dialogue).trim()) ||
-        (sc?.voiceoverLine && String(sc.voiceoverLine).trim())
-    );
+    // Legacy grids have no scene dialogue field. Require visible speech in the action itself.
+    const hasSpokenLine = Boolean(String(sc?.dialogue || '').trim() ||
+      (!sc && p.voiceover && /\b(speaks|converses|says|talks)\b/i.test(p.action || '')));
     const act = compactText(
       p.action ||
         sc?.englishAction ||
@@ -273,7 +278,8 @@ export function buildStoryboardRenderPrompt({
         `Sequential story beat ${pNum}`,
       travel || isCommercialCategory(categoryId) ? 500 : 180
     );
-    const actingTag = view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
+    const actingTag = !travel && direction && (categoryId!=='microdrama' && !sc?.dialogue)
+      ? '' : view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
       emotionCue ? `Emotion: ${emotionCue}` : null,
       totalPanels === 2
         ? 'Keyframe still state: mouth naturally relaxed (no mid-speech mouth shape) with authentic eye-line — matched camera angle & subject placement across both frames'
@@ -294,12 +300,13 @@ export function buildStoryboardRenderPrompt({
     categoryId,
   });
 
-  const qualityGuardrails = travel ? 'Physically coherent lighting, consistent geography, believable motion and precise anatomy. Every frame advances the event.' :
-    totalPanels === 1
-      ? 'QUALITY GUARDRAILS: Cohesive single-frame master composition, authentic unposed expression (strictly NO stiff studio catalog smile!), coherent lighting physics, accurate anatomy, sharp edge-to-edge focus, zero grid borders, zero text.'
-      : totalPanels === 2
-      ? 'QUALITY GUARDRAILS: Identical subject identity, camera angle, lens, and framing in both keyframes (only the transformed state changes), coherent lighting physics, accurate anatomy, sharp focus, one thin white center divider, strictly zero numbers, badges, or text.'
-      : `QUALITY GUARDRAILS: Identical protagonist identity across all ${totalPanels} panels paired with DIFFERENT lifelike candid dialogue expressions per panel (strictly NO repeated studio catalog smile!), coherent lighting physics, accurate anatomy, sharp focus, clean white grid borders.`;
+  const qualityGuardrails = travel
+    ? 'Physically coherent lighting, consistent geography, believable motion and precise anatomy. Every frame advances the event.'
+    : [direction?.subject,direction?.camera,
+       totalPanels===2 ? 'Same camera, lens and scale in both keyframes.' : '',
+       categoryId==='microdrama' ? 'Keep the actors identifiable. Only the current speaker articulates a line.' : '',
+       totalPanels===1 ? 'One full frame, zero grid borders.' : '',
+       'No extra subjects, invented text, logos or panel overlays.'].filter(Boolean).join(' ');
 
   return [
     gridInstruction,

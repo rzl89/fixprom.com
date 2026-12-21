@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ImagePlus, PenLine, Shuffle, X } from 'lucide-react';
 import {
   dramas,
@@ -53,6 +53,11 @@ export function DramaPicker({
   const names = d.cast.map((p) => p.name.trim().toLowerCase()).filter(Boolean);
   const duplicate = new Set(names).size !== names.length;
   const invalid = duplicate || (d.genre === 'Lainnya' && !d.customGenre.trim());
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   async function photo(i: number, file: File) {
     setUpload(true);
     setError('');
@@ -63,7 +68,7 @@ export function DramaPicker({
       check.src = image;
       await check.decode();
       if (image.length > 600000) throw Error();
-      role(i, { photo: image });
+      if (mounted.current) role(i, { photo: image });
     } catch {
       setError('Foto tidak dapat dibaca. Pilih JPG, PNG, atau WebP hingga 10 MB.');
     } finally {

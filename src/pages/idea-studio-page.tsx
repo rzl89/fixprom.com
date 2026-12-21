@@ -437,6 +437,19 @@ function buildManualIdea(params: {
 }
 
 export const IdeaStudioPage: React.FC = () => {
+  const owner = useAuthStore(state=>state.user?.id);
+  const location = useLocation();
+  const resultId = useProjectStore(state => state.currentProject?.id);
+  // An explicit history navigation must hydrate a new session. Keep its identity
+  // stable on return to parameters so switching does not discard the drafts.
+  const [sessionKey, setSessionKey] = useState('');
+  if (isExplicitProjectResultRoute(location.search) && resultId && sessionKey !== resultId) {
+    setSessionKey(resultId);
+  }
+  return <StudioSession key={JSON.stringify([owner, sessionKey])} />;
+};
+
+const StudioSession: React.FC = () => {
   const navigate = useGuardedNavigate();
   const location = useLocation();
   const { showToast } = useToast();
@@ -475,13 +488,15 @@ export const IdeaStudioPage: React.FC = () => {
 
   // Generator form state — only hydrate saved project data when explicitly opened via Proyek Saya (?view=result)
   const isExplicitResultView = isExplicitProjectResultRoute(location.search);
+  const routeCategory = !isExplicitResultView && routeState.categoryId && getCategoryById(routeState.categoryId)?.id;
   const initialCategoryId =
-    (routeState.categoryId && isCategoryAccessible(routeState.categoryId) && routeState.categoryId) ||
+    (routeCategory && !categoryVisibility[routeCategory]?.studio && !deletedCategoryIds.includes(routeCategory) && isCategoryAccessible(routeCategory) && routeCategory) ||
     (isExplicitResultView &&
       currentProject?.categoryId &&
       isCategoryAccessible(currentProject.categoryId) &&
       currentProject.categoryId) ||
     'time-travel';
+  const routeTopic = routeCategory === initialCategoryId ? routeState.topic || '' : '';
   const isHydratingMatchingProject =
     isExplicitResultView &&
     Boolean(currentProject) &&
@@ -491,7 +506,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(initialCategoryId);
   const [studioStep, setStudioStep] = useState<'select_category' | 'configure_params'>(() =>
     resolveInitialStudioStep({
-      hasRouteCategoryId: Boolean(routeState.categoryId),
+      hasRouteCategoryId: Boolean(routeCategory && routeCategory===initialCategoryId),
       search: location.search,
     })
   );
@@ -638,7 +653,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [draft, setDraft] = useState(newDraft);
-  useEffect(()=>{ setDraft(newDraft()); },[selectedCategoryId]);
+
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => {
     if (isHydratingMatchingProject && currentProject?.platform) {
@@ -664,7 +679,7 @@ export const IdeaStudioPage: React.FC = () => {
     if (!hydratedStyle) return null;
     const rec = recommendVisualStyle({
       categoryId: initialCategoryId,
-      topic: routeState.topic || '',
+      topic: routeTopic,
     });
     if (hydratedStyle === rec.styleId) return null;
     return {
@@ -701,7 +716,7 @@ export const IdeaStudioPage: React.FC = () => {
   const [drama,setDrama]=useState(()=>{
     const d=initialDrama();
     const idea=isHydratingMatchingProject && initialCategoryId==='microdrama' ? currentProject?.selectedIdea : null;
-    const text=routeState.topic || idea?.premise;
+    const text=initialCategoryId==='microdrama' && (routeTopic || idea?.premise);
     if(text){d.id='own';d.custom=text;}
     if(idea){
       d.cast=d.cast.map((p,i)=>({...p,...idea.dramaCast?.[i]}));
@@ -710,7 +725,7 @@ export const IdeaStudioPage: React.FC = () => {
     }
     return d;
   });
-  const [additionalTheme, setAdditionalTheme] = useState(routeState.topic || '');
+  const [additionalTheme, setAdditionalTheme] = useState(routeTopic);
   const [enhanceOriginalSeed, setEnhanceOriginalSeed] = useState<string>('');
   const [enhanceVariations, setEnhanceVariations] = useState<
     Array<{
@@ -1177,9 +1192,7 @@ export const IdeaStudioPage: React.FC = () => {
       setStudioStep('configure_params');
       setDismissedStoryboardProjectId(null);
       setActiveSessionStoryboardId(currentProject.id);
-      if (currentProject.categoryId && isCategoryAccessible(currentProject.categoryId)) {
-        setSelectedCategoryId(currentProject.categoryId);
-      }
+
       setTimeout(() => {
         (storyboardResultRef.current?.querySelector('[data-storyboard-image]') ?? storyboardResultRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
@@ -1313,56 +1326,80 @@ export const IdeaStudioPage: React.FC = () => {
     }
   };
 
+  // Private to this signed-in, mounted Studio. Photos never enter shared preferences.
+  const captureInputs = () => ({
+    draft, drama, additionalTheme, selectedSubcatId, productBrandName, affiliateStyle, affiliateCta,
+    isReferenceBundleEnabled, uploadedProductImage, uploadedModelImage, uploadedCoStarImage,
+    transferredCoverAsset, bridgedToolBadge, manualLockModeOverride, manualVisualStyle, panelModeOverride,
+    targetModelOverride, selectedTimeTravelLocationId, travelSources, travelCamera, commercialStoryboardType,
+    selectedEpisodeCount, selectedTropeArchetype, selectedCliffhangerStyle, selectedStoryFormat,
+    selectedEpisodeCountMode, selectedStoryType, selectedCulturalStylePreset, dialogueMode, dialoguePsychology,
+    generalCameraMode, ideas, enhanceOriginalSeed, enhanceVariations,
+  });
+  const drafts = useRef(new Map<string,ReturnType<typeof captureInputs>>());
+  const categoryEpoch = useRef(0);
+
   const applyCategorySwitchAndReset = (
     nextCategoryId: string,
     nextSubcatId: string,
     nextCategoryName: string,
     showResetToast: boolean
   ) => {
-    setDrama(initialDrama());
-    setTravelSources(null);
+    if (selectedCategoryId===nextCategoryId) {
+      enterCategoryParametersView();
+      return;
+    }
+    drafts.current.set(selectedCategoryId,captureInputs());
+    const saved = drafts.current.get(nextCategoryId);
+    drafts.current.delete(nextCategoryId);
+    categoryEpoch.current++;
+    const nextPreset = getCategoryViralPreset(nextCategoryId);
     setSelectedCategoryId(nextCategoryId);
-    setSelectedSubcatId(nextSubcatId);
+    setSelectedSubcatId(saved?.selectedSubcatId ?? nextSubcatId);
     enterCategoryParametersView();
-
-    // Cleanly reset all Category-1 draft inputs & generated ideas so nothing leaks into Category-2
     clearSessionStoryboardLosslessPngExcept();
     useProjectStore.getState().archiveCurrentProjectToHistory();
     setActiveSessionStoryboardId(null);
     setDismissedStoryboardProjectId(null);
-    setAdditionalTheme('');
-    setEnhanceOriginalSeed('');
-    setEnhanceVariations([]);
-    setProductBrandName('');
-    setAffiliateStyle('auto');
-    setAffiliateCta('');
-    setIsReferenceBundleEnabled(false);
-    setUploadedModelImage(null);
-    setUploadedCoStarImage(null);
-    setUploadedProductImage(null);
-    setTransferredCoverAsset(null);
-    setBridgedToolBadge(null);
-    const nextPreset = getCategoryViralPreset(nextCategoryId);
-    setManualLockModeOverride(null);
-    setManualVisualStyle(null);
-    setPanelModeOverride(null);
-    setTargetModelOverride(null);
-    setSelectedTimeTravelLocationId('');
-    setCommercialStoryboardType(nextPreset.storyboardType);
-    setSelectedEpisodeCount(nextPreset.defaultEpisodes);
-    setSelectedTropeArchetype('auto');
-    setSelectedCliffhangerStyle('auto');
-    setSelectedStoryFormat('microdrama');
-    setSelectedEpisodeCountMode(nextCategoryId === 'microdrama' ? 'manual' : 'auto');
-    setSelectedStoryType('auto');
-    setSelectedCulturalStylePreset('indonesia_modern');
+    setZoomPreviewAsset(null);
     setShowAdvancedParams(false);
-    setDuration(nextPreset.duration);
-    setPlatform(nextPreset.platform);
-    setCameraMode(nextPreset.cameraMode);
-    setDialogLanguage(nextPreset.dialogLanguage);
-    setDialogueMode(nextPreset.dialogueMode);
-    setIdeas([]);
+    setDraft(saved?.draft ?? newDraft());
+    setDrama(saved?.drama ?? initialDrama());
+    setAdditionalTheme(saved?.additionalTheme ?? '');
+    setEnhanceOriginalSeed(saved?.enhanceOriginalSeed ?? '');
+    setEnhanceVariations(saved?.enhanceVariations ?? []);
+    setProductBrandName(saved?.productBrandName ?? '');
+    setAffiliateStyle(saved?.affiliateStyle ?? 'auto');
+    setAffiliateCta(saved?.affiliateCta ?? '');
+    setIsReferenceBundleEnabled(saved?.isReferenceBundleEnabled ?? false);
+    setUploadedModelImage(saved?.uploadedModelImage ?? null);
+    setUploadedCoStarImage(saved?.uploadedCoStarImage ?? null);
+    setUploadedProductImage(saved?.uploadedProductImage ?? null);
+    setTransferredCoverAsset(saved?.transferredCoverAsset ?? null);
+    setBridgedToolBadge(saved?.bridgedToolBadge ?? null);
+    setManualLockModeOverride(saved?.manualLockModeOverride ?? null);
+    setManualVisualStyle(saved?.manualVisualStyle ?? null);
+    setPanelModeOverride(saved?.panelModeOverride ?? null);
+    setTargetModelOverride(saved?.targetModelOverride ?? null);
+    setSelectedTimeTravelLocationId(saved?.selectedTimeTravelLocationId ?? '');
+    setTravelSources(saved?.travelSources ?? null);
+    setTravelCamera(saved?.travelCamera ?? 'auto');
+    setCommercialStoryboardType(saved?.commercialStoryboardType ?? nextPreset.storyboardType);
+    setSelectedEpisodeCount(saved?.selectedEpisodeCount ?? nextPreset.defaultEpisodes);
+    setSelectedTropeArchetype(saved?.selectedTropeArchetype ?? 'auto');
+    setSelectedCliffhangerStyle(saved?.selectedCliffhangerStyle ?? 'auto');
+    setSelectedStoryFormat(saved?.selectedStoryFormat ?? 'microdrama');
+    setSelectedEpisodeCountMode(saved?.selectedEpisodeCountMode ?? (nextCategoryId === 'microdrama' ? 'manual' : 'auto'));
+    setSelectedStoryType(saved?.selectedStoryType ?? 'auto');
+    setSelectedCulturalStylePreset(saved?.selectedCulturalStylePreset ?? 'indonesia_modern');
+    const supported = nextCategoryId==='microdrama' ? ['60s','90s','1-3min']
+      : nextCategoryId==='time-travel' ? travelDurations : ['8s','10s','15s','30s','45s','60s'];
+    if (!supported.includes(duration)) setDuration(nextPreset.duration);
+    setCameraMode(saved?.generalCameraMode ?? nextPreset.cameraMode);
+    if (nextPreset.dialogLanguage==='none' || preferredDialogLanguage==='none') setDialogLanguage(nextPreset.dialogLanguage);
+    setDialogueMode(saved?.dialogueMode ?? nextPreset.dialogueMode);
+    setDialoguePsychology(saved?.dialoguePsychology ?? 'auto');
+    setIdeas(saved?.ideas ?? []);
 
     if (location.search.includes('view=result')) {
       navigate('/studio?step=params', { replace: true });
@@ -1373,8 +1410,8 @@ export const IdeaStudioPage: React.FC = () => {
         type: 'info',
         title: t(`Beralih ke "${nextCategoryName}"`, `Switched to "${nextCategoryName}"`),
         message: t(
-          'Isian kategori sebelumnya telah direset bersih. Storyboard lama tetap tersimpan aman di menu Proyek Saya.',
-          'Previous category inputs were reset cleanly. Finished storyboards remain safely saved in My Projects.'
+          'Draf setiap kategori disimpan terpisah selama sesi Studio ini.',
+          'Drafts stay separate for each category during this Studio session.'
         ),
       });
     }
@@ -1404,8 +1441,7 @@ export const IdeaStudioPage: React.FC = () => {
         (cat) => !categoryVisibility[cat.id]?.studio && isCategoryAccessible(cat.id)
       ) || localizedCategories.find((cat) => !categoryVisibility[cat.id]?.studio) || localizedCategories[0];
       if (firstVisible && firstVisible.id !== selectedCategoryId) {
-        setSelectedCategoryId(firstVisible.id);
-        setSelectedSubcatId('');
+        applyCategorySwitchAndReset(firstVisible.id, '', firstVisible.name, false);
       }
     }
   }, [categoryVisibility, deletedCategoryIds, selectedCategoryId, localizedCategories, isCategoryAccessible]);
@@ -2175,24 +2211,10 @@ export const IdeaStudioPage: React.FC = () => {
     if (!asset) return;
 
     const targetCat = getCategoryById(asset.categoryId);
-    if (targetCat && isCategoryAccessible(targetCat.id)) {
-      const transferredPreset = getCategoryViralPreset(targetCat.id);
-      setSelectedCategoryId(targetCat.id);
-      setSelectedSubcatId('');
-      setDuration(transferredPreset.duration);
-      setPlatform(transferredPreset.platform);
-      setCameraMode(transferredPreset.cameraMode);
-      setDialogLanguage(transferredPreset.dialogLanguage);
-      setDialogueMode(transferredPreset.dialogueMode);
-      setCommercialStoryboardType(transferredPreset.storyboardType);
-      setSelectedEpisodeCount(transferredPreset.defaultEpisodes);
-      setSelectedEpisodeCountMode(targetCat.id === 'microdrama' ? 'manual' : 'auto');
-      setSelectedStoryType('auto');
-      setSelectedTropeArchetype('auto');
-      setSelectedCliffhangerStyle('auto');
-      setPanelModeOverride(null);
-      setTargetModelOverride(null);
-    }
+    if (!targetCat || targetCat.id!==asset.categoryId || !isCategoryAccessible(targetCat.id) ||
+        categoryVisibility[targetCat.id]?.studio || deletedCategoryIds.includes(targetCat.id)) return;
+    if (targetCat.id!==selectedCategoryId) applyCategorySwitchAndReset(targetCat.id,'',targetCat.name,false);
+    const transferEpoch=categoryEpoch.current;
     setStudioStep('configure_params');
     if (asset.categoryId === 'product-story' || asset.categoryId === 'affiliate-marketing') {
       setCommercialStoryboardType('ad');
@@ -2210,6 +2232,7 @@ export const IdeaStudioPage: React.FC = () => {
         setIsReferenceBundleEnabled(true);
       }
       void compressDataUrlForMaxDim(asset.dataUrl, 896, 0.86).then((compactUrl) => {
+        if (transferEpoch!==categoryEpoch.current) return;
         if (asset.targetSlot === 'product' && rule.supportsProductUpload) {
           setUploadedProductImage({ name: asset.fileName, dataUrl: compactUrl });
           setBridgedToolBadge({ toolTitle: asset.toolTitle, isFashion3qv: asset.isFashion3qv });
@@ -2289,9 +2312,11 @@ export const IdeaStudioPage: React.FC = () => {
       navigate('/pricing');
       return;
     }
+    const uploadEpoch=categoryEpoch.current;
     let dataUrl: string;
     try {
       dataUrl = await compressImageToDataUrl(file);
+      if(uploadEpoch!==categoryEpoch.current) return;
     } catch {
       showToast({type:'error', title:'Foto tidak dapat dibaca', message:'Pilih ulang foto produk atau model dengan format JPG, PNG, atau WebP.'});
       return;
@@ -2539,7 +2564,7 @@ export const IdeaStudioPage: React.FC = () => {
                         });
                         return;
                       }
-                      if (isStudioBusy) {
+                      if (isStudioBusy || isGeneratingTtLocations) {
                         showToast({
                           type: 'warning',
                           title: t('Proses AI Sedang Berjalan', 'AI Generation Running'),
@@ -2566,7 +2591,6 @@ export const IdeaStudioPage: React.FC = () => {
                       });
 
                       if (guard.isSameCategory) {
-                        resetTopicInSameCategory({ showNotice: false });
                         enterCategoryParametersView();
                         return;
                       }
@@ -4212,6 +4236,7 @@ export const IdeaStudioPage: React.FC = () => {
                         customTimeTravelLocation:
                           activeCategory.id === 'time-travel' ? activeCustomTimeTravelLocation : undefined,
                         previousEnhancements: priorAiVariations.map((v) => ({
+                          categoryId: selectedCategoryId,
                           directionId: v.directionId,
                           hookLine: v.hookLine,
                           text: v.text,
@@ -5247,8 +5272,8 @@ export const IdeaStudioPage: React.FC = () => {
           <div className="space-y-4">
             <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
               {t(
-                `Isian pada "${activeCategory.name}" akan direset jika pindah ke "${pendingCategorySwitch.targetCategoryName}".`,
-                `Your inputs in "${activeCategory.name}" will be reset if you switch to "${pendingCategorySwitch.targetCategoryName}".`
+                `Isian pada "${activeCategory.name}" tetap tersimpan di sesi ini saat pindah ke "${pendingCategorySwitch.targetCategoryName}".`,
+                `Your inputs in "${activeCategory.name}" will stay in this session when switching to "${pendingCategorySwitch.targetCategoryName}".`
               )}
             </p>
 
@@ -5269,7 +5294,7 @@ export const IdeaStudioPage: React.FC = () => {
                 }}
                 className="w-full whitespace-normal text-center text-red-700 hover:bg-red-50 border-red-200"
               >
-                {t('Reset & Ganti', 'Reset & Switch')}
+                {t('Simpan & Ganti', 'Keep & Switch')}
               </Button>
               <Button
                 variant="ink"

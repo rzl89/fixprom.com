@@ -1,3 +1,4 @@
+import { webTaxonomy } from './web-category-direction.mjs';
 /**
  * Fixprom — 24-Category Viral Social Media Parameter Presets, Narrative/Hook Archetypes & Closing Engine
  *
@@ -416,12 +417,10 @@ const TAXONOMY_PROFILES = Object.freeze({
       { id: 'auto', labelId: 'Otomatis (Konversi & Trust Tertinggi)', labelEn: 'Auto High-Trust Conversion Arc', promptRuleEn: 'Lead with relatable consumer friction, prove product value visually in action, and close with natural high-trust conversion.' },
       { id: 'pain_to_instant_3s_fix', labelId: 'Masalah Bikin Jengkel → Beres Seketika Saat Produk Dipakai', labelEn: 'Annoying Daily Friction → Instant Visual Fix', promptRuleEn: 'PROBLEM-TO-INSTANT-PROOF UGC ARC: Show relatable everyday frustration in 0-2s, introduce product immediately, and prove effortless resolution in one crisp take.' },
       { id: 'extreme_real_stress_test', labelId: 'Uji Ketahanan / Eksperimen Pembuktian Mutu Secara Langsung', labelEn: 'Live Durability & Performance Stress-Test', promptRuleEn: 'UNDENIABLE STRESS-TEST PROOF ARC: Put the product through a plausible real-world test (heat/ice, spill, weight, rain, wear) showing tangible visual proof.' },
-      { id: 'honest_worth_it_spill', labelId: 'Review Jujur Kreator: Alasan Nyata Barang Ini Worth-It Dibeli', labelEn: 'Honest Creator Spill: Why It Is Truly Worth It', promptRuleEn: 'AUTHENTIC CREATOR SPILL ARC: Straight-shooting hands-on review highlighting 2-3 game-changing practical details without fake hype.' },
       { id: 'aspirational_brand_craft_story', labelId: 'Storytelling Kelahiran Produk & Estetika Lifestyle Berkelas', labelEn: 'Aspirational Brand Craft & Lifestyle Story', promptRuleEn: 'CINEMATIC BRAND STORYTELLING ARC: Elevate the product through tactile craftsmanship, origin atmosphere, and emotional lifestyle transformation without hard-selling.' },
     ],
     closings: [
       { id: 'auto', labelId: 'Otomatis (Bukti Hasil + CTA Natural)', labelEn: 'Auto Visual Proof + Clean CTA', promptRuleEn: 'Finish on clear visual satisfaction and a clean, non-pushy call to action.' },
-      { id: 'yellow_basket_checkout_trigger', labelId: 'Bukti Hasil Nyata + Trigger Cek Keranjang Kuning Sekarang', labelEn: 'Visible Result + Yellow-Basket Action Trigger', promptRuleEn: 'HIGH-CONVERTING AFFILIATE CTA: Pair undeniable finished result with a natural creator recommendation to check the product link/basket.' },
       { id: 'stark_before_after_proof_hold', labelId: 'Perbandingan Before-vs-After Bersih yang Mengunci Kepercayaan', labelEn: 'Clean Before-vs-After Trust Lock', promptRuleEn: 'BEFORE-AFTER PROOF END-CARD: Hold on the dramatic cleanliness/improvement contrast that removes buyer hesitation.' },
       { id: 'quiet_luxury_hero_endcard', labelId: 'End-Card Produk Studio Premium & Minimalis (Brand TVC)', labelEn: 'Minimalist Quiet-Luxury Brand End-Card', promptRuleEn: 'QUIET LUXURY BRAND LOCK: Settle on a refined, sculptural hero product composition with balanced lighting and minimal typography.' },
     ],
@@ -892,6 +891,8 @@ const DEFAULT_FALLBACK_PRESET = Object.freeze({
  */
 export function getCategoryNarrativeTaxonomy(categoryId = '') {
   const cleanId = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
+  const isolated = webTaxonomy(cleanId);
+  if (isolated) return isolated;
   const profileKey = CATEGORY_TO_TAXONOMY_KEY[cleanId] || 'comedy_relatable_pet';
   return TAXONOMY_PROFILES[profileKey] || TAXONOMY_PROFILES.microdrama;
 }

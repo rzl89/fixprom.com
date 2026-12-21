@@ -1,3 +1,4 @@
+import { webDirection } from './flowstoryboard/web-category-direction.mjs';
 /**
  * ============================================================================
  * FIXPROM CREATIVE DIVERSITY & ANTI-REPETITION ENGINE
@@ -260,14 +261,6 @@ const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[
     { id: 'honest-twist', label: 'Twist yang Jujur', instruction: 'Pilih twist yang benihnya sudah tampak lebih dulu (objek, kalimat, atau orang), ditunjukkan lewat satu aksi atau satu kalimat tanpa dijelaskan, lalu mengubah siapa yang berkuasa dan meninggalkan pertanyaan.' },
     { id: 'new-cliffhanger', label: 'Cliffhanger Jenis Baru', instruction: 'Kalau ide ini bersambung, akhiri episode dengan potongan yang berbeda jenis dari episode sebelumnya: kebenaran terbongkar, keputusan dituntut, bahaya masuk, semuanya terbalik, orang yang tak boleh melihat masuk, atau waktu habis. Potong tepat setelah kejadian, sebelum jawabannya.' },
   ],
-  storytelling: [
-    { id: 'consequence-chain', label: 'Konsekuensi Berantai', instruction: 'Bangun ulang jalannya ide dari satu keputusan kecil yang memicu rangkaian konsekuensi tidak terduga; pertahankan subjek utama, tetapi cari jalur sebab-akibat yang berbeda.' },
-    { id: 'unexpected-witness', label: 'Sudut Saksi Tak Terduga', instruction: 'Pertahankan tokoh utama, tetapi gunakan sudut saksi atau karakter pendamping yang mengubah cara penonton memahami situasi.' },
-    { id: 'role-reversal', label: 'Pembalikan Peran', instruction: 'Ubah dinamika peran atau siapa yang memiliki kendali, tanpa mengganti inti situasi yang diberikan pengguna.' },
-    { id: 'moral-dilemma', label: 'Dilema Pilihan', instruction: 'Jadikan pilihan sulit dengan dua konsekuensi yang sama-sama masuk akal sebagai mesin cerita; hindari konflik generik.' },
-    { id: 'hidden-cost', label: 'Harga di Balik Kejadian', instruction: 'Tampilkan sisi atau konsekuensi tersembunyi dari premis yang sama, bukan sekadar menambahkan kejutan acak.' },
-    { id: 'single-moment', label: 'Satu Momen Penentu', instruction: 'Susun ulang konsep berpusat pada satu momen atau benda spesifik yang mengubah arah kejadian.' },
-  ],
   whatIf: [
     { id: 'assumption-break-countdown', label: 'Hook Asumsi Terbantah + Countdown', instruction: 'Buka dengan fakta mengejutkan yang mematahkan dugaan umum penonton di detik 0–3, lalu jalankan hitung mundur waktu (Detik 1 -> Menit 8 -> Jam 24 -> Krisis Puncak) di skala manusia.' },
     { id: 'zack-d-micro-simulation', label: 'Simulasi 3D Tubuh & Benda Dekat', instruction: 'Fokus pada reaksi fisik ekstrem pada benda sehari-hari atau tubuh manusia dari jarak dekat (gaya simulasi 3D Zack D. Films), sebelum meluas ke puncak krisis.' },
@@ -328,11 +321,11 @@ const IDEA_ENHANCEMENT_DIRECTION_BANKS: Record<string, IdeaEnhancementDirection[
   ],
 };
 
-const STORY_ENHANCEMENT_CATEGORIES = new Set([
-  'time-travel', 'stickman', 'relatable-animated', 'microdrama',
-  'ai-transformation', 'miniature-giant', 'fantasy-mythology', 'kids-animation',
-  'animal-pet', 'comedy-meme', 'food-imagination',
-]);
+const dedicatedBanks: Record<string, string> = {
+  microdrama: 'microdrama', 'what-if': 'whatIf', 'educational-facts': 'factual',
+  'howto-diy': 'howto', 'affiliate-marketing': 'commercial',
+  'satisfying-restoration': 'restoration', 'mystery-horror': 'mystery', 'scenic-aesthetic': 'scenic',
+};
 
 /**
  * Selects one category-appropriate creative lens for the "Kembangkan Ide Ini" action,
@@ -345,18 +338,14 @@ export function getIdeaEnhancementDirection(
   usedDirectionIds: string[] = []
 ): IdeaEnhancementDirection {
   const category = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
-  const bankKey =
-    category === 'microdrama' ? 'microdrama'
-      : category === 'what-if' ? 'whatIf'
-      : category === 'product-story' || category === 'affiliate-marketing' ? 'commercial'
-        : category === 'educational-facts' || category === 'howto-science' ? 'factual'
-          : category === 'satisfying-restoration' ? 'restoration'
-            : category.startsWith('howto-') ? 'howto'
-              : category === 'mystery-horror' ? 'mystery'
-                : category === 'scenic-aesthetic' ? 'scenic'
-                  : STORY_ENHANCEMENT_CATEGORIES.has(category) ? 'storytelling'
-                    : 'general';
-  const bank = IDEA_ENHANCEMENT_DIRECTION_BANKS[bankKey];
+  const profile = webDirection(category);
+  const key = dedicatedBanks[category];
+  const bank = key ? IDEA_ENHANCEMENT_DIRECTION_BANKS[key]
+    : profile ? (profile.choices || profile.beats).map((label, i) => ({
+      id: category + '-angle-' + i,
+      label,
+      instruction: [profile.subject, label, profile.camera, profile.voice].join('. '),
+    })) : IDEA_ENHANCEMENT_DIRECTION_BANKS.general;
   const usedSet = new Set(Array.isArray(usedDirectionIds) ? usedDirectionIds : []);
   const freshPool = bank.filter((d) => !usedSet.has(d.id));
   const pool = freshPool.length > 0 ? freshPool : bank;

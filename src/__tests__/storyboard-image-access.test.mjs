@@ -46,7 +46,7 @@ const success = () =>
   Response.json({ output: [{ type: 'image_generation_call', result: png.split(',')[1] }] });
 const send = vi.fn();
 
-async function render(bundleRenderToken, withPhotos = true) {
+async function render(bundleRenderToken, withPhotos = true, category_id = undefined) {
   const res = {
     setHeader() {},
     status(code) {
@@ -66,7 +66,7 @@ async function render(bundleRenderToken, withPhotos = true) {
         payload: {
           categoryId: 'affiliate-marketing',
           bundleRenderToken,
-          imagePromptJson: { grid_layout: { total_panels: 4 }, aspect_ratio: '9:16', panels: [] },
+          imagePromptJson: { category_id, grid_layout: { total_panels: 4 }, aspect_ratio: '9:16', panels: Array.from({length:4},(_,i)=>({panel:i+1,action:'Demonstrate product'})) },
           ...(withPhotos && { productImage: png, modelImage: png }),
         },
       },
@@ -88,6 +88,15 @@ describe('Storyboard render access and billing', () => {
     charge.mockClear();
     steps.mockClear();
   });
+  it('rejects foreign category panels before rendering or spending credits', async () => {
+    const result = await render('', true, 'time-travel');
+    expect(result.statusCode).toBe(422);
+    expect(result.body).toMatchObject({ error: 'STUDIO_CATEGORY_MISMATCH', creditsCost: 0 });
+    expect(send).not.toHaveBeenCalled();
+    expect(steps).not.toHaveBeenCalled();
+    expect(charge).not.toHaveBeenCalled();
+  });
+
   it('settles a reserved ticket once after a transient rejection and refuses replay', async () => {
     const action = '1'.repeat(24);
     const token = mintStoryboardBundleToken('test-user', 'r2-' + action);

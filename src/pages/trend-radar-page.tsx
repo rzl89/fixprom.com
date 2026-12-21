@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTrendStore } from '@/stores/trend-store';
-import { useProjectStore } from '@/stores/project-store';
+import { webDirection } from '@/lib/flowstoryboard/web-category-direction.mjs';
 import { useLanguageStore } from '@/stores/language-store';
 import { getCategoryById } from '@/context-engine';
 import { computeWeekLabels } from '@/lib/flowstoryboard/trend-radar-curator.mjs';
@@ -62,7 +62,7 @@ export const TrendRadarPage: React.FC = () => {
     triggerBackgroundAutoRefreshIfDue,
   } = useTrendStore();
 
-  const { createProject } = useProjectStore();
+
   const trends = getFilteredTrends();
 
   useEffect(() => {
@@ -80,25 +80,18 @@ export const TrendRadarPage: React.FC = () => {
   }, [config.lastRefreshSource, config.weekLabelEn, config.weekLabelId, language]);
 
   const handleCreateFromTrend = (trend: TrendObservation) => {
-    const targetCat = trend.categoryRelevance[0] || 'time-travel';
-    const trendTitle = language === 'en' ? (trend.titleEn || trend.title) : trend.title;
-    createProject(`Trend: ${trendTitle}`, targetCat, 'indonesia_natural');
-
+    // Multiple matches need an explicit category choice. A trend title isn't a user brief.
+    const targets = trend.categoryRelevance.filter(id => webDirection(id));
+    if (targets.length !== 1) {
+      navigate('/studio');
+      return;
+    }
     showToast({
       type: 'success',
-      title: t('Proyek Baru Dibuat dari Tren', 'New Project Created from Trend'),
-      message: t(
-        `Mengarahkan ke Idea Studio untuk mengeksplorasi format "${trendTitle}"`,
-        `Redirecting to Idea Studio to explore format "${trendTitle}"`
-      ),
+      title: t('Format tren dipilih', 'Trend format selected'),
+      message: t('Pilih topik di dalam kategori ini.', 'Choose a topic within this category.'),
     });
-
-    navigate('/studio', {
-      state: {
-        categoryId: targetCat,
-        topic: trendTitle,
-      },
-    });
+    navigate('/studio', { state: { categoryId: targets[0] } });
   };
 
   return (

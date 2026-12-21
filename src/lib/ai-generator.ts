@@ -40,7 +40,7 @@ export interface EnhanceIdeaParams {
   cliffhangerStyle?: string;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
-  previousEnhancements?: Array<{ directionId?: string; hookLine?: string; text: string }>;
+  previousEnhancements?: Array<{ categoryId: string; directionId?: string; hookLine?: string; text: string }>;
   usedDirectionIds?: string[];
   uiLanguage?: 'id' | 'en';
 }
@@ -83,7 +83,6 @@ import {
   normalizeSeriesBible,
 } from '@/lib/flowstoryboard/microdrama-series-engine.mjs';
 import { NANO_BANANA_TOOLS } from '@/data/nano-banana-tools.mjs';
-import { useTrendStore } from '@/stores/trend-store';
 import { getCategoryById } from '@/context-engine';
 import { getVisualStyleById, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
 import {
@@ -103,7 +102,6 @@ import { saveIdeasToSupabase, fetchRecentIdeasFromSupabase, supabase } from '@/l
 import {
   getDiverseAngles,
   getIdeaEnhancementDirection,
-  filterDiverseBatch,
   CREATIVE_DIMENSIONS,
 } from '@/lib/diversity-engine';
 
@@ -141,7 +139,7 @@ export async function generateContentIdeas(
   }
 
   // 2. Select distinct creative dimensions for this batch
-  const assignedAngles = getDiverseAngles(targetCount);
+
 
   // 3. Try calling the secure backend AI proxy
   try {
@@ -188,7 +186,6 @@ export async function generateContentIdeas(
           episodeComplexityBrief: [config.additionalTheme, subcat?.name, subcat?.description, category.name, category.description].filter(Boolean).join(' '),
           count: targetCount,
           ideaMemory: { recentIdeas },
-          assignedAngles: assignedAngles.map((a) => `${a.name} (${a.angleDescription})`),
           creativeEntropy: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           uiLanguage: 'id',
           targetModel: config.targetModel || 'universal-neutral',
@@ -251,65 +248,18 @@ export async function generateContentIdeas(
     }
 
     if (data.success && rawList.length > 0) {
-        const localTrendMatch = useTrendStore
-          .getState()
-          .trends.find((t) => Array.isArray(t.categoryRelevance) && t.categoryRelevance.includes(category.id));
         const resolvedTrendEvidence =
           typeof data.matchedTrendSummary === 'string' && data.matchedTrendSummary.trim()
             ? `Sinyal Tren Aktif: ${data.matchedTrendSummary.trim()}`
-            : localTrendMatch
-            ? `Sinyal Tren Aktif: ${localTrendMatch.title}`
-            : 'Format hook tervalidasi dari pola retensi & shareability tinggi 2026.';
-
-        const isSilentProductStory =
-          config.dialogLanguage === 'none' || config.dialogueMode === 'none';
-        const productStoryFallbackSynopsis = isSilentProductStory
-          ? 'Konsep visual menampilkan produk secara utuh, detail yang bisa diperiksa, konteks penggunaan yang relevan, lalu ditutup dengan ajakan mengecek informasi produk.'
-          : 'Sebelum memilih, pastikan detail produk ini sesuai kebutuhanmu. Mulai dari tampilan dan bagian yang bisa kamu nilai langsung. Cocokkan pilihan dengan cara kamu akan menggunakannya. Untuk bahan, ukuran, atau spesifikasi yang belum terlihat, cek informasi pada deskripsi produk. Kalau sudah sesuai, lihat pilihan yang tersedia melalui tautan produk.';
-        const productStoryFallbackBeats = isSilentProductStory
-          ? [
-              'Panel 1 [Hook]: Visual: buka dengan tampilan hero produk yang paling jelas.',
-              'Panel 2 [Kebutuhan]: Visual: tampilkan konteks penggunaan yang relevan.',
-              'Panel 3 [Reveal]: Visual: perlihatkan produk secara utuh dari sudut berbeda.',
-              'Panel 4 [Detail]: Visual: sorot satu detail produk yang benar-benar terlihat.',
-              'Panel 5 [Demo]: Visual: tunjukkan cara penggunaan yang masuk akal untuk produk ini.',
-              'Panel 6 [Pertimbangan]: Visual: tampilkan detail lain yang membantu pembeli membandingkan.',
-              'Panel 7 [Konteks]: Visual: tempatkan produk dalam konteks penggunaan sehari-hari.',
-              'Panel 8 [Tampilan Utuh]: Visual: berikan pandangan lengkap tanpa perubahan identitas.',
-              'Panel 9 [CTA]: Visual: tutup dengan hero produk dan informasi pilihan.',
-            ]
-          : [
-              'Panel 1 [Hook]: Visual: buka dengan hero produk yang paling jelas — VO: "Sebelum memilih, pastikan detailnya sesuai kebutuhanmu."',
-              'Panel 2 [Kebutuhan]: Visual: tampilkan konteks penggunaan yang relevan — VO: "Mulai dari hal yang benar-benar kamu butuhkan."',
-              'Panel 3 [Reveal]: Visual: perlihatkan produk secara utuh — VO: "Lihat bentuk dan tampilannya dari dekat."',
-              'Panel 4 [Detail]: Visual: sorot detail yang benar-benar terlihat — VO: "Perhatikan bagian yang bisa kamu nilai langsung."',
-              'Panel 5 [Demo]: Visual: tunjukkan cara penggunaan yang masuk akal — VO: "Sesuaikan cara pakainya dengan petunjuk produk."',
-              'Panel 6 [Pertimbangan]: Visual: tampilkan detail lain untuk dibandingkan — VO: "Cek juga spesifikasi yang belum terlihat."',
-              'Panel 7 [Konteks]: Visual: tampilkan konteks penggunaan sehari-hari — VO: "Pilih sesuai aktivitas dan kebutuhanmu."',
-              'Panel 8 [Tampilan Utuh]: Visual: berikan pandangan lengkap produk — VO: "Bandingkan detailnya sebelum menentukan pilihan."',
-              'Panel 9 [CTA]: Visual: tutup dengan hero produk — VO: "Cek deskripsi dan pilihan melalui tautan produk."',
-            ];
+            : undefined;
 
         const candidateIdeas: ContentIdea[] = rawList.map((raw: any, idx: number): ContentIdea => ({
           id: `idea_ai_${Date.now()}_${idx + 1}_${Math.random().toString(36).substring(2, 6)}`,
           title: raw.title || `${category.name} #${idx + 1}`,
           hook: raw.hook || '[Detik 0-3] Hook pembuka dramatis',
           premise: raw.premise || category.description,
-          synopsis: raw.synopsis || (category.id === 'product-story' ? productStoryFallbackSynopsis : raw.premise || ''),
-          storyBeats: Array.isArray(raw.storyBeats) && raw.storyBeats.length > 0
-            ? raw.storyBeats
-            : ['affiliate-marketing','product-story'].includes(category.id)
-                ? productStoryFallbackBeats
-                : [
-                  'Panel 1 [Hook 0-3d]: Pembukaan langsung di tengah aksi/interaksi utama.',
-                  'Panel 2 [Eksplorasi Lokasi]: Detail visual suasana & latar tempat.',
-                  'Panel 3 [Interaksi Awal]: Karakter utama berinteraksi dengan lingkungan/warga.',
-                  'Panel 4 [Detail Unik]: Fokus jarak dekat pada momen menarik.',
-                  'Panel 5 [Twist Detik 8-12]: Kejutan yang membalikkan ekspektasi penonton.',
-                  'Panel 6 [Eskalasi]: Ketegangan atau kelucuan meningkat.',
-                  'Panel 7 [Klimaks]: Puncak visual dan reaksi paling kuat.',
-                  'Panel 8 [Penutup / Loop]: Punchline penutup yang memicu komentar & share.',
-                ],
+          synopsis: raw.synopsis || raw.premise || '',
+          storyBeats: Array.isArray(raw.storyBeats) ? raw.storyBeats : [],
           cameraMode:
             config.cameraMode && config.cameraMode !== 'auto'
               ? normalizeCameraMode(config.cameraMode)
@@ -396,74 +346,9 @@ export async function generateContentIdeas(
           createdAt: new Date().toISOString(),
         }));
 
-        // Filter duplicates within this batch (preserve premise-faithful user-brief variants up to 0.90 Jaccard)
-        // Microdrama has already passed server-side dialogue review and billing.
-        // Never replace missing or paid episodes with generic, unreviewed beats.
-        const diverseAccepted = category.id === 'microdrama' ? candidateIdeas : filterDiverseBatch(
-          candidateIdeas,
-          targetCount,
-          config.additionalTheme?.trim() ? 0.9 : 0.65
-        );
-
-        // If filtering removed duplicates and left fewer than targetCount, pad with distinct angle variations
-        if (category.id !== 'microdrama' && diverseAccepted.length < targetCount) {
-          const padNeed = targetCount - diverseAccepted.length;
-          for (let p = 1; p <= padNeed; p++) {
-            const angle = assignedAngles[(diverseAccepted.length + p - 1) % assignedAngles.length];
-            const subcatItem = subcat || {name:category.name,id:undefined};
-            const topicPrefix = config.additionalTheme ? `${config.additionalTheme}: ` : '';
-            diverseAccepted.push({
-              id: `idea_div_${Date.now()}_${p}_${Math.random().toString(36).substring(2, 6)}`,
-              title: `${topicPrefix}${angle.name} — ${subcatItem.name}`,
-              hook: `[Detik 0-3] ${angle.hookPattern}`,
-              premise: `Eksplorasi ${angle.angleDescription} dalam konteks ${subcatItem.name}.`,
-              synopsis: `Di latar dinamis, karakter menghadapi ${angle.conflictType.toLowerCase()} Alur bergerak cepat menuju twist yang tidak tertebak.`,
-              storyBeats: [
-                'Panel 1 [Hook 0-3d]: Kejadian tak terduga langsung menghentikan scroll penonton.',
-                'Panel 2 [Konteks Lokasi]: Latar dan karakter utama terlihat jelas.',
-                'Panel 3 [Interaksi Awal]: Karakter mulai merespons situasi di lokasi.',
-                'Panel 4 [Detail Visual]: Sudut dekat menyorot reaksi atau objek kunci.',
-                'Panel 5 [Twist Detik 8-12]: Kejutan di tengah video yang menahan retensi.',
-                'Panel 6 [Eskalasi]: Situasi berkembang makin seru atau menegangkan.',
-                'Panel 7 [Puncak/Klimaks]: Momen paling intens atau visual paling memukau.',
-                'Panel 8 [Payoff/Loop]: Penyelesaian cerdas yang memancing diskusi komentar.',
-              ],
-              cameraMode: normalizeCameraMode(config.cameraMode || 'auto'),
-              conflict: angle.conflictType,
-              ending: 'Penyelesaian berkesan dengan payoff emosional autentik.',
-              estimatedDuration: config.duration || '30-60s',
-              visualStyle: config.visualStyle || 'cinematic_realistic',
-              suggestedLocation: 'Latar natural seimbang sesuai kebutuhan adegan',
-              localizationNotes: 'Dialog santai percakapan harian. Hindari karikatur atau simbol lokal berlebihan.',
-              creativeRationale: `Menerapkan framework ${category.name} dengan pendekatan ${angle.name}.`,
-              creativeFramework: config.creativeFramework || category.creativeFramework,
-              hookStyle: config.hookStyle || category.hookStyle,
-              globalGuidance:
-                config.globalGuidance ||
-                category.globalGuidance,
-              categoryId: category.id,
-              ...(resolvedBrief
-                ? { userBrief: resolvedBrief }
-                : {}),
-              ...(category.id === 'time-travel' && config.timeTravelLocationId
-                ? {
-                    timeTravelLocationId: config.timeTravelLocationId,
-                    ...(config.customTimeTravelLocation
-                      ? { customTimeTravelLocation: config.customTimeTravelLocation }
-                      : {}),
-                  }
-                : {}),
-              subcategoryId: subcatItem.id,
-              saved: false,
-              createdAt: new Date().toISOString(),
-            });
-          }
-        }
-
-        // Persist to Supabase ideas table and local history
-        void saveIdeasToSupabase(diverseAccepted, config.projectId);
-
-        return diverseAccepted;
+        // Return only the ideas accepted and billed by the category validator.
+        void saveIdeasToSupabase(candidateIdeas, config.projectId);
+        return candidateIdeas;
     }
   } catch (err) {
     // Preserve offline fallback only in headless Node/test environments (no window)
@@ -481,6 +366,7 @@ export async function generateContentIdeas(
   // 4. Diverse Algorithmic Fallback (Dynamic combinatorial generation)
   await new Promise((resolve) => setTimeout(resolve, 500));
 
+  const assignedAngles = getDiverseAngles(targetCount);
   const fallbackIdeas: ContentIdea[] = [];
   const duration: DurationRange = config.duration || '30-60s';
   const visualStyle: VisualStyle = config.visualStyle || 'cinematic_realistic';
@@ -1116,12 +1002,15 @@ export async function developStoryFromIdea(
         `Gagal menyusun storyboard Microdrama dari server. Storyboard sintetis tidak dibuat. ${detail || 'Silakan coba lagi.'}`.trim()
       );
     }
-    console.info('Backend story develop proxy offline, utilizing Algorithmic Context Engine.', err);
+    // A rejected web request must never become a locally fabricated paid result.
+    if (typeof window !== 'undefined') throw err;
   }
 
   if (isMicrodramaCategory) {
     throw new Error('Gagal menyusun storyboard Microdrama dari server. Storyboard sintetis tidak dibuat. Silakan coba lagi.');
   }
+
+  if (typeof window !== 'undefined') throw new Error('Server belum mengembalikan storyboard yang sesuai.');
 
   // 2. Deterministic Algorithmic Fallback — derive characters from idea data, not hardcoded names
 
@@ -1610,8 +1499,8 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
     const enhancementDirection = getIdeaEnhancementDirection(categoryId, Math.random, combinedUsedIds);
     const clipHistoryField = (value: unknown, maxLength: number): string =>
       String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
-    const recentIdeaMemory = recentIdeas.slice(0, 12).map((idea) => ({
-      categoryId: clipHistoryField(idea.categoryId || categoryId, 80),
+    const recentIdeaMemory = recentIdeas.filter(idea => idea.categoryId === categoryId).slice(0, 12).map((idea) => ({
+      categoryId: clipHistoryField(idea.categoryId, 80),
       title: clipHistoryField(idea.title, 180),
       hook: clipHistoryField(idea.hook, 240),
       premise: clipHistoryField(idea.premise, 420),
@@ -1651,7 +1540,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
           cliffhangerStyle,
           timeTravelLocationId,
           customTimeTravelLocation,
-          creativeDirection: enhancementDirection,
+          creativeDirection: { ...enhancementDirection, categoryId },
           previousEnhancements: previousEnhancements.slice(-6),
           variationIndex: previousEnhancements.length,
           ideaMemory: { recentIdeas: recentIdeaMemory },
