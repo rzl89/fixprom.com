@@ -1,3 +1,4 @@
+import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
 /**
@@ -259,14 +260,14 @@ export function buildCanonicalStoryboardSchemaPrompt({
   ],
   "characters": [
     {
-      "name": "string (buat minimal 2 karakter berbeda jika mode Dialog Antar Karakter aktif)",
+      "name": "string (gunakan array kosong untuk adegan tanpa tokoh, minimal 2 tokoh jika Dialog Antar Karakter aktif)",
       "role": "string (Bahasa Indonesia)",
-      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, kulit, rambut/hijab/bulu)",
-      "clothing": "string (Bahasa Indonesia — detail pakaian/kostum & warna spesifik)",
+      "appearance": "string (Bahasa Indonesia — ciri visual subjek sesuai kategori)",
+      "clothing": "string (Bahasa Indonesia — pakaian dan warna jika relevan)",
       "personality": "string (Bahasa Indonesia)",
       "voiceStyle": "string (Bahasa Indonesia)",
       "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2", "jangkar visual 3"],
-      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (exact gender/species, age, facial structure, skin/coat tone, hair/hijab, exact garment/product colors, materials, and accessories — MUST transcribe IMAGE_A / IMAGE_COSTAR / IMAGE_B faithfully when attached)"
+      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (subject shape, distinctive features, colors and materials where applicable — MUST transcribe IMAGE_A / IMAGE_COSTAR / IMAGE_B faithfully when attached)"
     }
   ],
   "worldBible": {
@@ -293,9 +294,9 @@ export function buildCanonicalStoryboardSchemaPrompt({
       "purpose": "string (Bahasa Indonesia)",
       "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
       "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
-      "englishAction": "100% PURE ENGLISH specific physical action, mid-dialogue parted-lip speech articulation ONLY on front-facing active-speaker panels (neutral closed lips on silent listener or facing-away panels; NEVER a static studio smile!), exact eye-line gaze toward local conversation partner or focal object, and body/hair interaction with environment (18-32 words)",
+      "englishAction": "100% PURE ENGLISH specific visible change in the subject and interaction with its environment. Only for an on-screen speaking character show natural speech articulation (18-32 words)",
       "reaction": "string (Reaksi karakter/lingkungan dalam Bahasa Indonesia)",
-      "englishReaction": "concise 100% PURE ENGLISH authentic unposed facial micro-expression & silent listener reaction (6-14 words)",
+      "englishReaction": "concise 100% PURE ENGLISH visible response of the subject or surroundings to the action (6-14 words)",
       "keyObject": "string (Objek fokus dalam Bahasa Indonesia)",
       "englishKeyObject": "concise 100% PURE ENGLISH focal prop/product/element (2-6 words)",
       "emotion": "string (Emosi dalam Bahasa Indonesia)",
@@ -356,12 +357,12 @@ export function buildCanonicalStoryboardSchemaPrompt({
     {
       "name": "string${isCharacterDialogue ? ' (buat MINIMAL 2 objek karakter berbeda di array ini agar saling berdialog)' : ''}",
       "role": "string (Bahasa Indonesia)",
-      "appearance": "string (Bahasa Indonesia — ciri wajah, usia, kulit, rambut/hijab/bulu)",
-      "clothing": "string (Bahasa Indonesia — detail pakaian/kostum & warna spesifik)",
+      "appearance": "string (Bahasa Indonesia — ciri visual subjek sesuai kategori)",
+      "clothing": "string (Bahasa Indonesia — pakaian dan warna jika relevan)",
       "personality": "string (Bahasa Indonesia)",
       "voiceStyle": "string (Bahasa Indonesia)",
       "consistencyAnchors": ["jangkar visual 1 (Bahasa Indonesia)", "jangkar visual 2", "jangkar visual 3"],
-      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (exact gender/species, age, facial structure, skin/coat tone, hair/hijab, exact garment/product colors, materials, and accessories — MUST transcribe IMAGE_A / IMAGE_B faithfully when attached)"
+      "englishAnchor": "ONE hyper-specific 40-65 word 100% PURE ENGLISH canonical subject/product visual anchor (subject shape, distinctive features, colors and materials where applicable — MUST transcribe IMAGE_A / IMAGE_B faithfully when attached)"
     }
   ],
   "worldBible": {
@@ -509,10 +510,13 @@ export function compileCanonicalStoryboardBlueprint(
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
 
   // 1. Normalize Characters & Canonical English Anchor
+  const direction = webDirection(categoryId);
+  const subjectOnly = direction && !isCharacterDialogueMode && !hasModelImg && !hasCoStarImg && !isMicrodrama;
   const baseRawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
     ? [...pkg.characters]
     : pkg.character && typeof pkg.character === 'object'
     ? [pkg.character]
+    : subjectOnly ? [{name:idea?.title || 'Subjek', role:'Subjek utama', englishAnchor:direction.subject}]
     : [
         {
           name: idea?.title || 'Protagonist',
@@ -579,10 +583,10 @@ export function compileCanonicalStoryboardBlueprint(
     String(
       primaryChar.englishAnchor ||
         pkg.imagePromptJson?.global_consistency?.anchor_description ||
-        `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
+        direction?.subject || `${primaryChar.name || 'Primary Subject'}: expressive consistent protagonist with canonical wardrobe and distinct visual traits.`
     ).trim(),
     primaryChar.clothing
-      ? `Canonical wardrobe locked across all Microdrama shots: ${String(primaryChar.clothing).trim()}.`
+      ? `Canonical wardrobe locked across all ${isMicrodrama ? 'Microdrama ' : ''}shots: ${String(primaryChar.clothing).trim()}.`
       : '',
   ].filter(Boolean).join(' ');
 
@@ -597,7 +601,7 @@ export function compileCanonicalStoryboardBlueprint(
         hasCoStarImg && !isAdOrAffiliate && !rawSecondAnchor.includes('IMAGE_COSTAR')
           ? `[IMAGE_COSTAR Co-Star Lock] ${rawSecondAnchor}`
           : rawSecondAnchor
-      }${rawChars[1]?.clothing ? ` Canonical wardrobe locked across all Microdrama shots: ${String(rawChars[1].clothing).trim()}.` : ''}`
+      }${rawChars[1]?.clothing ? ` Canonical wardrobe locked across all ${isMicrodrama ? 'Microdrama ' : ''}shots: ${String(rawChars[1].clothing).trim()}.` : ''}`
     : '';
 
   const combinedAnchor = `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
@@ -650,7 +654,7 @@ export function compileCanonicalStoryboardBlueprint(
     rules:
       Array.isArray(wb.rules) && wb.rules.length > 0
         ? wb.rules
-        : ['Pertahankan identitas wajah, pakaian, dan pencahayaan konsisten di seluruh panel'],
+        : ['Jaga ciri subjek, posisi objek dan pencahayaan antaradegan.'],
   };
 
   // 3. Normalize & Deterministically Compile Scenes (supports 1, 2, 4, 6, 8, or 9 scenes)
@@ -676,7 +680,11 @@ export function compileCanonicalStoryboardBlueprint(
   const preparedPanels = Array.from({ length: expectedPanelCount }, (_, idx) => {
     const panelNum = idx + 1;
     const rawScene = rawScenes[idx] || (isTimeTravelVlog ? {} : rawScenes[idx % Math.max(1, rawScenes.length)]) || {};
-    const defBeat = defaultBeats[idx] || defaultBeats[defaultBeats.length - 1];
+    const template = defaultBeats[idx] || defaultBeats.at(-1);
+    const phase = direction && Math.round(idx*(direction.beats.length-1)/Math.max(expectedPanelCount-1,1));
+    const defBeat = direction && !isTimeTravelVlog && expectedPanelCount>2
+      ? {...template,beat:direction.beats[phase],movement:direction.camera,emotion:''}
+      : template;
 
     const witness = isTimeTravelVlog && expectedPanelCount===9 ? witnessShot(panelNum,effectiveCameraMode) : null;
     const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
@@ -697,12 +705,12 @@ export function compileCanonicalStoryboardBlueprint(
     const englishAction = String(
       rawScene?.englishAction ||
         pkg.imagePromptJson?.panels?.[idx]?.action ||
-        witness?.action || `Protagonist performs beat ${panelNum} expressive action with natural posture`
+        witness?.action || (direction && direction.subject+' — '+defBeat.beat) || `Protagonist performs beat ${panelNum} expressive action with natural posture`
     ).trim();
     const englishReaction = String(
       rawScene?.englishReaction ||
         pkg.imagePromptJson?.panels?.[idx]?.reaction ||
-        'Authentic expressive gaze and natural body language'
+        direction?.subject || 'Authentic expressive gaze and natural body language'
     ).trim();
     const englishKeyObject = String(
       rawScene?.englishKeyObject ||
@@ -714,7 +722,7 @@ export function compileCanonicalStoryboardBlueprint(
     ).trim();
     const englishSetting = String(rawScene?.englishSetting || englishEnv).trim();
     const englishSfx = String(
-      rawScene?.englishSfx || 'Crisp tactile Foley and natural room ambience'
+      rawScene?.englishSfx || direction?.sound || 'Crisp tactile Foley and natural room ambience'
     ).trim();
 
     const rawVoCandidate = isCharacterDialogueMode
@@ -1126,6 +1134,12 @@ export function compileCanonicalStoryboardBlueprint(
           negative_prompt: `${panelSpec.negativeGridGuardrails}, top header banner, poster title header, total time header, legend icons bar, text at top of image, truncated poster, cropped grid, camera instructions printed as text, technical labels on image, subtitle banners on panels, speech bubbles, gibberish labels, watermark, blurry, deformed fingers, extra limbs, inconsistent character${styleNegativeClause ? `, ${styleNegativeClause}` : ''}`,
         };
 
+  if (direction) {
+    imagePromptJson.category_id = categoryId;
+    imagePromptJson.camera_mode = effectiveCameraMode;
+    imagePromptJson.speech_enabled = includeVoiceover;
+  }
+
   // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
   const isLongMultiClipDuration = totalSec >= 25 && expectedPanelCount > 1;
   const commercialVoLines = includeVoiceover ? voLinesForPlaybook : [];
@@ -1196,12 +1210,12 @@ export function compileCanonicalStoryboardBlueprint(
           ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
           audio_design: {
             music_mood: String(
-              audioMood.musicMood ||
+              audioMood.musicMood || direction?.music ||
                 (isAffiliateDirectCompiler
                   ? 'Clean upbeat TikTok/Shopee affiliate groove that stays bright and supportive behind product VO'
                   : 'Modern commercial groove building cleanly toward CTA')
             ).trim(),
-            sfx_layers: `${String(audioMood.sfxLayers || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
+            sfx_layers: `${String(audioMood.sfxLayers || direction?.sound || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
@@ -1251,8 +1265,8 @@ export function compileCanonicalStoryboardBlueprint(
           ...(continuousShotSpec ? { continuous_shot_spec: continuousShotSpec } : {}),
           ...(keyframeInterpolationSpec ? { keyframe_interpolation_spec: keyframeInterpolationSpec } : {}),
           audio_design: {
-            music_mood: String(audioMood.musicMood || 'Expressive cinematic score matching emotional story pacing').trim(),
-            sfx_layers: `${String(audioMood.sfxLayers || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim()} — Dynamic mix: foreground crisp environmental Foley during speech pauses; duck background bed -8 dB beneath spoken VO.`,
+            music_mood: String(audioMood.musicMood || direction?.music || 'Expressive cinematic score matching emotional story pacing').trim(),
+            sfx_layers: `${String(audioMood.sfxLayers || direction?.sound || 'Authentic environmental ambience, footsteps, and tactile object Foley').trim()} — Dynamic mix: foreground crisp environmental Foley during speech pauses; duck background bed -8 dB beneath spoken VO.`,
             voiceover: includeVoiceover
               ? {
                   coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
@@ -1381,7 +1395,7 @@ export function compileCanonicalStoryboardBlueprint(
         `Format Visual: ${panelSpec.badgeId}`,
         hasModelImg
           ? `Kontinuitas Subjek: Foto referensi IMAGE_A dikunci penuh ke karakter utama di seluruh ${expectedPanelCount} panel`
-          : `Kontinuitas Karakter: Anchor fisik & kostum disinkronkan identik di seluruh ${expectedPanelCount} panel`,
+          : `Kontinuitas Subjek: Ciri visual dijaga konsisten di seluruh ${expectedPanelCount} panel`,
         `Durasi & Audio: Tepat ${totalSec}.0 detik dengan sinkronisasi timeline otomatis`,
       ];
 

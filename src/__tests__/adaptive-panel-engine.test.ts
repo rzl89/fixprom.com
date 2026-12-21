@@ -307,7 +307,9 @@ describe('Adaptive Storyboard Format & Panel Engine (1, 2, 4, 6, 8, 9 Panels)', 
       }),
     });
 
-    expect(sys4.staticPrefix).toBe(sys8.staticPrefix);
+    expect(sys4.systemPrompt).toContain('Include exactly 4 sequential scene items');
+    expect(sys8.systemPrompt).toContain('Include exactly 8 sequential scene items');
+    expect(sys4.systemPrompt).not.toContain('Include exactly 8 sequential scene items');
     expect(sys4.systemPrompt).toContain('EXACTLY 4 SCENES / 2x2 QUAD GRID');
   });
 });
