@@ -1,3 +1,4 @@
+import { usageAdmin } from '../src/lib/flowstoryboard/usage-admin.mjs';
 /**
  * Serverless Admin Management API — Fixprom
  * Protected serverless endpoint for Admin Panel:
@@ -1156,6 +1157,10 @@ export default async function handler(req, res) {
     }
 
 
+    if (action === 'usage_access' || action === 'usage_report') {
+      return usageAdmin(supabase, adminAuth, req, res, action);
+    }
+
       if (action === 'ai_image_tools_list' || action === 'ai_image_tools_activity') {
         try {
           const actor = await aiImageResolveActor(adminAuth);
@@ -1440,6 +1445,10 @@ export default async function handler(req, res) {
             adminAuth.message ||
             'PIN Admin tidak valid atau sesi Administrator tidak terautentikasi.',
         });
+      }
+
+      if (action === 'usage_rate') {
+        return usageAdmin(supabase, adminAuth, req, res, action);
       }
 
       if (action === 'verify_admin_session') {

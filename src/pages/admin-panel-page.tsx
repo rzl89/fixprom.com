@@ -1,3 +1,6 @@
+import { useUsageAccess } from '@/lib/usage-access';
+import { UsageReport } from '@/components/admin/UsageReport';
+import { ChartColumn } from 'lucide-react';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   useAdminStore,
@@ -152,7 +155,9 @@ export const AdminPanelPage: React.FC = () => {
   const [showPin, setShowPin] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const usageAccess = useUsageAccess(isAuthenticated, authUser?.id);
+  const [usageUser, setUsageUser] = useState('');
+  const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
@@ -1350,6 +1355,7 @@ export const AdminPanelPage: React.FC = () => {
   const unreadTicketsCount = (contactMessages || []).filter((m) => m.status === 'new').length;
 
   type AdminTabId =
+    | 'usage'
     | 'users'
     | 'subscriptions'
     | 'llm'
@@ -1381,6 +1387,11 @@ export const AdminPanelPage: React.FC = () => {
           icon: <Users className="w-4 h-4 shrink-0" />,
           badge: cloudUsers.length > 0 ? `${cloudUsers.length} User` : undefined,
         },
+        ...(usageAccess ? [{
+          id: 'usage' as const,
+          label: 'Laporan Pemakaian',
+          icon: <ChartColumn className="w-4 h-4 shrink-0" />,
+        }] : []),
         {
           id: 'subscriptions' as const,
           label: 'Kelola Langganan',
@@ -1501,6 +1512,7 @@ export const AdminPanelPage: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => {
+                    if (tab.id === 'usage') setUsageUser('');
                     setActiveTab(tab.id);
                     setMobileSidebarOpen(false);
                   }}
@@ -1629,6 +1641,9 @@ export const AdminPanelPage: React.FC = () => {
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
 
         {/* ══ TAB: Daftar Pengguna & Aktivasi Pro ══════════════════════════ */}
+        {activeTab === 'usage' && usageAccess && (
+          <UsageReport key={usageUser} initialUser={usageUser} />
+        )}
         {activeTab === 'users' && (
           <div className="space-y-6">
             {/* Stat Summary Cards */}
@@ -1858,6 +1873,12 @@ export const AdminPanelPage: React.FC = () => {
                               {u.credits_balance} Kredit
                             </span>
 
+                            {usageAccess && (
+                              <Button size="sm" variant="secondary" className="text-xs"
+                                onClick={() => { setUsageUser(u.id); setActiveTab('usage'); window.scrollTo(0, 0); }}>
+                                Riwayat
+                              </Button>
+                            )}
                             {/* Credit quick buttons */}
                             <Button
                               size="sm"
