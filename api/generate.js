@@ -2460,10 +2460,10 @@ HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Ind
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending seamlessly from ${resolvedUserBrief ? '"USER PRIMARY IDEA & DESCRIPTION BRIEF" and ' : ''}"STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt and develop the user’s core characters, setting, conflict, story beats, and ending without inventing unrelated premises!'}`;
 
       const visionImageParts = [
-        primaryModelImg ? { type: 'image_url', image_url: { url: primaryModelImg, detail: 'high' } } : null,
-        primaryCoStarImg ? { type: 'image_url', image_url: { url: primaryCoStarImg, detail: 'high' } } : null,
-        ...storyCast.extras.map(url=>({type:'image_url',image_url:{url,detail:'high'}})),
-        primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: 'high' } } : null,
+        primaryModelImg ? { type: 'image_url', image_url: { url: primaryModelImg, detail: isAdOrAffiliate ? 'auto' : 'low' } } : null,
+        primaryCoStarImg ? { type: 'image_url', image_url: { url: primaryCoStarImg, detail: 'low' } } : null,
+        ...storyCast.extras.map(url=>({type:'image_url',image_url:{url,detail:'low'}})),
+        primaryProductImg ? { type: 'image_url', image_url: { url: primaryProductImg, detail: isAdOrAffiliate ? 'auto' : 'low' } } : null,
       ].filter(Boolean);
 
       const finalStoryUserContent =
@@ -2485,6 +2485,59 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         apiKey,
         llmConfig: storyLlmConfig,
       });
+
+      // Keep-alive streaming: Cloudflare cuts idle HTTP responses after 100s with HTTP 524.
+      // Start sending valid RFC 8259 leading JSON newlines every 12s right before LLM work
+      // (after all synchronous auth/credit/validation checks have returned their real status codes).
+      let storyKeepAliveTimer = null;
+      const origResStatus = res.status.bind(res);
+      const origResJson = res.json.bind(res);
+      const stopStoryKeepAlive = () => {
+        if (storyKeepAliveTimer) {
+          clearInterval(storyKeepAliveTimer);
+          storyKeepAliveTimer = null;
+        }
+      };
+      if (
+        typeof res.flushHeaders === 'function' &&
+        typeof res.write === 'function' &&
+        typeof res.end === 'function' &&
+        !res.headersSent
+      ) {
+        try {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-transform');
+          res.setHeader('X-Accel-Buffering', 'no');
+          origResStatus(200);
+          res.flushHeaders();
+          res.write('\n');
+          storyKeepAliveTimer = setInterval(() => {
+            if (res.writableEnded || res.destroyed) {
+              stopStoryKeepAlive();
+              return;
+            }
+            try {
+              res.write('\n');
+            } catch {
+              stopStoryKeepAlive();
+            }
+          }, 12_000);
+          if (typeof res.on === 'function') {
+            res.on('close', stopStoryKeepAlive);
+          }
+          res.status = () => res;
+          res.json = (body) => {
+            stopStoryKeepAlive();
+            if (res.writableEnded || res.destroyed) return res;
+            res.end(JSON.stringify(body));
+            return res;
+          };
+        } catch {
+          stopStoryKeepAlive();
+          res.status = origResStatus;
+          res.json = origResJson;
+        }
+      }
 
       const { content, modelUsed, usage } = await callOpenAI(
         [
@@ -2717,7 +2770,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
               alignmentMessages,
               0.15,
               '',
-              { hasVisionImages: false, phase: 'review' }
+              { hasVisionImages: false, phase: 'review', totalBudgetMs: 180_000, minTimeoutMs: 5_000 }
             );
             alignmentText = alignmentResponse?.content || '';
           } catch (alignmentError) {
@@ -2740,7 +2793,11 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           }
           reviewOutcome = evaluateAlignmentResult(alignmentResult);
           if (reviewOutcome.issues.length === 0) break;
-          const canAutoRepair = alignmentAttempt === 0 && reviewOutcome.issues.length > 0;
+          const elapsedStoryMs = Date.now() - requestStartedAt;
+          const canAutoRepair =
+            alignmentAttempt === 0 &&
+            reviewOutcome.issues.length > 0 &&
+            elapsedStoryMs < 150_000;
           if (!canAutoRepair) break;
           priorAlignmentRaw = alignmentText;
           alignmentRepairAttempted = true;
