@@ -64,14 +64,33 @@ export const CREATIVE_OBJECT_STORY_CATEGORY_IDS = new Set([
 ]);
 
 export function normalizeReferenceLockMode(rawMode, categoryId = '') {
+  const normalizedCategoryId = normalizeCategoryId(String(categoryId || '').trim());
+  // Time Travel always locks the host face only. Clothing must adapt to the era and event,
+  // so a legacy face_and_outfit value must not copy the uploaded modern outfit into history.
+  if (normalizedCategoryId === 'time-travel' || normalizedCategoryId.startsWith('time-travel-')) {
+    return 'face_only_adaptive';
+  }
   if (rawMode === 'face_and_outfit' || rawMode === 'face_only_adaptive') {
     return rawMode;
   }
-  const normalizedCategoryId = normalizeCategoryId(String(categoryId || '').trim());
   return ERA_TRANSFORM_CATEGORY_IDS.has(normalizedCategoryId) || normalizedCategoryId === 'microdrama'
     ? 'face_only_adaptive'
     : 'face_and_outfit';
 }
+
+/**
+ * Time Travel reuses only the face-lock standard from Character Turnaround Studio v3:
+ * the reference photo is the sole facial authority, while pose, outfit, lighting and layout
+ * still come from the storyboard. No turnaround sheet and no extra vision call are required.
+ */
+export const TIME_TRAVEL_HOST_FACE_LOCK = [
+  'HOST FACE IDENTITY LOCK (FACE ONLY, CHARACTER TURNAROUND V3 STANDARD):',
+  '- The attached host photo is the ONLY facial identity authority. If any written description conflicts with the photo, the photo wins.',
+  '- Lock the same recognizable person in every panel where the host is visible: facial bone structure, face shape, forehead, brows, eye shape and color, nose bridge, lips, jawline, ears, skin tone and texture, age, gender presentation, facial hair, glasses if present, hairline and hair or hijab identity, and visible signature marks. Only features visible in the reference are canon; do not invent hidden features.',
+  '- Preserve identity while allowing natural candid expression, gaze, head angle, lighting, sweat, tears, soot, dust or wetness from the event. Do not beautify, replace with a lookalike, blend faces, change age, lighten or darken skin, or alter hair identity.',
+  '- The photo supplies FACE AUTHORITY ONLY. Never copy its clothing, studio pose, backdrop, lighting or posed expression into the storyboard. Wardrobe and body acting come from the target era and current event conditions.',
+  '- Do not paste a second portrait or a floating head. On POV or off-camera panels where the host is not visible, do not insert the host face or a reflection; follow the selected camera mode.',
+].join('\n');
 
 /**
  * Strictly isolated per-category uploaded model acting, dialogue expression, wardrobe adaptation,
@@ -99,7 +118,7 @@ export function getCategoryModelActingSpec(
         'TIME-TRAVEL ACTING & DIALOGUE OVERRIDE (ANTI-STUDIO-SMILE): Lock ONLY anatomical facial bone structure, eye/nose shape, skin tone, and hair/hijab identity from IMAGE_A. STRICTLY DISCARD the static studio smile, closed lips, stiff upright pose, and direct camera stare of IMAGE_A! Depict the protagonist genuinely immersed in time travel: mouth naturally parted mid-dialogue when conversing with period locals, direct eye-line contact looking AT the local speaker or historical event (only glancing at the lens during explicit vlogger greetings with excited/amazed candid expressions), eyebrows reacting with genuine awe, curiosity, or urgency, and hair/fabric physically moved by era wind, dust, mist, or torchlight.',
       wardrobeRuleEn:
         lockMode === 'face_only_adaptive'
-          ? 'ERA-ADAPTIVE WARDROBE (DEFAULT FOR TIME TRAVEL): Do NOT copy modern studio sweaters/indoor clothes from IMAGE_A. Dress the protagonist naturally for the target historical epoch, Indonesian folklore setting, or future era (authentic period fabrics or realistic weathered field-traveler outerwear reactive to local weather and light).'
+          ? 'ERA & EVENT-ADAPTIVE WARDROBE (FACE ONLY): Lock facial identity only; NEVER copy the modern outfit or studio styling from IMAGE_A. Dress the protagonist in clothing that belongs to the target historical epoch, Indonesian folklore setting, or future era. Condition every garment to the current event: soot, ash, dust, smoke or embers for fire and eruption; soaked fabric, sea spray, windblown hair or muddied and torn hems for storm, flood or sinking; weather-appropriate layers for cold, wind or heat. Keep garment design and colors continuous while moisture, dirt and wear accumulate naturally from the current moment. No clean studio outfit in the middle of a disaster.'
           : 'USER-LOCKED OUTFIT WITH REALISTIC WEATHERING: Keep the outfit colors and design from IMAGE_A, but integrate natural fabric creases, wind movement, ambient dust/mist, and authentic historical lighting bounce so it never looks pasted from a studio.',
       isolationGuardrailEn:
         'CATEGORY ISOLATION: Strictly historical/folklore/future time-travel narrative only—zero product sales pitches, zero modern studio beauty poses.',
@@ -518,7 +537,7 @@ export function getCategoryMediaRule(categoryId = '', storyboardType = '') {
       ...coStarCfg,
       usesOutfit3QuarterView: false,
       allowProductCta: false,
-      supportsLockModeToggle: true,
+      supportsLockModeToggle: id !== 'time-travel',
       defaultLockMode: 'face_only_adaptive',
       uploadTitle: 'Upload Foto Referensi + Model Lintas Era & Transformasi (Opsional)',
       modelSlotLabel: 'Foto Wajah & Karakter Model (IMAGE_A — Opsional)',

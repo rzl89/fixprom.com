@@ -73,8 +73,8 @@ describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', 
     expect(stickmanRule.supportsModelUpload).toBe(true);
   });
 
-  it('defaults time-travel, ai-transformation, and fantasy-mythology to face_only_adaptive while supporting face_and_outfit toggle', () => {
-    for (const catId of ['time-travel', 'ai-transformation', 'fantasy-mythology']) {
+  it('locks Time Travel to face-only adaptive wardrobe while other era-transform categories may still lock outfit', () => {
+    for (const catId of ['ai-transformation', 'fantasy-mythology']) {
       const rule = getCategoryMediaRule(catId);
       expect(rule.mediaMode).toBe('era_transform_character');
       expect(rule.defaultLockMode).toBe('face_only_adaptive');
@@ -82,6 +82,12 @@ describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', 
       expect(normalizeReferenceLockMode(undefined, catId)).toBe('face_only_adaptive');
       expect(normalizeReferenceLockMode('face_and_outfit', catId)).toBe('face_and_outfit');
     }
+    const travelRule = getCategoryMediaRule('time-travel');
+    expect(travelRule.mediaMode).toBe('era_transform_character');
+    expect(travelRule.defaultLockMode).toBe('face_only_adaptive');
+    expect(travelRule.supportsLockModeToggle).toBe(false);
+    expect(normalizeReferenceLockMode(undefined, 'time-travel')).toBe('face_only_adaptive');
+    expect(normalizeReferenceLockMode('face_and_outfit', 'time-travel')).toBe('face_only_adaptive');
 
     const adaptiveDirective = buildVisionStoryDirective({
       categoryId: 'time-travel',
@@ -92,13 +98,14 @@ describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', 
     expect(adaptiveDirective).toContain('IDENTITY FACE LOCK + ADAPTIVE ERA/STORY WARDROBE');
     expect(adaptiveDirective).toContain('PRIORITY #1 VISUAL OVERRIDE');
 
-    const fullLockDirective = buildVisionStoryDirective({
+    const legacyFullLockDirective = buildVisionStoryDirective({
       categoryId: 'time-travel',
       isAdOrAffiliate: false,
       hasModelImg: true,
       referenceLockMode: 'face_and_outfit',
     });
-    expect(fullLockDirective).toContain('FULL FACE + WARDROBE CONTINUITY LOCK');
+    expect(legacyFullLockDirective).toContain('IDENTITY FACE LOCK + ADAPTIVE ERA/STORY WARDROBE');
+    expect(legacyFullLockDirective).not.toContain('FULL FACE + WARDROBE CONTINUITY LOCK');
   });
 
   it('defaults Microdrama reference photos to face lock with story-adaptive wardrobe while preserving explicit full lock', () => {
@@ -227,9 +234,8 @@ describe('24-Category Visual Reference, Model Photo Lock & AI Vision Pipeline', 
         referenceLockMode: 'face_and_outfit',
       }
     );
-    expect(serverSynced.imagePromptJson.global_consistency.anchor_description).toContain(
-      '[IMAGE_A Full Subject & Outfit Lock]'
-    );
+    expect(serverSynced.imagePromptJson.global_consistency.anchor_description).toContain('Face Identity Lock');
+    expect(serverSynced.imagePromptJson.global_consistency.anchor_description).not.toContain('Full Subject & Outfit Lock');
     expect(serverSynced.videoPromptJson.consistency_lock).toBe(
       serverSynced.imagePromptJson.global_consistency.anchor_description
     );

@@ -1,6 +1,7 @@
 import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
+import { isDrasticTimeTravelEvent } from './time-travel-events.mjs';
 /**
  * Fixprom — Single-Pass Canonical Storyboard Blueprint & Deterministic Server Compiler
  *
@@ -447,6 +448,9 @@ export function compileCanonicalStoryboardBlueprint(
     referenceLockMode = 'face_and_outfit',
     productBrandName = '',
     cameraMode = 'auto',
+    timeTravelLocationId = '',
+    customTimeTravelLocation = null,
+    timeTravelUserBrief = '',
     episodicConfig = null,
     targetPanelCount,
     panelMode,
@@ -501,6 +505,11 @@ export function compileCanonicalStoryboardBlueprint(
     ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
     : ', no voiceover, no spoken narration, no talking, no speech';
   const effectiveCameraMode = cameraMode && cameraMode !== 'auto' ? cameraMode : (idea?.cameraMode || 'auto');
+  const travelDrastic = categoryId === 'time-travel' && isDrasticTimeTravelEvent({
+    locationId: timeTravelLocationId || idea?.timeTravelLocationId || '',
+    customLocation: customTimeTravelLocation || idea?.customTimeTravelLocation || null,
+    userBrief: timeTravelUserBrief || idea?.userBrief || idea?.premise || idea?.title || '',
+  });
 
   const isTimeTravelVlog = resolveIdeaCategoryFamily(categoryId) === 'time_travel' &&
     (['auto','vlog_host','first_person_pov'].includes(effectiveCameraMode));
@@ -686,7 +695,7 @@ export function compileCanonicalStoryboardBlueprint(
       ? {...template,beat:direction.beats[phase],movement:direction.camera,emotion:''}
       : template;
 
-    const witness = isTimeTravelVlog && expectedPanelCount===9 ? witnessShot(panelNum,effectiveCameraMode) : null;
+    const witness = isTimeTravelVlog && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic }) : null;
     const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
     const angle = witness ? witness.angle :
       effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
@@ -701,7 +710,7 @@ export function compileCanonicalStoryboardBlueprint(
       rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast'
     ).trim();
 
-    const englishBeat = String(rawScene?.englishBeat || defBeat.beat || `Panel ${panelNum} Beat`).trim();
+    const englishBeat = String(rawScene?.englishBeat || witness?.beat || defBeat.beat || `Panel ${panelNum} Beat`).trim();
     const englishAction = String(
       rawScene?.englishAction ||
         pkg.imagePromptJson?.panels?.[idx]?.action ||
@@ -718,7 +727,7 @@ export function compileCanonicalStoryboardBlueprint(
         (productBrandName ? productBrandName : 'Primary focal story element')
     ).trim();
     const englishEmotion = String(
-      rawScene?.englishEmotion || defBeat.emotion || 'Focused'
+      rawScene?.englishEmotion || (witness && travelDrastic ? 'Fearful, tense, overwhelmed' : defBeat.emotion) || 'Focused'
     ).trim();
     const englishSetting = String(rawScene?.englishSetting || englishEnv).trim();
     const englishSfx = String(

@@ -9,3 +9,22 @@ export const travelEvents: Array<{
 }>;
 export const travelDurations: string[];
 export function travelLabel(text: string): string;
+export const momentRule: string;
+export const momentDetails: Record<string, string>;
+export const customResearchRule: string;
+export const drasticTravelEventIds: Set<string>;
+export const postEventRule: string;
+export const postEventMomentDetails: Record<string, string>;
+export function getPostEventDetail(input?: {
+  locationId?: string;
+  customLocation?: object | null;
+  userBrief?: string;
+  extraText?: string;
+}): string;
+export function isDrasticTimeTravelEvent(input?: {
+  locationId?: string;
+  customLocation?: object | null;
+  userBrief?: string;
+  extraText?: string;
+  drastic?: boolean;
+}): boolean;

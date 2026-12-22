@@ -541,6 +541,9 @@ export async function developStoryFromIdea(
   const resolvedCategoryNeg = getCategoryNegativePrompt(idea.categoryId);
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const isMicrodramaCategory = idea.categoryId === 'microdrama';
+  // Time Travel host photos are visual references for the separate paid image render only.
+  // The 3-credit storyboard stage must not send them to the text model or trigger a vision charge.
+  const isTimeTravelStory = idea.categoryId === 'time-travel';
   const defaultSceneCount = isAdOrAffiliate ? 9 : 8;
   const effectiveCount =
     typeof options?.targetSceneCount === 'number' && options.targetSceneCount >= 1
@@ -550,9 +553,9 @@ export async function developStoryFromIdea(
       : defaultSceneCount;
   const effectiveDuration = options?.duration || idea.estimatedDuration || (isAdOrAffiliate ? '15s' : '15s');
   const effectiveDurationSeconds = parseDurationSeconds(effectiveDuration, isAdOrAffiliate ? 10 : 15);
-  const effectiveModelImage = options?.modelImage || idea?.modelReferenceImage || undefined;
-  const effectiveCoStarImage = options?.coStarImage || idea?.coStarReferenceImage || undefined;
-  const effectiveProductImage = options?.productImage || idea?.productReferenceImage || undefined;
+  const effectiveModelImage = isTimeTravelStory ? undefined : options?.modelImage || idea?.modelReferenceImage || undefined;
+  const effectiveCoStarImage = isTimeTravelStory ? undefined : options?.coStarImage || idea?.coStarReferenceImage || undefined;
+  const effectiveProductImage = isTimeTravelStory ? undefined : options?.productImage || idea?.productReferenceImage || undefined;
   const effectiveEpisodicConfig = options?.episodicConfig || idea?.episodicConfig || undefined;
   const effectiveLockMode = normalizeReferenceLockMode(
     options?.referenceLockMode || idea?.referenceLockMode,
@@ -562,7 +565,7 @@ export async function developStoryFromIdea(
     effectiveProductImage,
     effectiveModelImage,
     effectiveCoStarImage,
-    ...(idea?.productReferenceImages || []),
+    ...(isTimeTravelStory ? [] : idea?.productReferenceImages || []),
   ].filter(Boolean) as string[];
   const ideaWithEffectiveDuration: ContentIdea = {
     ...idea,
@@ -592,7 +595,7 @@ export async function developStoryFromIdea(
       storyAuthHeaders.Authorization = `Bearer ${storySession.access_token}`;
     }
     const { slimIdea, extraProductReferenceImages } = buildDeduplicatedStoryRequestImages({
-      idea,
+      idea: isTimeTravelStory ? { ...idea, productReferenceImages: undefined } : idea,
       productImage: effectiveProductImage,
       modelImage: effectiveModelImage,
       coStarImage: effectiveCoStarImage,
@@ -1659,6 +1662,7 @@ export async function renderStoryboardImageForProject(params: {
   cameraMode?: string;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;
+  timeTravelUserBrief?: string;
   bundleRenderToken?: string;
 }): Promise<RenderStoryboardImageResult> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
@@ -1707,6 +1711,9 @@ export async function renderStoryboardImageForProject(params: {
                 ? { customTimeTravelLocation: params.customTimeTravelLocation }
                 : {}),
             }
+          : {}),
+        ...(params.categoryId === 'time-travel' && params.timeTravelUserBrief
+          ? { timeTravelUserBrief: params.timeTravelUserBrief }
           : {}),
       },
     }),
