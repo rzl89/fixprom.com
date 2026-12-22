@@ -15,6 +15,8 @@ import {
 } from '../lib/flowstoryboard/time-travel-events.mjs';
 import { buildStoryboardRenderPrompt } from '../lib/flowstoryboard/storyboard-image-renderer.mjs';
 import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
+import { alignTravelStory } from '../lib/flowstoryboard/time-travel-review.mjs';
+import { buildPanelTimelineSpec } from '../lib/flowstoryboard/video-duration.mjs';
 import { buildStaticFirstIdeasSystemPrompt, buildStaticFirstStorySystemPrompt } from '../../api/generate.js';
 import { executeTool } from '../../api/mcp.js';
 import { developStoryFromIdea } from '../lib/ai-generator';
@@ -323,5 +325,42 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
     expect(noPhoto).toContain('DRASTIC EVENT EMOTIONAL ACTING');
     expect(noPhoto).toContain('ERA & EVENT-ADAPTIVE WARDROBE');
     expect(noPhoto).not.toContain('HOST FACE IDENTITY LOCK');
+  });
+
+  it('accepts a clean travel storyboard locally and only spends a second LLM review when speech checks fail', async () => {
+    const spec = buildPanelTimelineSpec('30s', 9, 'time-travel');
+    const activePanels = new Set(spec.recommendedSpokenPanels);
+    const lines = ['Awas, air naik!', 'Deknya miring!', 'Pegangan ku lepas!', 'Cepat naik sekarang!', 'Kapal makin miring!', 'Tolong aku!'];
+    const tags = ['panicked, breathless', 'fearful, trembling', 'anxious, hushed', 'urgent, cracking', 'shaken, urgent', 'terrified, breathless'];
+    let lineIndex = 0;
+    let tagIndex = 0;
+    const scenes = spec.slots.map((_, i) => {
+      const audible = activePanels.has(i + 1);
+      const narration = audible ? lines[lineIndex++ % lines.length] : '';
+      const voiceTag = audible ? tags[tagIndex++ % tags.length] : '';
+      return {
+        englishAction: 'Titanic deck tilts while seawater sweeps past the rail in fear.',
+        englishSfx: 'Water rushing',
+        narration,
+        voiceTag,
+      };
+    });
+    const request = vi.fn(async () => ({ visualsMatch: true, patches: [] }));
+    expect(await alignTravelStory(scenes, spec, { brief: 'Malam di Titanic', voiced: true, dialogue: false }, request, { skipReviewWhenValid: true })).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+
+    const faulty = spec.slots.map((_, i) => {
+      const audible = activePanels.has(i + 1);
+      return {
+        englishAction: 'Titanic deck tilts while seawater sweeps past the rail in fear.',
+        englishSfx: 'Water rushing',
+        narration: audible ? 'Airnya naik!' : '',
+        voiceTag: audible ? 'panicked, breathless' : '',
+      };
+    });
+    expect(await alignTravelStory(faulty, spec, { brief: 'Malam di Titanic', voiced: true, dialogue: false }, request, { skipReviewWhenValid: true })).toBe(false);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(read('api/generate.js')).toContain('}, { skipReviewWhenValid: true });');
+    expect(read('api/generate.js')).toContain("phase: 'review', totalBudgetMs: 86_000, minTimeoutMs: 1_500");
   });
 });

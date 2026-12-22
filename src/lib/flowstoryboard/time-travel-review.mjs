@@ -182,7 +182,30 @@ export const sceneReviewRule = [
   'STRICT ANTI-DUPLICATION: Every audible panel must have a distinct sentence matching that exact moment. Never repeat or paraphrase another panel line, and vary voiceTag tone on consecutive spoken panels. For solo host, speak on panels where maxWords > 0 and stay silent elsewhere. For dialogue keep speaker prefixes and natural replies. For muted scenes never supply speech.',
 ].join('\n');
 
-export async function alignTravelStory(scenes, spec, { brief, voiced, dialogue }, request) {
+function localSpeechIssue(panels, voiced, dialogue) {
+  const seenSpoken = [];
+  let prevVoiceTag = '';
+  for (const p of panels) {
+    const spoken = p.line
+      .replace(/^[^:]{1,48}:\s*/, '')
+      .replace(/["“”]/gu, '')
+      .trim();
+    const words = spoken ? spoken.split(/\s+/).length : 0;
+    if (words > p.maxWords) return true;
+    if (voiced && p.panel === 7 && words < 1) return true;
+    if (voiced && !dialogue && p.panel === 2 && !words) return true;
+    if (voiced && spoken) {
+      if (seenSpoken.some((prev) => areSpeechLinesTooSimilar(prev, spoken))) return true;
+      seenSpoken.push(spoken);
+      const normTag = normalizeSpeechForDupCheck(p.voiceTag);
+      if (normTag && prevVoiceTag && normTag === prevVoiceTag) return true;
+      if (normTag) prevVoiceTag = normTag;
+    }
+  }
+  return false;
+}
+
+export async function alignTravelStory(scenes, spec, { brief, voiced, dialogue }, request, options = {}) {
   if (
     !Array.isArray(scenes) ||
     scenes.length !== 9 ||
@@ -209,12 +232,19 @@ export async function alignTravelStory(scenes, spec, { brief, voiced, dialogue }
     };
   });
   let review;
-  try {
-    review = await request({ brief: String(brief || '').slice(0, 800), voiced, dialogue, panels });
-    if (typeof review === 'string') review = JSON.parse(review);
-  } catch (error) {
-    if (error?.status) throw error;
-    throw reviewFailure();
+  if (options?.skipReviewWhenValid && !localSpeechIssue(panels, voiced, dialogue)) {
+    // The main storyboard call already followed the time-travel speech prompt. A second LLM round
+    // is only needed when deterministic checks find a real speech/timing problem; otherwise the
+    // extra round trip pushes normal requests past Cloudflare's 100-second origin timeout (524).
+    review = { visualsMatch: true, patches: [] };
+  } else {
+    try {
+      review = await request({ brief: String(brief || '').slice(0, 800), voiced, dialogue, panels });
+      if (typeof review === 'string') review = JSON.parse(review);
+    } catch (error) {
+      if (error?.status) throw error;
+      throw reviewFailure();
+    }
   }
   if (typeof review?.visualsMatch !== 'boolean' || !Array.isArray(review.patches)) throw reviewFailure();
   if (!review.visualsMatch) return false;

@@ -868,8 +868,15 @@ export default async function handler(req, res) {
     };
 
     const OPENAI_BUDGET_MS = 270_000;
-    const remaining = OPENAI_BUDGET_MS - (Date.now() - requestStartedAt);
-    const timeoutMs = Math.max(8_000, remaining);
+    const actionBudgetMs = Math.min(
+      OPENAI_BUDGET_MS,
+      Number.isFinite(Number(options.totalBudgetMs)) ? Number(options.totalBudgetMs) : OPENAI_BUDGET_MS
+    );
+    const remaining = actionBudgetMs - (Date.now() - requestStartedAt);
+    const minimumSliceMs = Number.isFinite(Number(options.minTimeoutMs))
+      ? Math.max(500, Number(options.minTimeoutMs))
+      : 8_000;
+    const timeoutMs = Math.max(minimumSliceMs, remaining);
     const deadline = Date.now() + timeoutMs;
     const callStartedAt = Date.now();
     const keySource = apiKeySource;
@@ -2500,12 +2507,12 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             const response = await callOpenAI([
               { role: 'system', content: sceneReviewRule },
               { role: 'user', content: JSON.stringify(data) },
-            ], 0.1, '', { phase: 'review' });
+            ], 0.1, '', { phase: 'review', totalBudgetMs: 86_000, minTimeoutMs: 1_500 });
             for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
               usage[key] = (usage[key] || 0) + (response.usage?.[key] || 0);
             }
             return response.content;
-          });
+          }, { skipReviewWhenValid: true });
         if (!valid) return res.status(422).json({
           success: false, error: 'TRAVEL_ALIGNMENT_FAILED', creditsCost: 0,
           message: 'Adegan atau reaksi host belum sesuai dengan momen yang dipilih. Kredit Fixprom tidak dipotong.',
