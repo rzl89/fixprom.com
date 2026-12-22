@@ -393,7 +393,7 @@ export async function generateStoryboardGridImage({
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
-  timeoutMs = 58_000,
+  timeoutMs = 150_000,
 } = {}) {
   if (!imagePromptJson || typeof imagePromptJson !== 'object') {
     return {
@@ -462,7 +462,7 @@ export async function generateStoryboardGridImage({
     size,
     quality: resolvedQuality,
     action: imageDataUrls.length > 0 ? 'edit' : 'generate',
-    outputFormat: 'png',
+    outputFormat: 'webp',
     apiKey,
     fetchImpl,
     timeoutMs,

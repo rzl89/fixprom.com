@@ -707,6 +707,65 @@ async function ensureActiveAiImageTool(supabaseClient, toolId, res) {
   }
 }
 
+/**
+ * Sends valid RFC 8259 leading JSON newlines every 12s while long-running LLM / image
+ * jobs execute so Cloudflare never cuts the idle connection at 100s with HTTP 524.
+ * Call ONLY after synchronous auth, credit, and input checks have passed.
+ */
+function startJsonKeepAlive(res, intervalMs = 12_000) {
+  if (
+    typeof res?.flushHeaders !== 'function' ||
+    typeof res?.write !== 'function' ||
+    typeof res?.end !== 'function' ||
+    res.headersSent
+  ) {
+    return () => {};
+  }
+  let timer = null;
+  const origResStatus = res.status.bind(res);
+  const origResJson = res.json.bind(res);
+  const stop = () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+  try {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    origResStatus(200);
+    res.flushHeaders();
+    res.write('\n');
+    timer = setInterval(() => {
+      if (res.writableEnded || res.destroyed) {
+        stop();
+        return;
+      }
+      try {
+        res.write('\n');
+      } catch {
+        stop();
+      }
+    }, intervalMs);
+    if (typeof res.on === 'function') {
+      res.on('close', stop);
+    }
+    res.status = () => res;
+    res.json = (body) => {
+      stop();
+      if (res.writableEnded || res.destroyed) return res;
+      res.end(JSON.stringify(body));
+      return res;
+    };
+  } catch {
+    stop();
+    res.status = origResStatus;
+    res.json = origResJson;
+  }
+  return stop;
+}
+
 export default async function handler(req, res) {
   // CORS Headers (restricted to Fixprom first-party & Vercel previews)
   res.setHeader('Access-Control-Allow-Credentials', true);
@@ -2487,57 +2546,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       });
 
       // Keep-alive streaming: Cloudflare cuts idle HTTP responses after 100s with HTTP 524.
-      // Start sending valid RFC 8259 leading JSON newlines every 12s right before LLM work
-      // (after all synchronous auth/credit/validation checks have returned their real status codes).
-      let storyKeepAliveTimer = null;
-      const origResStatus = res.status.bind(res);
-      const origResJson = res.json.bind(res);
-      const stopStoryKeepAlive = () => {
-        if (storyKeepAliveTimer) {
-          clearInterval(storyKeepAliveTimer);
-          storyKeepAliveTimer = null;
-        }
-      };
-      if (
-        typeof res.flushHeaders === 'function' &&
-        typeof res.write === 'function' &&
-        typeof res.end === 'function' &&
-        !res.headersSent
-      ) {
-        try {
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.setHeader('Cache-Control', 'no-cache, no-transform');
-          res.setHeader('X-Accel-Buffering', 'no');
-          origResStatus(200);
-          res.flushHeaders();
-          res.write('\n');
-          storyKeepAliveTimer = setInterval(() => {
-            if (res.writableEnded || res.destroyed) {
-              stopStoryKeepAlive();
-              return;
-            }
-            try {
-              res.write('\n');
-            } catch {
-              stopStoryKeepAlive();
-            }
-          }, 12_000);
-          if (typeof res.on === 'function') {
-            res.on('close', stopStoryKeepAlive);
-          }
-          res.status = () => res;
-          res.json = (body) => {
-            stopStoryKeepAlive();
-            if (res.writableEnded || res.destroyed) return res;
-            res.end(JSON.stringify(body));
-            return res;
-          };
-        } catch {
-          stopStoryKeepAlive();
-          res.status = origResStatus;
-          res.json = origResJson;
-        }
-      }
+      startJsonKeepAlive(res);
 
       const { content, modelUsed, usage } = await callOpenAI(
         [
@@ -4043,6 +4052,8 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         return res.status(409).json({ success:false, error:'STORYBOARD_BUNDLE_UNAVAILABLE',
           message:'Paket sudah digunakan atau kedaluwarsa. Tidak ada potongan baru.' });
       }
+      // Keep-alive streaming: 9-panel image rendering can take 60–140s; prevent Cloudflare HTTP 524.
+      startJsonKeepAlive(res);
       let result;
       let receipt;
       try {

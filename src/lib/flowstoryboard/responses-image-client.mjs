@@ -230,10 +230,16 @@ export async function callOpenAIResponsesImageTool({
       (item) => item?.type === 'image_generation_call' && typeof item?.result === 'string' && item.result.trim().length > 0
     );
     const rawResult = imageCall?.result?.trim() || '';
+    const resolvedMime = (() => {
+      const fmt = String(outputFormat || 'png').trim().toLowerCase();
+      if (fmt === 'jpg' || fmt === 'jpeg') return 'image/jpeg';
+      if (fmt === 'webp') return 'image/webp';
+      return 'image/png';
+    })();
     const imageDataUrl = rawResult
       ? (rawResult.startsWith('data:image/') || rawResult.startsWith('http')
         ? rawResult
-        : `data:image/png;base64,${rawResult}`)
+        : `data:${resolvedMime};base64,${rawResult}`)
       : '';
 
     if (!imageDataUrl) {
@@ -251,7 +257,10 @@ export async function callOpenAIResponsesImageTool({
       ok: false,
       status: err?.name === 'AbortError' ? 504 : 500,
       reason: err?.name === 'AbortError' ? 'IMAGE_EDIT_TIMEOUT' : 'IMAGE_EDIT_NETWORK_ERROR',
-      error: err?.message || 'Terjadi gangguan jaringan saat memproses gambar.',
+      error:
+        err?.name === 'AbortError'
+          ? `Server gambar melewati batas waktu (${Math.round(timeoutMs / 1000)} detik). Naskah tetap aman; silakan coba render ulang.`
+          : err?.message || 'Terjadi gangguan jaringan saat memproses gambar.',
     };
   } finally {
     if (timer) clearTimeout(timer);
