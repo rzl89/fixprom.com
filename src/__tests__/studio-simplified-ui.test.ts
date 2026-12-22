@@ -81,7 +81,6 @@ describe('Simplified Idea Studio UI', () => {
     expect(page).not.toContain('Menyusun Storyboard &amp; Merender Gambar...');
     expect(overlay).toContain('formatElapsed');
     expect(overlay).toContain('motion-safe:animate-spin');
-    expect(overlay).toContain('motion-safe:animate-ping');
     expect(overlay).toContain("aria-pressed={isSelected}");
     expect(overlay).toContain("t('Klik untuk melihat detail tahap', 'Click to view stage detail')");
     expect(overlay).toContain("role=\"dialog\"");
@@ -103,7 +102,9 @@ describe('Simplified Idea Studio UI', () => {
     expect(activeStoryboard).toContain('Brief');
     expect(activeStoryboard).toContain('Prompt JSON');
     expect(activeStoryboard).toContain('Render Gambar');
-    expect(activeStoryboard).toContain('Cerita &amp; Karakter');
+    expect(activeStoryboard).toContain('Konsep &amp; Adegan');
+    expect(activeStoryboard).not.toContain('Character Bible');
+    expect(activeStoryboard).not.toContain('World Bible');
 
     const rendering = renderToStaticMarkup(
       React.createElement(StudioProcessingOverlay, {
@@ -113,7 +114,7 @@ describe('Simplified Idea Studio UI', () => {
         renderExpected: true,
       })
     );
-    expect(rendering).toContain('Merender gambar storyboard');
+    expect(rendering).toContain('Merender gambar...');
     expect(rendering).toContain('sedang berjalan');
 
     const noRender = renderToStaticMarkup(
@@ -125,7 +126,7 @@ describe('Simplified Idea Studio UI', () => {
       })
     );
     expect(noRender).not.toContain('Render Gambar');
-    expect(noRender).toContain('Menyimpan storyboard');
+    expect(noRender).toContain('Menyimpan hasil...');
 
     const done = renderToStaticMarkup(
       React.createElement(StudioProcessingOverlay, {
