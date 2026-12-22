@@ -526,10 +526,11 @@ export async function authenticateUser(authHeader, req, options = {}) {
 
 export function buildGatewayTimeTravelDirectives({ categoryId, stage, cameraMode, locationId, brief }) {
   if (categoryId !== 'time-travel') return '';
+  const travelContext = { locationId: locationId || '', userBrief: brief || '' };
   return [
     buildTimeTravelLocationDirective({ categoryId, locationId, userBrief: brief, stage: stage === 'story' ? 'storyboard' : 'ideas' }),
-    buildTimeTravelVlogDirective(categoryId, stage, cameraMode),
-    buildTimeTravelDialogueDirective(categoryId, stage),
+    buildTimeTravelVlogDirective(categoryId, stage, cameraMode, 9, travelContext),
+    buildTimeTravelDialogueDirective(categoryId, stage, travelContext),
   ].filter(Boolean).join('\n\n');
 }
 

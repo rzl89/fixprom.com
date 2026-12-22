@@ -29,8 +29,34 @@ const movements = [
   'Ease back to the changed landmark, let the last image breathe',
 ];
 
-export function witnessShot(panel, camera = 'auto') {
-  const [beat, action] = beats[panel - 1];
+// A drastic event starts one minute AFTER its peak. The same nine camera positions carry
+// the aftermath stages without replaying the original onset as a future beat.
+const aftermathBeats = [
+  ['One minute later', 'The peak has just passed one minute ago. The host is already inside the still-dangerous aftermath, visibly shaken, with the changed environment pressing in around them.'],
+  ['Changed landmark', 'Reveal the same landmark or skyline already altered by the event. The normal before-event view is gone.'],
+  ['First reaction', 'Close on the host face as the ongoing roar, tremor, smell or falling debris registers. Eyes wide, breathing fast, jaw tight, genuinely afraid or stunned.'],
+  ['Spreading consequence', 'Show the danger still unfolding around people, animals, structures or terrain near that landmark. Nothing resets to calm.'],
+  ['Urgent instinct', 'The host flinches, shields their face, grips a rail or steps back in direct response while the threat stays visible in depth.'],
+  ['Still unfolding', 'The force is still active now: show the decisive consequence in progress, not a past-tense hint or a fresh onset.'],
+  ['Most intense consequence', 'Give the strongest ongoing manifestation of the aftermath the clearest unobstructed view. The host remains physically affected at the edge of frame.'],
+  ['Physical toll', 'Show the immediate physical effect on host and surroundings together: hunched shoulders, tight grip, trembling breath, ash, dust, water, wind or smoke clinging to face and clothes.'],
+  ['Changed world', 'Return to the earlier landmark, unmistakably transformed. Hold on the lingering fear or unease of the host before the final beat ends. No return to the normal pre-event world.'],
+];
+const aftermathMovements = [
+  'Tense handheld settle, shoulders hunched, breathing visibly quick',
+  'Urgent pan across the already-changed landscape and back toward the threat',
+  'Brief recoil and sharp head turn toward the ongoing danger',
+  'Lean forward, grab cover, track the consequence spreading past the landmark',
+  'Brace or duck behind cover, grip tight, keep the threat visible in depth',
+  'Short shaky handheld tilt following the still-active force, then settle',
+  'hold steady on the consequence, unobstructed with sharp detail, no whip pan or zoom',
+  'Catch breath, wipe dust or water, flinch at the physical aftermath',
+  'Slow, uneasy ease back to the transformed landmark and hold',
+];
+
+export function witnessShot(panel, camera = 'auto', options = {}) {
+  const afterPeak = Boolean(options?.drastic);
+  const [beat, action] = (afterPeak ? aftermathBeats : beats)[panel - 1];
   const pov =
     camera === 'first_person_pov' || (camera === 'auto' && !facePanels.has(panel));
   const angle = pov
@@ -38,7 +64,7 @@ export function witnessShot(panel, camera = 'auto') {
     : camera === 'cinematic_third_person'
       ? 'Third-person cinematic witness view'
       : 'Handheld host reaction with event in depth, arm-length wide selfie, host at the edge';
-  return { panel, beat, action, pov, angle, movement: movements[panel - 1] };
+  return { panel, beat, action, pov, angle, movement: (afterPeak ? aftermathMovements : movements)[panel - 1] };
 }
 
 export function witnessCamera(camera = 'auto') {
@@ -51,7 +77,23 @@ export function witnessCamera(camera = 'auto') {
   return 'MIXED WITNESS POV. Show the host in a handheld vlog on 1, 3, 8 ONLY. Look directly through their eyes on 2, 4, 5, 6, 7, 9. Keep host face and reflections out of these six frames even with a portrait reference. Match gaze across each cut. No split screens.';
 }
 
-export function witnessDirection(camera = 'auto', count = 9) {
+function aftermathDirection(camera, count) {
+  return [
+    'TIME TRAVEL EYEWITNESS: ONE MINUTE AFTER THE PEAK. The defining event has already happened one minute ago. The host is physically inside its still-dangerous aftermath, never before it and never at the original onset. Do not rewind to the normal scene or show the peak as a future beat. Panel 7 is the strongest visible consequence of the aftermath, not the original event.',
+    witnessCamera(camera),
+    'Show the ongoing force at human height: smoke, ashfall, fire, failing structures, surging water, gale, shaken ground or changed sky as fits the event. Spread environmental damage and weathering coherently across the frames. The event must fill the view, not a distant postcard. No outside view of the camera operator.',
+    'EMOTIONAL ACTING LOCK: The host visibly feels the danger one minute after the peak. Use intense, candid, lived-in reactions: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, gripping a rail or clothing, hunched protective posture, looking for escape or shelter, trembling hands. Dialogue-face sync must show real fear, panic, anxiety or shock. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile, relaxed posture or cheerful delivery. Let emotion evolve but never reset to calm.',
+    'Dress the host for this era and these exact conditions: period-appropriate garments affected by the event (soot, ash, dust, rain, sea spray, mud, smoke, windblown hair, soaked or torn fabric where plausible). The host face stays consistent; outfit is not copied from a modern reference photo.',
+    count === 9
+      ? 'Nine-panel aftermath progression (adapt only if a different panel count was explicitly requested):\n' +
+        aftermathBeats.map(([name, action], i) => i + 1 + '. ' + name + ': ' + action + ' ' + witnessShot(i + 1, camera, { drastic: true }).angle + '. ' + aftermathMovements[i] + '.').join('\n')
+      : 'Fit the one-minute-later moment, ongoing threat, intense emotional reaction and physical consequence into the requested frame count. Prioritize the visible aftermath and how the host feels it.',
+    'Before delivery check that the story clearly reads as happening AFTER the peak, that the host looks and sounds genuinely afraid or overwhelmed by what is still unfolding, and that wardrobe fits the era and event conditions.',
+  ].join('\n');
+}
+
+export function witnessDirection(camera = 'auto', count = 9, options = {}) {
+  if (options?.drastic) return aftermathDirection(camera, count);
   return [
     'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. No retrospective tour, generic portal, posed introduction or unrelated twist. For peaceful events use anticipation and a tangible change instead of invented danger.',
     witnessCamera(camera),

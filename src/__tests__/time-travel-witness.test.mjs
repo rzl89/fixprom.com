@@ -44,12 +44,14 @@ it.each([
     ]) {
       expect(s).toContain('MIXED WITNESS POV');
       expect(s).toContain(key);
-      expect(s).toContain('7. Iconic instant');
+      expect(s).toContain('ONE MINUTE AFTER THE PEAK');
+      expect(s).toContain('7. Most intense consequence');
+      expect(s).not.toContain('7. Iconic instant');
       expect(s).not.toContain('NEVER hide the vlogger');
     }
     const templates = mcp.structuredContent.templates;
     expect(templates.image_json.panels[6]).toMatchObject({
-      beat: 'Iconic instant',
+      beat: 'Most intense consequence',
       camera: expect.stringContaining('Eye-level POV'),
     });
     expect(templates.video_json.timeline[6].camera_move).toContain('hold steady');

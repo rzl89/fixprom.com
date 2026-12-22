@@ -207,6 +207,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
   const scenes = currentProject.scenes;
   const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';
+  const isTimeTravelProject = currentProject.categoryId === 'time-travel';
   const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;
   const activeCategory =
     getCategoryById(currentProject.categoryId, language) ||
@@ -353,8 +354,15 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.productReferenceImage ||
     currentProject.selectedIdea?.productReferenceImage ||
     undefined;
+  const travelStoryBrief = isTimeTravelProject
+    ? [
+        currentProject.userBrief,
+        currentProject.selectedIdea?.userBrief,
+      ].filter(Boolean).join('\n')
+    : '';
 
   const effectiveBundleMode =
+    !isTimeTravelProject &&
     canRenderVisuals &&
     (typeof isVisualBundleEnabled === 'boolean'
       ? isVisualBundleEnabled
@@ -663,6 +671,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           currentProject.categoryId === 'time-travel'
             ? currentProject.customTimeTravelLocation || currentProject.selectedIdea?.customTimeTravelLocation
             : undefined,
+        timeTravelUserBrief: travelStoryBrief,
       });
 
       setSessionStoryboardLosslessPng(currentProject.id, rendered.imageDataUrl, activeEpisodeNumber);
@@ -1514,9 +1523,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               icon={<RotateCw className="w-3.5 h-3.5 text-cinema-accent" />}
               onClick={() => void handleRegenerateFullBundle()}
             >
-              {effectiveBundleMode
-                ? `Buat Ulang Storyboard + Gambar (${regenerateCost} Kredit)`
-                : `Buat Ulang Storyboard JSON (${regenerateCost} Kredit)`}
+                      {effectiveBundleMode
+                        ? `Buat Ulang Storyboard + Gambar (${regenerateCost} Kredit)`
+                        : isTimeTravelProject
+                          ? `Buat Ulang Storyboard (${regenerateCost} Kredit)`
+                          : `Buat Ulang Storyboard JSON (${regenerateCost} Kredit)`}
             </Button>
             <Button
               variant="secondary"
@@ -1853,16 +1864,23 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   <div className="space-y-1 max-w-xs">
                     <h4 className="font-display text-sm font-bold text-ink">
                       {canRenderVisuals
-                        ? 'Gambar Storyboard Belum Tersimpan di Sesi Ini'
+                        ? isTimeTravelProject
+                          ? 'Gambar Storyboard Belum Dibuat'
+                          : 'Gambar Storyboard Belum Tersimpan di Sesi Ini'
                         : 'Render Gambar Langsung (Creator Pro & Studio)'}
                     </h4>
                   </div>
+                  {isTimeTravelProject && canRenderVisuals && (
+                    <p className="max-w-sm text-xs leading-relaxed text-ink-secondary">
+                      Naskah 9 panel sudah siap. Generate gambar storyboard memakai 15 kredit. Jika foto host diunggah, wajahnya dikunci di panel yang menampilkan host dan pakaian menyesuaikan zaman serta kondisi peristiwa.
+                    </p>
+                  )}
                   {renderError && (
                     <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
                       {renderError}
                     </div>
                   )}
-                  {currentProject.status === 'draft' && !pendingRender ? (
+                  {currentProject.status === 'draft' && !pendingRender && !isTimeTravelProject ? (
                     <p className="text-sm text-ink-secondary">Naskah tersimpan sebagai draf. Gambar belum tersedia. Buka Ubah pengaturan untuk membuat paket baru.</p>
                   ) : (
                   <Button
@@ -1879,7 +1897,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     onClick={() => void handleReRenderImageOnly()}
                   >
                     {canRenderVisuals
-                      ? pendingRender ? 'Coba lagi dengan paket' : 'Render Gambar Storyboard (15 Kredit)'
+                      ? pendingRender
+                        ? 'Coba lagi dengan paket'
+                        : isTimeTravelProject
+                          ? 'Generate Gambar Storyboard (15 Kredit)'
+                          : 'Render Gambar Storyboard (15 Kredit)'
                       : 'Buka Render Gambar di Creator Pro'}
                   </Button>
                   )}

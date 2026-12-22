@@ -1,7 +1,12 @@
 import { webDirection } from './web-category-direction.mjs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
 import { dramaReferences } from './drama-production.mjs';
-import { momentDetails } from './time-travel-events.mjs';
+import {
+  momentDetails,
+  postEventRule,
+  isDrasticTimeTravelEvent,
+  getPostEventDetail,
+} from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
 /**
@@ -33,6 +38,7 @@ import {
   getCategoryMediaRule,
   getCategoryModelActingSpec,
   normalizeReferenceLockMode,
+  TIME_TRAVEL_HOST_FACE_LOCK,
 } from './category-media-rules.mjs';
 import {
   buildAdaptiveImageRenderGridInstruction,
@@ -42,6 +48,9 @@ import {
 export const STORYBOARD_RENDER_CREDIT_COSTS = Object.freeze({
   medium: 15,
 });
+
+const DRASTIC_HOST_ACTING_DIRECTIVE = 'DRASTIC EVENT EMOTIONAL ACTING (ONE MINUTE AFTER THE PEAK): Every visible host face and body must read as a person still inside the danger: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, raised shoulders, tight grip, trembling hands, urgent glance toward escape or shelter. Match spoken panels with visible mouth movement. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile or relaxed posture.';
+const TRAVEL_WARDROBE_AND_EXPOSURE = 'ERA & EVENT-ADAPTIVE WARDROBE: Do not copy the outfit from the uploaded photo. Dress the host in clothing authentic to this era and setting, then show what the current event is doing to it: soot, ash, dust, smoke, embers, rain, sea spray, mud, windblown hair, soaked or torn fabric where plausible. Keep garment design continuous while exposure accumulates naturally.';
 
 export const STORYBOARD_BUNDLE_CREDIT_COST = 15;
 
@@ -135,6 +144,7 @@ export function buildStoryboardRenderPrompt({
   productBrandName = '',
   timeTravelLocationId = '',
   customTimeTravelLocation = null,
+  timeTravelUserBrief = '',
 } = {}) {
   const rawPanels = Array.isArray(imagePromptJson?.panels) ? imagePromptJson.panels : [];
   const rawTotalPanels =
@@ -172,6 +182,19 @@ export function buildStoryboardRenderPrompt({
           ? customTimeTravelLocation
           : getTimeTravelLocationById(timeTravelLocationId))
       : null;
+  const travelContextText = String(timeTravelUserBrief || '');
+  const travelDrastic = travel && isDrasticTimeTravelEvent({
+    locationId: ttLocation?.id || timeTravelLocationId,
+    customLocation: ttLocation,
+    userBrief: travelContextText,
+  });
+  const travelPostEventDetail = travelDrastic
+    ? getPostEventDetail({
+        locationId: ttLocation?.id || timeTravelLocationId,
+        customLocation: ttLocation,
+        userBrief: travelContextText,
+      })
+    : '';
 
   const environment = compactText(
     ttLocation?.englishSettingAnchor ||
@@ -190,7 +213,9 @@ export function buildStoryboardRenderPrompt({
     .filter(Boolean).join(', ').replace(/,\s*$/, '');
 
   const cameraPerspectiveLock = travel
-    ? [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
+    ? travelDrastic
+      ? [witnessDirection(normCamMode, totalPanels, { drastic: true }), postEventRule, travelPostEventDetail].filter(Boolean).join('\n')
+      : [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
     : direction && normCamMode === 'cinematic_third_person' ? direction.camera
     : normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
@@ -205,6 +230,17 @@ export function buildStoryboardRenderPrompt({
     if (mediaRule.mediaMode === 'location_scene') {
       refDirectives.push(
         'UPLOADED LOCATION LOCK (INPUT IMAGE 1): Replicate the exact architecture, terrain, lighting mood, and color palette from Input Image 1 consistently across all panels.'
+      );
+    } else if (travel) {
+      refDirectives.push(
+        [
+          TIME_TRAVEL_HOST_FACE_LOCK,
+          '- CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE: Discard the posed expression. Preserve identity when visible. Never insert a portrait into an outward-looking shot. Use the eyeline and posture to show an immediate response to the ongoing event.',
+          TRAVEL_WARDROBE_AND_EXPOSURE,
+          ttLocation && lockMode === 'face_only_adaptive' ? `- ERA WARDROBE INTEGRATION: ${ttLocation.eraWardrobeHint}.` : null,
+          travelDrastic ? DRASTIC_HOST_ACTING_DIRECTIVE : 'Show the physical response through posture, grip, gaze and clothing; facial expression matches the scene emotion.',
+          resolveAiImageToolActingBlock(categoryId, lockMode, normCamMode),
+        ].filter(Boolean).join('\n')
       );
     } else {
       refDirectives.push(
@@ -230,6 +266,15 @@ export function buildStoryboardRenderPrompt({
     });
     refDirectives.push(
       travel ? 'Keep the host recognizable when visible. Show the physical response through posture, grip, gaze and clothing.' : `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
+    );
+  }
+
+  if (travel && !hasModelImage) {
+    refDirectives.push(
+      [
+        TRAVEL_WARDROBE_AND_EXPOSURE,
+        travelDrastic ? DRASTIC_HOST_ACTING_DIRECTIVE : '',
+      ].filter(Boolean).join('\n')
     );
   }
 
@@ -262,7 +307,7 @@ export function buildStoryboardRenderPrompt({
     const p = rawPanels[i] || {};
     const sc = Array.isArray(scenes) ? scenes[i] : null;
     const shot = compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
-    const view = travel && totalPanels===9 ? witnessShot(pNum,normCamMode) : null;
+    const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic }) : null;
     const cam = view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
@@ -344,6 +389,7 @@ export async function generateStoryboardGridImage({
   cameraMode = 'auto',
   timeTravelLocationId = '',
   customTimeTravelLocation = null,
+  timeTravelUserBrief = '',
   llmConfig = DEFAULT_LLM_CONFIG,
   apiKey = process.env.OPENAI_API_KEY || '',
   fetchImpl = globalThis.fetch,
@@ -394,6 +440,7 @@ export async function generateStoryboardGridImage({
     productBrandName,
     timeTravelLocationId,
     customTimeTravelLocation,
+    timeTravelUserBrief,
   });
 
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);

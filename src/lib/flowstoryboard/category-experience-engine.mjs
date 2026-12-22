@@ -1,4 +1,5 @@
 import { witnessDirection } from './time-travel-witness.mjs';
+import { isDrasticTimeTravelEvent } from './time-travel-events.mjs';
 /**
  * Fixprom Category Experience Engine
  * Adapts creator-facing result language and category-specific AI quality requirements.
@@ -369,23 +370,40 @@ export function resolveCategoryDialogueLanguage(categoryId = '', language = 'ind
   return resolveFamily(categoryId) === 'time_travel' && language !== 'none' ? 'indonesian' : language;
 }
 
-export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto', count = 9) {
+const TRAVEL_DRASTIC_DIALOGUE_OVERRIDE = [
+  'DRASTIC EVENT EMOTIONAL DIRECTIVE (takes precedence over calm observation or neutral narration for this selected event):',
+  'The host is one minute after the peak and still inside the danger. Every spoken line must sound like someone living through it: panic, fear, anxiety, shock, breathless urgency, trembling or stammering. Keep the same duration-scaled spoken panels and word limits; do not add extra spoken panels.',
+  'Use natural conversational Bahasa Indonesia, short and physical. Prefer the concrete danger in front of the host over explaining history. Vary each line with what is visibly happening in that exact panel. Avoid repeating stock panic clichés and avoid calm documentary narration.',
+  'Examples of tone only (do not copy them): "Awas, masih runtuh!", "Airnya naik lagi!", "Kita harus naik sekarang!", "Jangan dekat-dekat situ!"',
+  'Voice tags must sound shaken and urgent, for example: panicked, breathless; fearful, trembling; anxious, hushed; urgent, cracking. Vary tone across consecutive spoken panels.',
+].join('\n');
+
+export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto', count = 9, context = {}) {
   if (resolveFamily(categoryId) !== 'time_travel') return '';
-  if (cameraMode === 'cinematic_third_person') return witnessDirection(cameraMode,count);
+  const drastic = isDrasticTimeTravelEvent(context);
+  const witness = witnessDirection(cameraMode, count, { drastic });
+  if (cameraMode === 'cinematic_third_person') return witness;
   return [
     'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
-    witnessDirection(cameraMode,count),
-    'Build one causal encounter around the requested event. Let real people, animal behavior or a physical detail signal its approach. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
-    'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the iconic moment with the host face.',
-    'Keep the host’s visible identity, outfit and key props consistent from frame to frame unless the story shows a change. When a reference photo is present use its visible details according to the selected reference lock; do not copy a stock host or invent hidden features.',
+    witness,
+    drastic
+      ? 'Build one causal chain inside the already-started aftermath. Let people, animal behavior, failing structures or physical clues show how the danger is still unfolding around the host. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.'
+      : 'Build one causal encounter around the requested event. Let real people, animal behavior or a physical detail signal its approach. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
+    drastic
+      ? 'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the most legible ongoing hazard with the host face.'
+      : 'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the iconic moment with the host face.',
+    drastic
+      ? 'Keep the host’s facial identity consistent from frame to frame. Wardrobe is never copied from a modern reference photo: dress the host in clothing suited to this era and to what the event is doing right now (soaked, windblown, dusty, ashen, sooty, mud-stained, torn at the hem or sleeve where plausible). Keep garment construction and colors continuous while these effects accumulate naturally. When a reference photo is present, take facial identity only from it; do not copy a stock host or invent hidden features.'
+      : 'Keep the host’s facial identity consistent from frame to frame. Wardrobe follows the era and scene conditions, not the modern outfit in a reference photo: when a photo is present, take facial identity and visible facial features only, then dress the host naturally for the period and weather or event exposure. Do not copy a stock host or invent hidden features.',
     stage === 'story'
       ? 'FIRST-FRAME HANDOFF: Describe the exact starting pose, gaze, camera position and key prop placement in the English scene fields, then show the motion motivated from that state. The image defines the video’s first frame; do not reset the pose or move a prop between image and video. Use the canonical scene fields to separate action/context, image setup and video motion; do not output a new format. Keep the exact Indonesian utterance in its speech field for the video prompt. Only visibly lip-sync the person actually speaking; never lip-sync an off-camera host or a narration track onto a visible listener. Budget time for action and breaths before writing the line, and leave non-speaking scenes silent.'
       : 'Outline concrete visual beats rather than five fixed scenes or a series of disconnected comments to camera. Let the host’s next action follow what a local just said or what the host just discovered.',
   ].join('\n');
 }
 
-export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas') {
+export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas', context = {}) {
   if (resolveFamily(categoryId) !== 'time_travel') return '';
+  const drastic = isDrasticTimeTravelEvent(context);
   return [
     'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode):',
     'TIME TRAVEL SPEECH LANGUAGE: When speech is enabled, all audible dialogue, narration and voiceover must be natural Bahasa Indonesia. Never translate the actual utterance into English or code-switch, while keeping technical camera and acting directions in English where the schema requires it. When speech is disabled, do not add any.',
@@ -400,6 +418,7 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
     stage === 'ideas'
       ? 'PREVIEW CONTINUITY CHECK: After revising for meaning, include timeTravelDialogueLinks on each idea. For a solo host or narration return [] instead. For exchanges include one entry for every spoken beat after the first, in speaking order: { "beat": 1-based storyBeats array position, "previousBeat": array position of the immediately preceding spoken beat, "anchor": exact meaningful phrase quoted from that previous line, "relation": "answer" | "challenge" | "clarify" | "follow_up" }. Do not add entries for the opener or silent beats. Example: if beats 2 and 4 speak with beat 3 silent, the only entry can be {"beat":4,"previousBeat":2,"anchor":"daunnya masih urut","relation":"answer"}. Return [] for zero or one spoken line. Do not change a natural reply merely to repeat the anchor in it.'
       : '',
+    drastic ? TRAVEL_DRASTIC_DIALOGUE_OVERRIDE : '',
   ].filter(Boolean).join('\n');
 }
 

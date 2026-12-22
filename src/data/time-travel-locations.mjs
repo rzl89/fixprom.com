@@ -1,4 +1,11 @@
-import { momentRule, momentDetails, travelLabel } from '../lib/flowstoryboard/time-travel-events.mjs';
+import {
+  momentRule,
+  momentDetails,
+  travelLabel,
+  isDrasticTimeTravelEvent,
+  postEventRule,
+  getPostEventDetail,
+} from '../lib/flowstoryboard/time-travel-events.mjs';
 import { eventDirection } from '../lib/flowstoryboard/time-travel-witness.mjs';
 /**
  * Fixprom — Curated Research-Backed Time Travel Locations, Indonesian Folklore & Future Scenarios
@@ -463,10 +470,24 @@ export function buildTimeTravelLocationDirective({
     customLocation.englishSettingAnchor
       ? customLocation
       : null) || getTimeTravelLocationById(locationId);
-  const event = [momentRule, momentDetails[chosen?.id], eventDirection(chosen?.id,cleanUserBrief),
-    !chosen && cleanUserBrief && ('Jenis ringkasan: '+travelLabel(cleanUserBrief)),
-    !chosen && /jakarta/i.test(cleanUserBrief) && /(?:3|tiga) juta tahun/i.test(cleanUserBrief) && /lalu|silam/i.test(cleanUserBrief) && momentDetails.jakarta_pliocene,
-  ].filter(Boolean).join('\n');
+  const drasticEvent = isDrasticTimeTravelEvent({
+    locationId: chosen?.id || locationId,
+    customLocation: chosen || customLocation,
+    userBrief: cleanUserBrief,
+  });
+  const event = drasticEvent
+    ? [
+        postEventRule,
+        getPostEventDetail({
+          locationId: chosen?.id || locationId,
+          customLocation: chosen || customLocation,
+          userBrief: cleanUserBrief,
+        }),
+      ].filter(Boolean).join('\n')
+    : [momentRule, momentDetails[chosen?.id], eventDirection(chosen?.id, cleanUserBrief),
+        !chosen && cleanUserBrief && ('Jenis ringkasan: '+travelLabel(cleanUserBrief)),
+        !chosen && /jakarta/i.test(cleanUserBrief) && /(?:3|tiga) juta tahun/i.test(cleanUserBrief) && /lalu|silam/i.test(cleanUserBrief) && momentDetails.jakarta_pliocene,
+      ].filter(Boolean).join('\n');
   if (chosen) {
     const hybridBlendNote = cleanUserBrief
       ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`

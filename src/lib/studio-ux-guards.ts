@@ -190,12 +190,14 @@ export function shouldShowHeaderProjectBadge(params: {
  * Resolves the unified storyboard credit mode across ALL 24 categories based on the optional
  * "Upload Foto Referensi + Model" toggle:
  *  - Toggle ON (Creator Pro / Studio Business / Active 24h Free Trial with credits): 15 Credits (Reference + Model Lock + Simultaneous Storyboard Image Render)
- *  - Toggle OFF: 3 Credits across ALL categories (Fast Storyboard JSON Prompt only)
+ *  - Toggle OFF: 3 Credits (Fast Storyboard JSON Prompt only)
+ *  - Time Travel is always 3 Credits for the text storyboard. Its image is a separate 15-Credit render.
  */
 export function resolveStoryboardCreditMode(params: {
   isReferenceBundleEnabled: boolean;
   isPaid: boolean;
   canAccessVisualBundle?: boolean;
+  categoryId?: string;
 }): {
   activeBundleMode: boolean;
   storyboardAction: 'generate_storyboard_bundle' | 'generate_storyboard';
@@ -203,7 +205,8 @@ export function resolveStoryboardCreditMode(params: {
   bundleImageRender: boolean;
 } {
   const canUseBundle = params.canAccessVisualBundle ?? params.isPaid;
-  const activeBundleMode = Boolean(canUseBundle && params.isReferenceBundleEnabled);
+  const isTimeTravel = String(params.categoryId || '').trim().toLowerCase() === 'time-travel';
+  const activeBundleMode = Boolean(!isTimeTravel && canUseBundle && params.isReferenceBundleEnabled);
   return {
     activeBundleMode,
     storyboardAction: activeBundleMode ? 'generate_storyboard_bundle' : 'generate_storyboard',
@@ -404,4 +407,3 @@ export function getCategoryIdeaPlaceholder(
   }
   return fallbackText;
 }
-

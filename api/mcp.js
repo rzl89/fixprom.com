@@ -4,6 +4,7 @@ import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
+import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 /**
@@ -986,6 +987,11 @@ export async function executeTool(toolName, args) {
     const inputs = mcpHostInputs(args);
     const category = inputs.category || inputs.categoryId || 'relatable-animated';
     const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
+    const travelContext = {
+      locationId: inputs.timeTravelLocationId || '',
+      customLocation: inputs.customTimeTravelLocation || args?.customTimeTravelLocation || null,
+      userBrief: inputs.topic || inputs.premise || args?.topic || args?.premise || '',
+    };
     const directives = [
       ...await hostCreativeGuidance(adminSupabase, { ...inputs, category }, 'ideas'),
       buildCategoryQualityDirective(category),
@@ -993,8 +999,8 @@ export async function executeTool(toolName, args) {
       isCommercialCategory(category) ? COMMERCIAL_STORY : '',
       category === 'time-travel' && !inputs.timeTravelLocationId && customResearchRule,
       buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
-      buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode)),
-      buildTimeTravelDialogueDirective(category, 'ideas'),
+      buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode), 9, travelContext),
+      buildTimeTravelDialogueDirective(category, 'ideas', travelContext),
     ].filter(Boolean);
     return hostGeneration('ideas',
       'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Tulis ide langsung di chat sesuai jumlah, kategori, seluruh parameter dan brief. Tawarkan pilihan ide untuk lanjut ke storyboard. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
@@ -1121,6 +1127,11 @@ export async function executeTool(toolName, args) {
       args?.categoryId === 'time-travel' && args?.timeTravelLocationId
         ? getTimeTravelLocationById(args.timeTravelLocationId)
         : null;
+    const timeTravelDrasticMcp = isTimeTravelBlueprint && isDrasticTimeTravelEvent({
+      locationId: args?.timeTravelLocationId || '',
+      customLocation: args?.customTimeTravelLocation || timeTravelPreset || null,
+      userBrief: args?.premise || args?.topic || args?.ideaTitle || '',
+    });
     const charAnchorDir = !isAd
       ? buildCharacterAnchorDirective({
           categoryId: args?.categoryId || '',
@@ -1196,7 +1207,7 @@ export async function executeTool(toolName, args) {
     if (isTimeTravelBlueprint) {
       const camera = normalizeCameraMode(args?.cameraMode);
       imageJsonTemplate.panels.forEach((frame,index) => {
-        const shot = witnessShot(index+1,camera);
+        const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp });
         frame.beat = shot.beat;
         frame.description = shot.action;
         frame.time = timeline.slots[index];
@@ -1205,7 +1216,7 @@ export async function executeTool(toolName, args) {
         const clip = videoJsonTemplate.timeline[index];
         clip.action = shot.action;
         clip.audio = index===6
-          ? (voLang==='NONE' ? 'Event sound only' : 'Short host reaction at onset, then event sound alone')
+          ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Short panicked host reaction inside the aftermath, then ongoing event sound' : 'Short host reaction at onset, then event sound alone')
           : 'Match environmental sound to the visible action';
         clip.camera_move = shot.angle + ', ' + shot.movement;
         clip.transition_to_next = index===8 ? 'end' : 'match on action';
@@ -1290,8 +1301,8 @@ export async function executeTool(toolName, args) {
         timeTravelCreativeRules: [
           !args?.timeTravelLocationId && customResearchRule,
           buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, userBrief: args?.premise || args?.topic || args?.ideaTitle, stage: 'storyboard' }),
-          buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode)),
-          buildTimeTravelDialogueDirective('time-travel', 'story'),
+          buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode), 9, { drastic: timeTravelDrasticMcp }),
+          buildTimeTravelDialogueDirective('time-travel', 'story', { drastic: timeTravelDrasticMcp }),
         ].filter(Boolean).join('\n\n'),
       } : {}),
       ingredientsReferences: resolvedRefs,

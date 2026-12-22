@@ -186,7 +186,8 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     expect(getCategoryModelActingSpec('kids-animation').recommendedAiToolId).toBe('photo-to-3d-character-transfer');
     expect(getCategoryModelActingSpec('stickman').actingOverrideEn).toContain('NEVER draw photorealistic human faces');
     expect(getCategoryModelActingSpec('product-story').recommendedAiToolId).toBe('face-preserved-fashion-editorial');
-    expect(getCategoryModelActingSpec('time-travel').wardrobeRuleEn).toContain('ERA-ADAPTIVE WARDROBE');
+    expect(getCategoryModelActingSpec('time-travel').wardrobeRuleEn).toContain('ERA & EVENT-ADAPTIVE WARDROBE');
+    expect(getCategoryModelActingSpec('time-travel').wardrobeRuleEn).toContain('soot, ash, dust');
   });
 
   it('renders Storyboard Contact Sheet via gpt-6.1-terra with 15-Credit Medium-only enforcement, Anti-Frozen-Portrait dialogue override & Time Travel location lock', async () => {

@@ -3,6 +3,7 @@ import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuesti
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
+import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
 import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
@@ -264,6 +265,9 @@ export function buildStaticFirstIdeasSystemPrompt({
   cameraModeIdeasDirective = '',
   cameraMode = 'auto',
   timeTravelIdeasLocationDirective = '',
+  timeTravelLocationId = '',
+  customTimeTravelLocation = null,
+  timeTravelUserBrief = '',
   episodicIdeasDirective = '',
   visionIdeasBlock = '',
 } = {}) {
@@ -284,14 +288,23 @@ export function buildStaticFirstIdeasSystemPrompt({
     visionIdeasBlock ? visionIdeasBlock.trim() : null,
   ].filter(Boolean).join('\n\n');
   const isTimeTravelFormat = resolveIdeaCategoryFamily(categoryId) === 'time_travel';
+  const timeTravelDrastic = isTimeTravelFormat && (
+    isDrasticTimeTravelEvent({
+      locationId: timeTravelLocationId,
+      customLocation: customTimeTravelLocation,
+      userBrief: timeTravelUserBrief,
+    }) ||
+    String(timeTravelIdeasLocationDirective || '').includes('AFTERMATH TIMING LOCK')
+  );
+  const timeTravelContext = { drastic: timeTravelDrastic };
   const systemPrompt = [
     staticPrefix,
     '=== OUTPUT FORMAT CONTRACT ===',
     `Return only valid JSON with one top-level key "ideas" containing an array. Each idea must include: id, title, cameraMode, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale, storyDNA, and viralMetrics${isTimeTravelFormat ? ', plus timeTravelDialogueLinks' : ''}.`,
     'Write creator-facing concepts in natural Bahasa Indonesia. Keep visual execution details in the language required by the selected category and existing output schema. Do not invent facts, testimonials, prices, or claims.',
     tailBlocks,
-    buildTimeTravelVlogDirective(categoryId, 'ideas', cameraMode),
-    buildTimeTravelDialogueDirective(categoryId),
+    buildTimeTravelVlogDirective(categoryId, 'ideas', cameraMode, 9, timeTravelContext),
+    buildTimeTravelDialogueDirective(categoryId, 'ideas', timeTravelContext),
   ].filter(Boolean).join('\n\n').trim();
   return { staticPrefix, systemPrompt };
 }
@@ -319,6 +332,9 @@ export function buildStaticFirstStorySystemPrompt({
   storyCameraModeDirective = '',
   cameraMode = 'auto',
   timeTravelStoryLocationDirective = '',
+  timeTravelLocationId = '',
+  customTimeTravelLocation = null,
+  timeTravelUserBrief = '',
   episodicStoryDirective = '',
   visionDirectives = '',
   adaptivePanelDirective = '',
@@ -333,6 +349,15 @@ export function buildStaticFirstStorySystemPrompt({
   const expectedPanelCount = isAdOrAffiliate || categoryId === 'time-travel' ? 9 : 8;
   const spec = timelineSpec || { panelCount: expectedPanelCount, slots: [] };
   const activeSlotCount = spec.panelCount || expectedPanelCount;
+  const timeTravelDrastic = resolveIdeaCategoryFamily(categoryId) === 'time_travel' && (
+    isDrasticTimeTravelEvent({
+      locationId: timeTravelLocationId,
+      customLocation: customTimeTravelLocation,
+      userBrief: timeTravelUserBrief,
+    }) ||
+    String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK')
+  );
+  const timeTravelContext = { drastic: timeTravelDrastic };
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
     isAdOrAffiliate,
@@ -390,8 +415,8 @@ ${staticBlueprintSchema}`;
     panelPlan(categoryId,activeSlotCount,adaptivePanelDirective),
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     categoryId === 'time-travel' && timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
-    buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount),
-    buildTimeTravelDialogueDirective(categoryId, 'story'),
+    buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount, timeTravelContext),
+    buildTimeTravelDialogueDirective(categoryId, 'story', timeTravelContext),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
     visionDirectives ? visionDirectives.trim() : null,
     categoryId === 'affiliate-marketing' ? [
@@ -433,6 +458,11 @@ export function buildEnhanceIdeaPrompts({
 } = {}) {
   const normalizedEnhanceCategory = String(categoryId || '').trim().toLowerCase();
   const normCam = normalizeCameraMode(cameraMode);
+  const enhanceTravelDrastic = isDrasticTimeTravelEvent({
+    locationId: timeTravelLocationId,
+    customLocation: customTimeTravelLocation,
+    userBrief: rawIdea,
+  });
   const effectiveDialogLanguage = resolveCategoryDialogueLanguage(normalizedEnhanceCategory, dialogLanguage);
   const isAffiliateEnhance = normalizedEnhanceCategory === 'affiliate-marketing';
   const isMicrodramaEnhance = normalizedEnhanceCategory === 'microdrama';
@@ -455,7 +485,7 @@ export function buildEnhanceIdeaPrompts({
       categoryId: normalizedEnhanceCategory, locationId: timeTravelLocationId,
       customLocation: customTimeTravelLocation, userBrief: rawIdea, stage: 'ideas',
     }),
-    buildTimeTravelVlogDirective(normalizedEnhanceCategory, 'ideas', normCam),
+    buildTimeTravelVlogDirective(normalizedEnhanceCategory, 'ideas', normCam, 9, { drastic: enhanceTravelDrastic }),
     isMicrodramaEnhance
       ? buildMicrodramaDialogueRules({ dialogLanguage: dialogLanguage === 'none' ? 'indonesian' : dialogLanguage })
       : null,
@@ -1562,6 +1592,9 @@ export default async function handler(req, res) {
         cameraMode: effectiveIdeaCameraMode,
         timeTravelIdeasLocationDirective: timeTravelIdeasLocationDirective + (categoryId === 'time-travel'
           ? '\nMatch panels 1 to 9 in order: '+buildPanelTimelineSpec(duration,9,categoryId).slots.join(', ') : ''),
+        timeTravelLocationId: categoryId === 'time-travel' ? payload?.timeTravelLocationId || '' : '',
+        customTimeTravelLocation: categoryId === 'time-travel' ? payload?.customTimeTravelLocation || null : null,
+        timeTravelUserBrief: categoryId === 'time-travel' ? effectiveTopic || '' : '',
         episodicIdeasDirective,
         visionIdeasBlock,
       });
@@ -2007,6 +2040,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       // character-to-character story, including legacy projects whose saved parameters still
       // contain auto, narration, none, or a silent language setting.
       const isMicrodramaStory = ideaCatId === 'microdrama';
+      const isTimeTravelStory = ideaCatId === 'time-travel';
       const effectiveDialogueMode =
         isMicrodramaStory ? 'character_dialogue' : requestedDialogueMode;
       const effectiveDialogLanguage =
@@ -2183,11 +2217,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       );
 
       // Enforce category-aware Vision reference image grounding (single-pass multimodal call)
-      const refImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
-      const explicitStoryProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
-      const explicitStoryModel = isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
+      // Time Travel is split into a 3-credit text storyboard followed by a separate paid image render.
+      // Host photos stay on the project for that render and are never sent to this text-only stage.
+      const refImgs = !isTimeTravelStory && Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
+      const explicitStoryProd = !isTimeTravelStory && isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
+      const explicitStoryModel = !isTimeTravelStory && isSafeVisionImageSource(payload?.modelImage) ? payload.modelImage : '';
       const explicitStoryCoStar =
-        !isAdOrAffiliate && isSafeVisionImageSource(payload?.coStarImage) ? payload.coStarImage : '';
+        !isTimeTravelStory && !isAdOrAffiliate && isSafeVisionImageSource(payload?.coStarImage) ? payload.coStarImage : '';
       const hasExplicitStorySlots = Boolean(explicitStoryProd || explicitStoryModel || explicitStoryCoStar);
       const primaryProductImg =
         explicitStoryProd ||
@@ -2207,7 +2243,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const storyCast=dramaReferences(ideaCatId,payload.dramaCast,primaryModelImg,primaryCoStarImg,isSafeVisionImageSource);
       const hasVisionImages = Boolean(storyCast.extras.length || primaryProductImg || primaryModelImg || primaryCoStarImg);
       const isSingleSceneOnly = Boolean(payload?.singleSceneOnly);
-      const wantsBundledImageRender = !isSingleSceneOnly && payload?.bundleImageRender !== false;
+      const wantsBundledImageRender = !isSingleSceneOnly && !isTimeTravelStory && payload?.bundleImageRender !== false;
       const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
 
       // Parallelize profile/credit check + LLM config + category prompt + trend radar in one batch
@@ -2349,6 +2385,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         storyCameraModeDirective,
         cameraMode: resolvedStoryCameraMode,
         timeTravelStoryLocationDirective,
+        timeTravelLocationId: ideaCatId === 'time-travel' ? payload?.timeTravelLocationId || idea?.timeTravelLocationId || '' : '',
+        customTimeTravelLocation: ideaCatId === 'time-travel' ? payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null : null,
+        timeTravelUserBrief: ideaCatId === 'time-travel' ? resolvedUserBrief : '',
         episodicStoryDirective,
         visionDirectives,
         adaptivePanelDirective,
@@ -2744,6 +2783,9 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         referenceLockMode: resolvedLockMode,
         productBrandName: resolvedProductBrand,
         cameraMode: resolvedStoryCameraMode,
+        timeTravelLocationId: ideaCatId === 'time-travel' ? payload?.timeTravelLocationId || idea?.timeTravelLocationId || '' : '',
+        customTimeTravelLocation: ideaCatId === 'time-travel' ? payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null : null,
+        timeTravelUserBrief: ideaCatId === 'time-travel' ? resolvedUserBrief : '',
         targetPanelCount: expectedPanelCount,
         panelMode: storyPanelSpec.mode,
         episodicConfig: !isAdOrAffiliate
@@ -3871,6 +3913,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         cameraMode = 'auto',
         timeTravelLocationId = '',
         customTimeTravelLocation = null,
+        timeTravelUserBrief = '',
         bundleRenderToken = '',
       } = payload || {};
 
@@ -3925,6 +3968,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           cameraMode: renderCamera,
           timeTravelLocationId,
           customTimeTravelLocation,
+          timeTravelUserBrief,
           llmConfig,
           apiKey: key,
           fetchImpl,

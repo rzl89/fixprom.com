@@ -4,7 +4,7 @@ import { DramaPicker } from '@/components/studio/DramaPicker';
 import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
 import { dramaBrief } from '@/lib/flowstoryboard/drama-catalog.mjs';
 import { TimeTravelPicker } from '@/components/TimeTravelPicker';
-import { travelEvents, travelLabel, travelDurations } from '@/lib/flowstoryboard/time-travel-events.mjs';
+import { travelEvents, travelLabel, travelDurations, isDrasticTimeTravelEvent } from '@/lib/flowstoryboard/time-travel-events.mjs';
 import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-research.mjs';
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
@@ -941,14 +941,16 @@ const StudioSession: React.FC = () => {
     activeCategory.id === 'product-story' ||
     (activeArchetype === 'commercial' && storyboardType === 'ad');
   const mediaRule = getCategoryMediaRule(activeCategory.id, isAdOrAffiliateCategory ? 'ad' : 'clip');
-  const effectiveReferenceLockMode: ReferenceLockMode =
-    manualLockModeOverride && manualLockModeOverride.catId === activeCategory.id
+  const effectiveReferenceLockMode: ReferenceLockMode = isTravel
+    ? 'face_only_adaptive'
+    : manualLockModeOverride && manualLockModeOverride.catId === activeCategory.id
       ? manualLockModeOverride.mode
       : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
   const storyboardCreditMode = resolveStoryboardCreditMode({
-    isReferenceBundleEnabled: isMicrodramaCategory || isTravel || isReferenceBundleEnabled,
+    isReferenceBundleEnabled: isMicrodramaCategory || isReferenceBundleEnabled,
     isPaid,
     canAccessVisualBundle: hasVisualBundleAccess,
+    categoryId: activeCategory.id,
   });
   const activeReferenceBundleMode = storyboardCreditMode.activeBundleMode;
   const activeProductImgDataUrl =
@@ -957,10 +959,13 @@ const StudioSession: React.FC = () => {
       : undefined;
   const affiliateBundleCost = resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
   const affiliateReady = Boolean(productBrandName.trim() && additionalTheme.trim() && activeProductImgDataUrl);
-  const activeModelImgDataUrl = isMicrodramaCategory ? (activeReferenceBundleMode ? drama.cast[0].photo : undefined) :
-    activeReferenceBundleMode && mediaRule.supportsModelUpload
-      ? uploadedModelImage?.dataUrl
-      : undefined;
+  const activeModelImgDataUrl = isTravel
+    ? uploadedModelImage?.dataUrl
+    : isMicrodramaCategory
+      ? (activeReferenceBundleMode ? drama.cast[0].photo : undefined)
+      : activeReferenceBundleMode && mediaRule.supportsModelUpload
+        ? uploadedModelImage?.dataUrl
+        : undefined;
   const activeCoStarImgDataUrl = isMicrodramaCategory ? (activeReferenceBundleMode ? drama.cast[1].photo : undefined) :
     activeReferenceBundleMode && !isTravel && mediaRule.supportsCoStarUpload
       ? uploadedCoStarImage?.dataUrl
@@ -1106,6 +1111,11 @@ const StudioSession: React.FC = () => {
     allCustomTimeTravelLocations.some((l) => l.id === activeTimeTravelPreset.id)
       ? activeTimeTravelPreset
       : undefined;
+  const travelPostEventMode = isTravel && isDrasticTimeTravelEvent({
+    locationId: effectiveTimeTravelLocationId || activeTimeTravelPreset?.id || '',
+    customLocation: activeCustomTimeTravelLocation || activeTimeTravelPreset || null,
+    userBrief: [additionalTheme, travelTopic].filter(Boolean).join('\n'),
+  });
   // Holds the final "all green" frame briefly so the creator sees real completion before the overlay closes.
   const flashProcessingDone = (kind: StudioProcessingKind) => {
     if (processingDoneTimerRef.current) clearTimeout(processingDoneTimerRef.current);
@@ -1217,12 +1227,16 @@ const StudioSession: React.FC = () => {
     'idea-studio-active-render',
     isStudioBusy,
     generationPhase === 'storyboard'
-      ? 'Menyusun naskah JSON & merender gambar storyboard...'
+      ? isTravel
+        ? 'Menyusun naskah & prompt storyboard Time Travel...'
+        : 'Menyusun naskah JSON & merender gambar storyboard...'
       : generationPhase === 'enhance'
       ? 'Mengoptimalkan ide konten AI...'
       : 'Men-generate daftar ide konten AI...',
     generationPhase === 'storyboard'
-      ? 'Compiling storyboard JSON & rendering visual grid...'
+      ? isTravel
+        ? 'Compiling Time Travel storyboard prompts...'
+        : 'Compiling storyboard JSON & rendering visual grid...'
       : generationPhase === 'enhance'
       ? 'Optimizing AI content idea...'
       : 'Generating AI content ideas...'
@@ -1454,7 +1468,7 @@ const StudioSession: React.FC = () => {
     const creditCalculation = calculateActionCredits(storyboardAction, ideaWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
+    const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
     // Check Credits
     if (!hasSufficientCredits(storyboardCost)) {
@@ -1517,6 +1531,7 @@ const StudioSession: React.FC = () => {
       const resolvedProductRef = activeReferenceBundleMode
         ? activeProductImgDataUrl || idea.productReferenceImage
         : undefined;
+      const storedModelRef = isTravel ? (activeModelImgDataUrl || idea.modelReferenceImage) : resolvedModelRef;
       const ideaTotalEpisodes = isEpisodicCategorySupported(idea.categoryId)
         ? normalizeEpisodeCountPreset(
             idea.seriesBible?.totalEpisodes ||
@@ -1643,7 +1658,7 @@ const StudioSession: React.FC = () => {
         }
       );
 
-      const attachedRefList = [resolvedProductRef, resolvedModelRef, resolvedCoStarRef].filter(Boolean) as string[];
+      const attachedRefList = [resolvedProductRef, storedModelRef, resolvedCoStarRef].filter(Boolean) as string[];
       const shouldAutoRenderImage = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
       );
@@ -1746,8 +1761,8 @@ const StudioSession: React.FC = () => {
           dialogLanguage,
           visualStyle,
         },
-        modelReferenceImage: resolvedModelRef,
-        modelReferenceName: resolvedModelRef ? (uploadedModelImage?.name || 'referensi-model.jpg') : undefined,
+        modelReferenceImage: storedModelRef,
+        modelReferenceName: storedModelRef ? (uploadedModelImage?.name || 'referensi-model.jpg') : undefined,
         coStarReferenceImage: resolvedCoStarRef,
         coStarReferenceName: resolvedCoStarRef ? (uploadedCoStarImage?.name || 'referensi-lawan-main.jpg') : undefined,
         productReferenceImage: resolvedProductRef,
@@ -1791,7 +1806,7 @@ const StudioSession: React.FC = () => {
           productBrandName: productBrandName.trim(),
           targetModel: activeModel,
           dialogueMode: resolvedStoryDialogueMode,
-          modelReferenceImage: resolvedModelRef,
+          modelReferenceImage: storedModelRef,
           coStarReferenceImage: resolvedCoStarRef,
           productReferenceImage: resolvedProductRef,
           referenceLockMode: effectiveReferenceLockMode,
@@ -1829,7 +1844,7 @@ const StudioSession: React.FC = () => {
           ? imageRenderWarning
           : compactRenderedImg
           ? `${isAdOrAffiliate ? '9-Panel Commercial Grid' : '8-Panel Storyboard'} visual + Prompt JSON siap di bawah! (-${storyboardCost} Kredit AI)`
-          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
+          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)${isTravel ? ' Lanjutkan dengan Generate Gambar Storyboard (15 Kredit).' : ''}`,
       });
 
       // 5. Smoothly scroll down to the Unified Storyboard Result Panel right on this page
@@ -1882,7 +1897,7 @@ const StudioSession: React.FC = () => {
     const creditCalculation = calculateActionCredits(storyboardAction, isAffiliate ? 0 : inputWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
+    const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
     if (!hasSufficientCredits(storyboardCost)) {
       showToast({
@@ -1951,10 +1966,10 @@ const StudioSession: React.FC = () => {
         hookStyle: activeCategory.hookStyle,
         globalGuidance: activeCategory.globalGuidance,
         productImage: activeProductImgDataUrl,
-        modelImage: activeModelImgDataUrl,
+        modelImage: isTravel ? undefined : activeModelImgDataUrl,
         coStarImage: activeCoStarImgDataUrl,
         referenceLockMode: effectiveReferenceLockMode,
-        productReferenceImages: [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
+        productReferenceImages: isTravel ? [] : [activeProductImgDataUrl, activeModelImgDataUrl, activeCoStarImgDataUrl].filter(Boolean) as string[],
         timeTravelLocationId: effectiveTimeTravelLocationId,
         customTimeTravelLocation: activeCustomTimeTravelLocation,
         episodicConfig: manualEpisodicCfg,
@@ -2015,7 +2030,7 @@ const StudioSession: React.FC = () => {
           dialoguePsychology: isDialoguePsychologyCategory(activeCategory.id) ? dialoguePsychology : 'auto',
           cameraMode,
           productImage: activeProductImgDataUrl,
-          modelImage: activeModelImgDataUrl,
+          modelImage: isTravel ? undefined : activeModelImgDataUrl,
           coStarImage: activeCoStarImgDataUrl,
           referenceLockMode: effectiveReferenceLockMode,
           tropeArchetype: effectiveTropeArchetype,
@@ -2185,7 +2200,7 @@ const StudioSession: React.FC = () => {
           ? imageRenderWarning
           : compactRenderedImg
           ? `${developed.scenes.length} panel visual + Prompt JSON siap di bawah! (-${storyboardCost} Kredit AI)`
-          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)`,
+          : `${developed.scenes.length} panel siap di-copy paste di bawah! (-${storyboardCost} Kredit AI)${isTravel ? ' Lanjutkan dengan Generate Gambar Storyboard (15 Kredit).' : ''}`,
       });
 
       setTimeout(() => {
@@ -3714,7 +3729,7 @@ const StudioSession: React.FC = () => {
                             {effectiveReferenceLockMode === 'face_only_adaptive'
                               ? activeCategory.id === 'affiliate-marketing'
                                 ? 'Wajah dikunci 100%, tampilan & busana mengikuti produk unggahan (IMAGE_B) untuk showcase.'
-                                : 'Wajah dikunci 100%, pakaian menyesuaikan era/latar cerita.'
+                                : 'Wajah dikunci 100%, pakaian menyesuaikan zaman, latar, dan kondisi peristiwa.'
                               : 'Wajah & pakaian dikunci sesuai foto dengan ekspresi natural per panel.'}
                           </p>
                         </div>
@@ -4725,15 +4740,16 @@ const StudioSession: React.FC = () => {
                     <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                       <strong>{moment?.label || (travelTopic ? travelLabel(travelTopic) : 'Pilih peristiwa atau tulis sendiri')}</strong>
                       {travelTopic && <p>{moment ? [moment.place,moment.era,moment.peak].join(' · ') : travelTopic}</p>}
-                      <p>9 panel · {duration} · Puncak di panel 7 · {travelCameras.find(([id])=>id===travelCamera)?.[1]}</p>
+                      <p>9 panel · {duration} · {travelPostEventMode ? '1 menit setelah puncak' : 'Puncak di panel 7'} · {travelCameras.find(([id])=>id===travelCamera)?.[1]}</p>
+                      {travelPostEventMode && <p>Peristiwa drastis · seluruh cerita dimulai 1 menit setelah puncak · dialog dan akting host panik, takut, atau was-was.</p>}
                       {travelReading}
-                      {hasVisualBundleAccess ? <p className="font-bold">Total storyboard dan gambar · {activeStoryboardCost} kredit</p>
+                      {hasVisualBundleAccess ? <><p className="font-bold">Total storyboard · {activeStoryboardCost} kredit</p><p>Generate gambar storyboard tersedia terpisah setelah naskah siap · 15 kredit.</p></>
                         : <GuardedNavLink to="/pricing" className="underline">Lihat paket yang mendukung render gambar</GuardedNavLink>}
                     </aside>
                     <div className="flex flex-wrap gap-3 items-center">
                       <Button variant="ink" size="lg" disabled={!travelReady || isStudioBusy}
                         loading={isGenerating && generationPhase==='storyboard'} onClick={handleDevelopManualIdea}>
-                        Buat Storyboard + Gambar {hasVisualBundleAccess && `(${activeStoryboardCost} kredit)`}
+                        Buat Storyboard {hasVisualBundleAccess && `(${activeStoryboardCost} kredit)`}
                       </Button>
                       <button type="button" className="text-sm underline" aria-expanded={showAdvancedParams}
                         onClick={()=>setShowAdvancedParams(v=>!v)}>Pengaturan lanjutan</button>
@@ -5318,7 +5334,9 @@ const StudioSession: React.FC = () => {
         isOpen={Boolean(zoomPreviewAsset)}
         onClose={() => setZoomPreviewAsset(null)}
         title={`Pratinjau Foto Referensi — ${zoomPreviewAsset?.name || ''}`}
-        subtitle="Foto referensi ini otomatis dikunci saat Anda klik Buat Storyboard + Gambar (0 Kredit Ekstra)."
+        subtitle={isTravel
+          ? 'Wajah host dikunci dari foto ini saat Generate Gambar Storyboard (15 kredit). Pakaian menyesuaikan zaman dan kondisi peristiwa, bukan disalin dari foto.'
+          : 'Foto referensi ini otomatis dikunci saat Anda klik Buat Storyboard + Gambar (0 Kredit Ekstra).'}
         maxWidth="2xl"
       >
         {zoomPreviewAsset && (
