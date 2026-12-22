@@ -732,7 +732,11 @@ export async function executeTool(toolName, args) {
     const travelSpec = args.category_id === 'time-travel' && travelDurations.includes(preset) && !args.panel_durations
       ? buildPanelTimelineSpec(preset,9,'time-travel') : null;
     const durations = args.panel_durations || travelSpec?.panelSeconds || DURATION_PRESETS[args.duration_preset];
-    const windows = args.voiceover_windows || (travelSpec ? [travelSpec.slots[1],travelSpec.slots[6]] : undefined);
+    const windows =
+      args.voiceover_windows ||
+      (travelSpec
+        ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
+        : undefined);
     const normalizedStyle = normalizeStyleCode(
       args.style_code,
       args.image_json?.style || args.video_json?.style || ''
@@ -764,6 +768,7 @@ export async function executeTool(toolName, args) {
       include_voiceover: args.include_voiceover,
       voice_profile: targetVoiceProfile,
       project_type: isCommercialCategory(args.category_id) ? 'ad' : args.project_type,
+      category_id: args.category_id || (args.project_type === 'ad' ? 'product-story' : ''),
       user_dialogue_supplied: args.user_dialogue_supplied,
       allowed_terms: args.allowed_terms,
       strict_word_limit: Boolean(args.strict_word_limit),
@@ -1024,7 +1029,13 @@ export async function executeTool(toolName, args) {
     const travelSpec = isTimeTravelBlueprint && travelDurations.includes(durKey)
       ? buildPanelTimelineSpec(durKey, 9, 'time-travel') : null;
     const durations = travelSpec?.panelSeconds || DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
-    const timeline = buildTimeline(durations, travelSpec ? [travelSpec.slots[1],travelSpec.slots[6]] : undefined);
+    const timeline = buildTimeline(
+      durations,
+      travelSpec
+        ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
+        : undefined,
+      { allowVariableWindows: Boolean(travelSpec) },
+    );
     if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
     const voLang = requestedVoice === 'NONE' ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
@@ -1210,16 +1221,20 @@ export async function executeTool(toolName, args) {
         voiceoverTemplate.total_word_limit = '0 words';
       } else {
         if (isTimeTravelBlueprint) {
-          voiceoverTemplate.coverage_rule = 'Use the first speech window for the initial clue, then a short connected Indonesian reaction at the start of panel 7. Keep the remaining time for event sound. Fit both lines inside their assigned windows.';
+          const activePanels = travelSpec?.recommendedSpokenPanels || [1, 2, 4, 7, 9];
+          voiceoverTemplate.coverage_rule = `Use natural distinct Bahasa Indonesia narration across panels ${activePanels.join(', ')} (~1.8 words/sec per slot), tailored to what is visibly happening in each panel. Leave silent panels for event sound. Never repeat or paraphrase the same sentence across panels and vary voiceTag tone on consecutive spoken panels.`;
           voiceoverTemplate.voice_match_rule = 'Same host voice across all shots, off-camera in eye-level POV. Never lip-sync a listener.';
-        }
-        voiceoverTemplate.language = spec.voiceoverLanguageStrings[voLang] || spec.voiceoverLanguageStrings.ID;
-        if (Array.isArray(voiceoverTemplate.lines) && Array.isArray(timeline.voiceover_windows)) {
+          voiceoverTemplate.lines = timeline.voiceover_windows.map((time, index) => ({
+            time,
+            line: voiceoverTemplate.lines?.[index]?.line || '',
+          }));
+        } else if (Array.isArray(voiceoverTemplate.lines) && Array.isArray(timeline.voiceover_windows)) {
           voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
             ...line,
             time: timeline.voiceover_windows[index] || line.time,
           }));
         }
+        voiceoverTemplate.language = spec.voiceoverLanguageStrings[voLang] || spec.voiceoverLanguageStrings.ID;
         const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
         if (!isTimeTravelBlueprint) voiceoverTemplate.coverage_rule =
           `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;

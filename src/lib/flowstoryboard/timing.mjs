@@ -14,7 +14,8 @@ export function parseSlot(slot) {
 }
 
 /** @returns {{ok:true, ...}|{ok:false, error:string}} */
-export function buildTimeline(panelDurations, voiceoverWindows) {
+export function buildTimeline(panelDurations, voiceoverWindows, options = {}) {
+  const allowVariableWindows = Boolean(options?.allowVariableWindows);
   const d = panelDurations ?? DEFAULT_PANEL_DURATIONS;
   if (!Array.isArray(d) || d.length !== 9) return { ok: false, error: 'panel_durations harus array 9 angka (detik per panel).' };
   const tenths = [];
@@ -37,11 +38,28 @@ export function buildTimeline(panelDurations, voiceoverWindows) {
 
   let windows = derived; let customWindows = false; const warnings = [];
   if (voiceoverWindows !== undefined) {
-    if (!Array.isArray(voiceoverWindows) || voiceoverWindows.length !== 2) return { ok: false, error: 'voiceover_windows harus array 2 string, mis. ["1.1s-3.3s","6.6s-8.8s"].' };
+    const validLength = allowVariableWindows
+      ? Array.isArray(voiceoverWindows) && voiceoverWindows.length >= 2 && voiceoverWindows.length <= 9
+      : Array.isArray(voiceoverWindows) && voiceoverWindows.length === 2;
+    if (!validLength) {
+      return {
+        ok: false,
+        error: allowVariableWindows
+          ? 'voiceover_windows harus array 2-9 string slot berurutan.'
+          : 'voiceover_windows harus array 2 string, mis. ["1.1s-3.3s","6.6s-8.8s"].',
+      };
+    }
     const parsed = voiceoverWindows.map(parseSlot);
     if (parsed.some(p => !p)) return { ok: false, error: 'Format voiceover_windows harus "A.Bs-C.Ds" dengan 1 desimal.' };
-    const [[a1, b1], [a2, b2]] = parsed;
-    if (!(a1 < b1 && a2 < b2 && b1 <= a2 && b2 <= total)) return { ok: false, error: 'voiceover_windows harus berurutan, tidak tumpang tindih, dan berada dalam durasi total.' };
+    for (let i = 0; i < parsed.length; i++) {
+      const [a, b] = parsed[i];
+      if (!(a < b && b <= total)) {
+        return { ok: false, error: 'voiceover_windows harus berurutan, tidak tumpang tindih, dan berada dalam durasi total.' };
+      }
+      if (i > 0 && parsed[i - 1][1] > a) {
+        return { ok: false, error: 'voiceover_windows harus berurutan, tidak tumpang tindih, dan berada dalam durasi total.' };
+      }
+    }
     const bounds = new Set([0, ...starts.map((s, i) => s + tenths[i])]);
     for (const [i, [a, b]] of parsed.entries()) if (!bounds.has(a) || !bounds.has(b)) warnings.push(`Jendela voiceover ${i + 1} tidak selaras dengan batas panel (tetap diterima).`);
     windows = voiceoverWindows; customWindows = true;

@@ -264,8 +264,9 @@ export function canonicalizeStoryboardPair({
   vid.consistency_lock = anchor;
 
   // 4. Timeline & Duration sync
+  const allowVariableWindows = category_id === 'time-travel';
   const effectiveDurations = panel_durations || deriveDurationsFromVideoTimeline(vid);
-  const tlInfo = buildTimeline(effectiveDurations, voiceover_windows);
+  const tlInfo = buildTimeline(effectiveDurations, voiceover_windows, { allowVariableWindows });
   const T = tlInfo.ok ? tlInfo : buildTimeline();
 
   vid.duration_seconds = T.total_seconds;
@@ -430,7 +431,14 @@ export function canonicalizeStoryboardPair({
     const existingLines = Array.isArray(vid.audio_design.voiceover.lines)
       ? vid.audio_design.voiceover.lines.filter((l) => nonEmpty(l?.line))
       : [];
-    if (existingLines.length >= 2) {
+    if (allowVariableWindows && T.voiceover_windows.length > 2) {
+      vid.audio_design.voiceover.lines = T.voiceover_windows.map((time, idx) => ({
+        time,
+        line: existingLines[idx]
+          ? norm(existingLines[idx].line).replace(/\.{3}|…/g, '')
+          : '',
+      }));
+    } else if (existingLines.length >= 2) {
       vid.audio_design.voiceover.lines = [
         { time: T.voiceover_windows[0], line: norm(existingLines[0].line).replace(/\.{3}|…/g, '') },
         { time: T.voiceover_windows[1], line: norm(existingLines[1].line).replace(/\.{3}|…/g, '') },
@@ -496,6 +504,7 @@ export function validateStoryboard({
   style_code,
   voiceover_language,
   project_type,
+  category_id = '',
   user_dialogue_supplied,
   panel_durations,
   voiceover_windows,
@@ -514,8 +523,9 @@ export function validateStoryboard({
 
   const resolvedStyleCode = normalizeStyleCode(style_code, img?.style || vid?.style);
   const effectiveDurations = panel_durations ?? deriveDurationsFromVideoTimeline(vid) ?? undefined;
+  const allowVariableWindows = category_id === 'time-travel';
 
-  let T = buildTimeline(effectiveDurations, voiceover_windows);
+  let T = buildTimeline(effectiveDurations, voiceover_windows, { allowVariableWindows });
   if (!T.ok) {
     add('fail', 'timing.config', T.error);
     T = buildTimeline();
@@ -990,17 +1000,18 @@ function validateVideo(
       }
 
       const lines = vo.lines;
-      if (!Array.isArray(lines) || lines.length !== 2) {
-        add('fail', 'video.voiceover.lines', 'voiceover.lines harus tepat 2 baris.', 'audio_design.voiceover.lines');
+      const expectedLineCount = T.voiceover_windows.length;
+      if (!Array.isArray(lines) || lines.length !== expectedLineCount) {
+        add('fail', 'video.voiceover.lines', `voiceover.lines harus tepat ${expectedLineCount} baris.`, 'audio_design.voiceover.lines');
       } else {
         const timesOk = lines.every((l, i) => l?.time === T.voiceover_windows[i]);
         if (timesOk) {
-          pass('video.voiceover.windows', `Dua baris tepat di jendela ${T.voiceover_windows.join(' dan ')}.`);
+          pass('video.voiceover.windows', `${expectedLineCount} baris tepat di jendela ${T.voiceover_windows.join(', ')}.`);
         } else {
           add(
             'fail',
             'video.voiceover.windows',
-            `Jendela waktu voiceover harus tepat ${T.voiceover_windows.join(' dan ')} (ditemukan ${lines.map((l) => l?.time ?? 'kosong').join(' dan ')}).`,
+            `Jendela waktu voiceover harus tepat ${T.voiceover_windows.join(', ')} (ditemukan ${lines.map((l) => l?.time ?? 'kosong').join(', ')}).`,
             'audio_design.voiceover.lines[].time'
           );
         }

@@ -2153,7 +2153,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const effectiveStoryDialogueDirective = isMicrodramaStory
         ? buildMicrodramaDialogueRules({ dialogLanguage: effectiveDialogLanguage })
         : ideaCatId === 'time-travel' && includeVoiceover && expectedPanelCount === 9 && !isCharacterDialogueMode
-          ? 'HOST VOICE ONLY. Use narration for a first-person clue in panel 2 and the immediate reaction in panel 7. Maximum words respectively: '+Math.min(timelineSpec.perPanelWordLimit, Math.floor(timelineSpec.panelSeconds[1]*1.8))+' and '+Math.min(5, Math.floor(timelineSpec.panelSeconds[6]*1.6))+'. Begin on the visible trigger, then let the event sound dominate. Leave all other speech fields empty. Do not add a conversation partner.'
+          ? (() => {
+              const activeTravelPanels = timelineSpec.recommendedSpokenPanels || [1, 2, 4, 7, 9];
+              const travelBudgetSummary = activeTravelPanels
+                .map((p) => `Panel ${p} (max ${Math.max(2, Math.floor(timelineSpec.panelSeconds[p - 1] * 1.8))} kata)`)
+                .join(', ');
+              return `HOST VOICE ONLY. Use natural Bahasa Indonesia narration across the duration-scaled witness panels: ${travelBudgetSummary}. Tailor each line and voiceTag specifically to what is visibly happening in that panel (arrival clue, sightline, escalation, peak reaction, aftermath). STRICT ANTI-DUPLICATION: never repeat or paraphrase the same sentence across any two panels, and vary the voiceTag tone on consecutive spoken panels. Leave all other panels empty. Do not add a conversation partner.`;
+            })()
           : dialogueModeDirective;
       const adaptivePanelDirective = buildAdaptivePanelPromptDirective({
         panelSpec: storyPanelSpec,

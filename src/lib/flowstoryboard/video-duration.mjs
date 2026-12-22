@@ -339,12 +339,31 @@ export function computeAutoClipSegmentationSpec(
  * 60s = 70–90 words (ceiling 100), 90s = 110–135 (ceiling 150), 120s = 145–180 (ceiling 200),
  * with one line up to 15 words at the key moment. Other categories keep the legacy pacing.
  */
+/**
+ * Returns the duration-scaled spoken panel numbers (1-based) for 9-panel Time Travel solo-host stories.
+ */
+export function getTimeTravelSpokenPanels(totalSecondsInput = 30) {
+  const sec = parseDurationSeconds(totalSecondsInput, 30);
+  if (sec <= 16) return [1, 2, 5, 7];
+  if (sec <= 35) return [1, 2, 4, 7, 9];
+  return [1, 2, 4, 5, 7, 9];
+}
+
 export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8, categoryId = '') {
   const spec = buildStandardPanelTimelineSpec(totalSecondsInput, panelCountInput);
   if (categoryId === 'time-travel' && spec.panelCount === 9) {
+    const spokenPanels = getTimeTravelSpokenPanels(spec.totalSeconds);
+    const panelCaps = spec.panelSeconds.map((sec) => Math.max(2, Math.floor(sec * 1.8)));
+    const maxTotalVoWords = spokenPanels.reduce((sum, p) => sum + panelCaps[p - 1], 0);
     return {
-      ...spec, peakPanel: 7, recommendedSpokenPanels: [2, 7],
-      playbookWordBudgetLabel: 'Use brief complete utterances within panel times, leave room for event sound after the peak.',
+      ...spec,
+      peakPanel: 7,
+      recommendedSpokenPanels: spokenPanels,
+      maxSpokenPanels: spokenPanels.length,
+      finalPanelWordLimit: panelCaps[8],
+      perPanelWordLimit: Math.max(...panelCaps),
+      maxTotalVoWords,
+      playbookWordBudgetLabel: `Use natural distinct Bahasa Indonesia narration on panels ${spokenPanels.join(', ')} (~1.8 words/sec per slot). Vary tone/voiceTag across consecutive spoken panels and never repeat similar lines.`,
     };
   }
   if (String(categoryId || '').trim().toLowerCase() !== 'microdrama') return spec;
@@ -536,7 +555,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       : true;
     const isFinal = idx === panelCount - 1;
     let effectiveCap = spec.peakPanel === idx + 1
-      ? Math.max(2, Math.min(5, Math.floor(spec.panelSeconds[idx] * 1.6)))
+      ? Math.max(2, Math.floor((spec.panelSeconds?.[idx] || 1.5) * 1.8))
       : perPanelWordLimit;
     if (isFinal && finalPanelWordLimit > 0) {
       const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,64}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();

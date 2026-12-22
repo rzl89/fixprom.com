@@ -100,15 +100,53 @@ it('separates a service failure from a rejected idea', async () => {
   ).toEqual([]);
 });
 it.each(travelDurations)(
-  'synchronizes the two spoken panels and peak in Studio and MCP for %s',
+  'synchronizes duration-scaled spoken panels and anti-duplication in Studio and MCP for %s',
   async (duration) => {
     const spec = buildPanelTimelineSpec(duration, 9, categoryId);
-    const scenes = spec.slots.map((_, i) => ({
-      englishAction: 'The water reaches marker ' + i,
-      englishSfx: 'Water rushing',
-      narration: i === 1 ? 'Lihat relnya!' : '',
+    const activePanels = spec.recommendedSpokenPanels;
+    const sampleLines =
+      parseInt(duration) <= 16
+        ? [
+            'Dek miring.',
+            'Relnya basah.',
+            'Lampu berkedip.',
+            'Ombak naik!',
+          ]
+        : [
+            'Dek ini terasa miring.',
+            'Lihat relnya mulai basah.',
+            'Lampu lorong mulai berkedip.',
+            'Ombak menghantam dinding baja.',
+            'Haluan perlahan menghilang.',
+            'Sunyi kembali di laut.',
+          ];
+    const sampleTags = [
+      'calm, observant',
+      'curious, hushed',
+      'tense, uneasy',
+      'urgent, breathless',
+      'awed, low voice',
+      'somber, reflective',
+    ];
+    const scenes = spec.slots.map((_, i) => {
+      const idx = activePanels.indexOf(i + 1);
+      return {
+        englishAction: 'The water reaches marker ' + i,
+        englishSfx: 'Water rushing',
+        narration: idx >= 0 && i + 1 !== 7 ? sampleLines[idx] : '',
+        voiceTag: idx >= 0 && i + 1 !== 7 ? sampleTags[idx] : '',
+      };
+    });
+    const peakLine =
+      parseInt(duration) >= 45
+        ? 'Air laut menyapu seluruh haluan dan lampu padam.'
+        : parseInt(duration) <= 16
+          ? 'Airnya naik cepat!'
+          : 'Airnya naik cepat sekali!';
+    const check = vi.fn(async () => ({
+      visualsMatch: true,
+      patches: [{ panel: 7, line: peakLine, voiceTag: 'shocked, tense' }],
     }));
-    const check = vi.fn(async () => ({ visualsMatch: true, patches: [{ panel: 7, line: 'Airnya naik!' }] }));
     expect(await alignTravelStory(scenes, spec, { brief: 'Titanic', voiced: true }, check)).toBe(true);
     expect(check).toHaveBeenCalledTimes(1);
     const result = compileCanonicalStoryboardBlueprint(
@@ -129,7 +167,7 @@ it.each(travelDurations)(
         {},
       )
     ).structuredContent;
-    const expected = [spec.slots[1], spec.slots[6]];
+    const expected = activePanels.map((p) => spec.slots[p - 1]);
     expect(b.timeline.voiceover_windows).toEqual(expected);
     const checked = await executeTool(
       'flowstoryboard_validate',
@@ -149,7 +187,7 @@ it.each(travelDurations)(
       expect(video.timeline.map((v) => v.time)).toEqual(spec.slots);
       expect(video.audio_design.voiceover.lines.map((l) => l.time)).toEqual(expected);
     }
-    expect(result.scenes[6].voiceoverLine).toContain('Airnya naik');
+    expect(result.scenes[6].voiceoverLine).toContain(peakLine);
     expect(b.templates.image_json.panels[6].time).toEqual(spec.slots[6]);
     expect(
       await alignTravelStory(scenes, spec, { brief: topic, voiced: true }, async () => ({
@@ -159,6 +197,52 @@ it.each(travelDurations)(
     ).toBe(false);
   },
 );
+
+it('rejects duplicate lines, near-duplicate phrasing, and consecutive identical voiceTags', async () => {
+  const spec = buildPanelTimelineSpec('30s', 9, categoryId);
+  const baseScenes = () =>
+    spec.slots.map((_, i) => ({
+      englishAction: 'Ash cloud rises over Anyer ' + i,
+      englishSfx: 'Distant volcanic rumble',
+      narration: i === 1 ? 'Langitnya gelap banget.' : i === 6 ? 'Awan abu menutup matahari!' : '',
+      voiceTag: i === 1 ? 'awed, low voice' : i === 6 ? 'urgent, tense' : '',
+    }));
+
+  const exactDup = baseScenes();
+  exactDup[6].narration = 'Langitnya gelap banget.';
+  expect(
+    await alignTravelStory(exactDup, spec, { brief: 'Krakatau 1883', voiced: true }, async () => ({
+      visualsMatch: true,
+      patches: [],
+    })),
+  ).toBe(false);
+
+  const nearDup = baseScenes();
+  nearDup[6].narration = 'Langitnya mulai gelap banget!';
+  expect(
+    await alignTravelStory(nearDup, spec, { brief: 'Krakatau 1883', voiced: true }, async () => ({
+      visualsMatch: true,
+      patches: [],
+    })),
+  ).toBe(false);
+
+  const dupTag = baseScenes();
+  dupTag[6].voiceTag = 'awed, low voice';
+  expect(
+    await alignTravelStory(dupTag, spec, { brief: 'Krakatau 1883', voiced: true }, async () => ({
+      visualsMatch: true,
+      patches: [],
+    })),
+  ).toBe(false);
+
+  const fixed = await alignTravelStory(exactDup, spec, { brief: 'Krakatau 1883', voiced: true }, async () => ({
+    visualsMatch: true,
+    patches: [{ panel: 7, line: 'Cahaya matahari hilang tertutup abu!', voiceTag: 'shocked, hushed' }],
+  }));
+  expect(fixed).toBe(true);
+  expect(exactDup[6].narration).toBe('Cahaya matahari hilang tertutup abu!');
+  expect(exactDup[6].voiceTag).toBe('shocked, hushed');
+});
 
 it('anchors the final render in the illustrated era even when a location photo is absent', () => {
   const render = buildStoryboardRenderPrompt({
