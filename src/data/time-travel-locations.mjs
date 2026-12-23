@@ -22,11 +22,6 @@ export const TIME_TRAVEL_LOCATION_GROUPS = [
     labelEn: 'Nusantara Historical Events',
   },
   {
-    id: 'nusantara_folklore',
-    labelId: 'Cerita Rakyat & Legenda Indonesia',
-    labelEn: 'Indonesian Folklore & Legends',
-  },
-  {
     id: 'indonesia_future',
     labelId: 'Masa Depan Indonesia (Tak Terduga)',
     labelEn: 'Future Indonesia (Unexpected)',
@@ -207,93 +202,7 @@ export const TIME_TRAVEL_LOCATIONS = [
       '1920s Batavia vintage linen attire, classic woven hat or neat vintage Indonesian modest fashion matching warm sepia-tinted daylight',
   },
 
-  // ── 2. LOKASI CERITA RAKYAT & LEGENDA INDONESIA (FOLKLORE NUSANTARA) ───────
-  {
-    id: 'folklore_danau_toba',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Sumatera Utara',
-    titleId: 'Lembah Purba Asal-Usul Danau Toba & Pulau Samosir',
-    titleEn: 'Ancient Valley of Lake Toba Origin Legend (North Sumatra)',
-    researchFactId:
-      'Cerita rakyat Sumatera Utara berpadu lanskap kaldera Toba: lembah hijau subur dengan rumah adat Bolon Batak kuno saat mata air deras dan mendung magis mulai membentuk danau raksasa.',
-    englishSettingAnchor:
-      'Legendary ancient green highland valley in North Sumatra from the Indonesian folklore of Lake Toba, traditional carved wooden Batak Rumah Bolon houses with curved saddle roofs, dramatic swirling mountain mist, rushing crystal river water rising across emerald rice terraces',
-    eraWardrobeHint:
-      'Traditional Batak ulos woven shoulder shawl over practical highland traveler attire, mist droplets in cool mountain wind',
-  },
-  {
-    id: 'folklore_malin_kundang_padang',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Sumatera Barat',
-    titleId: 'Dermaga Pantai Air Manis & Kapal Saudagar Malin Kundang',
-    titleEn: 'Air Manis Beach Pier & Malin Kundang Merchant Ship (West Sumatra)',
-    researchFactId:
-      'Cerita rakyat Minangkabau di Pantai Air Manis, Padang: kapal kayu saudagar megah berlabuh di teluk berbukit hijau saat angin badai legendaris mulai berhembus.',
-    englishSettingAnchor:
-      'Ancient Minangkabau coastal harbor at Pantai Air Manis West Sumatra from the Malin Kundang legend, grand carved wooden merchant sailing ship anchored near rocky shoreline, dramatic dark storm clouds gathering over golden sunlight, villagers in traditional Minang attire along the beach',
-    eraWardrobeHint:
-      'Minangkabau-inspired coastal woven attire swayed strongly by salty ocean storm gusts and sea spray',
-  },
-  {
-    id: 'folklore_roro_jonggrang_prambanan',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Jawa Tengah',
-    titleId: 'Malam Seribu Candi Prambanan (Legenda Roro Jonggrang)',
-    titleEn: 'Night of a Thousand Temples at Prambanan (Roro Jonggrang Legend)',
-    researchFactId:
-      'Legenda populer Jawa Tengah: pembangunan megah kompleks Candi Prambanan dalam satu malam diterangi obor sesaat sebelum warga desa menumbuk lesung padi memancing fajar.',
-    englishSettingAnchor:
-      'Mystical pre-dawn night at ancient Prambanan temple complex in Central Java from the Roro Jonggrang folklore, towering pointed stone spires emerging through glowing torchlight and blue-gold morning mist, distant villagers pounding wooden rice mortars (lesung) as warm pink dawn breaks',
-    eraWardrobeHint:
-      'Classic Central Javanese twilight attire lit by warm flickering orange torchlight against cool pre-dawn mist',
-  },
-  {
-    id: 'folklore_sangkuriang_bandung',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Tanah Sunda',
-    titleId: 'Danau Bandung Purba & Perahu Raksasa Sangkuriang',
-    titleEn: 'Ancient Lake Bandung & Sangkuriang Colossal Boat (West Java)',
-    researchFactId:
-      'Perpaduan geologi Danau Bandung purba & legenda Sunda Tangkuban Perahu: bendungan sungai Citarum purba, hutan berkabut, dan lambung perahu kayu raksasa menjelang matahari terbit.',
-    englishSettingAnchor:
-      'Prehistoric misty highland Lake Bandung in West Java from the Sundanese legend of Sangkuriang, colossal unfinished wooden boat hull beside towering pine and tropical forest cliffs, glowing red-gold sunrise breaking through thick mountain fog',
-    eraWardrobeHint:
-      'Sundanese pangsi / woven highland traveler tunic damp with cool dawn fog and lit by dramatic sunrise rays',
-  },
-  {
-    id: 'folklore_timun_mas_jawa',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Jawa Kuno',
-    titleId: 'Desa & Hutan Bambu Ajaib Legenda Timun Mas',
-    titleEn: 'Ancient Javanese Village & Magical Bamboo Forest (Timun Mas)',
-    researchFactId:
-      'Dongeng klasik Nusantara tentang keberanian dan kecerdikan: pedesaan Jawa kuno berlatar hutan bambu rapat yang tumbuh ajaib dan kabut pagi dramatis.',
-    englishSettingAnchor:
-      'Ancient rural Javanese village edge and towering dense emerald bamboo forest from the Timun Mas folklore, thatched wooden cottages, golden morning sunbeams piercing thick mist, dramatic swirling leaves and mystical ancient Nusantara atmosphere',
-    eraWardrobeHint:
-      'Traditional rural Javanese cotton kebaya/surjan earth-toned travel clothes with natural motion from running through misty bamboo',
-  },
-  {
-    id: 'folklore_kawah_ijen_banyuwangi',
-    group: 'nusantara_folklore',
-    region: 'Indonesia',
-    eraBadge: 'Legenda Jawa Timur',
-    titleId: 'Kerajaan Blambangan & Api Biru Kawah Ijen (Sri Tanjung)',
-    titleEn: 'Ancient Blambangan & Blue Fire of Ijen Crater (East Java)',
-    researchFactId:
-      'Legenda asal-usul nama Banyuwangi berpadu fenomena alam langka dunia yang hanya ada di Kawah Ijen: nyala api biru elektrik alami di tengah tebing vulkanik malam menjelang fajar.',
-    englishSettingAnchor:
-      'Dramatic volcanic crater rim of Mount Ijen and ancient Blambangan forest in Banyuwangi East Java, rare natural electric-blue sulfur flames glowing in pre-dawn darkness beside a turquoise crater lake, misty highland cliffs',
-    eraWardrobeHint:
-      'Warm highland Nusantara layered woven jacket illuminated by eerie cyan-blue volcanic glow and dawn rim light',
-  },
-
-  // ── 3. MASA DEPAN INDONESIA BERBASIS PROBABILITAS SAINS & RISET ────────────
+  // ── 2. MASA DEPAN INDONESIA BERBASIS PROBABILITAS SAINS & RISET ────────────
   {
     id: 'future_nusantara_2075',
     group: 'indonesia_future',

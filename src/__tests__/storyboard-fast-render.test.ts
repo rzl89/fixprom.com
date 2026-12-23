@@ -130,13 +130,13 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     expect(compiled.validationReport.anchorConsistent).toBe(true);
   });
 
-  it('prioritizes Indonesia (>70% History + Indonesian Folklore + Future) on Time Travel and enforces 100% isolation from other categories', () => {
+  it('prioritizes Indonesia History + Future on Time Travel, moves Folklore to Fantasy & Mythology, and enforces isolation', () => {
     const indoLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.region === 'Indonesia');
     const folkloreLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.group === 'nusantara_folklore');
-    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.7);
-    expect(folkloreLocations.length).toBeGreaterThanOrEqual(5);
-    expect(getTimeTravelLocationById('folklore_roro_jonggrang_prambanan')?.titleId).toContain('Prambanan');
-    expect(getTimeTravelLocationById('folklore_danau_toba')?.titleId).toContain('Danau Toba');
+    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.5);
+    expect(folkloreLocations).toHaveLength(0);
+    expect(getTimeTravelLocationById('folklore_roro_jonggrang_prambanan')).toBeNull();
+    expect(getTimeTravelLocationById('folklore_danau_toba')).toBeNull();
     expect(getTimeTravelLocationById('majapahit_trowulan_1350')?.titleId).toContain('Majapahit');
 
     // Time-travel auto & preset directives activate ONLY on 'time-travel'
@@ -146,10 +146,10 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     expect(
       buildTimeTravelLocationDirective({
         categoryId: 'time-travel',
-        locationId: 'folklore_malin_kundang_padang',
+        locationId: 'majapahit_trowulan_1350',
         stage: 'storyboard',
       })
-    ).toContain('Malin Kundang');
+    ).toContain('Majapahit');
 
     // Zero cross-category leakage on any of the other 30 categories
     for (const cat of CONTENT_CATEGORIES) {
@@ -238,7 +238,7 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
       imagePromptJson,
       scenes: [],
       categoryId: 'time-travel',
-      timeTravelLocationId: 'folklore_roro_jonggrang_prambanan',
+      timeTravelLocationId: 'majapahit_trowulan_1350',
       aspectRatio: '9:16',
       quality: 'high', // Even if 'high' is requested, renderer strictly enforces 'medium' (15 Credits)
       modelImage: TINY_PNG_DATA_URL,
@@ -263,7 +263,7 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     expect(promptSent).toContain('CRITICAL ANTI-FROZEN-PORTRAIT OVERRIDE');
     expect(promptSent).toContain('Multi-Expression Portrait Grid');
     expect(promptSent).toContain('Mouth naturally slightly parted speaking mid-dialogue');
-    expect(promptSent).toContain('Prambanan temple complex');
+    expect(promptSent).toContain('Majapahit');
     expect(userParts[1]).toEqual({
       type: 'input_image',
       image_url: TINY_PNG_DATA_URL,
@@ -274,10 +274,10 @@ describe('Storyboard Fast Compiler, Anti-Studio-Smile Acting & Isolated Category
     const microdramaPrompt = buildStoryboardRenderPrompt({
       imagePromptJson,
       categoryId: 'microdrama',
-      timeTravelLocationId: 'folklore_roro_jonggrang_prambanan',
+      timeTravelLocationId: 'majapahit_trowulan_1350',
       hasModelImage: true,
     });
-    expect(microdramaPrompt).not.toContain('Prambanan temple complex');
+    expect(microdramaPrompt).not.toContain('Majapahit');
     expect(microdramaPrompt).toContain('CINEMATIC DRAMA ACTING & EYE-LINE OVERRIDE');
   });
 

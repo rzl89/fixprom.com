@@ -139,8 +139,7 @@ describe('Category Prompt Integration and Production Rules', () => {
       expect(buildTimeTravelLocationDirective({ ...args, categoryId: 'what-if' })).toBe('');
     }
     for (const fragment of ['sangkuriang', 'malin_kundang']) {
-      const locationId = TIME_TRAVEL_LOCATIONS.find((location) => location.id.includes(fragment)).id;
-      expect(buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId })).toContain('LEGENDA:');
+      expect(TIME_TRAVEL_LOCATIONS.some((location) => location.id.includes(fragment))).toBe(false);
     }
     const automatic = buildTimeTravelLocationDirective({ categoryId: 'time-travel' });
     expect(automatic).toContain('Ken Arok dan Ken Dedes');
@@ -407,8 +406,8 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(ttPrompt.userMsg).toContain('momen tepat sebelum bencana besar');
 
     const indoLocations = TIME_TRAVEL_LOCATIONS.filter((l) => l.region === 'Indonesia');
-    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.7);
-    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'folklore_roro_jonggrang_prambanan')).toBe(true);
+    expect(indoLocations.length / TIME_TRAVEL_LOCATIONS.length).toBeGreaterThanOrEqual(0.5);
+    expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'folklore_roro_jonggrang_prambanan')).toBe(false);
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'majapahit_trowulan_1350')).toBe(true);
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_titanic_1912')).toBe(true);
     expect(TIME_TRAVEL_LOCATIONS.some((l) => l.id === 'world_apollo11_1969')).toBe(true);

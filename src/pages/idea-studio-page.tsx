@@ -9,6 +9,8 @@ import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
+import { FantasyIdeaPicker } from '@/components/studio/FantasyIdeaPicker';
+import { getFantasyStoryIdeaById } from '@/data/fantasy-mythology-ideas.mjs';
 import { compileBrief } from '@/lib/creative-brief.mjs';
 import { categoryCount } from '@/lib/creator-flow';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -653,6 +655,7 @@ const StudioSession: React.FC = () => {
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [draft, setDraft] = useState(newDraft);
+  const [selectedFantasyIdeaId, setSelectedFantasyIdeaId] = useState<string>('');
 
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => {
@@ -1281,6 +1284,7 @@ const StudioSession: React.FC = () => {
     setDismissedStoryboardProjectId(null);
 
     setDraft(newDraft());
+    setSelectedFantasyIdeaId('');
     setAffiliateStyle('auto');
     setAffiliateCta('');
     setSelectedSubcatId('');
@@ -1378,6 +1382,7 @@ const StudioSession: React.FC = () => {
     setZoomPreviewAsset(null);
     setShowAdvancedParams(false);
     setDraft(saved?.draft ? { ...saved.draft, mode: saved.draft.mode === 'own' ? 'own' : 'auto' } : newDraft());
+    setSelectedFantasyIdeaId('');
     setDrama(saved?.drama ?? initialDrama());
     setAdditionalTheme(saved?.additionalTheme ?? '');
     setEnhanceOriginalSeed(saved?.enhanceOriginalSeed ?? '');
@@ -1872,10 +1877,14 @@ const StudioSession: React.FC = () => {
       return;
     }
     const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
+    const isFantasyCategory = activeCategory.id === 'fantasy-mythology';
+    const selectedFantasyIdea = isFantasyCategory && automatic ? getFantasyStoryIdeaById(selectedFantasyIdeaId) : null;
     const userPromptText = isMicrodramaCategory ? premise(drama) : isTravel ? travelTopic : isAffiliate
       ? [productBrandName.trim(), ...facts].join('\n')
+      : selectedFantasyIdea
+      ? `${selectedFantasyIdea.titleId} (${selectedFantasyIdea.eraBadge}). ${selectedFantasyIdea.storyIdeaId}`
       :
-      automatic ? [activeCategory.name, productBrandName.trim(), 'Pilih satu tema yang spesifik dan langsung susun storyboard lengkap.'].filter(Boolean).join('. ') :
+      automatic ? [activeCategory.name, productBrandName.trim(), isFantasyCategory ? 'Pilih satu ide cerita fantasi, legenda Nusantara, atau mitologi dunia yang kuat dan langsung susun storyboard lengkap.' : 'Pilih satu tema yang spesifik dan langsung susun storyboard lengkap.'].filter(Boolean).join('. ') :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
       (activeTimeTravelPreset
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
@@ -4490,13 +4499,24 @@ const StudioSession: React.FC = () => {
                         {t('Foto produk wajib. Lihat paket yang mendukung unggahan foto.', 'Product photo required. See plans with photo uploads.')}
                       </GuardedNavLink>}
                     </div>
-                  ) : <CreativeBrief key={activeCategory.id} id={activeCategory.id} draft={draft} change={setDraft}
-                    topics={activeCategory.subcategories} topic={validSubcatId} select={setSelectedSubcatId}
-                    text={additionalTheme} episodes={effectiveTotalEpisodes} setEpisodes={n=>{
-                      setSelectedStoryFormat(n>1?'mini_series':'microdrama');
-                      setSelectedEpisodeCountMode('manual');
-                      setSelectedEpisodeCount(n as EpisodeCountPreset);
-                    }}/>}
+                  ) : (
+                    <div className="space-y-3">
+                      <CreativeBrief key={activeCategory.id} id={activeCategory.id} draft={draft} change={setDraft}
+                        topics={activeCategory.subcategories} topic={validSubcatId} select={setSelectedSubcatId}
+                        text={additionalTheme} episodes={effectiveTotalEpisodes} setEpisodes={n=>{
+                          setSelectedStoryFormat(n>1?'mini_series':'microdrama');
+                          setSelectedEpisodeCountMode('manual');
+                          setSelectedEpisodeCount(n as EpisodeCountPreset);
+                        }}/>
+                      {activeCategory.id === 'fantasy-mythology' && draft.mode !== 'own' && (
+                        <FantasyIdeaPicker
+                          selectedId={selectedFantasyIdeaId}
+                          onSelect={setSelectedFantasyIdeaId}
+                          disabled={isStudioBusy}
+                        />
+                      )}
+                    </div>
+                  )}
                   {mediaRule.supportsUpload && hasVisualBundleAccess && (
                     <details className="space-y-2 rounded-xl border border-paper-line p-3" open={isAffiliate || Boolean(activeProductImgDataUrl || activeModelImgDataUrl || activeCoStarImgDataUrl)}>
                       <summary className="cursor-pointer text-sm font-semibold text-ink">

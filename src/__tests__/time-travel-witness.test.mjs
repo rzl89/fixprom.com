@@ -13,7 +13,6 @@ const categoryId = 'time-travel';
 const cameraMode = 'auto';
 const settings = { categoryId, cameraMode };
 it.each([
-  ['folklore_malin_kundang_padang', 'Malin Kundang', 'wet stone texture'],
   ['world_titanic_1912', 'Titanik', '15 April 1912'],
   ['world_cretaceous_66m', 'Meteor zaman dinosaurus', 'asteroid trail'],
 ])(
