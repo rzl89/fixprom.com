@@ -14,7 +14,7 @@ export const BYOK_PROVIDERS = [
       {
         key: 'apiKey',
         label: 'Gemini API Key (Google AI Studio)',
-        placeholder: 'AIzaSy...',
+        placeholder: 'AQ. atau AIza...',
         secret: true,
       },
     ],

@@ -6,7 +6,8 @@
 import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
-  resolveLlmProviderFromModel,
+  resolveLlmProviderForKey,
+  resolveLlmModelForKey,
   resolveGeminiImageModel,
 } from './llm-config.mjs';
 import {
@@ -149,7 +150,8 @@ export async function callOpenAIResponsesImageTool({
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
   }
 
-  if (resolveLlmProviderFromModel(model) === 'gemini' || key.startsWith('AIza')) {
+  model = resolveLlmModelForKey(model, key);
+  if (resolveLlmProviderForKey(model, key) === 'gemini') {
     const resolvedGemImgModel =
       String(geminiImageModel || '').trim() ||
       resolveGeminiImageModel({ defaultModel: model });
@@ -318,9 +320,9 @@ export async function callOpenAIResponsesJson({
     return { ok: false, status: 500, reason: 'FETCH_UNAVAILABLE', error: 'Fetch client tidak tersedia.' };
   }
 
-  if (resolveLlmProviderFromModel(model) === 'gemini' || key.startsWith('AIza')) {
-    const targetGeminiModel =
-      resolveLlmProviderFromModel(model) === 'gemini' ? model : 'gemini-2.5-flash';
+  model = resolveLlmModelForKey(model, key);
+  if (resolveLlmProviderForKey(model, key) === 'gemini') {
+    const targetGeminiModel = model;
     const gemMessages = [
       ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
       { role: 'user', content: userContentParts },
@@ -346,6 +348,7 @@ export async function callOpenAIResponsesJson({
         data: JSON.parse(cleaned),
         rawText: gemRes.content,
         usage: gemRes.usage,
+        modelUsed: gemRes.modelUsed,
       };
     } catch (err) {
       return {

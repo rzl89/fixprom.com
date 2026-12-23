@@ -49,11 +49,11 @@ const SLOT_LABELS: Record<
   { title: string; subtitle: string; fieldLabel: string; placeholder: string }
 > = {
   gemini: {
-    title: 'Kunci API Google Gemini Free / AI Studio (AIza...)',
+    title: 'Kunci API Google Gemini / AI Studio (AQ. atau AIza...)',
     subtitle:
       'Aktif penuh untuk Generate Ide, Storyboard, AI Vision & Gambar saat Model Utama memilih Google Gemini.',
     fieldLabel: 'Google Gemini API Key (write-only)',
-    placeholder: 'AIzaSy...',
+    placeholder: 'AQ. atau AIza...',
   },
   primary: {
     title: 'Kunci Utama OpenAI — Teks, Ide, Storyboard, Vision (sk-...)',

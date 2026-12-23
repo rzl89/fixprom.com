@@ -12,6 +12,8 @@ import {
   buildOpenAIPromptCacheKey,
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
+  resolveLlmModelForKey,
+  resolveLlmProviderForKey,
 } from './llm-config.mjs';
 import { extractSafeImageDataUrl } from './responses-image-client.mjs';
 import { DecodedVisualSchema } from './decoded-visual-schema.mjs';
@@ -506,26 +508,25 @@ export async function decodeImageVisualLayers({
   const effectiveLlmConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
   const defaultConfiguredModel = effectiveLlmConfig.defaultModel || 'gpt-6.1-terra';
 
-  const primaryModel =
+  const configuredPrimaryModel =
     resolvedDepth === 'cinema_pro'
       ? process.env.VISION_MODEL_PRO || process.env.VISION_MODEL_PRIMARY || defaultConfiguredModel
       : process.env.VISION_MODEL_PRIMARY || defaultConfiguredModel;
+  // Never replace a BYOK key with an operator credential.
+  const effectiveKey = (
+    isByok
+      ? String(apiKey || '')
+      : String(apiKey || process.env.VISION_API_KEY || process.env.OPENAI_API_KEY || '')
+  ).trim();
+  const primaryModel = resolveLlmModelForKey(configuredPrimaryModel, effectiveKey);
   const fallbackModel = process.env.VISION_MODEL_FALLBACK || '';
-  const isGeminiVision =
-    String(primaryModel || '').trim().toLowerCase().startsWith('gemini-') ||
-    String(apiKey || '').trim().startsWith('AIza');
+  const isGeminiVision = resolveLlmProviderForKey(primaryModel, effectiveKey) === 'gemini';
   const baseUrl = isGeminiVision
     ? 'https://generativelanguage.googleapis.com/v1beta'
     : process.env.VISION_API_BASE_URL || 'https://api.openai.com/v1';
   const provider = isGeminiVision
     ? 'gemini_native'
     : process.env.VISION_PROVIDER || 'openai_compatible';
-  // Never override a caller-supplied BYOK key with operator's VISION_API_KEY / OPENAI_API_KEY
-  const effectiveKey = (
-    isByok
-      ? String(apiKey || '')
-      : String(apiKey || process.env.VISION_API_KEY || process.env.OPENAI_API_KEY || '')
-  ).trim();
 
   if (!effectiveKey || effectiveKey.length < 5) {
     return {
@@ -578,7 +579,7 @@ export async function decodeImageVisualLayers({
     });
   } catch (err) {
     primaryErr = err;
-    if (fallbackModel && fallbackModel !== primaryModel) {
+    if (fallbackModel && fallbackModel !== primaryModel && resolveLlmModelForKey(fallbackModel, effectiveKey) === fallbackModel) {
       try {
         modelResult = await callVisionDecoderModel({
           model: fallbackModel,

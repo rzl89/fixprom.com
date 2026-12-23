@@ -95,6 +95,33 @@ export function resolveLlmProviderFromModel(model = '') {
   return 'openai';
 }
 
+// Classify by prefix even before format validation, so malformed Gemini keys are never sent to OpenAI.
+export function isGeminiApiKey(apiKey = '') {
+  const key = String(apiKey || '').trim();
+  return key.startsWith('AIza') || key.startsWith('AQ.');
+}
+
+export function isValidGeminiApiKeyFormat(apiKey = '') {
+  return /^(?:AIza|AQ\.)[A-Za-z0-9_-]{20,250}$/.test(String(apiKey || '').trim());
+}
+
+export function resolveLlmProviderForKey(model = '', apiKey = '') {
+  if (isGeminiApiKey(apiKey)) return 'gemini';
+  if (String(apiKey || '').trim().startsWith('sk-')) return 'openai';
+  return resolveLlmProviderFromModel(model);
+}
+
+// A caller supplying a key for a different provider needs a compatible model,
+// never a request containing their key sent to the other provider.
+export function resolveLlmModelForKey(model = '', apiKey = '') {
+  const configured = String(model || '').trim() || 'gpt-6.1-terra';
+  const provider = resolveLlmProviderForKey(configured, apiKey);
+  if (provider !== resolveLlmProviderFromModel(configured)) {
+    return provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-6.1-terra';
+  }
+  return provider === 'gemini' ? configured.replace(/^models\//i, '') : configured;
+}
+
 export function resolveGeminiImageModel(llmConfig = DEFAULT_LLM_CONFIG) {
   const configured = String(llmConfig?.geminiImageModel || '').trim();
   if (configured && configured.toLowerCase().startsWith('gemini-')) {
