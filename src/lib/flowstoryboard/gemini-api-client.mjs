@@ -150,6 +150,76 @@ export function convertMessagesToGeminiPayload({
 }
 
 /**
+ * Escapes raw unescaped control characters (U+0000..U+001F) inside JSON string literals
+ * while preserving valid escape sequences and whitespace outside strings.
+ */
+export function sanitizeJsonStringControlChars(rawText = '') {
+  const text = String(rawText || '');
+  let out = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        out += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        out += ch;
+        inString = false;
+        continue;
+      }
+      const code = ch.charCodeAt(0);
+      if (code < 0x20) {
+        if (ch === '\n') out += '\\n';
+        else if (ch === '\r') out += '\\r';
+        else if (ch === '\t') out += '\\t';
+        else out += `\\u${code.toString(16).padStart(4, '0')}`;
+        continue;
+      }
+      out += ch;
+    } else {
+      if (ch === '"') inString = true;
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/**
+ * Parses JSON returned by an LLM (Gemini/OpenAI), stripping accidental markdown code
+ * fences and repairing unescaped control characters inside string literals.
+ */
+export function parseSafeLlmJson(rawText = '') {
+  let cleaned = String(rawText || '').trim();
+  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(cleaned);
+  if (fenceMatch) cleaned = fenceMatch[1].trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (firstErr) {
+    const sanitized = sanitizeJsonStringControlChars(cleaned);
+    try {
+      return JSON.parse(sanitized);
+    } catch {
+      const start = sanitized.indexOf('{');
+      const end = sanitized.lastIndexOf('}');
+      if (start !== -1 && end > start) {
+        return JSON.parse(sanitized.slice(start, end + 1));
+      }
+      throw firstErr;
+    }
+  }
+}
+
+/**
  * Calls Google Gemini `:generateContent` for Text, JSON, or Multimodal Vision tasks.
  */
 export async function callGeminiGenerateContent({
@@ -221,7 +291,8 @@ export async function callGeminiGenerateContent({
           .filter((p) => typeof p?.text === 'string' && !p?.thought)
           .map((p) => p.text)
       : [];
-    const content = textParts.join('\n').trim();
+    const rawContent = textParts.join('\n').trim();
+    const content = jsonMode && rawContent ? sanitizeJsonStringControlChars(rawContent) : rawContent;
 
     if (!content) {
       const finishReason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'EMPTY_OUTPUT';

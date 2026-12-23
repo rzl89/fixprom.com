@@ -13,6 +13,7 @@ import {
   resolveGeminiAspectRatio,
   formatGeminiApiError,
   convertMessagesToGeminiPayload,
+  parseSafeLlmJson,
 } from '../lib/flowstoryboard/gemini-api-client.mjs';
 
 describe('Gemini Full Mode Adapter & LLM Provider Catalog', () => {
@@ -87,6 +88,14 @@ describe('Gemini Full Mode Adapter & LLM Provider Catalog', () => {
 
     const invalidKeyMsg = formatGeminiApiError(400, 'API_KEY_INVALID: API key not valid');
     expect(invalidKeyMsg).toContain('AIza');
+  });
+
+  it('repairs unescaped control characters inside JSON string literals returned by Gemini', () => {
+    const broken = '```json\n{"title": "Judul",\n"dialogue": "Baris pertama\nBaris kedua\takhir\u0007!"}\n```';
+    expect(() => JSON.parse(broken)).toThrow();
+    const parsed = parseSafeLlmJson(broken);
+    expect(parsed.title).toBe('Judul');
+    expect(parsed.dialogue).toBe('Baris pertama\nBaris kedua\takhir\u0007!');
   });
 });
 

@@ -98,7 +98,7 @@ import {
   markPlatformKeyUsage,
   openAiQuotaError,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
-import { callGeminiGenerateContent } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
+import { callGeminiGenerateContent, parseSafeLlmJson } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
@@ -2580,7 +2580,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         }
       );
 
-      const rawParsed = JSON.parse(content);
+      const rawParsed = parseSafeLlmJson(content);
       if (ideaCatId === 'time-travel' && expectedPanelCount === 9 && !isSingleSceneOnly) {
         const valid = await alignTravelStory(rawParsed?.scenes, timelineSpec,
           { brief: resolvedUserBrief || idea.title, voiced: includeVoiceover, dialogue: isCharacterDialogueMode },
@@ -2811,7 +2811,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           }
           let alignmentResult;
           try {
-            alignmentResult = JSON.parse(alignmentText);
+            alignmentResult = parseSafeLlmJson(alignmentText);
           } catch {
             return res.status(502).json({
               success: false,
