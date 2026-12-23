@@ -134,7 +134,7 @@ ${buildMcpAppBridgeSnippet()}
 
   var state = {
     step: 1,
-    briefMode:'guided', values:{}, locks:[], vary:false, episodes:1, subcategoryId:'',
+    briefMode:'auto', values:{}, locks:[], vary:false, episodes:1, subcategoryId:'',
     activeFilterGroup: 'all',
     searchQuery: '',
     groupId: '',
@@ -468,58 +468,15 @@ ${buildMcpAppBridgeSnippet()}
   }
   function currentText(){ return state.briefMode==='auto' ? undefined : state.topicText || undefined; }
   function renderBrief(){
+    var activeMode = state.briefMode==='own' ? 'own' : 'auto';
     addPillGroup(bodyEl,'Mulai dari',[
-      {label:'Tema otomatis',value:'auto'},{label:'Pilih detail',value:'guided'},
+      {label:'Tema otomatis',value:'auto'},
       {label:'Tulis sendiri',value:'own'}
-    ],state.briefMode,function(mode){state.briefMode=mode;state.ideas=[];});
-    if(state.briefMode==='auto') return;
-    var cat=DATA.categories.find(function(c){return c.id===state.categoryId;}) || {};
-    var keys=cat.creativeFields || (DATA.profiles[state.categoryId] || DATA.fallback).concat(DATA.common);
-    var details=el('details','');
-    details.appendChild(el('summary','field-label','Tema, audiens dan arahan tambahan'));
-    var summary=el('p','');
-    function refresh(){
-      summary.textContent='Ringkasan — '+(keys.filter(function(k){return state.values[k] && (!state.vary || state.locks.includes(k) || DATA.persistent.includes(k));}).map(function(k){
-        return (state.locks.includes(k)?'🔒 ':'')+k+' · '+state.values[k];
-      }).join(', ') || 'Otomatis');
-    }
+    ],activeMode,function(mode){state.briefMode=mode;state.ideas=[];});
+    if(activeMode==='auto') return;
     if(state.categoryId==='microdrama'){
       addPillGroup(bodyEl,'Episode',DATA.episodeOptions.map(function(n){return {value:n,label:n===1?'Cerita tunggal':String(n)};}),state.episodes,function(n){state.episodes=n;});
     }
-    var sub=el('select','');
-    sub.setAttribute('aria-label','Subkategori');
-    sub.add(new Option('Otomatis mengikuti ide',''));
-    (cat.subcategories||[]).forEach(function(t){sub.add(new Option(t.name,t.id));});
-    sub.value=state.subcategoryId;
-    sub.onchange=function(){state.subcategoryId=sub.value;};
-    details.appendChild(sub);
-    keys.forEach(function(k,i){
-      var row=el('div',''),title=el('label','field-label',k);
-      var input=el('input','');
-      input.type='text'; input.value=state.values[k]||''; input.maxLength=300; input.placeholder='Otomatis';
-      input.id='creative-'+i; title.htmlFor=input.id;
-      var list=el('datalist',''); list.id='options-'+i;input.setAttribute('list',list.id);
-      (DATA.choices[k]||[]).forEach(function(v){list.appendChild(new Option(v,v));});
-      var lock=el('button','pill'); lock.type='button';
-      function sync(){
-        input.readOnly=state.locks.includes(k);
-        lock.disabled=!input.value.trim();
-        lock.textContent=input.readOnly?'Buka kunci':'Kunci';
-        refresh();
-      }
-      input.oninput=function(){state.values[k]=input.value;sync();};
-      lock.onclick=function(){
-        state.locks=input.readOnly?state.locks.filter(function(x){return x!==k;}):state.locks.concat(k);
-        sync();
-      };
-      sync();row.append(title,input,list,lock);
-      (i<3 && state.briefMode==='guided'?bodyEl:details).appendChild(row);
-    });
-    bodyEl.appendChild(details);
-    var vary=el('input','');vary.type='checkbox';vary.checked=state.vary;
-    vary.onchange=function(){state.vary=vary.checked;refresh();};
-    var label=el('label','field-label','Variasikan isian yang tidak dikunci ');
-    label.prepend(vary);bodyEl.append(label,summary);
   }
   function renderStep2ConfigureAndExecute(){
     var backBtn = el('button', 'btn-link', '← Kembali ke Daftar Lengkap Kategori');
@@ -692,22 +649,7 @@ ${buildMcpAppBridgeSnippet()}
     inp.value = state.topicText;
     inp.addEventListener('input', function(ev){ state.topicText = ev.target.value; });
     topicWrap.appendChild(inp);
-    if(state.briefMode!=='auto') bodyEl.appendChild(topicWrap);
-
-    if(state.briefMode!=='auto'){
-      var suggestions = el('div','pills');
-      function detect(){
-        suggestions.replaceChildren();
-        var cat=DATA.categories.find(function(c){return c.id===state.categoryId;}) || {};
-        (cat.creativeFields || (DATA.profiles[state.categoryId] || DATA.fallback).concat(DATA.common)).forEach(function(k){
-          var v=(DATA.choices[k]||[]).find(function(item){return !state.values[k] && inp.value.toLowerCase().includes(item.toLowerCase());});
-          if(!v) return;
-          var b=el('button','pill','Terapkan '+k+' · '+v); b.type='button';
-          b.onclick=function(){state.values[k]=v;render();};suggestions.appendChild(b);
-        });
-      }
-      inp.addEventListener('input',detect);detect();bodyEl.appendChild(suggestions);
-    }
+    if(state.briefMode==='own') bodyEl.appendChild(topicWrap);
     if (state.ideas.length > 0){
       bodyEl.appendChild(el('h2', '', '💡 Pilih 1 Ide untuk Langsung Dijadikan Storyboard'));
       var ideaGrid = el('div', 'grid-2');

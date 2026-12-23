@@ -923,7 +923,7 @@ const StudioSession: React.FC = () => {
     name,role,relationship,photo:hasVisualBundleAccess && i>=2?photo:undefined,
   })):undefined;
   const dramaText = isMicrodramaCategory ? dramaBrief({topic:premise(drama),genre:genreOf(drama),style:selectedCulturalStylePreset,cast:drama.cast,notes:drama.notes}) : '';
-  const automatic = !isMicrodramaCategory && !isTravel && !isAffiliate && draft.mode === 'auto';
+  const automatic = !isMicrodramaCategory && !isTravel && !isAffiliate && draft.mode !== 'own';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
   const validSubcatId = !automatic && !isMicrodramaCategory && !isTravel && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
     ? selectedSubcatId : '';
@@ -1377,7 +1377,7 @@ const StudioSession: React.FC = () => {
     setDismissedStoryboardProjectId(null);
     setZoomPreviewAsset(null);
     setShowAdvancedParams(false);
-    setDraft(saved?.draft ?? newDraft());
+    setDraft(saved?.draft ? { ...saved.draft, mode: saved.draft.mode === 'own' ? 'own' : 'auto' } : newDraft());
     setDrama(saved?.drama ?? initialDrama());
     setAdditionalTheme(saved?.additionalTheme ?? '');
     setEnhanceOriginalSeed(saved?.enhanceOriginalSeed ?? '');
@@ -1881,7 +1881,7 @@ const StudioSession: React.FC = () => {
         ? `Perjalanan waktu ke ${activeTimeTravelPreset.titleId} (${activeTimeTravelPreset.eraBadge}) — ${activeTimeTravelPreset.researchFactId}`
         : activeSubcatObj
         ? activeSubcatObj.description || activeSubcatObj.name
-        : draft.mode==='guided' ? 'Buat satu storyboard langsung dari tema ' + activeCategory.name : '');
+        : 'Buat satu storyboard langsung dari tema ' + activeCategory.name);
     if (!userPromptText) {
       showToast({
         type: 'warning',

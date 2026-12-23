@@ -75,6 +75,7 @@ describe('Creative direction', () => {
     const html = buildMcpQuickStudioHtml({ categories: [{ id: 'microdrama', name: 'Drama' }] });
     expect(html).toContain('Kejadian sebelumnya');
     expect(html).toContain('creativeBrief');
-    expect(html).toContain('Terapkan');
+    expect(html).not.toContain('Pilih detail');
+    expect(html).not.toContain('Tema, audiens dan arahan tambahan');
   });
 });
