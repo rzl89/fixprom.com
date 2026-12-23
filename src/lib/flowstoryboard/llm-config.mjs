@@ -8,32 +8,32 @@ export const LLM_CONFIG_SETTINGS_KEY = 'llm_config';
 
 export const LLM_PROVIDER_CATALOG = Object.freeze([
   {
-    id: 'gemini-2.5-flash',
+    id: 'gemini-helium',
     provider: 'gemini',
-    label: 'Google Gemini 2.5 Flash (Free Tier · Cepat & Vision)',
-    badge: 'Gemini Free',
-    description: 'Paling stabil & cepat untuk Generate Ide, Storyboard, dan AI Vision pada Gemini API Free.',
+    label: 'Google Gemini Helium (Cepat & Efisien · Default Gemini)',
+    badge: 'Gemini 4',
+    description: 'Model flagship cepat dan hemat untuk Generate Ide, Storyboard, dan AI Vision.',
   },
   {
-    id: 'gemini-2.5-flash-lite',
+    id: 'gemini-3.5-flash-lite',
     provider: 'gemini',
-    label: 'Google Gemini 2.5 Flash-Lite (Free Tier · Hemat Kuota)',
-    badge: 'Gemini Free',
-    description: 'Konsumsi kuota RPD paling ringan untuk traffic tinggi.',
+    label: 'Google Gemini 3.5 Flash-Lite (Ultra-Cepat · Hemat Kuota)',
+    badge: 'Gemini 3.5',
+    description: 'Paling ringan dan ekonomis untuk traffic tinggi dan tugas berkecepatan tinggi.',
   },
   {
-    id: 'gemini-2.5-pro',
+    id: 'gemini-4-neon',
     provider: 'gemini',
-    label: 'Google Gemini 2.5 Pro (Free Tier · Reasoning Mendalam)',
-    badge: 'Gemini Pro',
-    description: 'Penalaran naskah panjang, Microdrama, & struktur JSON kompleks.',
+    label: 'Google Gemini 4 Neon (Intelligence Seimbang)',
+    badge: 'Gemini 4',
+    description: 'Keseimbangan kecerdasan frontier dan kecepatan untuk naskah dan JSON kompleks.',
   },
   {
-    id: 'gemini-3-flash-preview',
+    id: 'gemini-4-carbon',
     provider: 'gemini',
-    label: 'Google Gemini 3 Flash Preview (AI Studio)',
-    badge: 'Preview',
-    description: 'Model Gemini generasi terbaru di Google AI Studio.',
+    label: 'Google Gemini 4 Carbon (Deep Reasoning)',
+    badge: 'Gemini 4',
+    description: 'Penalaran mendalam untuk kebutuhan naskah panjang, Microdrama, dan analisis kompleks.',
   },
   {
     id: 'gpt-6.1-terra',
@@ -74,16 +74,16 @@ export const LLM_PROVIDER_CATALOG = Object.freeze([
 
 export const GEMINI_IMAGE_MODELS = Object.freeze([
   {
+    id: 'gemini-3.1-flash-lite-image',
+    label: 'Gemini 3.1 Flash-Lite Image (Default Gambar Terbaru)',
+  },
+  {
+    id: 'gemini-nano-banana-3',
+    label: 'Nano Banana 3 (Gemini 3 Pro Image — Kualitas Tinggi)',
+  },
+  {
     id: 'gemini-2.5-flash-image',
-    label: 'Gemini 2.5 Flash Image (Nano Banana — Default Gambar)',
-  },
-  {
-    id: 'gemini-2.0-flash-preview-image-generation',
-    label: 'Gemini 2.0 Flash Preview Image Generation',
-  },
-  {
-    id: 'gemini-3-pro-image-preview',
-    label: 'Gemini 3 Pro Image Preview',
+    label: 'Gemini 2.5 Flash Image (Legacy — shutdown 15 Mar 2027)',
   },
 ]);
 
@@ -117,7 +117,7 @@ export function resolveLlmModelForKey(model = '', apiKey = '') {
   const configured = String(model || '').trim() || 'gpt-6.1-terra';
   const provider = resolveLlmProviderForKey(configured, apiKey);
   if (provider !== resolveLlmProviderFromModel(configured)) {
-    return provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-6.1-terra';
+    return provider === 'gemini' ? 'gemini-helium' : 'gpt-6.1-terra';
   }
   return provider === 'gemini' ? configured.replace(/^models\//i, '') : configured;
 }
@@ -131,12 +131,12 @@ export function resolveGeminiImageModel(llmConfig = DEFAULT_LLM_CONFIG) {
   if (primary.toLowerCase().includes('image')) {
     return primary;
   }
-  return 'gemini-2.5-flash-image';
+  return 'gemini-3.1-flash-lite-image';
 }
 
 export const DEFAULT_LLM_CONFIG = {
   defaultModel: 'gpt-6.1-terra',
-  geminiImageModel: 'gemini-2.5-flash-image',
+  geminiImageModel: 'gemini-3.1-flash-lite-image',
   temperature: 0.9,
   visionTemperature: 0.15,
   visionReasoningEffort: 'none', // 'none' enables temperature on gpt-6.1-terra; 'low' | 'medium' omits temperature

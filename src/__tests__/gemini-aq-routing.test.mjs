@@ -59,11 +59,11 @@ afterEach(() => {
   clearPlatformLlmKeyCache();
 });
 
-function geminiText(data, modelVersion = 'gemini-2.5-flash') {
+function geminiText(data, modelVersion = 'gemini-helium') {
   return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }], modelVersion });
 }
 function geminiImage() {
-  return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png.split(',')[1] } }] } }], modelVersion: 'gemini-2.5-flash-image' });
+  return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png.split(',')[1] } }] } }], modelVersion: 'gemini-3.1-flash-lite-image' });
 }
 function assertGemini(url, init, key = aq) {
   expect(new URL(url).origin).toBe('https://generativelanguage.googleapis.com');
@@ -93,7 +93,7 @@ describe('Gemini authorization key routing', () => {
       expect(validatePlatformApiKeyFormat('primary', key).ok).toBe(false);
       expect(validatePlatformApiKeyFormat('image', key).ok).toBe(false);
       expect(resolveLlmProviderForKey('gpt-6.1-terra', key)).toBe('gemini');
-      expect(resolveLlmModelForKey('gpt-6.1-terra', key)).toBe('gemini-2.5-flash');
+      expect(resolveLlmModelForKey('gpt-6.1-terra', key)).toBe('gemini-helium');
     }
     for (const key of ['AQ.', 'AQ.short', 'AQ.' + 'x'.repeat(20) + ' y', 'AQx' + 'x'.repeat(40), openai]) {
       expect(validatePlatformApiKeyFormat('gemini', key).ok).toBe(false);
@@ -127,17 +127,17 @@ describe('Gemini authorization key routing', () => {
   it('routes text and image helpers by the credential even with a different configured provider', async () => {
     const request = vi.fn(async (url, init) => {
       assertGemini(url, init);
-      if (String(url).includes('flash-image')) {
+      if (String(url).includes('-image')) {
         expect(JSON.parse(init.body).generationConfig.responseModalities).toContain('IMAGE');
         return geminiImage();
       }
-      expect(String(url)).toContain('/models/gemini-2.5-flash:generateContent');
+      expect(String(url)).toContain('/models/gemini-helium:generateContent');
       return geminiText({ result: 'ok' });
     });
     const json = await callOpenAIResponsesJson({ model: 'gpt-6.1-terra', apiKey: aq, fetchImpl: request, userContentParts: [{ type: 'input_text', text: 'Test' }] });
-    expect(json).toMatchObject({ ok: true, data: { result: 'ok' }, modelUsed: 'gemini-2.5-flash' });
+    expect(json).toMatchObject({ ok: true, data: { result: 'ok' }, modelUsed: 'gemini-helium' });
     const image = await callOpenAIResponsesImageTool({ model: 'gpt-6.1-terra', apiKey: aq, promptText: 'Test', imageDataUrls: [png], fetchImpl: request });
-    expect(image).toMatchObject({ ok: true, imageDataUrl: png, modelUsed: 'gemini-2.5-flash-image' });
+    expect(image).toMatchObject({ ok: true, imageDataUrl: png, modelUsed: 'gemini-3.1-flash-lite-image' });
     expect(request).toHaveBeenCalledTimes(2);
     const fail = vi.fn(async (url, init) => {
       assertGemini(url, init);
@@ -150,10 +150,10 @@ describe('Gemini authorization key routing', () => {
   });
 
   it.each(['admin', 'byok'])('Web Studio uses AQ for real idea-generation and storyboard-render entry points (%s)', async mode => {
-    if (mode === 'admin') settings.model = 'gemini-2.5-flash';
+    if (mode === 'admin') settings.model = 'gemini-helium';
     const request = vi.fn(async (url, init) => {
       assertGemini(url, init);
-      if (String(url).includes('flash-image')) return geminiImage();
+      if (String(url).includes('-image')) return geminiImage();
       const body = JSON.parse(init.body);
       const edit = body.systemInstruction?.parts?.[0]?.text?.includes('Sunting setiap rangkaian');
       const idea = { title: 'Dua Tanda Tangan', hook: 'Darman merobek kartu akses Rani.', premise: 'Rani harus membuktikan siapa yang mencairkan dana.', synopsis: 'Rani menemukan tanda tangan temannya.', storyBeats: beats.map(beat => beat.replace('gak', 'tidak')), ending: 'Sinta menunduk dan terdiam.', conflict: 'Darman menghalangi Rani.' };
@@ -167,9 +167,9 @@ describe('Gemini authorization key routing', () => {
     expect(ideas.body.modelUsed).toContain('gemini');
     const image = await invoke('render_storyboard_image', { categoryId: 'affiliate-marketing', imagePromptJson: { grid_layout: { total_panels: 4 }, aspect_ratio: '9:16', panels: Array.from({length:4}, (_,i) => ({panel:i+1,action:'Demonstrate product'})) }, productImage: png, modelImage: png }, custom);
     expect(image.code, image.body?.message || image.body?.error).toBe(200);
-    expect(image.body).toMatchObject({ success:true, imageDataUrl:png, modelUsed:'gemini-2.5-flash-image' });
+    expect(image.body).toMatchObject({ success:true, imageDataUrl:png, modelUsed:'gemini-3.1-flash-lite-image' });
     expect(charge.mock.calls).toEqual(mode === 'admin' ? [[1], [15]] : []);
-    expect(request.mock.calls.some(([url]) => String(url).includes('flash-image'))).toBe(true);
+    expect(request.mock.calls.some(([url]) => String(url).includes('-image'))).toBe(true);
   });
 
   it('rejects malformed AQ before reaching a model on either web or direct API', async () => {

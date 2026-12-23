@@ -20,22 +20,26 @@ describe('Gemini Full Mode Adapter & LLM Provider Catalog', () => {
     const geminiModels = LLM_PROVIDER_CATALOG.filter((m) => m.provider === 'gemini').map((m) => m.id);
     const openAiModels = LLM_PROVIDER_CATALOG.filter((m) => m.provider === 'openai').map((m) => m.id);
 
-    expect(geminiModels).toContain('gemini-2.5-flash');
-    expect(geminiModels).toContain('gemini-2.5-flash-lite');
-    expect(geminiModels).toContain('gemini-2.5-pro');
+    expect(geminiModels).toContain('gemini-helium');
+    expect(geminiModels).toContain('gemini-3.5-flash-lite');
+    expect(geminiModels).toContain('gemini-4-neon');
+    expect(geminiModels).toContain('gemini-4-carbon');
+    expect(geminiModels).not.toContain('gemini-2.5-flash');
     expect(openAiModels).toContain('gpt-6.1-terra');
 
-    expect(resolveLlmProviderFromModel('gemini-2.5-flash')).toBe('gemini');
-    expect(resolveLlmProviderFromModel('models/gemini-2.5-pro')).toBe('gemini');
+    expect(resolveLlmProviderFromModel('gemini-helium')).toBe('gemini');
+    expect(resolveLlmProviderFromModel('models/gemini-4-carbon')).toBe('gemini');
     expect(resolveLlmProviderFromModel('gpt-6.1-terra')).toBe('openai');
     expect(resolveLlmProviderFromModel('o3-mini')).toBe('openai');
 
     const normalized = normalizeLlmConfig({
-      defaultModel: 'gemini-2.5-flash',
-      geminiImageModel: 'gemini-2.5-flash-image',
+      defaultModel: 'gemini-helium',
+      geminiImageModel: 'gemini-3.1-flash-lite-image',
     });
-    expect(normalized.defaultModel).toBe('gemini-2.5-flash');
-    expect(resolveGeminiImageModel(normalized)).toBe('gemini-2.5-flash-image');
+    expect(normalized.defaultModel).toBe('gemini-helium');
+    expect(resolveGeminiImageModel(normalized)).toBe('gemini-3.1-flash-lite-image');
+    expect(GEMINI_IMAGE_MODELS.map((m) => m.id)).toContain('gemini-3.1-flash-lite-image');
+    expect(GEMINI_IMAGE_MODELS.map((m) => m.id)).toContain('gemini-nano-banana-3');
     expect(GEMINI_IMAGE_MODELS.map((m) => m.id)).toContain('gemini-2.5-flash-image');
   });
 

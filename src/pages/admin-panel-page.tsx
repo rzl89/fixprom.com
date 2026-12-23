@@ -2213,10 +2213,10 @@ export const AdminPanelPage: React.FC = () => {
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 {[
-                  { name: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', badge: 'Gemini Free', desc: 'Cepat, vision & hemat gratis' },
-                  { name: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', badge: 'Gemini Free', desc: 'Kuota RPD paling ringan' },
-                  { name: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', badge: 'Gemini Pro', desc: 'Reasoning & Microdrama kompleks' },
-                  { name: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', badge: 'Preview', desc: 'Rilis terbaru AI Studio' },
+                  { name: 'gemini-helium', label: 'Gemini Helium', badge: 'Gemini 4', desc: 'Cepat, efisien & vision default' },
+                  { name: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', badge: 'Gemini 3.5', desc: 'Ultra-cepat & hemat kuota' },
+                  { name: 'gemini-4-neon', label: 'Gemini 4 Neon', badge: 'Gemini 4', desc: 'Kecerdasan & kecepatan seimbang' },
+                  { name: 'gemini-4-carbon', label: 'Gemini 4 Carbon', badge: 'Gemini 4', desc: 'Deep reasoning & naskah panjang' },
                   { name: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', badge: 'OpenAI Default', desc: 'Resmi OpenAI + cache token' },
                   { name: 'gpt-6-luna', label: 'GPT-6 Luna', badge: 'OpenAI', desc: 'Reasoning mendalam OpenAI' },
                   { name: 'gpt-4o', label: 'GPT-4o', badge: 'OpenAI Stabil', desc: 'Cepat & andal' },

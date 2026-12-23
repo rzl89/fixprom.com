@@ -64,7 +64,7 @@ export function formatGeminiApiError(status, rawMessage = '', isImageGeneration 
     return `API Key Gemini ditolak oleh Google (${msg || `HTTP ${code}`}). Periksa kembali kunci Gemini (AQ. atau AIza...) di Admin Panel.`;
   }
   if (isQuotaOrBilling) {
-    return `Kuota atau batas permintaan (rate limit) Gemini API Free sementara tercapai (${msg || `HTTP ${code}`}). Tunggu beberapa saat atau gunakan model gemini-2.5-flash-lite.`;
+    return `Kuota atau batas permintaan (rate limit) Gemini API sementara tercapai (${msg || `HTTP ${code}`}). Tunggu beberapa saat atau gunakan model gemini-3.5-flash-lite.`;
   }
   return msg ? `Gemini API error (HTTP ${code}): ${msg}` : `Gemini API gagal merespons (HTTP ${code}).`;
 }
@@ -153,7 +153,7 @@ export function convertMessagesToGeminiPayload({
  * Calls Google Gemini `:generateContent` for Text, JSON, or Multimodal Vision tasks.
  */
 export async function callGeminiGenerateContent({
-  model = 'gemini-2.5-flash',
+  model = 'gemini-helium',
   messages = [],
   temperature = 0.75,
   jsonMode = true,
@@ -180,7 +180,7 @@ export async function callGeminiGenerateContent({
     };
   }
 
-  const targetModel = String(model || 'gemini-2.5-flash').trim();
+  const targetModel = String(model || 'gemini-helium').trim();
   const payload = convertMessagesToGeminiPayload({
     messages,
     temperature,
@@ -271,11 +271,11 @@ export async function callGeminiGenerateContent({
 }
 
 /**
- * Calls Google Gemini Image Generation (`gemini-2.5-flash-image` / preview image models)
+ * Calls Google Gemini Image Generation (`gemini-3.1-flash-lite-image` / Nano Banana 3 / legacy `gemini-2.5-flash-image`)
  * with optional input reference images for edits, Outfit 3QV, Packshots, and Storyboard grids.
  */
 export async function callGeminiImageGeneration({
-  model = 'gemini-2.5-flash-image',
+  model = 'gemini-3.1-flash-lite-image',
   promptText = '',
   imageDataUrls = [],
   size = '9:16',
@@ -301,7 +301,7 @@ export async function callGeminiImageGeneration({
     };
   }
 
-  const targetModel = String(model || 'gemini-2.5-flash-image').trim();
+  const targetModel = String(model || 'gemini-3.1-flash-lite-image').trim();
   const aspectRatio = resolveGeminiAspectRatio(size);
   const parts = [{ text: String(promptText || '').trim() }];
 
