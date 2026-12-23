@@ -46,6 +46,8 @@ import {
   resolvePlatformResendKey,
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { adminKeyStatus, manageKey } from '../src/lib/flowstoryboard/platform-key-admin.mjs';
+import { listAvailableImageModels } from '../src/lib/flowstoryboard/platform-key-sync.mjs';
+import { isGeminiApiKey } from '../src/lib/flowstoryboard/llm-config.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -1635,6 +1637,39 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'no-store');
         const status = await adminKeyStatus(supabase);
         return res.status(200).json({ ok: true, success: true, ...status });
+      }
+
+      if (action === 'list_image_models') {
+        res.setHeader('Cache-Control', 'no-store');
+        const { data: llmRow } = await supabase
+          .from('system_settings')
+          .select('value')
+          .eq('key', 'llm_config')
+          .maybeSingle();
+        const defaultModel = llmRow?.value?.defaultModel || 'gpt-6.1-terra';
+        const imgCtx = await resolvePlatformOpenAIKey({ supabaseClient: supabase, purpose: 'image' });
+        let activeKey = '';
+        let activeProvider = resolveLlmProviderFromModel(defaultModel);
+        let activeSource = 'none';
+        if (imgCtx.source === 'admin_image' && imgCtx.apiKey) {
+          activeKey = imgCtx.apiKey;
+          activeProvider = isGeminiApiKey(activeKey) ? 'gemini' : 'openai';
+          activeSource = 'admin_image';
+        } else if (activeProvider === 'gemini') {
+          const gemCtx = await resolvePlatformGeminiKey({ supabaseClient: supabase });
+          activeKey = gemCtx.apiKey;
+          activeSource = gemCtx.source;
+        } else {
+          activeKey = imgCtx.apiKey;
+          activeSource = imgCtx.source;
+        }
+        const listed = await listAvailableImageModels(activeProvider, activeKey);
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          source: activeSource,
+          ...listed,
+        });
       }
 
       if (['save_platform_llm_key', 'delete_platform_llm_key', 'test_platform_llm_key', 'sync_platform_llm_key'].includes(action)) {

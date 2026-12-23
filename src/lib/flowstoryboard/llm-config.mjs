@@ -87,6 +87,21 @@ export const GEMINI_IMAGE_MODELS = Object.freeze([
   },
 ]);
 
+export const OPENAI_IMAGE_MODELS = Object.freeze([
+  {
+    id: 'gpt-image-2.6-sunburst',
+    label: 'OpenAI GPT Image 2.6 Sunburst',
+  },
+  {
+    id: 'gpt-image-2.5-sunburst',
+    label: 'OpenAI GPT Image 2.5 Sunburst',
+  },
+  {
+    id: 'gpt-image-2',
+    label: 'OpenAI GPT Image 2',
+  },
+]);
+
 export function resolveLlmProviderFromModel(model = '') {
   const clean = String(model || '').trim().toLowerCase();
   if (clean.startsWith('gemini-') || clean.startsWith('models/gemini-')) {

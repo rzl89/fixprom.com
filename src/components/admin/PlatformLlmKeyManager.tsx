@@ -63,11 +63,11 @@ const SLOT_LABELS: Record<
     placeholder: 'sk-proj-...',
   },
   image: {
-    title: 'Kunci Khusus Generate Gambar OpenAI (opsional · sk-...)',
+    title: 'Kunci Khusus Generate Gambar (Universal · OpenAI / Gemini)',
     subtitle:
-      'Opsional khusus Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools bila memakai OpenAI.',
-    fieldLabel: 'OpenAI Image API Key (write-only)',
-    placeholder: 'sk-proj-...',
+      'Universal untuk Render Storyboard, Outfit 3QV, Packshot, dan AI Image Tools. Mendukung OpenAI ("sk-...") atau Google Gemini ("AQ." / "AIza...").',
+    fieldLabel: 'Image Generation API Key (write-only)',
+    placeholder: 'sk-proj-..., AQ., atau AIza...',
   },
   resend: {
     title: 'Kunci API Email Resend — Notifikasi Persetujuan Aktivasi Manual (re_...)',

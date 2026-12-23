@@ -26,6 +26,7 @@ export interface GeminiImageModelOption {
 export const LLM_CONFIG_SETTINGS_KEY: string;
 export const LLM_PROVIDER_CATALOG: readonly LlmCatalogOption[];
 export const GEMINI_IMAGE_MODELS: readonly GeminiImageModelOption[];
+export const OPENAI_IMAGE_MODELS: readonly GeminiImageModelOption[];
 export const DEFAULT_LLM_CONFIG: LlmConfig & { geminiImageModel: string; enablePromptCaching: boolean };
 
 export function resolveLlmProviderFromModel(model?: string): LlmProvider;

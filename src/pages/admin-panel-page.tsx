@@ -28,6 +28,7 @@ import {
   DEFAULT_LLM_CONFIG,
   LLM_PROVIDER_CATALOG,
   GEMINI_IMAGE_MODELS,
+  OPENAI_IMAGE_MODELS,
   resolveLlmProviderFromModel,
   resolveImageEditFidelity,
   type VisionReasoningEffort,
@@ -158,6 +159,39 @@ export const AdminPanelPage: React.FC = () => {
   const usageAccess = useUsageAccess(isAuthenticated, authUser?.id);
   const [usageUser, setUsageUser] = useState('');
   const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [availableImageModels, setAvailableImageModels] = useState<
+    Array<{ id: string; label: string; provider: string }>
+  >([]);
+  const [imageModelsProvider, setImageModelsProvider] = useState<string>('');
+  const [imageModelsFallback, setImageModelsFallback] = useState<boolean>(false);
+  const [isLoadingImageModels, setIsLoadingImageModels] = useState<boolean>(false);
+
+  const loadAvailableImageModels = useCallback(async () => {
+    setIsLoadingImageModels(true);
+    try {
+      const res = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: await getAdminAuthHeaders(),
+        body: JSON.stringify({ action: 'list_image_models' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok && Array.isArray(data.models)) {
+        setAvailableImageModels(data.models);
+        setImageModelsProvider(String(data.provider || ''));
+        setImageModelsFallback(Boolean(data.fallback));
+      }
+    } catch {
+      // Fallback to static catalog silently
+    } finally {
+      setIsLoadingImageModels(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'llm') {
+      void loadAvailableImageModels();
+    }
+  }, [isAuthenticated, activeTab, loadAvailableImageModels]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [categoryFilterQuery, setCategoryFilterQuery] = useState('');
 
@@ -2024,20 +2058,51 @@ export const AdminPanelPage: React.FC = () => {
                     }
                   />
 
-                  {resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini' && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-zinc-300">
+                        Model Generate Gambar ({imageModelsProvider === 'gemini' ? 'Gemini' : imageModelsProvider === 'openai' ? 'OpenAI' : 'Universal'})
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void loadAvailableImageModels()}
+                        disabled={isLoadingImageModels}
+                        className="text-[11px] text-amber-400 hover:text-amber-300 disabled:opacity-50"
+                      >
+                        {isLoadingImageModels ? 'Memuat...' : 'Muat ulang daftar model'}
+                      </button>
+                    </div>
                     <Select
-                      label="Model Generate Gambar Gemini (Saat Mode Gemini Aktif)"
                       value={localSettings.geminiImageModel || DEFAULT_LLM_CONFIG.geminiImageModel}
                       onChange={(e) =>
                         setLocalSettings({ ...localSettings, geminiImageModel: e.target.value })
                       }
-                      options={GEMINI_IMAGE_MODELS.map((m) => ({
-                        value: m.id,
-                        label: m.label,
-                      }))}
-                      helperText="Catatan AI Studio Free: API teks/vision gratis langsung jalan, sedangkan generate gambar bisa memerlukan kuota gambar / Billing aktif di AI Studio bila limit: 0."
+                      options={(() => {
+                        const fallbackList = (
+                          resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
+                            ? GEMINI_IMAGE_MODELS
+                            : OPENAI_IMAGE_MODELS
+                        ).map((m) => ({ value: m.id, label: m.label }));
+                        const baseOptions =
+                          availableImageModels.length > 0
+                            ? availableImageModels.map((m) => ({
+                                value: m.id,
+                                label: m.label,
+                              }))
+                            : fallbackList;
+                        const current = localSettings.geminiImageModel || DEFAULT_LLM_CONFIG.geminiImageModel;
+                        if (current && !baseOptions.some((o) => o.value === current)) {
+                          return [{ value: current, label: `Tersimpan: ${current}` }, ...baseOptions];
+                        }
+                        return baseOptions;
+                      })()}
+                      helperText={
+                        imageModelsFallback || availableImageModels.length === 0
+                          ? 'Menampilkan daftar default (fallback). Pastikan kunci API Generate Gambar sudah disimpan lalu klik "Muat ulang daftar model".'
+                          : `Daftar diambil langsung dari kunci API Generate Gambar aktif (${imageModelsProvider === 'gemini' ? 'Google Gemini' : 'OpenAI'}) · ${availableImageModels.length} model tersedia.`
+                      }
                     />
-                  )}
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-zinc-400">Temperature</label>

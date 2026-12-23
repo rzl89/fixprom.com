@@ -9,7 +9,7 @@
  */
 
 import crypto from 'node:crypto';
-import { isValidGeminiApiKeyFormat } from './llm-config.mjs';
+import { isGeminiApiKey, isValidGeminiApiKeyFormat } from './llm-config.mjs';
 import { readUsageStatus } from './openai-diagnostics.mjs';
 export { openAiQuotaError } from './openai-diagnostics.mjs';
 
@@ -64,6 +64,31 @@ export function resolvePlatformMasterKey(env = process.env) {
 export function validatePlatformApiKeyFormat(slot = 'primary', apiKey = '') {
   const clean = String(apiKey || '').trim();
   const provider = resolveSlotProvider(slot);
+
+  if (slot === 'image') {
+    if (!clean) {
+      return { ok: false, value: '', message: 'API key Generate Gambar wajib diisi.' };
+    }
+    if (isGeminiApiKey(clean)) {
+      if (!isValidGeminiApiKeyFormat(clean)) {
+        return {
+          ok: false,
+          value: '',
+          message: 'Format API key Gemini tidak valid. Gunakan key Google AI Studio berawalan "AQ." atau "AIza", tanpa spasi.',
+        };
+      }
+      return { ok: true, value: clean, provider: 'gemini' };
+    }
+    const openaiCheck = validateOpenAiKeyFormat(clean);
+    if (!openaiCheck.ok) {
+      return {
+        ok: false,
+        value: '',
+        message: 'Format API key Generate Gambar tidak dikenali. Gunakan kunci OpenAI ("sk-...") atau Google Gemini ("AQ." / "AIza...").',
+      };
+    }
+    return { ...openaiCheck, provider: 'openai' };
+  }
 
   if (provider === 'gemini') {
     if (!clean) {
@@ -158,7 +183,7 @@ export function encryptPlatformApiKey(apiKey, slot = 'primary', env = process.en
     throw new Error('EMPTY_PLATFORM_API_KEY');
   }
 
-  const provider = resolveSlotProvider(slot);
+  const provider = slot === 'image' && isGeminiApiKey(cleanKey) ? 'gemini' : resolveSlotProvider(slot);
   const aad = buildEnvelopeAad(slot, provider);
   const dataKey = crypto.randomBytes(32);
   const dataIv = crypto.randomBytes(12);

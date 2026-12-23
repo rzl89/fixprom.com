@@ -869,6 +869,7 @@ declare module '@/lib/flowstoryboard/llm-config.mjs' {
 
   export const LLM_PROVIDER_CATALOG: readonly LlmCatalogOption[];
   export const GEMINI_IMAGE_MODELS: readonly GeminiImageModelOption[];
+  export const OPENAI_IMAGE_MODELS: readonly GeminiImageModelOption[];
   export const DEFAULT_LLM_CONFIG: LlmConfigShape & { geminiImageModel: string };
   export function resolveLlmProviderFromModel(model?: string): LlmProvider;
   export function resolveGeminiImageModel(llmConfig?: Partial<LlmConfigShape>): string;

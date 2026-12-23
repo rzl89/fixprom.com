@@ -1325,19 +1325,33 @@ export default async function handler(req, res) {
 
     async function runToolWithKeyFailover(purpose, run) {
       const llmCfg = await getRequestLlmConfig();
-      const useGeminiTool =
-        apiKeySource === 'client_custom'
-          ? isGeminiApiKey(apiKey)
-          : resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
-
-      const ctx =
-        apiKeySource === 'client_custom'
-          ? { apiKey: apiKey.trim(), source: 'client_custom', fallbackApiKey: '' }
-          : useGeminiTool
+      let ctx;
+      let useGeminiTool;
+      if (apiKeySource === 'client_custom') {
+        useGeminiTool = isGeminiApiKey(apiKey);
+        ctx = { apiKey: apiKey.trim(), source: 'client_custom', fallbackApiKey: '' };
+      } else if (purpose === 'image') {
+        const imageSlotCtx = await resolvePlatformOpenAIKey({
+          supabaseClient: vaultSupabase,
+          purpose: 'image',
+        });
+        if (imageSlotCtx.source === 'admin_image' && imageSlotCtx.apiKey) {
+          useGeminiTool = isGeminiApiKey(imageSlotCtx.apiKey);
+          ctx = useGeminiTool
+            ? { ...imageSlotCtx, source: 'admin_gemini' }
+            : imageSlotCtx;
+        } else {
+          useGeminiTool = resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
+          ctx = useGeminiTool
             ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
-            : purpose === 'image'
-              ? await resolvePlatformOpenAIKey({ supabaseClient: vaultSupabase, purpose: 'image' })
-              : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
+            : imageSlotCtx;
+        }
+      } else {
+        useGeminiTool = resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
+        ctx = useGeminiTool
+          ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
+          : { ...platformKeyCtx, apiKey: apiKey.trim(), source: apiKeySource };
+      }
       const activeSlot =
         ctx.source === 'admin_gemini' ? 'gemini' : ctx.source === 'admin_image' ? 'image' : 'primary';
       let result = await run(ctx.apiKey, meter.fetchFor(ctx.source, purpose));

@@ -91,7 +91,8 @@ describe('Gemini authorization key routing', () => {
       expect(isValidGeminiApiKeyFormat(key)).toBe(true);
       expect(validatePlatformApiKeyFormat('gemini', key).ok).toBe(true);
       expect(validatePlatformApiKeyFormat('primary', key).ok).toBe(false);
-      expect(validatePlatformApiKeyFormat('image', key).ok).toBe(false);
+      expect(validatePlatformApiKeyFormat('image', key).ok).toBe(true);
+      expect(validatePlatformApiKeyFormat('image', key).provider).toBe('gemini');
       expect(resolveLlmProviderForKey('gpt-6.1-terra', key)).toBe('gemini');
       expect(resolveLlmModelForKey('gpt-6.1-terra', key)).toBe('gemini-helium');
     }

@@ -1,5 +1,10 @@
 import { providerContext } from './openai-diagnostics.mjs';
-import { LLM_PROVIDER_CATALOG, GEMINI_IMAGE_MODELS } from './llm-config.mjs';
+import {
+  LLM_PROVIDER_CATALOG,
+  GEMINI_IMAGE_MODELS,
+  OPENAI_IMAGE_MODELS,
+  isGeminiApiKey,
+} from './llm-config.mjs';
 
 export const KEY_NAMES = Object.freeze({
   primary: 'OPENAI_API_KEY',
@@ -30,7 +35,7 @@ async function request(url, options, retry = true) {
 }
 
 export async function checkProvider(slot, key) {
-  const gemini = slot === 'gemini',
+  const gemini = slot === 'gemini' || (slot === 'image' && isGeminiApiKey(key)),
     mail = slot === 'resend';
   const url = mail
     ? 'https://api.resend.com/domains'
@@ -63,6 +68,56 @@ export async function checkProvider(slot, key) {
     message: listed.length
       ? 'Model terdaftar · ' + listed.join(', ')
       : 'Tersambung. Model Fixprom tidak terlihat di daftar penyedia.',
+  };
+}
+
+export async function listAvailableImageModels(provider, key) {
+  const isGemini = provider === 'gemini' || isGeminiApiKey(key);
+  const fallbackModels = (isGemini ? GEMINI_IMAGE_MODELS : OPENAI_IMAGE_MODELS).map((m) => ({
+    id: m.id,
+    label: m.label,
+    provider: isGemini ? 'gemini' : 'openai',
+  }));
+  if (!key) {
+    return { ok: true, provider: isGemini ? 'gemini' : 'openai', models: fallbackModels, fallback: true };
+  }
+  const url = isGemini
+    ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000'
+    : 'https://api.openai.com/v1/models';
+  const { ok, data } = await request(
+    url,
+    { headers: isGemini ? { 'x-goog-api-key': key } : { Authorization: 'Bearer ' + key } },
+    false,
+  );
+  const rawModels = isGemini ? data?.models : data?.data;
+  if (!ok || !Array.isArray(rawModels)) {
+    return { ok: true, provider: isGemini ? 'gemini' : 'openai', models: fallbackModels, fallback: true };
+  }
+  const filtered = rawModels
+    .map((m) => {
+      const id = String(isGemini ? m?.name?.replace(/^models\//, '') : m?.id || '').trim();
+      const display = String(m?.displayName || '').trim();
+      return { id, display };
+    })
+    .filter(({ id }) =>
+      isGemini
+        ? /image|imagen|banana/i.test(id)
+        : /(?:^gpt-image|^dall-e|image-generation|^gpt-6\.|^gpt-5\.)/i.test(id)
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map(({ id, display }) => ({
+      id,
+      label: display && display !== id ? `${display} (${id})` : id,
+      provider: isGemini ? 'gemini' : 'openai',
+    }));
+  if (!filtered.length) {
+    return { ok: true, provider: isGemini ? 'gemini' : 'openai', models: fallbackModels, fallback: true };
+  }
+  return {
+    ok: true,
+    provider: isGemini ? 'gemini' : 'openai',
+    models: filtered,
+    fallback: false,
   };
 }
 
