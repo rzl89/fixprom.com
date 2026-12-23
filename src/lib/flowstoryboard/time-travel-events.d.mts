@@ -28,3 +28,6 @@ export function isDrasticTimeTravelEvent(input?: {
   extraText?: string;
   drastic?: boolean;
 }): boolean;
+
+export const fantasyOnlyMessage: string;
+export function isMovedTimeTravelLocation(id?: string): boolean;

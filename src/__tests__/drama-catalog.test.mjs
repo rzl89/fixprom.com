@@ -32,7 +32,13 @@ it('draws two distinct rounds, never repeating the previous selection at the bou
 it('preserves independent past/future histories on MCP and locks the review to the chosen event', () => {
   let travelSeen = '';
   const ids = new Set();
-  for (const travelEra of ['future', 'past', 'future', 'past', 'future', 'past', 'past', 'past', 'past']) {
+  const futureCount = travelEvents.filter(e => e.future).length;
+  const pastCount = travelEvents.length - futureCount;
+  const eras = Array.from({ length: Math.max(futureCount, pastCount) }, (_, i) => [
+    ...(i < futureCount ? ['future'] : []),
+    ...(i < pastCount ? ['past'] : []),
+  ]).flat();
+  for (const travelEra of eras) {
     const step = run(
       { answers: { travelEra, travelSeen, timeTravelLocationId: 'surprise', references: 'skip' } },
       'time-travel',
@@ -47,7 +53,7 @@ it('preserves independent past/future histories on MCP and locks the review to t
       answers.timeTravelLocationId,
     );
   }
-  expect(ids.size).toBe(9);
+  expect(ids).toEqual(new Set(travelEvents.map(e => e.id)));
 });
 it('serves real posters with distinct conflicts and round trips each selection', () => {
   expect(new Set(dramas.map((d) => d.genre)).size).toBe(12);

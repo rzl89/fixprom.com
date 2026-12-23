@@ -1,7 +1,8 @@
 import { buildStoryboardRenderPrompt } from '../lib/flowstoryboard/storyboard-image-renderer.mjs';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { executeTool } from '../../api/mcp.js';
-import { travelEvents, travelDurations, travelLabel } from '../lib/flowstoryboard/time-travel-events.mjs';
+import { travelEvents, travelDurations, travelLabel, isMovedTimeTravelLocation, isDrasticTimeTravelEvent, getPostEventDetail } from '../lib/flowstoryboard/time-travel-events.mjs';
+import { FANTASY_MYTHOLOGY_IDEAS, getFantasyStoryIdeaById } from '../data/fantasy-mythology-ideas.mjs';
 import { researchTravel, researchBrief } from '../lib/flowstoryboard/time-travel-research.mjs';
 import { alignTravelStory, reviewTravelIdeas } from '../lib/flowstoryboard/time-travel-review.mjs';
 import { intake } from '../lib/flowstoryboard/mcp-intake.mjs';
@@ -31,6 +32,18 @@ it('locks all cards through MCP review and confirmation, with a stable surprise'
     expect(location?.id).toBe(first.answers.timeTravelLocationId);
     expect(confirmed).toMatchObject({ duration: '30s', renderImage: true, dialogueMode: 'narration' });
   }
+  for (const travelEra of ['past', 'future']) {
+    const seen = [];
+    for (let i = 0; i < travelEvents.filter(e => e.future === (travelEra === 'future')).length; i++) {
+      const first = run({ answers: { travelEra, travelSeen: seen.join(','), timeTravelLocationId: 'surprise', references: 'skip' } }).structuredContent;
+      expect(first.stage).toBe('review');
+      const confirmed = run(first.choices[0].next.arguments).inputs;
+      expect(getTimeTravelLocationById(confirmed.timeTravelLocationId)).not.toBeNull();
+      expect(travelEvents.find(e => e.id === confirmed.timeTravelLocationId).future).toBe(travelEra === 'future');
+      expect(seen).not.toContain(confirmed.timeTravelLocationId);
+      seen.push(confirmed.timeTravelLocationId);
+    }
+  }
   const custom = run({
     answers: { timeTravelLocationId: 'custom', topic, duration: '45s', references: 'skip' },
   }).structuredContent;
@@ -39,6 +52,35 @@ it('locks all cards through MCP review and confirmation, with a stable surprise'
   expect(inputs.topic).toBe(topic);
   expect(inputs.timeTravelLocationId).toBeUndefined();
 });
+it('keeps the six migrated folklore ideas exclusive to Fantasy and refuses obsolete Time Travel IDs', async () => {
+  const moved = FANTASY_MYTHOLOGY_IDEAS.filter(idea => idea.id.startsWith('folklore_'));
+  expect(moved).toHaveLength(6);
+  for (const { id } of moved) {
+    expect(getFantasyStoryIdeaById(id)?.group).toBe('legenda_nusantara');
+    expect(travelEvents.some(e => e.id === id)).toBe(false);
+    expect(getTimeTravelLocationById(id)).toBeNull();
+    expect(isMovedTimeTravelLocation(id)).toBe(true);
+    expect(isDrasticTimeTravelEvent({ locationId: id })).toBe(false);
+    expect(getPostEventDetail({ locationId: id })).toBe('');
+    const response = intake({ id: categoryId }, { answers: { timeTravelLocationId: id, references: 'skip' } }, FLOWSTORYBOARD_STYLES_REGISTRY, []);
+    expect(response.isError).toBe(true);
+    expect(response.content[0].text).toContain('Fantasy & Mythology');
+    for (const tool of ['generate_viral_ideas', 'flowstoryboard_prepare_blueprint', 'flowstoryboard_pro']) {
+      const result = await executeTool(tool, { categoryId, timeTravelLocationId: id });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('Fantasy & Mythology');
+    }
+  }
+  const list = await executeTool('list_time_travel_locations', {});
+  expect(list.structuredContent.groups.map(g => g.id)).not.toContain('nusantara_folklore');
+  expect((await executeTool('list_time_travel_locations', { group: 'nusantara_folklore' })).isError).toBe(true);
+  expect(isMovedTimeTravelLocation('ai_tt_nusantara_folklore_123_1')).toBe(true);
+  const rule = buildTimeTravelLocationDirective({ categoryId });
+  expect(rule).not.toMatch(/Malin Kundang|Sangkuriang|Timun Mas/);
+  expect(rule).toContain('Fantasy & Mythology');
+  expect(buildTimeTravelLocationDirective({ categoryId: 'fantasy-mythology' })).toBe('');
+});
+
 it('uses short queries, retains era and never injects source snippets into system directives', async () => {
   const search = vi.fn(async () =>
     Response.json({

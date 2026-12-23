@@ -4,7 +4,7 @@ import { DramaPicker } from '@/components/studio/DramaPicker';
 import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
 import { dramaBrief } from '@/lib/flowstoryboard/drama-catalog.mjs';
 import { TimeTravelPicker } from '@/components/TimeTravelPicker';
-import { travelEvents, travelLabel, travelDurations, isDrasticTimeTravelEvent } from '@/lib/flowstoryboard/time-travel-events.mjs';
+import { travelEvents, travelLabel, travelDurations, isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '@/lib/flowstoryboard/time-travel-events.mjs';
 import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-research.mjs';
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
@@ -1102,7 +1102,7 @@ const StudioSession: React.FC = () => {
       ))}
     </p>
   );
-  const travelReady = Boolean(travelTopic && hasVisualBundleAccess);
+  const travelReady = Boolean(travelTopic && hasVisualBundleAccess && !isMovedTimeTravelLocation(effectiveTimeTravelLocationId));
   const prepareTravel = async () => {
     if (activeTimeTravelPreset) return travelTopic;
     const refs = await researchTravel(travelTopic);
@@ -3990,7 +3990,7 @@ const StudioSession: React.FC = () => {
             </div>
           )}
 
-          {/* KHUSUS KATEGORI TIME TRAVEL SAJA: Pemilih Ide Lokasi Sejarah Nusantara, Cerita Rakyat & Masa Depan */}
+          {/* KHUSUS KATEGORI TIME TRAVEL SAJA: Pemilih Ide Lokasi Sejarah Nusantara & Masa Depan */}
           {activeCategory.id === 'time-travel' && (
             <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -4478,7 +4478,7 @@ const StudioSession: React.FC = () => {
                     }}
                     create={()=>void handleDevelopManualIdea()}
                   /> : <>
-                  {isTravel ? <><TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
+                  {isTravel ? <>{isMovedTimeTravelLocation(effectiveTimeTravelLocationId) && <p role="status" className="text-xs text-ink-secondary">{fantasyOnlyMessage}</p>}<TimeTravelPicker selected={effectiveTimeTravelLocationId || ''} text={additionalTheme}
                     duration={duration} disabled={isStudioBusy}
                     onPick={(id, text) => {
                       setIdeas([]); setSelectedTimeTravelLocationId(id); setAdditionalTheme(text); setTravelSources(null);

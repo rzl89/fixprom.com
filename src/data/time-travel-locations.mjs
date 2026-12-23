@@ -5,13 +5,15 @@ import {
   isDrasticTimeTravelEvent,
   postEventRule,
   getPostEventDetail,
+  isMovedTimeTravelLocation,
+  fantasyOnlyMessage,
 } from '../lib/flowstoryboard/time-travel-events.mjs';
 import { eventDirection } from '../lib/flowstoryboard/time-travel-witness.mjs';
 /**
- * Fixprom — Curated Research-Backed Time Travel Locations, Indonesian Folklore & Future Scenarios
+ * Fixprom — Curated Research-Backed Time Travel Locations and Future Scenarios
  *
  * Strictly scoped to category `time-travel` ONLY (never mixed into other categories).
- * Composition follows 70% Indonesia (Historical Nusantara + Indonesian Folklore/Legends + Science-Backed Future Indonesia)
+ * Composition follows 70% Indonesia (Historical Nusantara + Science-Backed Future Indonesia)
  * + 30% Extraordinary World History & Global Science-Backed Future.
  */
 
@@ -348,7 +350,7 @@ export const TIME_TRAVEL_LOCATIONS = [
 ];
 
 export function getTimeTravelLocationById(locationId = '', customLocations = []) {
-  if (!locationId) return null;
+  if (!locationId || isMovedTimeTravelLocation(locationId)) return null;
   if (Array.isArray(customLocations) && customLocations.length > 0) {
     const customMatch = customLocations.find((loc) => loc && loc.id === locationId);
     if (customMatch) return customMatch;
@@ -369,6 +371,10 @@ export function buildTimeTravelLocationDirective({
 } = {}) {
   if (String(categoryId || '').trim() !== 'time-travel') {
     return '';
+  }
+
+  if (isMovedTimeTravelLocation(locationId) || isMovedTimeTravelLocation(customLocation?.id)) {
+    return fantasyOnlyMessage;
   }
 
   const cleanUserBrief = String(userBrief || '').split('\nCuplikan Wikipedia')[0].trim();
@@ -401,15 +407,13 @@ export function buildTimeTravelLocationDirective({
     const hybridBlendNote = cleanUserBrief
       ? `\n- PADUKAN DENGAN DESKRIPSI USER (WAJIB HARMONIS): Gabungkan subjek utama, karakter, format kamera & premis dari deskripsi user ("${cleanUserBrief}") agar berlangsung hidup di dalam latar "${stage === 'ideas' ? chosen.titleId : chosen.titleEn}" (${chosen.eraBadge}) dengan kreativitas dramatis yang memukau ("wow... tidak disangka seperti itu!") tanpa mengabaikan detail user!`
       : '';
-    const provenanceRule = chosen.group === 'nusantara_folklore'
-      ? 'LEGENDA: Ceritakan sebagai versi cerita rakyat, bukan kejadian sejarah atau penjelasan ilmiah. Jangan menambahkan tahun pasti tanpa dasar.'
-      : chosen.group === 'indonesia_future' || chosen.id?.startsWith('future_')
+    const provenanceRule = chosen.group === 'indonesia_future' || chosen.id?.startsWith('future_')
         ? 'SPEKULASI: Gambarkan masa depan sebagai kemungkinan, bukan peristiwa yang sudah terjadi.'
         : 'REKONSTRUKSI: Bedakan konteks yang diketahui dari dramatisasi. Jangan sajikan percakapan, detail yang belum pasti, atau aksi vlogger sebagai fakta sejarah.';
     if (stage === 'ideas') {
       return `=== LOKASI & PERISTIWA TIME TRAVEL PILIHAN USER (WAJIB DIPATUHI 100%) ===
 - Lokasi / Peristiwa Terpilih: "${chosen.titleId}" (${chosen.eraBadge})
-- Konteks Latar / Cerita Rakyat: ${chosen.researchFactId}
+- Konteks Latar: ${chosen.researchFactId}
 - ${provenanceRule}
 ${event}
 - INSTRUKSI MUTLAK: Berlatar langsung di "${chosen.titleId}" dengan atmosfer era, arsitektur, pakaian, dan momen visual yang kuat — bebaskan alur cerita menjadi pengalaman "wow... tidak disangka seperti itu!" dengan kejutan visual yang sesuai konteks tanpa menyamarkan rekaan sebagai fakta!${hybridBlendNote}
@@ -431,31 +435,31 @@ ${event}
       return `=== KUNCI ERA, SUBJEK & IMAJINASI TIME TRAVEL BERDASARKAN DESKRIPSI USER ===
 - Deskripsi Utama User: "${cleanUserBrief}"
 - INSTRUKSI MUTLAK: Kunci 100% latar era, tokoh/subjek utama, format kamera, dan premis SESUAI yang ditulis atau tersirat pada deskripsi user di atas — JANGAN menggeser ke lokasi katalog default lain!
-Gabungkan detail yang masuk akal dengan skala sinematik. Bedakan legenda dan rekonstruksi dari sejarah terdokumentasi.
+Gabungkan detail yang masuk akal dengan skala sinematik. Bedakan rekonstruksi dari sejarah terdokumentasi. Cerita rakyat dan legenda sebagai premis cerita khusus Fantasy & Mythology, bukan Time Travel.
 ${event}
 === AKHIR KUNCI LOKASI DESKRIPSI USER ===`;
     }
     return `=== USER-BRIEF TIME-TRAVEL ERA, SUBJECT & WOW-IMAGINATION LOCK ===
 - User Primary Description: "${cleanUserBrief}"
 - MANDATORY EPOCH & SUBJECT LOCK: Keep ALL panels 100% faithful to the exact era, world, primary subject, camera framing, and premise written in "${cleanUserBrief}" — ZERO drift into unrelated presets.
-Use grounded cinematic scale and distinguish folklore, scientific reconstruction and documented history.
+Use grounded cinematic scale and distinguish scientific reconstruction from documented history. Folklore and legend adaptations belong exclusively to Fantasy & Mythology.
 ${event}
 === END USER-BRIEF LOCATION LOCK ===`;
   }
 
   // Default `auto` mode for `time-travel` when user hasn't picked a specific card and didn't specify a foreign country:
-  // Enforce 70% Indonesia (Nusantara History + Indonesian Folklore/Legends + Science-Backed Future Indonesia) + 30% Extraordinary World Events!
+  // Enforce 70% Indonesia (Nusantara History + Science-Backed Future Indonesia) + 30% Extraordinary World Events!
   if (stage === 'ideas') {
     return `=== ATURAN RISET LOKASI TIME TRAVEL (PRIORITAS INDONESIA 70% + DUNIA 30%) ===
-Jika user tidak mengetik nama negara asing secara spesifik, WAJIB pilih lokasi berdasarkan riset fakta sejarah besar, cerita rakyat/legenda Nusantara, atau probabilitas sains masa depan dengan komposisi:
-- UTAMAKAN INDONESIA (~70% ide): Tumapel (Ken Arok dan Ken Dedes), Gajah Mada dan Sumpah Palapa, Pakuan Pajajaran (Prabu Siliwangi), Demak dan tradisi Wali Songo, Pembangunan Candi Borobudur 825 M, Pelabuhan Sunda Kelapa 1527 M, Kedatuan Sriwijaya Palembang, Pagi Proklamasi 17 Agustus 1945, Letusan Krakatau 1883, Batavia 1925, Legenda Cerita Rakyat Nusantara (Asal-Usul Danau Toba, Kapal Malin Kundang Padang, Malam Seribu Candi Roro Jonggrang Prambanan, Sangkuriang Danau Bandung Purba, Timun Mas, Api Biru Kawah Ijen), atau Masa Depan Indonesia berbasis sains (Nusantara Bio-Smart Forest Megacity 2075, Jakarta Giant Sea Wall 2090, Bandar Antariksa Khatulistiwa Biak 2115).
+Jika user tidak mengetik nama negara asing secara spesifik, WAJIB pilih lokasi berdasarkan riset fakta sejarah besar atau probabilitas sains masa depan dengan komposisi:
+- UTAMAKAN INDONESIA (~70% ide): Tumapel (Ken Arok dan Ken Dedes), Gajah Mada dan Sumpah Palapa, Pakuan Pajajaran (Prabu Siliwangi), Demak dan tradisi Wali Songo, Pembangunan Candi Borobudur 825 M, Pelabuhan Sunda Kelapa 1527 M, Kedatuan Sriwijaya Palembang, Pagi Proklamasi 17 Agustus 1945, Letusan Krakatau 1883, Batavia 1925, atau Masa Depan Indonesia berbasis sains (Nusantara Bio-Smart Forest Megacity 2075, Jakarta Giant Sea Wall 2090, Bandar Antariksa Khatulistiwa Biak 2115).
 - PERISTIWA IKONIK DUNIA & MASA DEPAN GLOBAL (~30% ide): Konstruksi Piramida Giza 2560 SM, Hari Terakhir Pompeii 79 M, Titanic di Atlantik Utara 1912, Baitul Hikmah Baghdad 820 M, Hell Creek pada Kapur Akhir, atau Koloni Kubah Mars 2140.
-- Bedakan sejarah, tradisi lisan, dan rekonstruksi prasejarah. Boleh menciptakan interaksi vlogger; jangan mengklaim detail rekaan sebagai fakta.
+- Bedakan sejarah dan rekonstruksi prasejarah. Adaptasi cerita rakyat dan legenda hanya untuk kategori Fantasy & Mythology. Boleh menciptakan interaksi vlogger; jangan mengklaim detail rekaan sebagai fakta.
 - DILARANG menggunakan latar Eropa acak yang generik tanpa peristiwa sejarah luar biasa yang jelas!
 === AKHIR ATURAN LOKASI TIME TRAVEL ===`;
   }
 
   return `=== TIME-TRAVEL LOCATION AUTHENTICITY RULE ===
-Ground every panel in the selected idea's exact place and era. Keep documented history, oral traditions, scientific reconstructions, and speculative futures distinct. Fictional conversations and encounters must not be presented as documented events. Ensure period-accurate props, architecture, weather, and local inhabitants—zero anachronistic modern clutter in the background.
+Ground every panel in the selected idea's exact place and era. Keep documented history, scientific reconstructions, and speculative futures distinct. Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Fictional conversations and encounters must not be presented as documented events. Ensure period-accurate props, architecture, weather, and local inhabitants—zero anachronistic modern clutter in the background.
 === END LOCATION AUTHENTICITY ===`;
 }

@@ -28,14 +28,6 @@ export const travelEvents = [
     'Ilustrasi prasejarah',
   ],
   [
-    'folklore_malin_kundang_padang',
-    'stone',
-    'Pantai Air Manis',
-    'Sumatra Barat',
-    'Malin Kundang menjadi batu',
-    'Legenda',
-  ],
-  [
     'future_jakarta_seawall_2090',
     'city',
     'Teluk Jakarta',
@@ -62,6 +54,12 @@ export const travelEvents = [
   future: label === 'Skenario masa depan',
 }));
 
+export const fantasyOnlyMessage = 'Cerita rakyat dan legenda kini tersedia khusus di kategori Fantasy & Mythology. Pilih kategori tersebut atau pilih momen Time Travel lain.';
+
+export function isMovedTimeTravelLocation(id = '') {
+  return /^(?:folklore_|ai_tt_nusantara_folklore_)/i.test(String(id || '').trim());
+}
+
 export function travelLabel(text = '') {
   if (/legenda|dongeng|cerita rakyat|malin kundang|sangkuriang/i.test(text)) return 'Legenda';
   if (
@@ -73,7 +71,7 @@ export function travelLabel(text = '') {
 }
 
 export const momentRule =
-  'LOCK the selected place, event and era in every output. Identify legend, hypothetical future or reconstruction in the summary. Show one or two grounded facts in action, never invent evidence, dates or eyewitness quotes. Personal reactions are dramatized. Use one continuous vantage and a surprising, physically plausible detail. Panel 6 is onset, 7 shows the unmistakable peak from host eyes, 8 the physical response, 9 the changed landmark. Match the same panel number and time for image, motion, speech and sound. For a solo host, speak on the duration-scaled witness panels (15s: 1, 2, 5, 7; 30s: 1, 2, 4, 7, 9; 45–60s: 1, 2, 4, 5, 7, 9) using natural Bahasa Indonesia lines sized flexibly to each panel slot (~1.8 words/sec), matching what happens visibly in that moment. When speech is enabled, Panel 1 MUST immediately tell viewers where the host is or what moment is happening in natural Bahasa Indonesia. Never repeat or paraphrase the same sentence across panels and vary the voiceTag tone on consecutive spoken panels. Never force a dialogue partner.';
+  'LOCK the selected place, event and era in every output. Identify hypothetical future or reconstruction in the summary. Show one or two grounded facts in action, never invent evidence, dates or eyewitness quotes. Personal reactions are dramatized. Use one continuous vantage and a surprising, physically plausible detail. Panel 6 is onset, 7 shows the unmistakable peak from host eyes, 8 the physical response, 9 the changed landmark. Match the same panel number and time for image, motion, speech and sound. For a solo host, speak on the duration-scaled witness panels (15s: 1, 2, 5, 7; 30s: 1, 2, 4, 7, 9; 45–60s: 1, 2, 4, 5, 7, 9) using natural Bahasa Indonesia lines sized flexibly to each panel slot (~1.8 words/sec), matching what happens visibly in that moment. When speech is enabled, Panel 1 MUST immediately tell viewers where the host is or what moment is happening in natural Bahasa Indonesia. Never repeat or paraphrase the same sentence across panels and vary the voiceTag tone on consecutive spoken panels. Never force a dialogue partner.';
 
 export const customResearchRule =
   'For custom locations use available web search to verify the place and era. Give source links outside the image. If the event is undocumented, offer plausible illustrated possibilities, labeled as such, without moving the user to a different era. When unavailable, disclose that sources could not be verified.';
@@ -86,12 +84,11 @@ export const drasticTravelEventIds = new Set([
   'krakatau_selat_sunda_1883',
   'world_pompeii_79ad',
   'jakarta_pliocene',
-  'folklore_malin_kundang_padang',
   'future_jakarta_seawall_2090',
   'future_biak_spaceport_2115',
 ]);
 
-const DRASTIC_EVENT_PATTERN = /\b(?:meletus|meletusnya|letusan|erupsi|bererupsi|erupt\w*|vulkanik|volcanic|vulkanologi|lava|lahar|awan panas|piroklastik|gunung api|gempa(?: bumi)?|earthquake|tsunami|ombak raksasa|gelombang pasang|badai|topan|siklon|angin kencang|puting beliung|tornado|hurricane|typhoon|banjir(?: bandang)?|flood\w*|tanah longsor|longsor|landslide|kebakaran(?: hutan)?|wildfire|ledakan|meledak|explosion|explode\w*|meteor(?:it)?|asteroid|komet|comet|kapal.{0,40}tenggelam|tenggelamnya kapal|kapal karam|karam|kandas|shipwreck|sinking(?: ship)?|titanic|titanik|pesawat jatuh|kecelakaan pesawat|plane crash|blizzard|badai salju|hujan es|cuaca ekstrem|extreme weather|perubahan cuaca|cuaca berubah|iklim berubah|gelombang panas|heatwave|kekeringan ekstrem|supervolcano|malin\s*kundang|dikutuk menjadi batu|menjadi batu)\b/i;
+const DRASTIC_EVENT_PATTERN = /\b(?:meletus|meletusnya|letusan|erupsi|bererupsi|erupt\w*|vulkanik|volcanic|vulkanologi|lava|lahar|awan panas|piroklastik|gunung api|gempa(?: bumi)?|earthquake|tsunami|ombak raksasa|gelombang pasang|badai|topan|siklon|angin kencang|puting beliung|tornado|hurricane|typhoon|banjir(?: bandang)?|flood\w*|tanah longsor|longsor|landslide|kebakaran(?: hutan)?|wildfire|ledakan|meledak|explosion|explode\w*|meteor(?:it)?|asteroid|komet|comet|kapal.{0,40}tenggelam|tenggelamnya kapal|kapal karam|karam|kandas|shipwreck|sinking(?: ship)?|titanic|titanik|pesawat jatuh|kecelakaan pesawat|plane crash|blizzard|badai salju|hujan es|cuaca ekstrem|extreme weather|perubahan cuaca|cuaca berubah|iklim berubah|gelombang panas|heatwave|kekeringan ekstrem|supervolcano)\b/i;
 
 export function isDrasticTimeTravelEvent({
   locationId = '',
@@ -120,7 +117,7 @@ export const postEventRule = [
   'AFTERMATH TIMING LOCK: ONE MINUTE AFTER THE PEAK. This is a drastic physical or visual event. The defining peak has ALREADY HAPPENED exactly one minute ago; it is never a future event in this story.',
   'Every panel is set from T+1 minute onward. Show the ongoing aftermath or ongoing force (smoke, ashfall, fire, collapsing structures, surging water, gale, shaken ground, changed sky) exactly as it is experienced now. Do not show the original onset as if it has not happened yet, and do not treat panel 7 as the original peak. Panel 7 carries the strongest visible consequence of the aftermath.',
   'If a literal one-minute gap would make it physically impossible for the host to witness anything, use the shortest elapsed time after the peak that is still physically plausible. Never rewind before the peak.',
-  'LOCK the selected place, event and era in every output. Identify legend, hypothetical future or reconstruction in the summary. Show one or two grounded facts in action, never invent evidence, dates or eyewitness quotes. Personal reactions are dramatized. Use one continuous vantage and a surprising, physically plausible detail.',
+  'LOCK the selected place, event and era in every output. Identify hypothetical future or reconstruction in the summary. Show one or two grounded facts in action, never invent evidence, dates or eyewitness quotes. Personal reactions are dramatized. Use one continuous vantage and a surprising, physically plausible detail.',
   'The host is physically inside the peril one minute after the peak, still directly affected: breathless, tense, hyper-vigilant, fearful or panicking as the danger dictates. If the event is awe rather than immediate threat, use stunned, tense, overwhelmed wonder instead of a calm presenter voice.',
   'For solo host speech use the duration-scaled spoken panels (15s: 1, 2, 5, 7; 30s: 1, 2, 4, 7, 9; 45-60s: 1, 2, 4, 5, 7, 9). Spoken lines must be short, natural, emotionally charged Bahasa Indonesia (panic, fear, anxiety, shock) tied to the visible consequence in that same panel. Never repeat or paraphrase the same sentence across panels and vary the voiceTag tone on consecutive spoken panels. Never force a dialogue partner.',
 ].join(' ');
@@ -136,8 +133,6 @@ export const postEventMomentDetails = {
     'Vesuvius, AD 79, one minute after the eruption peak. White pumice already falls heavily on Roman roofs, tiles crack under the load, dust hangs in the street and people hurry for cover. No rivers of lava. Collapse is imminent, not a first warning.',
   jakarta_pliocene:
     'Pliocene reconstruction for the area now called Jakarta, about 3 million years ago, one minute after the receding water reaches its most dramatic withdrawal. The exposed layered seabed, stranded fish, hissing foam and a distant low rumble leave the host tense and uneasy. The shoreline is conjectural. No settlement, vehicles, other humans or non-avian dinosaurs.',
-  folklore_malin_kundang_padang:
-    'Minangkabau legend at Pantai Air Manis, one minute after the curse begins turning Malin Kundang to stone. He is already bent in the same pose as a wet stone texture spreads across his fingers, sleeve and face. The human host backs away in fear as surf recedes around the stone. Treat this as folklore.',
   future_jakarta_seawall_2090:
     'Hypothetical floating Jakarta, 2090, one minute after the great wave lifts the district. Cabins tilt, loose objects slide, the hinged gangway strains against a fixed piling and warning lights flash. The host grips the rail in fear. Speculative, not a real prediction.',
   future_biak_spaceport_2115:
@@ -149,7 +144,6 @@ const POST_EVENT_BRIEF_MATCHERS = [
   ['krakatau_selat_sunda_1883', /\b(?:krakatau|krakatoa)\b/i],
   ['world_pompeii_79ad', /\b(?:pompeii|vesuvius|vesuvio)\b/i],
   ['world_cretaceous_66m', /\b(?:chicxulub|meteor(?:it)?|asteroid|kapur akhir|66 juta)\b/i],
-  ['folklore_malin_kundang_padang', /\bmalin\s*kundang\b/i],
   ['future_jakarta_seawall_2090', /\b(?:seawall|tanggul laut|2090)\b/i],
   ['future_biak_spaceport_2115', /\b(?:biak|2115)\b/i],
   ['jakarta_pliocene', /\b(?:pliocene|pliosen|3 juta tahun)\b/i],

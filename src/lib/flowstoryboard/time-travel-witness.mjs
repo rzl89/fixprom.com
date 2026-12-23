@@ -112,8 +112,6 @@ export function eventDirection(locationId = '', brief = '') {
   const text = String(brief).split('\n')[0].toLowerCase();
   if (!locationId && /jakarta/.test(text) && /(?:3|tiga) juta tahun/.test(text) && /lalu|silam/.test(text))
     return 'Illustration of Pliocene terrain in the area now called Jakarta. Preserve the requested place and era. No settlement, vehicles, other humans, or non-avian dinosaurs. Do not claim the local shoreline is known.';
-  if (locationId === 'folklore_malin_kundang_padang' || (!locationId && /malin[ _-]*kundang/.test(text)))
-    return 'Minangkabau legend at Pantai Air Manis. In sea spray the host sees Malin kneel. Hold Malin in the same pose against the same rock as a wet stone texture crosses his fingers, sleeve and face, ending in a bowed stone figure. Keep the host human and separate. A breaking wave forces the host back, then recedes around the stone. Treat this as folklore.';
   if (locationId === 'world_titanic_1912' || (!locationId && /titanic|titanik/.test(text)))
     return 'RMS Titanic, North Atlantic, final plunge early 15 April 1912 unless the brief specifies an earlier moment. From the sloping deck a gloved hand grips the rail. Loose objects slide toward the bow. Along that rail the dark sea overtakes successive deck fittings and the bow disappears. The host slips and catches hold. Respect the horizon and dim period lighting, lights failing before the plunge. No simultaneous iceberg strike, aerial exterior, film characters or sensationalized victims.';
   if (
