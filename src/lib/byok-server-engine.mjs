@@ -740,26 +740,44 @@ export async function dispatchByokVideoJob({
     const url = imageToVideo
       ? 'https://app-api.pixverse.ai/openapi/v2/video/img/generate'
       : 'https://app-api.pixverse.ai/openapi/v2/video/text/generate';
-    const payload = {
-      model: modelId || spec.defaultRemoteModel,
-      prompt: cleanPrompt,
-      ...(imageToVideo ? { img_id: Number(sourceImageId) } : { aspect_ratio: normRatio }),
-      duration: 5,
-      quality: '1080p',
+    const sendPixverse = async (quality) => {
+      const payload = {
+        model: modelId || spec.defaultRemoteModel,
+        prompt: cleanPrompt,
+        ...(imageToVideo ? { img_id: Number(sourceImageId) } : { aspect_ratio: normRatio }),
+        duration: 5,
+        quality,
+      };
+      const res = await safeFetchAllowlisted(spec.id, url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'API-KEY': creds.apiKey,
+          'Ai-trace-id': crypto.randomUUID(),
+        },
+        body: JSON.stringify(payload),
+      }, fetchImpl);
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
     };
-    const res = await safeFetchAllowlisted(spec.id, url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'API-KEY': creds.apiKey,
-        'Ai-trace-id': crypto.randomUUID(),
-      },
-      body: JSON.stringify(payload),
-    }, fetchImpl);
-    const data = await res.json().catch(() => ({}));
+
+    let { res, data } = await sendPixverse('1080p');
+    const errTextFirst = String(data?.ErrMsg || '');
+    if (
+      (!res.ok || (data?.ErrCode !== undefined && data.ErrCode !== 0)) &&
+      /1080|quality|resolution|tier|plan|unsupported/i.test(errTextFirst)
+    ) {
+      ({ res, data } = await sendPixverse('720p'));
+    }
+
     const videoId = data?.Resp?.video_id;
-    if (!res.ok || !videoId) {
-      throw new Error(data?.ErrMsg || `PixVerse API menolak request (HTTP ${res.status}).`);
+    const errCode = data?.ErrCode;
+    if (!res.ok || (errCode !== undefined && errCode !== 0) || !videoId) {
+      const msg = data?.ErrMsg || `PixVerse API menolak request (HTTP ${res.status}${errCode !== undefined ? `, ErrCode ${errCode}` : ''}).`;
+      const modelHint = /model|version|not found|invalid/i.test(String(msg))
+        ? ` Coba pilih model lain (mis. v5.5 / v4.5) yang didukung oleh API key PixVerse Anda.`
+        : '';
+      throw new Error(`${msg}${modelHint}`);
     }
     return { providerJobId: String(videoId), status: 'submitted' };
   }
@@ -1213,7 +1231,12 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
           const uploadData = await uploadRes.json().catch(() => ({}));
           const imgId = uploadData?.Resp?.img_id;
           if (!uploadRes.ok || uploadData?.ErrCode !== 0 || !imgId) {
-            throw credentialError(uploadData?.ErrMsg || `PixVerse menolak unggahan gambar (HTTP ${uploadRes.status}).`, uploadRes.status || 502, 'PIXVERSE_IMAGE_UPLOAD_FAILED');
+            const errCodeLabel = uploadData?.ErrCode !== undefined ? `, ErrCode ${uploadData.ErrCode}` : '';
+            throw credentialError(
+              uploadData?.ErrMsg || `PixVerse menolak unggahan gambar (HTTP ${uploadRes.status}${errCodeLabel}).`,
+              uploadRes.status || 502,
+              'PIXVERSE_IMAGE_UPLOAD_FAILED'
+            );
           }
           await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
           return res.status(200).json({ success: true, imgId: String(imgId), mediaKind: 'image' });

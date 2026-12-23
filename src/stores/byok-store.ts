@@ -299,9 +299,34 @@ export const useByokStore = create<ByokState>((set, get) => ({
         headers,
         body: JSON.stringify({ scope: 'byok', ...payload }),
       });
-      const data = await res.json().catch(() => ({}));
+      const rawText = await res.text().catch(() => '');
+      let data: Record<string, any> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = {};
+        }
+      }
       if (!res.ok || !data?.success) {
-        return { ok: false, status: res.status, data, message: data?.message || 'Permintaan BYOK gagal.' };
+        const snippet =
+          !data?.message && !data?.error && rawText
+            ? rawText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)
+            : '';
+        let fallbackMessage = `Permintaan BYOK gagal (HTTP ${res.status}).`;
+        if (res.status === 413) {
+          fallbackMessage = 'Ukuran file gambar terlalu besar untuk server (HTTP 413). Gunakan gambar lebih kecil (maks. ~2 MB).';
+        } else if (res.status === 504 || res.status === 524) {
+          fallbackMessage = `Server provider melewati batas waktu (HTTP ${res.status}). Silakan coba lagi.`;
+        } else if (snippet) {
+          fallbackMessage = `Permintaan BYOK gagal (HTTP ${res.status}): ${snippet}`;
+        }
+        return {
+          ok: false,
+          status: res.status,
+          data,
+          message: data?.message || data?.error || fallbackMessage,
+        };
       }
       return { ok: true, status: res.status, data };
     } catch (error) {

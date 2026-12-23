@@ -9,6 +9,37 @@ const MEDIA_SERVICES = new Set(['image-to-image', 'image-to-video', 'upscale']);
 const PROMPT_REQUIRED_SERVICES = new Set(['text-to-image', 'text-to-video', 'image-to-video']);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_PIXVERSE_IMAGE_BYTES = 3 * 1024 * 1024;
+const TARGET_SAFE_UPLOAD_BYTES = 2 * 1024 * 1024;
+
+async function compressImageIfNeeded(file: File, maxBytes = TARGET_SAFE_UPLOAD_BYTES): Promise<string> {
+  const originalDataUrl = await readFileAsDataUrl(file);
+  if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size <= maxBytes) {
+    return originalDataUrl;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1600;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round((img.width || 1) * scale));
+        const height = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(originalDataUrl);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.85);
+        resolve(compressed.length < originalDataUrl.length ? compressed : originalDataUrl);
+      } catch {
+        resolve(originalDataUrl);
+      }
+    };
+    img.onerror = () => resolve(originalDataUrl);
+    img.src = originalDataUrl;
+  });
+}
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -119,14 +150,16 @@ export const UnifiedByokStudio: React.FC = () => {
     try {
       let mediaUrl = ''; let mediaId = ''; let mediaKind = '';
       if (mediaFile) {
-        const dataUrl = await readFileAsDataUrl(mediaFile);
+        const dataUrl = /^image\//i.test(mediaFile.type)
+          ? await compressImageIfNeeded(mediaFile, TARGET_SAFE_UPLOAD_BYTES)
+          : await readFileAsDataUrl(mediaFile);
         setStatusText('Mengunggah media sumber ke provider...');
         const uploaded = await renderfulInvoke({ byokAction: 'dynamic_upload_input', providerId: effectiveProviderId, dataUrl });
         mediaUrl = String(uploaded.data?.url || '');
         mediaId = String(uploaded.data?.imgId || '');
         mediaKind = String(uploaded.data?.mediaKind || '');
         if (!uploaded.ok || (!/^https:\/\//i.test(mediaUrl) && !mediaId)) {
-          throw new Error(uploaded.message || 'Gagal mengunggah media sumber ke provider.');
+          throw new Error(`[Upload media] ${uploaded.message || 'Gagal mengunggah media sumber ke provider.'}`);
         }
       }
       const submitted = await renderfulInvoke({
@@ -138,7 +171,7 @@ export const UnifiedByokStudio: React.FC = () => {
         ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
         ...(mediaId ? { mediaId, mediaKind } : {}),
       });
-      if (!submitted.ok) throw new Error(submitted.message || 'Provider menolak permintaan.');
+      if (!submitted.ok) throw new Error(`[Submit] ${submitted.message || 'Provider menolak permintaan.'}`);
       const taskId = String(submitted.data?.task?.id || '');
       if (!taskId) throw new Error('ID tugas provider tidak ditemukan.');
       setStatusText('Tugas dikirim. Menunggu provider...');
