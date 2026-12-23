@@ -97,6 +97,17 @@ export type Row = {
 };
 export const keyName = (c: Call) =>
   (sources[c.source] || missing) + (c.fingerprint ? ' · …' + c.fingerprint : '');
+export function modelProvider(model?: string | null, source?: string | null): string {
+  const m = String(model || '').trim().toLowerCase();
+  const s = String(source || '').trim().toLowerCase();
+  if (m.startsWith('gemini') || m.startsWith('models/gemini') || s.includes('gemini')) return 'Gemini';
+  if (m.startsWith('gpt-') || m.startsWith('o1') || m.startsWith('o3') || m.startsWith('o4') || s === 'admin_primary' || s === 'admin_image') return 'OpenAI';
+  if (m.startsWith('claude')) return 'Anthropic';
+  if (m.startsWith('kling')) return 'Kling';
+  if (m.startsWith('veo')) return 'Google Veo';
+  if (m.startsWith('seedance') || m.startsWith('wan') || m.startsWith('sora')) return 'Video AI';
+  return m ? 'Lainnya' : missing;
+}
 export const models = (c: Call) =>
   [c.actual_model, c.requested_model, c.requested_image_model, c.image_model].filter((v): v is string => !!v);
 export const balanceIssue = (c: Credit) =>
@@ -169,7 +180,16 @@ export function buildRows(data: Data) {
   return [...rows.values()].sort((a, b) => b.created.localeCompare(a.created));
 }
 
-export const emptyFilter = { from: '', to: '', query: '', feature: '', source: '', model: '', status: '' };
+export const emptyFilter = {
+  from: '',
+  to: '',
+  query: '',
+  feature: '',
+  provider: '',
+  source: '',
+  model: '',
+  status: '',
+};
 export function filtered(rows: Row[], f: typeof emptyFilter) {
   const query = f.query.trim().toLowerCase();
   const inRange = (e: Entry) =>
@@ -182,11 +202,12 @@ export function filtered(rows: Row[], f: typeof emptyFilter) {
       const calls = r.calls.filter(
         (c) =>
           inRange(c) &&
+          (!f.provider || modelProvider(c.actual_model || c.requested_model, c.source) === f.provider) &&
           (!f.source || keyName(c) === f.source) &&
           (!f.model || models(c).includes(f.model)) &&
           (!f.status || c.status === f.status),
       );
-      if (!calls.length && (!credits.length || f.model || f.source || f.status)) return [];
+      if (!calls.length && (!credits.length || f.provider || f.model || f.source || f.status)) return [];
       const created = [calls[0]?.created_at, credits[0]?.created_at].filter(Boolean).sort()[0];
       return [{ ...r, calls, credits, created }];
     })

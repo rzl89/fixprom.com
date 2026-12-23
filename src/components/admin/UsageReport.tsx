@@ -10,6 +10,7 @@ import {
   fmt,
   featureName,
   keyName,
+  modelProvider,
   models,
   statuses,
   missing,
@@ -62,17 +63,17 @@ function Rates({
     [error, setError] = useState(''),
     [savedMsg, setSavedMsg] = useState('');
   return (
-    <details className="ur-box" open={unpricedModels.length > 0 && rates.length === 0}>
+    <details className="ur-box">
       <summary>
-        Tarif dan kurs <span>· {rates.length} tersimpan</span>
+        Tarif dan kurs model AI <span>· {rates.length} tersimpan</span>
         {unpricedModels.length > 0 && (
           <span className="ur-warn-tag"> · {unpricedModels.length} model belum bertarif</span>
         )}
       </summary>
       <p>
-        Masukkan tarif OpenAI dalam USD per 1 juta token dan kurs rupiah per dolar. Tarif berlaku mulai
-        tanggal WIB yang dipilih. Model dan tanggal yang sama akan diperbarui. Kosongkan biaya gambar jika
-        belum diketahui; isi 0 jika sudah termasuk tarif token.
+        Masukkan tarif model AI (OpenAI, Gemini, atau provider lain) dalam USD per 1 juta token dan kurs
+        rupiah per dolar. Tarif berlaku mulai tanggal WIB yang dipilih. Kosongkan biaya gambar jika belum
+        diketahui; isi 0 jika sudah termasuk tarif token.
       </p>
       {unpricedModels.length > 0 && (
         <div className="ur-unpriced">
@@ -126,7 +127,7 @@ function Rates({
           <input
             list="ur-models"
             name="model"
-            placeholder="ID model (mis. gpt-4o)"
+            placeholder="ID model (mis. gemini-helium, gpt-6.1-terra)"
             value={modelInput}
             onChange={(e) => setModelInput(e.target.value)}
             required
@@ -250,84 +251,109 @@ function Chart({ rows }: { rows: Row[] }) {
 }
 
 function Rankings({ rows, choose }: { rows: Row[]; choose: (key: string) => void }) {
+  const [tab, setTab] = useState<'model' | 'feature' | 'user'>('model');
   const calls = rows.flatMap((r) => r.calls);
-  const byModel = groups(calls, (c) => c.actual_model || missing)
+  const byModel = groups(calls, (c) => c.actual_model || c.requested_model || missing)
     .map(([name, list]) => ({
       name,
+      provider: modelProvider(name, list[0]?.source),
       count: list.length,
       tokens: sum(list, (c) => c.total_tokens),
       images: sum(list, (c) => c.images),
+      usd: sum(list, (c) => c.usd),
     }))
     .sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
+  const byFeature = groups(rows, (r) => r.feature)
+    .map(([id, list]) => ({ id, name: featureName(id), ...metrics(list) }))
+    .sort((a, b) => b.used - a.used || (b.tokens || 0) - (a.tokens || 0));
+  const byUser = groups(rows, (r) => r.userId)
+    .map(([id, list]) => ({ id, name: list[0].user?.email || id, ...metrics(list) }))
+    .sort((a, b) => b.used - a.used || (b.tokens || 0) - (a.tokens || 0));
+
   return (
-    <div className="ur-ranks">
-      <section className="ur-box">
-        <h3>Model aktual</h3>
-        <div className="ur-scroll">
+    <section className="ur-box">
+      <div className="ur-line">
+        <h3>Ringkasan pemakaian</h3>
+        <div className="ur-controls">
+          {(
+            [
+              ['model', 'Model AI'],
+              ['feature', 'Fitur'],
+              ['user', 'Pengguna'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ur-scroll">
+        {tab === 'model' && (
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Provider</th>
+                  <th>API</th>
+                  <th>Token</th>
+                  <th>Gambar</th>
+                  <th>Estimasi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byModel.map((m) => (
+                  <tr key={m.name}>
+                    <td>{m.name}</td>
+                    <td>
+                      <span className="ur-provider">{m.provider}</span>
+                    </td>
+                    <td>{m.count}</td>
+                    <td>{fmt(m.tokens)}</td>
+                    <td>{fmt(m.images)}</td>
+                    <td>{dollars(m.usd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!calls.length && <p>{missing}</p>}
+          </>
+        )}
+        {tab !== 'model' && (
           <table>
             <thead>
               <tr>
-                <th>Model</th>
-                <th>API</th>
+                <th>{tab === 'user' ? 'Pengguna' : 'Fitur'}</th>
+                <th>Kredit</th>
+                <th>Panggilan</th>
                 <th>Token</th>
-                <th>Gambar</th>
+                <th>Estimasi</th>
               </tr>
             </thead>
             <tbody>
-              {byModel.map((m) => (
-                <tr key={m.name}>
-                  <td>{m.name}</td>
-                  <td>{m.count}</td>
+              {(tab === 'user' ? byUser : byFeature).map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    {tab === 'user' ? (
+                      <button className="ur-link" onClick={() => choose(m.id)}>
+                        {m.name}
+                      </button>
+                    ) : (
+                      m.name
+                    )}
+                  </td>
+                  <td>{fmt(m.used)}</td>
+                  <td>{fmt(m.calls.length)}</td>
                   <td>{fmt(m.tokens)}</td>
-                  <td>{fmt(m.images)}</td>
+                  <td>{dollars(m.usd)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {!calls.length && <p>{missing}</p>}
-        </div>
-      </section>
-      {[true, false].map((users) => (
-        <section key={String(users)} className="ur-box">
-          <h3>{users ? 'Pengguna teratas' : 'Pemakaian per fitur'}</h3>
-          <div className="ur-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{users ? 'Pengguna' : 'Fitur'}</th>
-                  <th>Kredit</th>
-                  <th>Token</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups(rows, (r) => (users ? r.userId : r.feature))
-                  .map(([id, list]) => ({
-                    id,
-                    name: users ? list[0].user?.email || id : featureName(id),
-                    ...metrics(list),
-                  }))
-                  .sort((a, b) => b.used - a.used || (b.tokens || 0) - (a.tokens || 0))
-                  .map((m) => (
-                    <tr key={m.id}>
-                      <td>
-                        {users ? (
-                          <button className="ur-link" onClick={() => choose(m.id)}>
-                            {m.name}
-                          </button>
-                        ) : (
-                          m.name
-                        )}
-                      </td>
-                      <td>{fmt(m.used)}</td>
-                      <td>{fmt(m.tokens)}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-    </div>
+        )}
+      </div>
+    </section>
   );
 }
 const phases: Record<string, string> = {
@@ -351,8 +377,12 @@ function Action({ row }: { row: Row }) {
           <b>{row.user?.email || row.userId}</b>
           <span>
             {calls.length
-              ? calls.length + ' panggilan · ' + [...new Set(calls.map((c) => statuses[c.status]))].join(', ')
-              : 'OpenAI · ' + missing}
+              ? [...new Set(calls.map((c) => modelProvider(c.actual_model || c.requested_model, c.source)))].join(', ') +
+                ' · ' +
+                calls.length +
+                ' panggilan · ' +
+                [...new Set(calls.map((c) => statuses[c.status]))].join(', ')
+              : 'API · ' + missing}
           </span>
         </div>
         <div>
@@ -400,6 +430,7 @@ function Action({ row }: { row: Row }) {
             </b>
             <dl>
               {Object.entries({
+                Provider: modelProvider(c.actual_model || c.requested_model, c.source),
                 'Status API': statuses[c.status] + (c.http_status ? ' · HTTP ' + c.http_status : ''),
                 Kategori: c.category_id,
                 'Sumber kunci': keyName(c),
@@ -478,30 +509,25 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
     );
   const m = metrics(rows);
   const distinctModels = unique(data.calls.flatMap(models));
+  const distinctProviders = unique(
+    data.calls.map((c) => modelProvider(c.actual_model || c.requested_model, c.source))
+  );
   const ratedModels = new Set(data.rates.map((r) => r.model));
   const unpricedModels = unique(
     data.calls
       .map((c) => c.actual_model)
       .filter((model): model is string => Boolean(model && !ratedModels.has(model)))
   );
+  const hasAdvancedFilter = Boolean(filters.provider || filters.model || filters.source || filters.status);
   const hasActiveFilter =
-    range !== 0 ||
-    Boolean(
-      filters.from ||
-        filters.to ||
-        filters.query ||
-        filters.feature ||
-        filters.source ||
-        filters.model ||
-        filters.status
-    );
+    range !== 0 || Boolean(filters.from || filters.to || filters.query || filters.feature || hasAdvancedFilter);
   const recordedTokenCalls = m.calls.filter((c) => c.total_tokens != null).length;
   const resetAllFilters = () => {
     setRange(0);
     update(emptyFilter);
   };
-  const selects: [keyof typeof filters, string, string[], (s: string) => string][] = [
-    ['feature', 'Fitur', unique(all.map((r) => r.feature)), featureName],
+  const advancedSelects: [keyof typeof filters, string, string[], (s: string) => string][] = [
+    ['provider', 'Provider', distinctProviders, (v) => v],
     ['model', 'Model', distinctModels, (v) => v],
     ['source', 'Sumber kunci', unique(data.calls.map(keyName)), (v) => v],
     ['status', 'Status API', Object.keys(statuses), (v) => statuses[v]],
@@ -522,8 +548,8 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
         <div>
           <h2>Laporan Pemakaian</h2>
           <p>
-            Kredit Fixprom dan panggilan AI admin/server (OpenAI &amp; Gemini) · Waktu Indonesia Barat.
-            Kunci BYOK pengguna tidak dicatat di sini.
+            Kredit Fixprom dan seluruh pemakaian model AI admin/server · Waktu Indonesia Barat. Kunci BYOK
+            pengguna tidak dicatat di sini.
           </p>
         </div>
         <div className="ur-controls">
@@ -586,33 +612,55 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
               onChange={(e) => update({ query: e.target.value })}
             />
           </label>
-          {selects.map(([k, title, options, name]) => (
-            <label key={k}>
-              {title}
-              <select value={filters[k]} onChange={(e) => update({ [k]: e.target.value })}>
-                <option value="">Semua</option>
-                {options.map((o) => (
-                  <option key={o} value={o}>
-                    {name(o)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+          <label>
+            Fitur
+            <select value={filters.feature} onChange={(e) => update({ feature: e.target.value })}>
+              <option value="">Semua</option>
+              {unique(all.map((r) => r.feature)).map((o) => (
+                <option key={o} value={o}>
+                  {featureName(o)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        {(filters.model || filters.source || filters.status) && (
+        <details className="ur-advanced" open={hasAdvancedFilter}>
+          <summary>Filter lanjutan (Provider, Model, Sumber kunci, Status)</summary>
+          <div className="ur-fields">
+            {advancedSelects.map(([k, title, options, name]) => (
+              <label key={k}>
+                {title}
+                <select value={filters[k]} onChange={(e) => update({ [k]: e.target.value })}>
+                  <option value="">Semua</option>
+                  {options.map((o) => (
+                    <option key={o} value={o}>
+                      {name(o)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
+        {hasAdvancedFilter && (
           <p>
             Hanya panggilan yang sesuai filter ditampilkan. Kredit mengikuti transaksi tindakan terkait dan
             dihitung sekali.
           </p>
         )}
       </section>
-      <div className="ur-stats">
+      <div className="ur-stats ur-stats-4">
         {[
-          ['Kredit terpakai', fmt(m.used), fmt(m.tx.length) + ' transaksi'],
-          ['Kredit masuk', fmt(m.incoming), 'Termasuk ' + fmt(m.refunds) + ' pengembalian'],
           [
-            'Token OpenAI',
+            'Kredit terpakai',
+            fmt(m.used),
+            fmt(m.tx.length) +
+              ' transaksi · masuk ' +
+              fmt(m.incoming) +
+              (m.refunds > 0 ? ' (refund ' + fmt(m.refunds) + ')' : ''),
+          ],
+          [
+            'Total token AI',
             m.calls.length === 0 ? '0' : fmt(m.tokens),
             m.calls.length === 0
               ? 'Belum ada panggilan'
@@ -621,7 +669,11 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           [
             'Panggilan API',
             fmt(m.calls.length),
-            m.calls.length === 0 ? '0 gambar' : fmt(m.images) + ' gambar',
+            m.calls.length === 0
+              ? '0 gambar'
+              : fmt(m.images) +
+                ' gambar' +
+                (distinctProviders.length ? ' · ' + distinctProviders.join(', ') : ''),
           ],
           [
             'Estimasi biaya',
@@ -629,8 +681,8 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
             m.calls.length === 0
               ? 'Belum ada panggilan'
               : m.priced === 0
-              ? 'Tarif model belum diatur · 0/' + m.calls.length + ' panggilan'
-              : rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length + ' panggilan',
+              ? 'Tarif belum diatur · 0/' + m.calls.length
+              : rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length,
           ],
         ].map(([k, v, t]) => (
           <article className="ur-box" key={k}>
@@ -645,12 +697,6 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           Selisih saldo pada {m.issues} transaksi. Buka rincian yang bertanda ⚠.
         </strong>
       )}
-      <Rates
-        rates={data.rates}
-        names={distinctModels}
-        unpricedModels={unpricedModels}
-        refresh={refresh}
-      />
       {rows.length > 0 && (
         <>
           <Chart rows={rows} />
@@ -660,8 +706,8 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
       <section className="ur-box">
         <h3>Riwayat · {fmt(rows.length)} tindakan</h3>
         <p>
-          Buka baris untuk melihat rincian transaksi kredit dan panggilan AI (OpenAI &amp; Gemini). Cache
-          sudah termasuk dalam token input.
+          Buka baris untuk melihat rincian transaksi kredit dan panggilan model AI. Cache sudah termasuk
+          dalam token input.
         </p>
         {rows.length > 0 ? (
           <>
@@ -687,7 +733,7 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
             <p>
               {hasActiveFilter
                 ? 'Tidak ada data pemakaian yang cocok dengan filter atau periode yang dipilih.'
-                : 'Belum ada transaksi kredit atau panggilan OpenAI yang tercatat.'}
+                : 'Belum ada transaksi kredit atau panggilan model AI yang tercatat.'}
             </p>
             {hasActiveFilter && (
               <button type="button" onClick={resetAllFilters}>
@@ -697,6 +743,12 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           </div>
         )}
       </section>
+      <Rates
+        rates={data.rates}
+        names={distinctModels}
+        unpricedModels={unpricedModels}
+        refresh={refresh}
+      />
     </div>
   );
 }
