@@ -9,8 +9,11 @@ import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
-import { FantasyIdeaPicker } from '@/components/studio/FantasyIdeaPicker';
-import { getFantasyStoryIdeaById } from '@/data/fantasy-mythology-ideas.mjs';
+import { CategoryTemplatePicker } from '@/components/studio/CategoryTemplatePicker';
+import {
+  buildTemplateVariationDirective,
+  findCategoryTemplateById,
+} from '@/lib/category-template-ideas';
 import { compileBrief } from '@/lib/creative-brief.mjs';
 import { categoryCount } from '@/lib/creator-flow';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -655,7 +658,7 @@ const StudioSession: React.FC = () => {
   const [transferredCoverAsset, setTransferredCoverAsset] = useState<{ name: string; dataUrl: string; toolTitle: string } | null>(null);
   const { startToolFromStudio, consumeTransferredAsset } = useStudioBridgeStore();
   const [draft, setDraft] = useState(newDraft);
-  const [selectedFantasyIdeaId, setSelectedFantasyIdeaId] = useState<string>('');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   const [selectedSubcatId, setSelectedSubcatId] = useState<string>('');
   const [platform, setPlatform] = useState<Platform>(() => {
@@ -1284,7 +1287,7 @@ const StudioSession: React.FC = () => {
     setDismissedStoryboardProjectId(null);
 
     setDraft(newDraft());
-    setSelectedFantasyIdeaId('');
+    setSelectedTemplateId('');
     setAffiliateStyle('auto');
     setAffiliateCta('');
     setSelectedSubcatId('');
@@ -1382,7 +1385,8 @@ const StudioSession: React.FC = () => {
     setZoomPreviewAsset(null);
     setShowAdvancedParams(false);
     setDraft(saved?.draft ? { ...saved.draft, mode: saved.draft.mode === 'own' ? 'own' : 'auto' } : newDraft());
-    setSelectedFantasyIdeaId('');
+    setSelectedTemplateId('');
+    setSelectedTemplateId('');
     setDrama(saved?.drama ?? initialDrama());
     setAdditionalTheme(saved?.additionalTheme ?? '');
     setEnhanceOriginalSeed(saved?.enhanceOriginalSeed ?? '');
@@ -1878,11 +1882,14 @@ const StudioSession: React.FC = () => {
     }
     const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
     const isFantasyCategory = activeCategory.id === 'fantasy-mythology';
-    const selectedFantasyIdea = isFantasyCategory && automatic ? getFantasyStoryIdeaById(selectedFantasyIdeaId) : null;
+    const selectedTemplate = automatic
+      ? findCategoryTemplateById(activeCategory.id, selectedTemplateId, language === 'en' ? 'en' : 'id')
+      : null;
+    const variationSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     const userPromptText = isMicrodramaCategory ? premise(drama) : isTravel ? travelTopic : isAffiliate
       ? [productBrandName.trim(), ...facts].join('\n')
-      : selectedFantasyIdea
-      ? `${selectedFantasyIdea.titleId} (${selectedFantasyIdea.eraBadge}). ${selectedFantasyIdea.storyIdeaId}`
+      : selectedTemplate
+      ? buildTemplateVariationDirective(activeCategory.id, selectedTemplate, variationSeed)
       :
       automatic ? [activeCategory.name, productBrandName.trim(), isFantasyCategory ? 'Pilih satu ide cerita fantasi, legenda Nusantara, atau mitologi dunia yang kuat dan langsung susun storyboard lengkap.' : 'Pilih satu tema yang spesifik dan langsung susun storyboard lengkap.'].filter(Boolean).join('. ') :
       additionalTheme.trim() || productBrandName.trim() || brief.summary ||
@@ -4508,10 +4515,11 @@ const StudioSession: React.FC = () => {
                           setSelectedEpisodeCountMode('manual');
                           setSelectedEpisodeCount(n as EpisodeCountPreset);
                         }}/>
-                      {activeCategory.id === 'fantasy-mythology' && draft.mode !== 'own' && (
-                        <FantasyIdeaPicker
-                          selectedId={selectedFantasyIdeaId}
-                          onSelect={setSelectedFantasyIdeaId}
+                      {draft.mode !== 'own' && (
+                        <CategoryTemplatePicker
+                          categoryId={activeCategory.id}
+                          selectedId={selectedTemplateId}
+                          onSelect={(id) => setSelectedTemplateId(id)}
                           disabled={isStudioBusy}
                         />
                       )}

@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildTemplateVariationDirective,
+  findCategoryTemplateById,
+  getTemplateIdeasForCategory,
+  resolveVariationArchetype,
+} from '@/lib/category-template-ideas';
+
+describe('Category template ideas & isolated variation axes', () => {
+  it('strictly isolates template ideas per category with zero cross-category mixing', () => {
+    const stickman = getTemplateIdeasForCategory('stickman', 'id').flatMap((g) => g.items);
+    const fantasy = getTemplateIdeasForCategory('fantasy-mythology', 'id').flatMap((g) => g.items);
+    const cooking = getTemplateIdeasForCategory('howto-cooking', 'id').flatMap((g) => g.items);
+
+    expect(stickman.length).toBeGreaterThan(0);
+    expect(fantasy.length).toBeGreaterThan(0);
+    expect(cooking.length).toBeGreaterThan(0);
+
+    const stickmanIds = new Set(stickman.map((i) => i.id));
+    const fantasyIds = new Set(fantasy.map((i) => i.id));
+    const cookingIds = new Set(cooking.map((i) => i.id));
+
+    for (const id of fantasyIds) expect(stickmanIds.has(id)).toBe(false);
+    for (const id of cookingIds) expect(stickmanIds.has(id)).toBe(false);
+    for (const id of cookingIds) expect(fantasyIds.has(id)).toBe(false);
+
+    // Cross-category lookup must return null
+    expect(findCategoryTemplateById('stickman', 'folklore_danau_toba')).toBeNull();
+    expect(findCategoryTemplateById('howto-cooking', stickman[0].id)).toBeNull();
+  });
+
+  it('uses distinct variation indicators for storytelling, how-to/education, kids, what-if, and visual sensory', () => {
+    expect(resolveVariationArchetype('stickman')).toBe('storytelling');
+    expect(resolveVariationArchetype('fantasy-mythology')).toBe('storytelling');
+    expect(resolveVariationArchetype('howto-cooking')).toBe('howto_education');
+    expect(resolveVariationArchetype('howto-science')).toBe('howto_education');
+    expect(resolveVariationArchetype('kids-animation')).toBe('kids');
+    expect(resolveVariationArchetype('what-if')).toBe('what_if');
+    expect(resolveVariationArchetype('scenic-aesthetic')).toBe('visual_sensory');
+
+    const stickmanTpl = getTemplateIdeasForCategory('stickman')[0].items[0];
+    const cookingTpl = getTemplateIdeasForCategory('howto-cooking')[0].items[0];
+    const kidsTpl = getTemplateIdeasForCategory('kids-animation')[0]?.items[0];
+
+    const storyDir = buildTemplateVariationDirective('stickman', stickmanTpl, 'seed-1');
+    const howtoDir = buildTemplateVariationDirective('howto-cooking', cookingTpl, 'seed-1');
+
+    expect(storyDir).toContain('Pemicu konflik');
+    expect(storyDir).toContain('Arah penutup');
+    expect(storyDir).not.toContain('Detail bahan / objek');
+
+    expect(howtoDir).toContain('Masalah harian');
+    expect(howtoDir).toContain('Detail bahan / objek');
+    expect(howtoDir).not.toContain('Pemicu konflik');
+
+    if (kidsTpl) {
+      const kidsDir = buildTemplateVariationDirective('kids-animation', kidsTpl, 'seed-1');
+      expect(kidsDir).toContain('Kejadian lucu ramah anak');
+      expect(kidsDir).toContain('Pesan baik');
+      expect(kidsDir).not.toContain('Pemicu konflik');
+    }
+  });
+
+  it('produces varied directives for the same template across different seeds while keeping template context locked', () => {
+    const template = getTemplateIdeasForCategory('stickman')[0].items[0];
+    const variants = new Set(
+      ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map((seed) => {
+        const dir = buildTemplateVariationDirective('stickman', template, seed);
+        expect(dir).toContain(template.label);
+        return dir.replace(`seed ${seed}`, 'seed X');
+      }),
+    );
+    expect(variants.size).toBeGreaterThan(1);
+  });
+});

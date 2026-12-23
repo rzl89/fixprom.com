@@ -45,11 +45,7 @@ export function CreativeBrief({
           </button>
         ))}
       </div>
-      {activeMode === 'auto' ? (
-        <p className="text-sm text-ink-secondary">
-          AI memilih tema dari kategori ini secara otomatis.
-        </p>
-      ) : (
+      {activeMode === 'auto' ? null : (
         <>
           <p className="text-xs text-ink-secondary">
             Tulis naskah atau ide Anda di bawah.
