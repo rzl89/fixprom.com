@@ -129,7 +129,7 @@ export function price(c: Call, rates: Rate[]): Call {
     (c.images ?? 0) * (rate.image_usd ?? 0);
   return { ...c, rate, usd, idr: usd * rate.idr };
 }
-const byTime = (a: Entry, b: Entry) => a.created_at.localeCompare(b.created_at);
+const byTime = (a: Entry, b: Entry) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 export function buildRows(data: Data) {
   const users = new Map(data.users.map((u) => [u.id, u]));
   const rates = [...data.rates].sort((a, b) => b.effective.localeCompare(a.effective));

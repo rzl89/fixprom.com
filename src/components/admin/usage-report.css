@@ -203,6 +203,55 @@
   font-weight: 600;
   cursor: pointer;
 }
+.ur-warn-tag {
+  color: #fcd34d;
+  font-weight: 500;
+}
+.ur-unpriced {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.ur-chip-warn {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 11px;
+  border-color: #925913;
+  background: #23180a;
+  color: #fcd34d;
+}
+.ur-rate-table {
+  margin-top: 14px;
+}
+.ur-history-head {
+  display: grid;
+  grid-template-columns: 15px 1.4fr 1.7fr 0.85fr 0.9fr 0.9fr;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid #29292f;
+  color: #a1a1aa;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ur-empty {
+  margin-top: 12px;
+  padding: 18px 14px;
+  border: 1px dashed #2e2e36;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ur-empty p {
+  margin: 0;
+}
+.ur-more {
+  margin-top: 14px;
+}
 .ur-action {
   border-top: 1px solid #29292f;
   margin-top: 12px;
@@ -271,6 +320,9 @@
   .ur-action summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     font-size: 12px;
+  }
+  .ur-history-head {
+    display: none;
   }
   .ur-action summary > div:nth-child(2),
   .ur-action summary > div:nth-child(3) {

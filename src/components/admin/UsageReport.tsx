@@ -45,26 +45,63 @@ function period(i: number) {
   const from = i === 4 ? to.slice(0, 8) + '01' : day(Date.now() - ([0, 0, 6, 29][i] || 0) * 86400000);
   return i === 0 ? { from: '', to: '' } : { from, to };
 }
-function Rates({ rates, names, refresh }: { rates: Rate[]; names: string[]; refresh: () => void }) {
+function Rates({
+  rates,
+  names,
+  unpricedModels,
+  refresh,
+}: {
+  rates: Rate[];
+  names: string[];
+  unpricedModels: string[];
+  refresh: () => void;
+}) {
   const [today] = useState(() => day(Date.now()));
+  const [modelInput, setModelInput] = useState('');
   const [saving, setSaving] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [savedMsg, setSavedMsg] = useState('');
   return (
-    <details className="ur-box">
+    <details className="ur-box" open={unpricedModels.length > 0 && rates.length === 0}>
       <summary>
         Tarif dan kurs <span>· {rates.length} tersimpan</span>
+        {unpricedModels.length > 0 && (
+          <span className="ur-warn-tag"> · {unpricedModels.length} model belum bertarif</span>
+        )}
       </summary>
       <p>
-        Masukkan tarif OpenAI dalam USD per sejuta token dan kurs rupiah per dolar. Tarif berlaku mulai
+        Masukkan tarif OpenAI dalam USD per 1 juta token dan kurs rupiah per dolar. Tarif berlaku mulai
         tanggal WIB yang dipilih. Model dan tanggal yang sama akan diperbarui. Kosongkan biaya gambar jika
-        belum diketahui. Isi 0 jika sudah termasuk tarif token.
+        belum diketahui; isi 0 jika sudah termasuk tarif token.
       </p>
+      {unpricedModels.length > 0 && (
+        <div className="ur-unpriced">
+          <span>Model dipakai tanpa tarif (klik untuk mengisi):</span>
+          <div className="ur-controls">
+            {unpricedModels.map((m) => (
+              <button
+                type="button"
+                key={m}
+                className="ur-chip-warn"
+                onClick={() => {
+                  setModelInput(m);
+                  setSavedMsg('');
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <form
         className="ur-fields"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           setSaving(true);
+          setError('');
+          setSavedMsg('');
           try {
             await adminRequest('usage_rate', undefined, {
               model: String(form.get('model')).trim(),
@@ -75,6 +112,7 @@ function Rates({ rates, names, refresh }: { rates: Rate[]; names: string[]; refr
               image_usd: form.get('image') ? Number(form.get('image')) : null,
               idr: Number(form.get('idr')),
             });
+            setSavedMsg('Tarif berhasil disimpan.');
             refresh();
           } catch {
             setError('Tarif belum tersimpan. Periksa isian dan sesi Master Admin.');
@@ -85,7 +123,15 @@ function Rates({ rates, names, refresh }: { rates: Rate[]; names: string[]; refr
       >
         <label>
           Model aktual
-          <input list="ur-models" name="model" placeholder="ID model" required maxLength={120} />
+          <input
+            list="ur-models"
+            name="model"
+            placeholder="ID model (mis. gpt-4o)"
+            value={modelInput}
+            onChange={(e) => setModelInput(e.target.value)}
+            required
+            maxLength={120}
+          />
         </label>
         <datalist id="ur-models">
           {names.map((n) => (
@@ -93,15 +139,15 @@ function Rates({ rates, names, refresh }: { rates: Rate[]; names: string[]; refr
           ))}
         </datalist>
         <label>
-          Berlaku mulai
+          Berlaku mulai (WIB)
           <input type="date" name="effective" defaultValue={today} required />
         </label>
         {[
-          ['input', 'Input USD'],
-          ['cache', 'Cache USD'],
-          ['output', 'Output USD'],
-          ['image', 'Tambahan USD/gambar'],
-          ['idr', 'Kurs IDR/USD'],
+          ['input', 'Input USD / 1 jt'],
+          ['cache', 'Cache USD / 1 jt'],
+          ['output', 'Output USD / 1 jt'],
+          ['image', 'Tambahan USD / gambar'],
+          ['idr', 'Kurs IDR / USD'],
         ].map(([name, title]) => (
           <label key={name}>
             {title}
@@ -114,18 +160,44 @@ function Rates({ rates, names, refresh }: { rates: Rate[]; names: string[]; refr
             />
           </label>
         ))}
-        <button disabled={saving}>Simpan tarif</button>
+        <button type="submit" disabled={saving}>
+          {saving ? 'Menyimpan…' : 'Simpan tarif'}
+        </button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {rates.map((r) => (
-        <p key={r.model + r.effective}>
-          <b>
-            {r.model} · {r.effective}
-          </b>{' '}
-          · Input {dollars(r.input_usd)} · Cache {dollars(r.cached_usd)} · Output {dollars(r.output_usd)} ·
-          Tambahan/gambar {dollars(r.image_usd)} · Kurs {rupiah(r.idr)}
-        </p>
-      ))}
+      {savedMsg && <p className="ur-green">{savedMsg}</p>}
+      {rates.length > 0 ? (
+        <div className="ur-scroll ur-rate-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Berlaku (WIB)</th>
+                <th>Input / 1 jt</th>
+                <th>Cache / 1 jt</th>
+                <th>Output / 1 jt</th>
+                <th>Tambahan / gambar</th>
+                <th>Kurs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rates.map((r) => (
+                <tr key={r.model + r.effective}>
+                  <td>{r.model}</td>
+                  <td>{r.effective}</td>
+                  <td>{dollars(r.input_usd)}</td>
+                  <td>{dollars(r.cached_usd)}</td>
+                  <td>{dollars(r.output_usd)}</td>
+                  <td>{dollars(r.image_usd)}</td>
+                  <td>{rupiah(r.idr)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>Belum ada tarif tersimpan.</p>
+      )}
     </details>
   );
 }
@@ -406,6 +478,28 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
     );
   const m = metrics(rows);
   const distinctModels = unique(data.calls.flatMap(models));
+  const ratedModels = new Set(data.rates.map((r) => r.model));
+  const unpricedModels = unique(
+    data.calls
+      .map((c) => c.actual_model)
+      .filter((model): model is string => Boolean(model && !ratedModels.has(model)))
+  );
+  const hasActiveFilter =
+    range !== 0 ||
+    Boolean(
+      filters.from ||
+        filters.to ||
+        filters.query ||
+        filters.feature ||
+        filters.source ||
+        filters.model ||
+        filters.status
+    );
+  const recordedTokenCalls = m.calls.filter((c) => c.total_tokens != null).length;
+  const resetAllFilters = () => {
+    setRange(0);
+    update(emptyFilter);
+  };
   const selects: [keyof typeof filters, string, string[], (s: string) => string][] = [
     ['feature', 'Fitur', unique(all.map((r) => r.feature)), featureName],
     ['model', 'Model', distinctModels, (v) => v],
@@ -427,7 +521,10 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
       <header className="ur-line">
         <div>
           <h2>Laporan Pemakaian</h2>
-          <p>Kredit Fixprom dan OpenAI admin · Waktu Indonesia Barat</p>
+          <p>
+            Kredit Fixprom dan panggilan OpenAI (kunci admin/server) · Waktu Indonesia Barat. Panggilan
+            Gemini dan kunci BYOK pengguna tidak dicatat di sini.
+          </p>
         </div>
         <div className="ur-controls">
           <button onClick={refresh} aria-label="Muat ulang">
@@ -458,15 +555,11 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
               </button>
             ))}
           </div>
-          <button
-            className="ur-link"
-            onClick={() => {
-              setRange(0);
-              update(emptyFilter);
-            }}
-          >
-            Hapus filter
-          </button>
+          {hasActiveFilter && (
+            <button className="ur-link" onClick={resetAllFilters}>
+              Hapus filter
+            </button>
+          )}
         </div>
         {range === 5 && (
           <div className="ur-fields">
@@ -520,17 +613,24 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           ['Kredit masuk', fmt(m.incoming), 'Termasuk ' + fmt(m.refunds) + ' pengembalian'],
           [
             'Token OpenAI',
-            fmt(m.tokens),
-            m.calls.filter((c) => c.total_tokens != null).length +
-              ' dari ' +
-              m.calls.length +
-              ' panggilan tercatat',
+            m.calls.length === 0 ? '0' : fmt(m.tokens),
+            m.calls.length === 0
+              ? 'Belum ada panggilan'
+              : recordedTokenCalls + ' dari ' + m.calls.length + ' panggilan tercatat',
           ],
-          ['Panggilan API', fmt(m.calls.length), fmt(m.images) + ' gambar'],
+          [
+            'Panggilan API',
+            fmt(m.calls.length),
+            m.calls.length === 0 ? '0 gambar' : fmt(m.images) + ' gambar',
+          ],
           [
             'Estimasi biaya',
-            dollars(m.usd),
-            rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length + ' panggilan',
+            m.calls.length === 0 ? '—' : dollars(m.usd),
+            m.calls.length === 0
+              ? 'Belum ada panggilan'
+              : m.priced === 0
+              ? 'Tarif model belum diatur · 0/' + m.calls.length + ' panggilan'
+              : rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length + ' panggilan',
           ],
         ].map(([k, v, t]) => (
           <article className="ur-box" key={k}>
@@ -545,25 +645,57 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           Selisih saldo pada {m.issues} transaksi. Buka rincian yang bertanda ⚠.
         </strong>
       )}
-      <Rates rates={data.rates} names={distinctModels} refresh={refresh} />
-      {rows.length ? (
+      <Rates
+        rates={data.rates}
+        names={distinctModels}
+        unpricedModels={unpricedModels}
+        refresh={refresh}
+      />
+      {rows.length > 0 && (
         <>
           <Chart rows={rows} />
           <Rankings rows={rows} choose={(query) => update({ query })} />
         </>
-      ) : (
-        <section className="ur-box">Tidak ada tindakan yang cocok dengan filter ini.</section>
       )}
       <section className="ur-box">
         <h3>Riwayat · {fmt(rows.length)} tindakan</h3>
         <p>
-          Buka baris untuk melihat transaksi dan panggilan API. Data OpenAI yang tidak tercatat tidak masuk
-          dalam total. Cache sudah termasuk token input.
+          Buka baris untuk melihat rincian transaksi kredit dan panggilan OpenAI. Cache sudah termasuk dalam
+          token input.
         </p>
-        {rows.slice(0, limit).map((r) => (
-          <Action key={r.key} row={r} />
-        ))}
-        {limit < rows.length && <button onClick={() => setLimit(limit + 25)}>Tampilkan lebih banyak</button>}
+        {rows.length > 0 ? (
+          <>
+            <div className="ur-history-head" aria-hidden="true">
+              <span />
+              <span>Aksi &amp; Waktu</span>
+              <span>Pengguna &amp; Status</span>
+              <span>Token</span>
+              <span>Estimasi</span>
+              <span>Kredit</span>
+            </div>
+            {rows.slice(0, limit).map((r) => (
+              <Action key={r.key} row={r} />
+            ))}
+            {limit < rows.length && (
+              <button className="ur-more" onClick={() => setLimit(limit + 25)}>
+                Tampilkan lebih banyak ({fmt(rows.length - limit)} tersisa)
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="ur-empty">
+            <p>
+              {hasActiveFilter
+                ? 'Tidak ada data pemakaian yang cocok dengan filter atau periode yang dipilih.'
+                : 'Belum ada transaksi kredit atau panggilan OpenAI yang tercatat.'}
+            </p>
+            {hasActiveFilter && (
+              <button type="button" onClick={resetAllFilters}>
+                Lihat semua waktu
+              </button>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
