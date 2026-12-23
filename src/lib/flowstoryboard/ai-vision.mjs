@@ -11,7 +11,8 @@ import {
   buildOpenAIPromptCacheKey,
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
-  resolveLlmProviderFromModel,
+  resolveLlmProviderForKey,
+  resolveLlmModelForKey,
 } from './llm-config.mjs';
 import { callGeminiGenerateContent } from './gemini-api-client.mjs';
 
@@ -121,7 +122,7 @@ async function requestVisionAnalysis({
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   const normalizedConfig = normalizeLlmConfig(llmConfig);
-  const visionModel = normalizedConfig.defaultModel || PRIMARY_VISION_MODEL;
+  const visionModel = resolveLlmModelForKey(normalizedConfig.defaultModel || PRIMARY_VISION_MODEL, apiKey);
   const responsesSampling = buildLlmSamplingParams({
     model: visionModel,
     hasVisionImages: true,
@@ -136,9 +137,8 @@ async function requestVisionAnalysis({
   });
 
   try {
-    if (resolveLlmProviderFromModel(visionModel) === 'gemini' || String(apiKey || '').trim().startsWith('AIza')) {
-      const gemModel =
-        resolveLlmProviderFromModel(visionModel) === 'gemini' ? visionModel : 'gemini-2.5-flash';
+    if (resolveLlmProviderForKey(visionModel, apiKey) === 'gemini') {
+      const gemModel = visionModel;
       const gemRes = await callGeminiGenerateContent({
         model: gemModel,
         messages: [

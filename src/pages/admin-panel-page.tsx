@@ -2019,7 +2019,7 @@ export const AdminPanelPage: React.FC = () => {
                     ]}
                     helperText={
                       resolveLlmProviderFromModel(localSettings.defaultModel) === 'gemini'
-                        ? 'Mode Full Gemini API aktif: Teks, Ide, Storyboard, Vision & Gambar diarahkan ke Google Gemini (AIza...).'
+                        ? 'Mode Full Gemini API aktif: Teks, Ide, Storyboard, Vision & Gambar diarahkan ke Google Gemini (AQ. atau AIza...).'
                         : 'Mode OpenAI aktif dengan Prompt Caching & Responses API (sk-...).'
                     }
                   />

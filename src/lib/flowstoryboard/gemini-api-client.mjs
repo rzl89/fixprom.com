@@ -2,7 +2,7 @@
  * Fixprom — Google Gemini API Adapter (Native REST v1beta)
  *
  * Powers Full Gemini API mode (Text, JSON, Vision, Storyboard, Render Gambar,
- * Outfit 3QV, Packshot Studio, AI Image Tools) using Gemini API Key (`AIza...`)
+ * Outfit 3QV, Packshot Studio, AI Image Tools) using Gemini API Key (`AQ.` or `AIza...`)
  * configured in Admin Panel or `GEMINI_API_KEY`.
  */
 
@@ -40,8 +40,12 @@ function parseDataUrlParts(rawUrl = '') {
  * Formats Google Gemini HTTP errors into clear, actionable Bahasa Indonesia messages,
  * highlighting Free-Tier rate limits or billing requirements on image generation.
  */
+function redactGeminiCredential(value) {
+  return String(value || '').replace(/(?:AIza|AQ\.)[A-Za-z0-9_-]{12,}/g, '[REDACTED]');
+}
+
 export function formatGeminiApiError(status, rawMessage = '', isImageGeneration = false) {
-  const msg = String(rawMessage || '').trim();
+  const msg = redactGeminiCredential(rawMessage).trim();
   const code = Number(status) || 500;
   const isQuotaOrBilling =
     code === 429 ||
@@ -57,7 +61,7 @@ export function formatGeminiApiError(status, rawMessage = '', isImageGeneration 
     return `Generate gambar dengan Gemini API Free ditolak oleh Google (kuota render gambar plan gratis = 0 atau limit harian/menit tercapai; detail: ${msg || `HTTP ${code}`}). Aktifkan billing di Google AI Studio atau pilih model OpenAI di dropdown Admin Panel.`;
   }
   if (isAuthErr) {
-    return `API Key Gemini ditolak oleh Google (${msg || `HTTP ${code}`}). Periksa kembali kunci Gemini (AIza...) di Admin Panel.`;
+    return `API Key Gemini ditolak oleh Google (${msg || `HTTP ${code}`}). Periksa kembali kunci Gemini (AQ. atau AIza...) di Admin Panel.`;
   }
   if (isQuotaOrBilling) {
     return `Kuota atau batas permintaan (rate limit) Gemini API Free sementara tercapai (${msg || `HTTP ${code}`}). Tunggu beberapa saat atau gunakan model gemini-2.5-flash-lite.`;
@@ -201,7 +205,7 @@ export async function callGeminiGenerateContent({
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const rawErrMsg = data?.error?.message || `HTTP ${response.status}`;
+      const rawErrMsg = redactGeminiCredential(data?.error?.message || `HTTP ${response.status}`);
       return {
         ok: false,
         status: response.status,
@@ -259,7 +263,7 @@ export async function callGeminiGenerateContent({
       error:
         err?.name === 'AbortError'
           ? `Gemini API tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik.`
-          : err?.message || 'Gagal menghubungi server Gemini API.',
+          : redactGeminiCredential(err?.message) || 'Gagal menghubungi server Gemini API.',
     };
   } finally {
     if (timer) clearTimeout(timer);
@@ -349,7 +353,7 @@ export async function callGeminiImageGeneration({
     }
 
     if (!response.ok) {
-      const rawErrMsg = data?.error?.message || `HTTP ${response.status}`;
+      const rawErrMsg = redactGeminiCredential(data?.error?.message || `HTTP ${response.status}`);
       const isQuotaOrBilling =
         response.status === 429 ||
         response.status === 403 ||
@@ -387,7 +391,7 @@ export async function callGeminiImageGeneration({
       ok: false,
       status: err?.name === 'AbortError' ? 504 : 500,
       reason: err?.name === 'AbortError' ? 'GEMINI_IMAGE_TIMEOUT' : 'GEMINI_IMAGE_NETWORK_ERROR',
-      error: err?.message || 'Terjadi gangguan jaringan saat memproses gambar di Gemini API.',
+      error: redactGeminiCredential(err?.message) || 'Terjadi gangguan jaringan saat memproses gambar di Gemini API.',
     };
   } finally {
     if (timer) clearTimeout(timer);

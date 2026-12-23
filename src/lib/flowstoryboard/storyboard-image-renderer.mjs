@@ -481,7 +481,7 @@ export async function generateStoryboardGridImage({
     ok: true,
     imageDataUrl: apiRes.imageDataUrl,
     promptUsed,
-    modelUsed: apiRes.imageModel || activeModel,
+    modelUsed: apiRes.imageModel || apiRes.modelUsed || activeModel,
     aiImageToolApplied: actingSpec.recommendedAiToolId,
     quality: resolvedQuality,
     panelCount,

@@ -3,6 +3,8 @@ import {
   buildLlmSamplingParams,
   normalizeLlmConfig,
   resolveGeminiImageModel,
+  resolveLlmProviderForKey,
+  resolveLlmModelForKey,
 } from './llm-config.mjs';
 import {
   callOpenAIResponsesImageTool,
@@ -186,7 +188,7 @@ export async function createProductAdStoryboardPlan({
   const ratio = normalizeAspectRatio(aspectRatio);
   const style = resolveProductAdStoryboardStylePreset(stylePreset);
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
-  const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
+  const activeModel = resolveLlmModelForKey(effectiveConfig.defaultModel, apiKey);
   const samplingParams = buildLlmSamplingParams({
     model: activeModel,
     hasVisionImages: true,
@@ -265,7 +267,7 @@ export async function createProductAdStoryboardPlan({
       error: 'Prompt video utama belum berhasil dibuat. Silakan coba kembali.',
     };
   }
-  return { ok: true, plan, modelUsed: activeModel, usage: result.usage };
+  return { ok: true, plan, modelUsed: result.modelUsed || activeModel, usage: result.usage };
 }
 
 export async function renderProductAdStoryboardImage({
@@ -293,11 +295,11 @@ export async function renderProductAdStoryboardImage({
   }
   const ratio = normalizeAspectRatio(aspectRatio);
   const style = resolveProductAdStoryboardStylePreset(stylePreset || plan.style_preset);
-  const usesGemini = String(apiKey || '').trim().startsWith('AIza') || String(llmConfig?.defaultModel || '').startsWith('gemini-');
+  const usesGemini = resolveLlmProviderForKey(llmConfig?.defaultModel, apiKey) === 'gemini';
   const size = usesGemini ? ratio : ratio === '16:9' ? '1536x1024' : '1024x1536';
   const promptText = buildProductAdStoryboardImagePrompt(plan, ratio, style.id, Boolean(productB));
   const effectiveConfig = normalizeLlmConfig(llmConfig || DEFAULT_LLM_CONFIG);
-  const activeModel = effectiveConfig.defaultModel || DEFAULT_LLM_CONFIG.defaultModel;
+  const activeModel = resolveLlmModelForKey(effectiveConfig.defaultModel, apiKey);
   const samplingParams = buildLlmSamplingParams({
     model: activeModel,
     hasVisionImages: true,
@@ -323,7 +325,7 @@ export async function renderProductAdStoryboardImage({
     ok: true,
     imageDataUrl: result.imageDataUrl,
     promptUsed: promptText,
-    modelUsed: activeModel,
+    modelUsed: result.imageModel || result.modelUsed || activeModel,
     size,
     aspectRatio: ratio,
     stylePreset: style.id,

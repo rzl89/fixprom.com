@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from 'node:crypto';
 
 export function identifier(value) {
-  return typeof value === 'string' && /^[a-z0-9_.:-]{1,120}$/i.test(value) && !/sk-|AIza|fxp_/i.test(value)
+  return typeof value === 'string' && /^[a-z0-9_.:-]{1,120}$/i.test(value) && !/sk-|AIza|AQ\.|fxp_/i.test(value)
     ? value
     : null;
 }

@@ -9,6 +9,7 @@
  */
 
 import crypto from 'node:crypto';
+import { isValidGeminiApiKeyFormat } from './llm-config.mjs';
 import { readUsageStatus } from './openai-diagnostics.mjs';
 export { openAiQuotaError } from './openai-diagnostics.mjs';
 
@@ -68,11 +69,11 @@ export function validatePlatformApiKeyFormat(slot = 'primary', apiKey = '') {
     if (!clean) {
       return { ok: false, value: '', message: 'API key Google Gemini wajib diisi.' };
     }
-    if (!/^AIza[A-Za-z0-9_-]{20,250}$/.test(clean)) {
+    if (!isValidGeminiApiKeyFormat(clean)) {
       return {
         ok: false,
         value: '',
-        message: 'Format API key Gemini tidak valid. Harus diawali "AIza" (dari Google AI Studio), tanpa spasi, minimal 24 karakter.',
+        message: 'Format API key Gemini tidak valid. Gunakan key Google AI Studio berawalan "AQ." atau "AIza", tanpa spasi.',
       };
     }
     return { ok: true, value: clean, provider };
@@ -118,6 +119,8 @@ export function maskOpenAiKey(key = '', slot = 'primary') {
   const prefix =
     clean.startsWith('sk-proj-')
       ? 'sk-proj-'
+      : clean.startsWith('AQ.')
+      ? 'AQ.'
       : clean.startsWith('AIza') || slot === 'gemini'
       ? 'AIza'
       : clean.startsWith('re_') || slot === 'resend'

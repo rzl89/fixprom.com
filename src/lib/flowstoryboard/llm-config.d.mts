@@ -29,6 +29,10 @@ export const GEMINI_IMAGE_MODELS: readonly GeminiImageModelOption[];
 export const DEFAULT_LLM_CONFIG: LlmConfig & { geminiImageModel: string; enablePromptCaching: boolean };
 
 export function resolveLlmProviderFromModel(model?: string): LlmProvider;
+export function isGeminiApiKey(apiKey?: string): boolean;
+export function isValidGeminiApiKeyFormat(apiKey?: string): boolean;
+export function resolveLlmProviderForKey(model?: string, apiKey?: string): LlmProvider;
+export function resolveLlmModelForKey(model?: string, apiKey?: string): string;
 export function resolveGeminiImageModel(llmConfig?: Partial<LlmConfig>): string;
 export function normalizeLlmConfig(raw?: Partial<LlmConfig>): LlmConfig;
 export function resolveImageEditFidelity(visionTemperature?: number): 'high' | 'low';

@@ -118,6 +118,10 @@ import {
   shouldRetryWithoutPromptCacheKey,
   extractOpenAIUsageWithCacheMetrics,
   resolveLlmProviderFromModel,
+  isGeminiApiKey,
+  isValidGeminiApiKeyFormat,
+  resolveLlmModelForKey,
+  resolveLlmProviderForKey,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   resolvePlatformOpenAIKey,
@@ -351,6 +355,9 @@ export async function authenticateUser(authHeader, req, options = {}) {
   }
 
 
+  if (isGeminiApiKey(rawCustomKey) && !isValidGeminiApiKeyFormat(rawCustomKey)) {
+    return { ok: false, status: 400, error: 'INVALID_GEMINI_API_KEY_FORMAT', message: 'Format API key Gemini tidak valid. Gunakan key AQ. atau AIza yang lengkap.' };
+  }
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
 
   // Tanpa token = tolak (401 Unauthorized), selaras dengan /api/mcp
@@ -716,7 +723,7 @@ export default async function handler(req, res) {
 
     const llmConfig = await fetchLlmConfig(supabase);
     const useGeminiVision =
-      (auth.isByok && visionCustomKey && String(visionCustomKey).trim().startsWith('AIza')) ||
+      (auth.isByok && visionCustomKey && isGeminiApiKey(visionCustomKey)) ||
       (!(auth.isByok && visionCustomKey) && resolveLlmProviderFromModel(llmConfig.defaultModel) === 'gemini');
     const platformVisionCtx = useGeminiVision
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
@@ -797,7 +804,7 @@ export default async function handler(req, res) {
 
     const llmConfig = await fetchLlmConfig(supabase);
     const useGeminiImg =
-      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (auth.isByok && customApiKey && isGeminiApiKey(customApiKey)) ||
       (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfig.defaultModel) === 'gemini');
     const platformImgCtx = useGeminiImg
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
@@ -966,7 +973,7 @@ export default async function handler(req, res) {
 
     const llmConfigForIdea = await fetchLlmConfig(supabase);
     const useGeminiIdea =
-      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (auth.isByok && customApiKey && isGeminiApiKey(customApiKey)) ||
       (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfigForIdea.defaultModel) === 'gemini');
     const platformCtx = useGeminiIdea
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
@@ -980,7 +987,7 @@ export default async function handler(req, res) {
         success: false,
         error: 'API_KEY_NOT_CONFIGURED',
         message: useGeminiIdea
-          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AIza...).'
+          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AQ. atau AIza...).'
           : 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
       });
     }
@@ -1120,12 +1127,12 @@ Target Durasi: ${duration}`;
 
     try {
       const llmConfig = llmConfigForIdea || (await fetchLlmConfig(supabase));
-      const activeIdeaModel = resolveOpenAIModel(llmConfig.defaultModel);
+      const activeIdeaModel = resolveLlmModelForKey(resolveOpenAIModel(llmConfig.defaultModel), openAiKey);
       let rawIdeaContent = '';
       let ideaUsageMetrics = null;
       let ideaReviewKey = openAiKey;
 
-      if (resolveLlmProviderFromModel(activeIdeaModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
+      if (resolveLlmProviderForKey(activeIdeaModel, openAiKey) === 'gemini') {
         let gemRes = await callGeminiGenerateContent({
           model: activeIdeaModel,
           messages: [
@@ -1262,7 +1269,7 @@ Target Durasi: ${duration}`;
               candidates => reviewGatewayTimeTravelSpeech({
                 fetchImpl: meter.fetchFor(keySource, 'review', platformCtx.fallbackApiKey),
                 model: activeIdeaModel, apiKey: ideaReviewKey, candidates,
-                useGemini: resolveLlmProviderFromModel(activeIdeaModel) === 'gemini' || String(ideaReviewKey).trim().startsWith('AIza'),
+                useGemini: resolveLlmProviderForKey(activeIdeaModel, ideaReviewKey) === 'gemini',
               }));
           } catch {
             return res.status(502).json({success:false,error:'TRAVEL_REVIEW_UNAVAILABLE',message:'Pemeriksa dialog tidak tersedia. Kredit tidak dipotong.'});
@@ -1564,7 +1571,7 @@ Target Durasi: ${duration}`;
 
     const llmConfigForStory = await fetchLlmConfig(supabase);
     const useGeminiStory =
-      (auth.isByok && customApiKey && String(customApiKey).trim().startsWith('AIza')) ||
+      (auth.isByok && customApiKey && isGeminiApiKey(customApiKey)) ||
       (!(auth.isByok && customApiKey) && resolveLlmProviderFromModel(llmConfigForStory.defaultModel) === 'gemini');
     const platformCtx = useGeminiStory
       ? await resolvePlatformGeminiKey({ supabaseClient: supabase })
@@ -1578,7 +1585,7 @@ Target Durasi: ${duration}`;
         success: false,
         error: 'API_KEY_NOT_CONFIGURED',
         message: useGeminiStory
-          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AIza...).'
+          ? 'Server Fixprom belum mengonfigurasi Gemini API Key (AQ. atau AIza...).'
           : 'Server Fixprom belum mengonfigurasi OpenAI API Key.',
       });
     }
@@ -1942,12 +1949,12 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
 
     try {
       const llmConfig = llmConfigForStory || (await fetchLlmConfig(supabase));
-      const activeStoryModel = resolveOpenAIModel(llmConfig.defaultModel);
+      const activeStoryModel = resolveLlmModelForKey(resolveOpenAIModel(llmConfig.defaultModel), openAiKey);
       let rawStoryContent = '';
       let storyReviewKey = openAiKey;
       let storyUsageMetrics = null;
 
-      if (resolveLlmProviderFromModel(activeStoryModel) === 'gemini' || String(openAiKey).trim().startsWith('AIza')) {
+      if (resolveLlmProviderForKey(activeStoryModel, openAiKey) === 'gemini') {
         const storyTemp = hasVisionImages ? (llmConfig.visionTemperature ?? 0.15) : (llmConfig.temperature ?? 0.7);
         let gemRes = await callGeminiGenerateContent({
           model: activeStoryModel,
@@ -2114,7 +2121,7 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         const review = validSpeakers && fits ? await reviewGatewayTimeTravelSpeech({
           fetchImpl: meter.fetchFor(keySource, 'review', platformCtx.fallbackApiKey),
           model: activeStoryModel, apiKey: storyReviewKey, candidates: [{ index: 0, lines: speech }],
-          useGemini: resolveLlmProviderFromModel(activeStoryModel) === 'gemini' || String(storyReviewKey).trim().startsWith('AIza'),
+          useGemini: resolveLlmProviderForKey(activeStoryModel, storyReviewKey) === 'gemini',
         }).catch(() => null) : null;
         if (review?.verdicts?.length !== 1 || review.verdicts[0]?.index !== 0 || review.verdicts[0]?.connected !== true) {
           return res.status(422).json({ success: false, error: 'STORY_DIALOGUE_QUALITY_RETRY', creditsCharged: 0,

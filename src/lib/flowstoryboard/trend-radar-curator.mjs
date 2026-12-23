@@ -9,6 +9,7 @@
  * 3. Live AI Web Search via OpenAI Responses API (`web_search`) with resilient fallback.
  */
 
+import { resolveLlmProviderForKey, resolveLlmModelForKey } from './llm-config.mjs';
 import { DEFAULT_CATEGORY_PROMPTS } from './category-defaults.mjs';
 
 export const TREND_RADAR_SETTINGS_KEY = 'trend_radar_config';
@@ -494,15 +495,11 @@ Do NOT include markdown fences or commentary outside JSON.`;
   let usedWebSearch = false;
   let lastErrorMsg = '';
 
-  const isGeminiTrend =
-    String(preferredModel || '').trim().toLowerCase().startsWith('gemini-') ||
-    cleanKey.startsWith('AIza');
+  const isGeminiTrend = resolveLlmProviderForKey(preferredModel, cleanKey) === 'gemini';
 
   if (isGeminiTrend) {
     try {
-      const gemModel = String(preferredModel || '').trim().toLowerCase().startsWith('gemini-')
-        ? preferredModel
-        : 'gemini-2.5-flash';
+      const gemModel = resolveLlmModelForKey(preferredModel, cleanKey);
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), 45_000);
       const gemRes = await fetch(

@@ -86,6 +86,10 @@ import {
   extractOpenAIUsageWithCacheMetrics,
   hashApiKeyFingerprint,
   resolveLlmProviderFromModel,
+  isGeminiApiKey,
+  isValidGeminiApiKeyFormat,
+  resolveLlmModelForKey,
+  resolveLlmProviderForKey,
 } from '../src/lib/flowstoryboard/llm-config.mjs';
 import {
   resolvePlatformOpenAIKey,
@@ -831,6 +835,9 @@ export default async function handler(req, res) {
 
   const rawCustomApiKey =
     typeof req.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
+  if (isGeminiApiKey(rawCustomApiKey) && !isValidGeminiApiKeyFormat(rawCustomApiKey)) {
+    return res.status(400).json({ error: 'INVALID_GEMINI_API_KEY_FORMAT', message: 'Format API key Gemini tidak valid. Gunakan key AQ. atau AIza yang lengkap.' });
+  }
   const hasProvidedCustomKey = rawCustomApiKey.length > 20;
   const vaultSupabase = createClient(
     SUPABASE_URL,
@@ -857,9 +864,12 @@ export default async function handler(req, res) {
     }
   }
   let requestLlmConfig = await fetchLlmConfig(vaultSupabase);
+  if (hasProvidedCustomKey) {
+    requestLlmConfig = { ...requestLlmConfig, defaultModel: resolveLlmModelForKey(requestLlmConfig?.defaultModel, rawCustomApiKey) };
+  }
   const configuredProvider = resolveLlmProviderFromModel(requestLlmConfig?.defaultModel);
   const useGeminiPlatform = hasProvidedCustomKey
-    ? rawCustomApiKey.startsWith('AIza')
+    ? isGeminiApiKey(rawCustomApiKey)
     : configuredProvider === 'gemini';
 
   const platformKeyCtx = useGeminiPlatform
@@ -875,7 +885,7 @@ export default async function handler(req, res) {
     return res.status(500).json({
       error: useGeminiPlatform ? 'GEMINI_API_KEY_MISSING' : 'OPENAI_API_KEY_MISSING',
       message: useGeminiPlatform
-        ? 'Gemini API Key belum dikonfigurasi. Isi kunci Gemini (AIza...) di Panel Admin › Konfigurasi Model AI / LLM atau env GEMINI_API_KEY di Vercel.'
+        ? 'Gemini API Key belum dikonfigurasi. Isi kunci Gemini (AQ. atau AIza...) di Panel Admin › Konfigurasi Model AI / LLM atau env GEMINI_API_KEY di Vercel.'
         : 'OpenAI API Key belum dikonfigurasi. Isi di Panel Admin › Kunci API LLM atau env OPENAI_API_KEY di Vercel.',
     });
   }
@@ -913,7 +923,7 @@ export default async function handler(req, res) {
         : Array.isArray(messages) &&
         messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
 
-    const activeModel = llmConfig.defaultModel || 'gpt-6.1-terra';
+    const activeModel = resolveLlmModelForKey(llmConfig.defaultModel, apiKey);
     const primarySampling = buildLlmSamplingParams({
       model: activeModel,
       temperature,
@@ -991,7 +1001,7 @@ export default async function handler(req, res) {
     };
 
     try {
-      if (resolveLlmProviderFromModel(activeModel) === 'gemini' || String(apiKey || '').trim().startsWith('AIza')) {
+      if (resolveLlmProviderForKey(activeModel, apiKey) === 'gemini') {
         const gemTemp = Number.isFinite(Number(primarySampling?.temperature))
           ? primarySampling.temperature
           : hasImageParts
@@ -1314,7 +1324,7 @@ export default async function handler(req, res) {
       const llmCfg = await getRequestLlmConfig();
       const useGeminiTool =
         apiKeySource === 'client_custom'
-          ? String(apiKey || '').trim().startsWith('AIza')
+          ? isGeminiApiKey(apiKey)
           : resolveLlmProviderFromModel(llmCfg?.defaultModel) === 'gemini';
 
       const ctx =

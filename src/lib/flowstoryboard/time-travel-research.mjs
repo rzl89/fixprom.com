@@ -2,7 +2,7 @@
 export function travelKeywords(topic) {
   const cleaned = String(topic)
     .normalize('NFKC')
-    .replace(/(?:https?:\/\/|www\.|sk-|fxp_|AIza)\S+|\S+@\S+|\d{6,}/gi, ' ');
+    .replace(/(?:https?:\/\/|www\.|sk-|fxp_|AIza|AQ\.)\S+|\S+@\S+|\d{6,}/gi, ' ');
   if (/jakarta/i.test(cleaned) && /(?:3|tiga) juta tahun/i.test(cleaned) && /lalu|silam/i.test(cleaned))
     return 'Pliosen';
   return (cleaned.match(/[\p{L}\d]{3,25}/gu) || [])
