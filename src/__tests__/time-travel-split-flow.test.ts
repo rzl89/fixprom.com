@@ -160,7 +160,6 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
       'krakatau_selat_sunda_1883',
       'world_pompeii_79ad',
       'jakarta_pliocene',
-      'folklore_malin_kundang_padang',
       'future_jakarta_seawall_2090',
       'future_biak_spaceport_2115',
     ]) {

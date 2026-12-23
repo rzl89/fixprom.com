@@ -1,5 +1,5 @@
 import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-catalog.mjs';
-import { customResearchRule, travelDurations } from '../src/lib/flowstoryboard/time-travel-events.mjs';
+import { customResearchRule, travelDurations, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
@@ -404,7 +404,7 @@ const TOOLS = [
         cliffhangerStyle: { type: 'string', description: 'Gaya penutup episode / cliffhanger pilihan user atau "auto".' },
         episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
         totalEpisodes: { type: 'number', description: 'Total episode (1, 3, 4, 5, 7, 8, 12).' },
-        timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara, cerita rakyat Indonesia, atau masa depan dari list_time_travel_locations.' },
+        timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara atau masa depan dari list_time_travel_locations.' },
         useReferenceBundle: { type: 'boolean', description: 'Gunakan foto referensi secara langsung di aplikasi chat pengguna.' },
         renderImage: { type: 'boolean', description: 'Set true untuk meminta aplikasi chat pengguna merender gambar setelah JSON siap; bukan render Fixprom.' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'], description: 'Mode kunci model IMAGE_A: "face_only_adaptive" (wajah terkunci 100%, kostum menyesuaikan era/cerita) atau "face_and_outfit" (wajah + pakaian utuh).' },
@@ -494,7 +494,7 @@ const TOOLS = [
         cliffhangerStyle: { type: 'string', description: 'Gaya penutup/cliffhanger atau "auto"' },
         episodeNumber: { type: 'number', description: 'Episode aktif (khusus seri)' },
         totalEpisodes: { type: 'number', description: 'Total episode termasuk cerita tunggal (1, 3, 4, 5, 7, 8, 12)' },
-        timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / folklore / masa depan dari list_time_travel_locations' },
+        timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / masa depan dari list_time_travel_locations' },
         count: { type: 'number', description: 'Jumlah ide (1-5)' },
         tone: { type: 'string' },
         targetAudience: { type: 'string' },
@@ -562,16 +562,16 @@ const TOOLS = [
       },
     },
   },
-  // 15. Tool Daftar Lokasi Riset Sejarah, Folklore Nusantara & Masa Depan (Khusus Time Travel)
+  // 15. Tool Daftar Lokasi Riset Sejarah Nusantara & Masa Depan (Khusus Time Travel)
   {
     name: 'list_time_travel_locations',
-    description: 'Mengambil katalog lokasi riset fakta sejarah agung Nusantara, cerita rakyat Indonesia, probabilitas masa depan Indonesia, serta sejarah/masa depan dunia khusus kategori time-travel.',
+    description: 'Mengambil katalog lokasi riset fakta sejarah agung Nusantara, probabilitas masa depan Indonesia, serta sejarah/masa depan dunia khusus kategori time-travel.',
     inputSchema: {
       type: 'object',
       properties: {
         group: {
           type: 'string',
-          enum: ['nusantara_history', 'nusantara_folklore', 'indonesia_future', 'world_history_future'],
+          enum: ['nusantara_history', 'indonesia_future', 'world_history_future'],
           description: 'Filter opsional kelompok lokasi time travel',
         },
       },
@@ -662,6 +662,10 @@ function hostGeneration(task, instructions, data) {
 }
 
 export async function executeTool(toolName, args) {
+  if ((args?.categoryId || args?.category) === 'time-travel' &&
+      isMovedTimeTravelLocation(args?.timeTravelLocationId || args?.answers?.timeTravelLocationId || args?.customTimeTravelLocation?.id)) {
+    return { isError: true, content: [{ type: 'text', text: fantasyOnlyMessage }] };
+  }
   const baseToolUrl = `${BASE_URL}/api/v1-tools`;
   const allowedStoryboardRatios = ['16:9', '9:16', '4:5', '1:1'];
   if (
@@ -1327,6 +1331,7 @@ export async function executeTool(toolName, args) {
   // Tool 15: List Time Travel Research Locations (Zero-Cost Catalog)
   if (toolName === 'list_time_travel_locations') {
     const groupFilter = String(args?.group || '').trim();
+    if (groupFilter === 'nusantara_folklore') return { isError: true, content: [{ type: 'text', text: fantasyOnlyMessage }] };
     const locations = groupFilter
       ? TIME_TRAVEL_LOCATIONS.filter((loc) => loc.group === groupFilter)
       : TIME_TRAVEL_LOCATIONS;
@@ -1468,7 +1473,7 @@ export default async function handler(req, res) {
   3. ${guide}
   4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel dan Microdrama langsung ringkas dengan action render kecuali ada permintaan lain.
 - Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
-- TIME TRAVEL: Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Offer Campuran Vlog + POV (auto, default), Vlog Host Handheld (vlog_host) and POV Mata Host (first_person_pov). In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
+- TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Offer Campuran Vlog + POV (auto, default), Vlog Host Handheld (vlog_host) and POV Mata Host (first_person_pov). In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.

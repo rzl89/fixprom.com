@@ -104,7 +104,7 @@ export function getCategoryModelActingSpec(
   const id = normalizeCategoryId(categoryId);
   const lockMode = normalizeReferenceLockMode(referenceLockMode, id);
 
-  // 1. TIME TRAVEL (Strictly isolated to Historical, Nusantara Folklore & Future Exploration)
+  // 1. TIME TRAVEL (Strictly isolated to Historical & Future Exploration)
   if (id === 'time-travel') {
     return {
       categoryId: id,
@@ -118,10 +118,10 @@ export function getCategoryModelActingSpec(
         'TIME-TRAVEL ACTING & DIALOGUE OVERRIDE (ANTI-STUDIO-SMILE): Lock ONLY anatomical facial bone structure, eye/nose shape, skin tone, and hair/hijab identity from IMAGE_A. STRICTLY DISCARD the static studio smile, closed lips, stiff upright pose, and direct camera stare of IMAGE_A! Depict the protagonist genuinely immersed in time travel: mouth naturally parted mid-dialogue when conversing with period locals, direct eye-line contact looking AT the local speaker or historical event (only glancing at the lens during explicit vlogger greetings with excited/amazed candid expressions), eyebrows reacting with genuine awe, curiosity, or urgency, and hair/fabric physically moved by era wind, dust, mist, or torchlight.',
       wardrobeRuleEn:
         lockMode === 'face_only_adaptive'
-          ? 'ERA & EVENT-ADAPTIVE WARDROBE (FACE ONLY): Lock facial identity only; NEVER copy the modern outfit or studio styling from IMAGE_A. Dress the protagonist in clothing that belongs to the target historical epoch, Indonesian folklore setting, or future era. Condition every garment to the current event: soot, ash, dust, smoke or embers for fire and eruption; soaked fabric, sea spray, windblown hair or muddied and torn hems for storm, flood or sinking; weather-appropriate layers for cold, wind or heat. Keep garment design and colors continuous while moisture, dirt and wear accumulate naturally from the current moment. No clean studio outfit in the middle of a disaster.'
+          ? 'ERA & EVENT-ADAPTIVE WARDROBE (FACE ONLY): Lock facial identity only; NEVER copy the modern outfit or studio styling from IMAGE_A. Dress the protagonist in clothing that belongs to the target historical epoch or future era. Condition every garment to the current event: soot, ash, dust, smoke or embers for fire and eruption; soaked fabric, sea spray, windblown hair or muddied and torn hems for storm, flood or sinking; weather-appropriate layers for cold, wind or heat. Keep garment design and colors continuous while moisture, dirt and wear accumulate naturally from the current moment. No clean studio outfit in the middle of a disaster.'
           : 'USER-LOCKED OUTFIT WITH REALISTIC WEATHERING: Keep the outfit colors and design from IMAGE_A, but integrate natural fabric creases, wind movement, ambient dust/mist, and authentic historical lighting bounce so it never looks pasted from a studio.',
       isolationGuardrailEn:
-        'CATEGORY ISOLATION: Strictly historical/folklore/future time-travel narrative only—zero product sales pitches, zero modern studio beauty poses.',
+        'CATEGORY ISOLATION: Strictly historical/future time-travel narrative only—zero product sales pitches, zero modern studio beauty poses.',
     };
   }
 

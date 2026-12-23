@@ -3,7 +3,7 @@ import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuesti
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
-import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
+import { isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
 import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
@@ -628,18 +628,18 @@ export function buildTimeTravelLocationsPrompt({
   const groupScopeMap = {
     nusantara_history:
       'Peristiwa paling terkenal & legendaris sepanjang sejarah Indonesia yang langsung dikenali jutaan penonton (mis. Detik-detik Proklamasi 17 Agustus 1945, Letusan Dahsyat Krakatau 1883, Pembangunan Candi Borobudur, Puncak Kejayaan Majapahit, Sumpah Pemuda 1928, Letusan Tambora 1815, Perang Diponegoro, Bandung Lautan Api 1946, Pelabuhan Sunda Kelapa) — WAJIB berlatar lokasi terkenal Indonesia dengan sudut pandang momen krusial tak terduga!',
-    nusantara_folklore:
-      'Cerita Rakyat & Legenda Nusantara PALING TERKENAL yang langsung akrab bagi penonton (Roro Jonggrang, Malin Kundang, Danau Toba, Sangkuriang, Nyi Roro Kidul, Timun Mas, Gatotkaca, Bawang Merah Bawang Putih, Jaka Tarub) — tangkap detik-detik paling tak terduga & menegangkan di dalam legenda tersebut!',
     indonesia_future:
       'Visi Masa Depan Indonesia (2060–2150 M) yang imajinatif, spektakuler, hiperbolis, dan memancing rasa takjub & penasaran (mis. Terowongan Bawah Laut Jawa-Sumatera, Kota Terapung Nusantara di Selat Makassar, Lift Luar Angkasa Khatulistiwa Papua, Kereta Kapsul Supersonik Nusantara, Kota Bawah Laut Bunaken 2095). WAJIB berlatar Indonesia masa depan!',
     world_history_future:
       'KEJADIAN INTERNASIONAL MEGA-IKONIK & SANGAT TERKENAL DI DUNIA yang langsung dikenali dan memancing rasa penasaran massal penonton (contoh nyata: 15 Menit Sebelum RMS Titanic Menabrak Gunung Es 1912, Detik Pendaratan Apollo 11 di Bulan 1969, Pasar Pompeii 1 Jam Sebelum Letusan Vesuvius 79 M, Pemasangan Puncak Emas Piramida Giza, Ruang Rahasia Bawah Tanah Colosseum Roma 80 M, Pembukaan Menara Eiffel 1889, Pembangunan Tembok Besar Tiongkok, Menit Terakhir Sebelum Meteor Memusnahkan Dinosaurus 66 Juta SM, Penerbangan Pertama Wright Brothers 1903, Detik Bencana Hindenburg 1937, Runtuhnya Tembok Berlin 1989, Ekspedisi Kapal Viking, Kota Antariksa Mars 2140). LARANGAN KERAS: DILARANG membuat lokasi akademis/arkeologis asing yang kurang dikenal penonton umum (seperti Ziggurat of Ur, Herculaneum, Lascaux Cave, Madinah Samarkand kuno, Catalhoyuk, atau Gobekli Tepe)!',
   };
 
+  if (requestedGroup === 'nusantara_folklore') throw new Error(fantasyOnlyMessage);
   const scopeDesc = groupScopeMap[requestedGroup] || groupScopeMap.world_history_future;
 
   const ttSystemPrompt = [
     resolvedCategorySystemPrompt,
+    'Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Generate only historical, prehistoric, or science-based future destinations.',
     '=== OUTPUT FORMAT CONTRACT (TECHNICAL ONLY) ===',
     `Return only one valid JSON object with a top-level "locations" array containing exactly ${safeCount} items.`,
     'Each item must contain eraBadge, region, titleId, titleEn, researchFactId, englishSettingAnchor, and eraWardrobeHint.',
@@ -818,6 +818,15 @@ export default async function handler(req, res) {
           'Alamat email sementara (disposable/temp email) tidak diizinkan. Silakan gunakan email resmi untuk mengklaim Free Trial.',
       });
     }
+  }
+
+  const requestedAction = req.body?.action;
+  const requestedPayload = req.body?.payload;
+  if ((requestedAction === 'generate_time_travel_locations' && requestedPayload?.group === 'nusantara_folklore') ||
+      (['generate_ideas', 'develop_story', 'enhance_idea'].includes(requestedAction) &&
+        normalizeCategoryId(requestedPayload?.idea?.categoryId || requestedPayload?.categoryId) === 'time-travel' &&
+        isMovedTimeTravelLocation(requestedPayload?.timeTravelLocationId || requestedPayload?.idea?.timeTravelLocationId || requestedPayload?.customTimeTravelLocation?.id))) {
+    return res.status(400).json({ error: 'FOLKLORE_MOVED_TO_FANTASY', message: fantasyOnlyMessage });
   }
 
   const rawCustomApiKey =
@@ -3088,7 +3097,6 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
     if (action === 'generate_time_travel_locations') {
       const VALID_TT_GROUPS = [
         'nusantara_history',
-        'nusantara_folklore',
         'indonesia_future',
         'world_history_future',
       ];
