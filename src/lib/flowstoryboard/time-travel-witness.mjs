@@ -1,8 +1,8 @@
 // One shot list for the web compiler, the image renderer and remote MCP.
 const beats = [
   [
-    'First warning',
-    'A physical clue interrupts the host mid-action. Establish the danger in the same frame.',
+    'Portal arrival & first warning',
+    'The host has just stepped out of a brief glowing time-travel portal/gate fading and closing behind them, showing the arrival without hiding the era. A physical clue interrupts them mid-step in the same frame.',
   ],
   ['Sightline', 'Follow the gaze to the source. Place a recognizable foreground object for scale.'],
   ['Recognition', 'Show shifting light or motion on the host as the meaning dawns.'],
@@ -18,7 +18,7 @@ const beats = [
 ];
 const facePanels = new Set([1, 3, 8]);
 const movements = [
-  'Small step interrupted by the first warning, natural breathing sway',
+  'Step forward out of the fading time-travel portal/gate behind the host, interrupted by the first warning with natural breathing sway',
   'Turn toward the cue and settle on a foreground landmark',
   'Brief recoil as the light or sound changes, eyes tracking its source',
   'Lean past the same landmark as the change spreads',
@@ -32,7 +32,7 @@ const movements = [
 // A drastic event starts one minute AFTER its peak. The same nine camera positions carry
 // the aftermath stages without replaying the original onset as a future beat.
 const aftermathBeats = [
-  ['One minute later', 'The peak has just passed one minute ago. The host is already inside the still-dangerous aftermath, visibly shaken, with the changed environment pressing in around them.'],
+  ['Portal arrival (one minute later)', 'The host has just stepped out of a brief glowing time-travel portal/gate fading and closing behind them, landing directly inside the still-dangerous aftermath one minute after the peak. Visibly shaken, the changed environment presses in around them without hiding the scene.'],
   ['Changed landmark', 'Reveal the same landmark or skyline already altered by the event. The normal before-event view is gone.'],
   ['First reaction', 'Close on the host face as the ongoing roar, tremor, smell or falling debris registers. Eyes wide, breathing fast, jaw tight, genuinely afraid or stunned.'],
   ['Spreading consequence', 'Show the danger still unfolding around people, animals, structures or terrain near that landmark. Nothing resets to calm.'],
@@ -43,7 +43,7 @@ const aftermathBeats = [
   ['Changed world', 'Return to the earlier landmark, unmistakably transformed. Hold on the lingering fear or unease of the host before the final beat ends. No return to the normal pre-event world.'],
 ];
 const aftermathMovements = [
-  'Tense handheld settle, shoulders hunched, breathing visibly quick',
+  'Step forward from the fading time-travel portal/gate behind the host, tense handheld settle, shoulders hunched, breathing visibly quick',
   'Urgent pan across the already-changed landscape and back toward the threat',
   'Brief recoil and sharp head turn toward the ongoing danger',
   'Lean forward, grab cover, track the consequence spreading past the landmark',
@@ -79,7 +79,7 @@ export function witnessCamera(camera = 'auto') {
 
 function aftermathDirection(camera, count) {
   return [
-    'TIME TRAVEL EYEWITNESS: ONE MINUTE AFTER THE PEAK. The defining event has already happened one minute ago. The host is physically inside its still-dangerous aftermath, never before it and never at the original onset. Do not rewind to the normal scene or show the peak as a future beat. Panel 7 is the strongest visible consequence of the aftermath, not the original event.',
+    'TIME TRAVEL EYEWITNESS: ONE MINUTE AFTER THE PEAK. The defining event has already happened one minute ago. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or hazard, and do NOT show the portal on Panels 2–9). The host is physically inside the still-dangerous aftermath, never before it and never at the original onset. Do not rewind to the normal scene or show the peak as a future beat. Panel 7 is the strongest visible consequence of the aftermath, not the original event.',
     witnessCamera(camera),
     'Show the ongoing force at human height: smoke, ashfall, fire, failing structures, surging water, gale, shaken ground or changed sky as fits the event. Spread environmental damage and weathering coherently across the frames. The event must fill the view, not a distant postcard. No outside view of the camera operator.',
     'EMOTIONAL ACTING LOCK: The host visibly feels the danger one minute after the peak. Use intense, candid, lived-in reactions: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, gripping a rail or clothing, hunched protective posture, looking for escape or shelter, trembling hands. Dialogue-face sync must show real fear, panic, anxiety or shock. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile, relaxed posture or cheerful delivery. Let emotion evolve but never reset to calm.',
@@ -95,7 +95,7 @@ function aftermathDirection(camera, count) {
 export function witnessDirection(camera = 'auto', count = 9, options = {}) {
   if (options?.drastic) return aftermathDirection(camera, count);
   return [
-    'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. No retrospective tour, generic portal, posed introduction or unrelated twist. For peaceful events use anticipation and a tangible change instead of invented danger.',
+    'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or event, and do NOT show the portal on Panels 2–9). No retrospective tour, posed introduction or unrelated twist. For peaceful events use anticipation and a tangible change instead of invented danger.',
     witnessCamera(camera),
     'Capture the seconds of the event from within it, at human height. In stills convey movement with foreground parallax, a sleeve, grip or environmental particles where plausible. Use realistic scale, never arbitrary shake or smeared faces. In video, start from the exact still, move in response to what is seen, and settle before the peak. Keep the same sightline from 4 through 7. The event must fill the view, not a distant postcard. No outside view of the camera operator.',
     'Panel 7 shows the irreversible change itself, neither the buildup nor just its aftermath. If speech is enabled, one brief Indonesian reaction at onset, then clear space for the physically timed sound or silence. Never invent an immediate boom from a distant flash.',
