@@ -97,6 +97,21 @@ export function extractResponsesText(payload) {
   return chunks.join('\n').trim();
 }
 
+// Providers can return a different raster format than the requested output_format.
+// Inspect only the small file header; do not re-encode the provider's original bytes.
+function detectRasterMime(base64) {
+  try {
+    const header = atob(base64.replace(/\s+/g, '').slice(0, 16));
+    if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+    if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+    if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') return 'image/webp';
+    if (header.startsWith('GIF87a') || header.startsWith('GIF89a')) return 'image/gif';
+  } catch {
+    // Unrecognized header is handled before the storyboard can be settled.
+  }
+  return '';
+}
+
 // A mainline Responses model may be available while the automatically selected
 // image tool model is not. Retry only a definite access rejection for that tool.
 function deniedImageModel(status, error) {
@@ -236,11 +251,25 @@ export async function callOpenAIResponsesImageTool({
       if (fmt === 'webp') return 'image/webp';
       return 'image/png';
     })();
-    const imageDataUrl = rawResult
+    let imageDataUrl = rawResult
       ? (rawResult.startsWith('data:image/') || rawResult.startsWith('http')
         ? rawResult
         : `data:${resolvedMime};base64,${rawResult}`)
       : '';
+
+    if (rawResult && !rawResult.startsWith('http')) {
+      const embedded = /^data:image\/[a-z0-9.+-]+;base64,([\s\S]+)$/i.exec(rawResult);
+      const encoded = embedded?.[1] || (rawResult.startsWith('data:') ? '' : rawResult);
+      const actualMime = detectRasterMime(encoded);
+      if (actualMime) {
+        imageDataUrl = `data:${actualMime};base64,${encoded}`;
+      } else if (recoverStoryboardModel) {
+        return {
+          ok: false, status: 502, reason: 'INVALID_IMAGE_RESULT',
+          error: 'Penyedia gambar mengembalikan format gambar yang tidak dikenali.',
+        };
+      }
+    }
 
     if (!imageDataUrl) {
       return {

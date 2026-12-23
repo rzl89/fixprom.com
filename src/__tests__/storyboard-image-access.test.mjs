@@ -32,6 +32,7 @@ vi.mock('@supabase/supabase-js', () => ({
 
 const png =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const webp = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvA8AAAAfQs653pP+BiOh/AAA=';
 const unavailable = (model = 'gpt-image-2.6-sunburst') =>
   Response.json(
     {
@@ -42,8 +43,8 @@ const unavailable = (model = 'gpt-image-2.6-sunburst') =>
     },
     { status: 403 },
   );
-const success = () =>
-  Response.json({ output: [{ type: 'image_generation_call', result: png.split(',')[1] }] });
+const success = (image = png) =>
+  Response.json({ output: [{ type: 'image_generation_call', result: image.split(',')[1] }] });
 const send = vi.fn();
 
 async function render(bundleRenderToken, withPhotos = true, category_id = undefined) {
@@ -119,6 +120,25 @@ describe('Storyboard render access and billing', () => {
     expect(result.body.message).toContain('Tidak ada kredit');
     expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
     expect(send).toHaveBeenCalledTimes(attempts);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
+  it('requests WebP and preserves a genuinely WebP response, even if its data URL is mislabeled', async () => {
+    const options = { apiKey: 'test', outputFormat: 'webp', recoverStoryboardModel: true };
+    send.mockResolvedValueOnce(success(webp))
+      .mockResolvedValueOnce(Response.json({ output: [{ type: 'image_generation_call', result: webp.replace('image/webp', 'image/png') }] }));
+    expect(await callOpenAIResponsesImageTool(options)).toMatchObject({ ok: true, imageDataUrl: webp });
+    expect(await callOpenAIResponsesImageTool(options)).toMatchObject({ ok: true, imageDataUrl: webp });
+    expect(JSON.parse(send.mock.calls[0][1].body).tools[0].output_format).toBe('webp');
+  });
+
+  it('does not settle credits for an unrecognized encoded storyboard image', async () => {
+    const action = '2'.repeat(24);
+    const token = mintStoryboardBundleToken('test-user', 'r2-' + action);
+    send.mockImplementation(async () => Response.json({ output: [{ type: 'image_generation_call', result: 'bm90LWFuLWltYWdl' }] }));
+    const result = await render(token);
+    expect(result.body.success).toBe(false);
+    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
     expect(charge).not.toHaveBeenCalled();
   });
 
