@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, expect, it } from 'vitest';
 import {
   buildTemplateVariationDirective,
@@ -5,6 +6,12 @@ import {
   getTemplateIdeasForCategory,
   resolveVariationArchetype,
 } from '@/lib/category-template-ideas';
+import {
+  findSharedCategoryTemplateById,
+  getSharedTemplateIdeasForCategory,
+} from '@/lib/flowstoryboard/category-template-ideas.mjs';
+import { buildMcpQuickStudioHtml } from '@/lib/flowstoryboard/mcp-quick-studio-widget.mjs';
+import { executeTool } from '../../api/mcp.js';
 
 describe('Category template ideas & isolated variation axes', () => {
   it('strictly isolates template ideas per category with zero cross-category mixing', () => {
@@ -72,4 +79,30 @@ describe('Category template ideas & isolated variation axes', () => {
     );
     expect(variants.size).toBeGreaterThan(1);
   });
+
+  it('syncs template ideas and unique variations into MCP Quick Studio widget and blueprint tool', async () => {
+    const html = buildMcpQuickStudioHtml({
+      categories: [{ id: 'stickman', name: 'Animasi Stickman' }],
+    });
+    expect(html).toContain('templateGroupsByCat');
+    expect(html).toContain('Pilihan ide template');
+
+    const stickmanTpl = getSharedTemplateIdeasForCategory('stickman', 'id')[0].items[0];
+    expect(findSharedCategoryTemplateById('howto-cooking', stickmanTpl.id)).toBeNull();
+
+    const first = await executeTool(
+      'flowstoryboard_prepare_blueprint',
+      { categoryId: 'stickman', templateId: stickmanTpl.id, duration: '30s', includeModel: false },
+      {},
+    );
+    expect(first.structuredContent.templateId).toBe(stickmanTpl.id);
+    expect(first.structuredContent.templateVariationDirective).toContain('ARAHAN VARIASI UNIK [storytelling');
+
+    const crossCategory = await executeTool(
+      'flowstoryboard_prepare_blueprint',
+      { categoryId: 'howto-cooking', templateId: stickmanTpl.id, duration: '30s', includeModel: false },
+      {},
+    );
+    expect(crossCategory.structuredContent.templateVariationDirective).toBeUndefined();
+  }, 15000);
 });

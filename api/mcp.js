@@ -7,6 +7,11 @@ import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
+import {
+  buildTemplateVariationDirective,
+  findSharedCategoryTemplateById,
+  makeVariationSeed,
+} from '../src/lib/flowstoryboard/category-template-ideas.mjs';
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
  * Production-hardened MCP Streamable HTTP Transport (spec 2024-11-05 / 2025-11-05)
@@ -405,6 +410,7 @@ const TOOLS = [
         episodeNumber: { type: 'number', description: 'Nomor episode (khusus kategori berseri / Microdrama).' },
         totalEpisodes: { type: 'number', description: 'Total episode (1, 3, 4, 5, 7, 8, 12).' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi sejarah Nusantara atau masa depan dari list_time_travel_locations.' },
+        templateId: { type: 'string', description: 'ID ide template khusus kategori aktif (terisolasi per kategori). Menghasilkan variasi storyboard unik setiap pemanggilan dalam konteks template yang sama.' },
         useReferenceBundle: { type: 'boolean', description: 'Gunakan foto referensi secara langsung di aplikasi chat pengguna.' },
         renderImage: { type: 'boolean', description: 'Set true untuk meminta aplikasi chat pengguna merender gambar setelah JSON siap; bukan render Fixprom.' },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'], description: 'Mode kunci model IMAGE_A: "face_only_adaptive" (wajah terkunci 100%, kostum menyesuaikan era/cerita) atau "face_and_outfit" (wajah + pakaian utuh).' },
@@ -543,6 +549,7 @@ const TOOLS = [
         voiceoverLanguage: { type: 'string', enum: LANGS },
         referenceLockMode: { type: 'string', enum: ['face_only_adaptive', 'face_and_outfit'] },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS categoryId="time-travel": ID lokasi dari list_time_travel_locations.' },
+        templateId: { type: 'string', description: 'ID ide template khusus kategori aktif (terisolasi per kategori). Menghasilkan variasi storyboard unik setiap pemanggilan dalam konteks template yang sama.' },
         cameraMode: { type: 'string', enum: ['auto', 'vlog_host', 'first_person_pov', 'cinematic_third_person'] },
         ctaText: { type: 'string' },
         targetModel: { type: 'string' },
@@ -1301,6 +1308,22 @@ export async function executeTool(toolName, args) {
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
+      ...(() => {
+        const templateItem = args?.templateId
+          ? findSharedCategoryTemplateById(args?.categoryId || '', String(args.templateId))
+          : null;
+        if (!templateItem) return {};
+        const variationSeed = makeVariationSeed();
+        return {
+          templateId: templateItem.id,
+          variationSeed,
+          templateVariationDirective: buildTemplateVariationDirective(
+            args?.categoryId || '',
+            templateItem,
+            variationSeed,
+          ),
+        };
+      })(),
       ...(isTimeTravelBlueprint ? {
         timeTravelCreativeRules: [
           !args?.timeTravelLocationId && customResearchRule,

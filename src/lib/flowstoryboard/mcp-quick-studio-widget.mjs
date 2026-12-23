@@ -22,6 +22,7 @@ import {
 } from './mcp-quick-pick-catalog.mjs';
 import { SILENT_BY_DEFAULT_CATEGORIES } from './category-defaults.mjs';
 import { TIME_TRAVEL_LOCATIONS } from '../../data/time-travel-locations.mjs';
+import { getSharedTemplateIdeasForCategory } from './category-template-ideas.mjs';
 
 export const MCP_QUICK_STUDIO_URI = 'ui://widget/flowstoryboard-quick-studio.html';
 export const MCP_QUICK_STUDIO_MIME = 'text/html;profile=mcp-app';
@@ -42,10 +43,15 @@ export function getMcpQuickStudioToolMeta(
 export function buildMcpQuickStudioHtml({ categories = [], styles = [], models = [] } = {}) {
   const safeJson = (val) => JSON.stringify(val).replace(/<\//g, '<\\/');
 
+  const templateGroupsByCat = Object.fromEntries(
+    MCP_ALL_24_CATEGORIES.map((cat) => [cat.id, getSharedTemplateIdeasForCategory(cat.id, 'id')]),
+  );
+
   const payloadJson = safeJson({
     choices, profiles, fallback, common, persistent, episodeOptions,
     allCategories: MCP_ALL_24_CATEGORIES,
     groups: visibleMcpGroups(categories),
+    templateGroupsByCat,
     productSubcats: MCP_PRODUCT_AD_SUBCATEGORIES,
     styleRecMap: MCP_CATEGORY_STYLE_MAP,
     silentCats: [...SILENT_BY_DEFAULT_CATEGORIES],
@@ -134,7 +140,7 @@ ${buildMcpAppBridgeSnippet()}
 
   var state = {
     step: 1,
-    briefMode:'auto', values:{}, locks:[], vary:false, episodes:1, subcategoryId:'',
+    briefMode:'auto', templateId:'', values:{}, locks:[], vary:false, episodes:1, subcategoryId:'',
     activeFilterGroup: 'all',
     searchQuery: '',
     groupId: '',
@@ -224,7 +230,7 @@ ${buildMcpAppBridgeSnippet()}
 
   function applySmartDefaultsForSelection(){
     if(state.lastCategory !== state.categoryId){
-      Object.assign(state,{lastCategory:state.categoryId,topicText:'',ideas:[],values:{},locks:[],vary:false,episodes:1,subcategoryId:'',briefMode:'guided'});
+      Object.assign(state,{lastCategory:state.categoryId,topicText:'',ideas:[],values:{},locks:[],vary:false,episodes:1,subcategoryId:'',templateId:'',briefMode:'auto'});
     }
     var isSilent = DATA.silentCats.indexOf(state.categoryId) !== -1;
     state.dialogLanguage = isSilent ? 'none' : 'indonesian';
@@ -459,7 +465,7 @@ ${buildMcpAppBridgeSnippet()}
   }
 
   function briefArgs(){
-    if(state.briefMode==='auto') return {creativeBrief:{}};
+    if(state.briefMode==='auto') return {creativeBrief:{}, templateId: state.templateId || undefined};
     return {
       creativeBrief:{values:state.values,locks:state.locks,vary:state.vary},
       totalEpisodes:state.categoryId==='microdrama'? state.episodes:undefined,
@@ -473,7 +479,36 @@ ${buildMcpAppBridgeSnippet()}
       {label:'Tema otomatis',value:'auto'},
       {label:'Tulis sendiri',value:'own'}
     ],activeMode,function(mode){state.briefMode=mode;state.ideas=[];});
-    if(activeMode==='auto') return;
+    if(activeMode==='auto'){
+      var tplGroups=(DATA.templateGroupsByCat && DATA.templateGroupsByCat[state.categoryId]) || [];
+      if(tplGroups.length){
+        var tplWrap=el('div','');
+        tplWrap.appendChild(el('span','field-label','Pilihan ide template (sesuai kategori ini)'));
+        var sel=el('select','text-inp');
+        sel.setAttribute('aria-label','Pilihan ide template');
+        sel.add(new Option('Otomatis (AI pilihkan tema unik dari kategori ini)',''));
+        var chosenItem=null;
+        tplGroups.forEach(function(g){
+          var og=document.createElement('optgroup');
+          og.label=g.label;
+          (g.items||[]).forEach(function(item){
+            var label=item.badge ? item.label+' · '+item.badge : item.label;
+            og.appendChild(new Option(label,item.id));
+            if(item.id===state.templateId) chosenItem=item;
+          });
+          sel.appendChild(og);
+        });
+        sel.value=chosenItem ? state.templateId : '';
+        sel.addEventListener('change',function(ev){state.templateId=ev.target.value;render();});
+        tplWrap.appendChild(sel);
+        if(chosenItem){
+          var note=el('div','status-msg',chosenItem.label+(chosenItem.description && chosenItem.description!==chosenItem.label ? ' — '+chosenItem.description : '')+' (hasil selalu bervariasi setiap kali susun storyboard)');
+          tplWrap.appendChild(note);
+        }
+        bodyEl.appendChild(tplWrap);
+      }
+      return;
+    }
     if(state.categoryId==='microdrama'){
       addPillGroup(bodyEl,'Episode',DATA.episodeOptions.map(function(n){return {value:n,label:n===1?'Cerita tunggal':String(n)};}),state.episodes,function(n){state.episodes=n;});
     }

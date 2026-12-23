@@ -100,6 +100,11 @@ import {
 } from '../src/lib/flowstoryboard/platform-llm-vault.mjs';
 import { callGeminiGenerateContent, parseSafeLlmJson } from '../src/lib/flowstoryboard/gemini-api-client.mjs';
 import {
+  buildTemplateVariationDirective,
+  findSharedCategoryTemplateById,
+  makeVariationSeed,
+} from '../src/lib/flowstoryboard/category-template-ideas.mjs';
+import {
   fetchGalleryModels,
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
@@ -2511,7 +2516,16 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         ? idea.storyBeats.length > 0
         : Boolean(String(idea?.storyBeats || '').trim());
 
-      const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:
+      const serverTemplateId = String(payload?.templateId || '').trim();
+      const serverTemplateItem = serverTemplateId
+        ? findSharedCategoryTemplateById(ideaCatId, serverTemplateId, payload?.uiLanguage === 'en' ? 'en' : 'id')
+        : null;
+      const serverTemplateVariationBlock =
+        serverTemplateItem && !String(resolvedUserBrief || '').includes('ARAHAN VARIASI UNIK [')
+          ? `\n\n${buildTemplateVariationDirective(ideaCatId, serverTemplateItem, makeVariationSeed())}`
+          : '';
+
+      const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:${serverTemplateVariationBlock}
 === USER PRODUCTION PARAMETERS ===
 - Category: ${idea.categoryId || 'General'}${resolvedStorySubcatName ? `\n- Selected Specific Theme / Subcategory: ${resolvedStorySubcatName}${resolvedStorySubcatDesc ? ` (${resolvedStorySubcatDesc})` : ''}` : ''}
 - Storyboard Format: ${storyPanelSpec.badgeEn} (EXACTLY ${expectedPanelCount} ${expectedPanelCount === 1 ? 'Master Scene' : 'Sequential Panels'})
