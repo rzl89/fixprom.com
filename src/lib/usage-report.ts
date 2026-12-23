@@ -2,6 +2,7 @@ export const missing = 'Tidak tercatat';
 export const sources: Record<string, string> = {
   admin_primary: 'Admin · Utama',
   admin_image: 'Admin · Gambar',
+  admin_gemini: 'Admin · Gemini',
   server_env: 'Server · Vercel',
   server_env_failover: 'Server · Cadangan',
 };

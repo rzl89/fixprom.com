@@ -71,12 +71,56 @@ describe('OpenAI usage', () => {
     });
     expect(JSON.stringify(insert.mock.calls)).not.toMatch(/test-secret|test-backup|sensitive-/);
   });
+  it('records admin Gemini text and image calls without exposing the API key', async () => {
+    const { meter, insert } = setup();
+    const gemUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        Response.json({
+          modelVersion: 'gemini-helium',
+          usageMetadata: {
+            promptTokenCount: 200,
+            cachedContentTokenCount: 50,
+            candidatesTokenCount: 80,
+            totalTokenCount: 280,
+          },
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgo=' } }],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    await meter.fetchFor('admin_gemini', 'image')(gemUrl, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': 'AQ.test-secret-gemini-key' },
+      body: JSON.stringify({ contents: [] }),
+    });
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0][0]).toMatchObject({
+      source: 'admin_gemini',
+      phase: 'image',
+      requested_model: 'gemini-helium',
+      actual_model: 'gemini-helium',
+      image_model: 'gemini-helium',
+      input_tokens: 200,
+      cached_tokens: 50,
+      output_tokens: 80,
+      total_tokens: 280,
+      images: 1,
+      status: 'success',
+    });
+    expect(JSON.stringify(insert.mock.calls)).not.toContain('AQ.test-secret-gemini-key');
+  });
   it('excludes user keys and other providers', async () => {
     const { meter, insert } = setup();
     vi.stubGlobal('fetch', vi.fn());
     await meter.fetchFor('client_custom', 'text')(url, init);
     await meter.fetchFor('server_env', 'text')('https://example.org/v1/responses', init);
-    await meter.fetchFor('admin_gemini', 'text')(url, init);
     expect(insert).not.toHaveBeenCalled();
   });
   it('retains a network failure without inventing token counts', async () => {

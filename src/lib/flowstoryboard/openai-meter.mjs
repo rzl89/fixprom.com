@@ -10,7 +10,40 @@ function count(n) {
   return Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
 
+function isGeminiGenerateUrl(url) {
+  return (
+    typeof url === 'string' &&
+    /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/[^/:]+:generateContent/i.test(url)
+  );
+}
+
+function geminiModelFromUrl(url) {
+  const m = /\/models\/([^/:]+):generateContent/i.exec(String(url || ''));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 export function reportedUsage(body) {
+  // Google Gemini native REST response
+  if (body?.usageMetadata || Array.isArray(body?.candidates)) {
+    const gm = body?.usageMetadata;
+    const input = count(gm?.promptTokenCount);
+    const output = count(gm?.candidatesTokenCount);
+    const cached = count(gm?.cachedContentTokenCount);
+    const parts = Array.isArray(body?.candidates?.[0]?.content?.parts)
+      ? body.candidates[0].content.parts
+      : [];
+    const inlineImages = parts.filter((p) => p?.inlineData?.data).length;
+    return {
+      actual_model: identifier(body?.modelVersion),
+      image_model: inlineImages > 0 ? identifier(body?.modelVersion) : null,
+      input_tokens: input,
+      cached_tokens: cached,
+      output_tokens: output,
+      total_tokens: count(gm?.totalTokenCount) ?? (input != null && output != null ? input + output : null),
+      images: inlineImages,
+    };
+  }
+
   const u = body?.usage;
   const input = count(u?.input_tokens ?? u?.prompt_tokens);
   const output = count(u?.output_tokens ?? u?.completion_tokens);
@@ -40,13 +73,18 @@ export function createMeter(db, userId, feature, category) {
     actionId: randomBytes(12).toString('hex'),
     category: identifier(category),
     fetchFor(source, phase, fallbackKey) {
-      if (!userId || !['admin_primary', 'admin_image', 'server_env', 'server_env_failover'].includes(source))
+      if (
+        !userId ||
+        !['admin_primary', 'admin_image', 'admin_gemini', 'server_env', 'server_env_failover'].includes(source)
+      )
         return globalThis.fetch;
       return async (url, init) => {
-        if (
-          !['https://api.openai.com/v1/chat/completions', 'https://api.openai.com/v1/responses'].includes(url)
-        )
-          return globalThis.fetch(url, init);
+        const isOpenAi = [
+          'https://api.openai.com/v1/chat/completions',
+          'https://api.openai.com/v1/responses',
+        ].includes(url);
+        const isGemini = isGeminiGenerateUrl(url);
+        if (!isOpenAi && !isGemini) return globalThis.fetch(url, init);
         const start = Date.now();
         let response, failure;
         try {
@@ -61,11 +99,14 @@ export function createMeter(db, userId, feature, category) {
               ?.clone?.()
               .json()
               .catch(() => null);
-            const key = new Headers(init.headers)
-              .get('authorization')
-              ?.replace(/^Bearer /i, '')
-              .trim();
-            const request = JSON.parse(init.body || '{}');
+            const headers = new Headers(init?.headers);
+            const key = isGemini
+              ? headers.get('x-goog-api-key')?.trim()
+              : headers
+                  .get('authorization')
+                  ?.replace(/^Bearer /i, '')
+                  .trim();
+            const request = JSON.parse(init?.body || '{}');
             const status =
               failure ||
               (!response?.ok || body?.error || ['failed', 'cancelled'].includes(body?.status)
@@ -73,6 +114,8 @@ export function createMeter(db, userId, feature, category) {
                 : !body || body.status === 'incomplete'
                   ? 'incomplete'
                   : 'success');
+            const parsedUsage = reportedUsage(body);
+            const geminiReqModel = isGemini ? geminiModelFromUrl(url) : null;
             const row = {
               created_at: new Date(start).toISOString(),
               user_id: userId,
@@ -82,11 +125,13 @@ export function createMeter(db, userId, feature, category) {
               phase,
               source: fallbackKey && key === fallbackKey.trim() ? 'server_env_failover' : source,
               fingerprint: key ? createHash('sha256').update(key).digest('hex').slice(0, 10) : null,
-              requested_model: identifier(request.model),
+              requested_model: identifier(isGemini ? geminiReqModel : request.model),
               requested_image_model: identifier(
-                request.tools?.find?.((t) => t?.type === 'image_generation')?.model,
+                isGemini && phase === 'image'
+                  ? geminiReqModel
+                  : request.tools?.find?.((t) => t?.type === 'image_generation')?.model,
               ),
-              ...reportedUsage(body),
+              ...parsedUsage,
               status,
               http_status: response?.status ?? null,
               duration_ms: Date.now() - start,
@@ -96,10 +141,10 @@ export function createMeter(db, userId, feature, category) {
             if (table.insert) {
               const write = table.insert(row);
               const { error } = await (write.abortSignal?.(AbortSignal.timeout(2000)) ?? write);
-              if (error) console.warn('[usage] Gagal menyimpan catatan panggilan OpenAI.');
+              if (error) console.warn('[usage] Gagal menyimpan catatan panggilan AI.');
             }
           } catch {
-            console.warn('[usage] Gagal menyimpan catatan panggilan OpenAI.');
+            console.warn('[usage] Gagal menyimpan catatan panggilan AI.');
           }
         }
       };

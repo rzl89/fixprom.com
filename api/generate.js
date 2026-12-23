@@ -1007,12 +1007,14 @@ export default async function handler(req, res) {
           : hasImageParts
             ? llmConfig.visionTemperature ?? 0.15
             : temperature;
+        const gemPhase = options.phase || (hasImageParts ? 'vision' : 'text');
         let gemRes = await callGeminiGenerateContent({
           model: activeModel,
           messages,
           temperature: gemTemp,
           jsonMode: true,
           apiKey,
+          fetchImpl: meter.fetchFor(apiKeySource, gemPhase, platformKeyCtx.fallbackApiKey),
           timeoutMs,
         });
         logStatus = gemRes.status || (gemRes.ok ? 200 : 500);
@@ -1033,6 +1035,7 @@ export default async function handler(req, res) {
             temperature: gemTemp,
             jsonMode: true,
             apiKey,
+            fetchImpl: meter.fetchFor('server_env_failover', gemPhase, platformKeyCtx.fallbackApiKey),
             timeoutMs,
           });
           logStatus = gemRes.status || (gemRes.ok ? 200 : 500);

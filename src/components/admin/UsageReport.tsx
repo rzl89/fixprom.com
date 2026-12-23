@@ -522,8 +522,8 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
         <div>
           <h2>Laporan Pemakaian</h2>
           <p>
-            Kredit Fixprom dan panggilan OpenAI (kunci admin/server) · Waktu Indonesia Barat. Panggilan
-            Gemini dan kunci BYOK pengguna tidak dicatat di sini.
+            Kredit Fixprom dan panggilan AI admin/server (OpenAI &amp; Gemini) · Waktu Indonesia Barat.
+            Kunci BYOK pengguna tidak dicatat di sini.
           </p>
         </div>
         <div className="ur-controls">
@@ -660,8 +660,8 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
       <section className="ur-box">
         <h3>Riwayat · {fmt(rows.length)} tindakan</h3>
         <p>
-          Buka baris untuk melihat rincian transaksi kredit dan panggilan OpenAI. Cache sudah termasuk dalam
-          token input.
+          Buka baris untuk melihat rincian transaksi kredit dan panggilan AI (OpenAI &amp; Gemini). Cache
+          sudah termasuk dalam token input.
         </p>
         {rows.length > 0 ? (
           <>
