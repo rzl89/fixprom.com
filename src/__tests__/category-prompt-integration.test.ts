@@ -449,7 +449,7 @@ describe('Category Prompt Integration and Production Rules', () => {
     });
     expect(stickmanEnhance.userMsg).toContain('ZERO DIALOGUE / EXPRESSIVE VISUAL PANTOMIME');
     expect(stickmanEnhance.userMsg).toContain('facial expressions');
-    expect(stickmanEnhance.systemPrompt).toContain('Tanpa Dialog');
+    expect(stickmanEnhance.systemPrompt).toMatch(/tanpa dialog/i);
   });
 
   it('removes footer Engine/Credit info across all categories, hides CTA dropdown on affiliate-marketing & strips trailing Narasi labels', () => {

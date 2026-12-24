@@ -123,7 +123,7 @@ describe('Security Hardening — API Key Usage, Internal HMAC, Fail-Closed Auth'
     expect(Array.from(PILOT_VIRAL_CATEGORY_IDS).sort()).toEqual(['kids-animation', 'stickman']);
 
     expect(getPilotViralDirective('kids-animation')).toContain('0-2s ADORABLE SCROLL-STOPPER HOOK');
-    expect(getPilotViralDirective('stickman')).toContain('0-2s PATTERN-INTERRUPT HOOK');
+    expect(getPilotViralDirective('stickman')).toContain('0-2s MOTION/HOOK START');
     expect(getPilotViralDirective('relatable-animation')).toBe('');
     expect(getPilotViralDirective('psychology')).toBe('');
 

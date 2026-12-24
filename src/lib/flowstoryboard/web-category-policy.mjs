@@ -70,7 +70,7 @@ export function adminIssues(id, settings) {
     if (key in settings && (typeof settings[key] !== 'string' || settings[key].trim().length < 20))
       issues.push(key + ' tidak lengkap');
   }
-  if (id === 'stickman' && /microdrama/i.test(settings.globalGuidance || ''))
+  if (id === 'stickman' && Object.values(settings).some((v) => typeof v === 'string' && /microdrama/i.test(v)))
     issues.push('Istilah microdrama perlu ditinjau');
   if (foreignDirective(id, Object.values(settings).join('\n'))) issues.push('Ada arahan kategori lain');
   return issues;
@@ -84,8 +84,15 @@ export function resolveWebCategory(category, overrides = {}) {
   if (issues.length) console.warn('STUDIO_PROMPT_REVIEW', id, issues);
   const entry = resolveCategoryPrompt(id, invalid ? {} : overrides) || resolveCategoryPrompt(id);
   if (entry && issues.some((issue) => issue.startsWith('Istilah'))) {
-    // Isolate the flagged section at runtime, without writing an admin revision.
-    entry.globalGuidance = resolveCategoryPrompt(id)?.globalGuidance || '';
+    // Isolate any flagged section at runtime without writing an admin revision.
+    const base = resolveCategoryPrompt(id);
+    if (base) {
+      for (const field of ['creativeFramework', 'hookStyle', 'visualGuidance', 'globalGuidance', 'customDirective']) {
+        if (typeof entry[field] === 'string' && /microdrama/i.test(entry[field])) {
+          entry[field] = base[field] || '';
+        }
+      }
+    }
   }
   if (!entry || !entry.negativePrompt?.trim() || !entry.visualGuidance?.trim()) {
     console.warn('STUDIO_PROMPT_INCOMPLETE', id);

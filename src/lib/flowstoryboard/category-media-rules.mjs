@@ -273,7 +273,7 @@ export function getCategoryModelActingSpec(
       recommendedAiToolBrief:
         'Extract only recognizable accessory/hair/glasses traits from the uploaded photo onto a clean 2D minimalist black-line stickman character with expressive cartoon eyes and body language.',
       actingOverrideEn:
-        'STICKMAN TRAIT & EXPRESSIVE POSE RULE: Keep 100% minimalist 2D round-head black-line stickman anatomy (NEVER draw photorealistic human faces or skin!), carrying 1-2 signature traits from IMAGE_A (glasses, hair/hijab silhouette, hoodie/tie color) with dynamic squash-and-stretch poses and expressive cartoon eyes/mouth per panel.',
+        'STICKMAN TRAIT & EXPRESSIVE POSE RULE: Keep 100% minimalist 2D round-head black-line stickman anatomy with locked unique character IDs (CHAR_A, CHAR_B) — NEVER draw photorealistic human faces or skin! Extract only 1-2 signature traits from IMAGE_A/IMAGE_B/co-star photos (glasses, hair/hijab silhouette, hat, hoodie/tie accent color) with clear silhouettes and expressive cartoon eyes/posture per panel.',
       wardrobeRuleEn: 'Minimalist 2D stick figure with signature accent accessory only.',
       isolationGuardrailEn: 'CATEGORY ISOLATION: Pure 2D stickman animation—zero photorealistic humans.',
     };
@@ -667,7 +667,7 @@ export function buildCharacterAnchorDirective({
   } else if (rule.mediaMode === 'stickman_traits') {
     roleLabel = 'STICKMAN SIGNATURE ACCESSORY & TRAIT LOCK (IMAGE_A)';
     modeSpecificRule =
-      '1. STICKMAN TRAIT EXTRACTION: Keep pure minimalist 2D stickman anatomy, while extracting 2-3 recognizable signature traits from IMAGE_A (e.g. glasses, cap/hat/hijab silhouette, spiky/curly hair silhouette, or accent-colored tie/jacket/item) onto the main stickman across all 8 panels.';
+      '1. STICKMAN TRAIT EXTRACTION: Keep pure minimalist 2D stickman anatomy with unique character IDs (CHAR_A, CHAR_B), while extracting 1-2 recognizable signature traits from IMAGE_A / IMAGE_B / co-star photos (e.g. glasses, cap/hat/hijab silhouette, spiky/curly hair silhouette, or accent-colored tie/jacket/item) consistently across all panels (never photorealistic skin or faces).';
   } else if (rule.mediaMode === 'kids_stylized_character') {
     roleLabel = 'STYLIZED 3D ANIMATED PROTAGONIST FROM PHOTO (IMAGE_A — OVERRIDES DEFAULT ANIMALS)';
     modeSpecificRule =

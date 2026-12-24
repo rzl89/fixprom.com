@@ -1,4 +1,5 @@
 import { isCommercialCategory } from './commercial-continuity.mjs';
+import { resolveStickmanRecommendedPanels } from './stickman-profile-registry.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
 /**
  * Fixprom — Adaptive Storyboard Format & Panel Engine
@@ -186,6 +187,11 @@ export function resolveRecommendedPanelCount({
       reasonId: 'Sketsa komedi berdurasi panjang ideal menggunakan 6-Panel Sitcom Beats (2×3).',
       reasonEn: 'Longer comedy sketches flow cleanly in 6 Sitcom Beats (2×3).',
     };
+  }
+
+  // 3B. Stickman Animation (4-6 panels for simple 10-15s stories, 6-8 for richer/longer arcs)
+  if (cat === 'stickman') {
+    return resolveStickmanRecommendedPanels(sub, sec);
   }
 
   // 4. Productivity Workflows

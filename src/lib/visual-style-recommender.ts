@@ -189,10 +189,10 @@ const SUBCATEGORY_STYLE_MAP: Record<string, Omit<CategoryRecommendationRule, 'al
     reasonEn: 'Futuristic dark editorial 3D fits sci-fi and future-era scenarios.',
   },
   'stickman-action': {
-    styleId: 'spiderverse_halftone',
-    alternatives: ['stickman', 'anime'],
-    reasonId: 'Efek komik 2.5D halftone memberi energi aksi dinamis pada pertarungan epik.',
-    reasonEn: '2.5D comic halftone shading injects kinetic energy into action sequences.',
+    styleId: 'stickman',
+    alternatives: ['2d_cartoon', 'anime'],
+    reasonId: 'Figur stik 2D kontras tinggi dengan garis kecepatan menjaga identitas Stickman tetap autentik pada adegan aksi non-grafis.',
+    reasonEn: 'High-contrast 2D stick figures with clean speedlines preserve authentic Stickman identity during non-graphic action.',
   },
   'microdrama-thriller': {
     styleId: 'dark_noir_mystery',

@@ -12,6 +12,12 @@ import {
   findSharedCategoryTemplateById,
   makeVariationSeed,
 } from '../src/lib/flowstoryboard/category-template-ideas.mjs';
+import {
+  buildStickmanSubcategoryDirective,
+  getStickmanSubcategoryProfile,
+  resolveStickmanRecommendedPanels,
+  validateStickmanContinuity,
+} from '../src/lib/flowstoryboard/stickman-profile-registry.mjs';
 /**
  * Fixprom MCP Remote Server — Vercel Serverless Function
  * Production-hardened MCP Streamable HTTP Transport (spec 2024-11-05 / 2025-11-05)
@@ -788,8 +794,27 @@ export async function executeTool(toolName, args) {
       voiceover_windows: windows || synced?.voiceover_windows,
     });
 
+    const resolvedCategoryId = args.category_id || (args.project_type === 'ad' ? 'product-story' : '');
+    const stickmanContinuity = resolvedCategoryId === 'stickman'
+      ? validateStickmanContinuity({
+          scenes: targetImg?.panels || targetVid?.timeline || [],
+          subcategoryId: args.subcategory_id || args.subcategoryId || '',
+          speechMode: args.include_voiceover === false || args.voiceover_language === 'NONE' ? 'none' : 'spoken',
+          dialogLanguage: args.voiceover_language === 'NONE' ? 'none' : (args.voiceover_language || 'none'),
+          durationSeconds: targetVid?.duration_seconds || undefined,
+          imageJson: targetImg,
+          videoJson: targetVid,
+        })
+      : null;
+
+    const mergedValid = stickmanContinuity ? (r.valid && stickmanContinuity.ok) : r.valid;
     const fullResult = {
       ...r,
+      valid: mergedValid,
+      summary: stickmanContinuity && !stickmanContinuity.ok
+        ? { ...r.summary, errors: (r.summary?.errors || 0) + stickmanContinuity.issues.length }
+        : r.summary,
+      ...(stickmanContinuity ? { stickman_continuity: stickmanContinuity } : {}),
       auto_canonicalized: shouldCanonicalize,
       voice_profile_applied: targetVoiceProfile || null,
       canonical_image_json: targetImg,
@@ -1308,6 +1333,23 @@ export async function executeTool(toolName, args) {
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
+      ...(args?.categoryId === 'stickman'
+        ? (() => {
+            const subId = args?.subcategoryId || args?.subcategory_id || '';
+            const recPanels = resolveStickmanRecommendedPanels(subId, timeline.total_seconds);
+            return {
+              stickmanSubcategoryProfile: getStickmanSubcategoryProfile(subId),
+              stickmanRecommendedPanels: recPanels,
+              stickmanCreativeRules: buildStickmanSubcategoryDirective({
+                subcategoryId: subId,
+                panelCount: args?.panelCount || recPanels.panelCount,
+                durationSeconds: timeline.total_seconds,
+                speechMode: args?.dialogueMode || (voLang === 'NONE' ? 'none' : 'auto'),
+                dialogLanguage: voLang === 'NONE' ? 'none' : (args?.dialogLanguage || 'none'),
+              }),
+            };
+          })()
+        : {}),
       ...(() => {
         const templateItem = args?.templateId
           ? findSharedCategoryTemplateById(args?.categoryId || '', String(args.templateId))

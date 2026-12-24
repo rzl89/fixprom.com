@@ -13,6 +13,10 @@ import {
   KIDS_ANIMATION_VIRAL_BLUEPRINT,
   STICKMAN_VIRAL_BLUEPRINT,
 } from './kids-animation-prompt.mjs';
+import {
+  STICKMAN_CORE_LOCK_RULES,
+  buildStickmanSubcategoryDirective,
+} from './stickman-profile-registry.mjs';
 import { TREND_RADAR_SETTINGS_KEY } from './trend-radar-curator.mjs';
 
 export const CATEGORY_PROMPT_SETTINGS_KEY = 'category_prompt_overrides';
@@ -169,9 +173,10 @@ const CLOSING_QUESTION_CATEGORIES = new Set([
  * Merakit lima direktif kategori dan aturan bawaan kategori menjadi satu system prompt.
  * Tidak menyisipkan prompt/archetype global.
  */
-export function buildCategorySystemPrompt(categoryPrompt = {}) {
+export function buildCategorySystemPrompt(categoryPrompt = {}, options = {}) {
   const id = String(categoryPrompt?.id || '').trim();
   if (!id || !DEFAULT_CATEGORY_PROMPTS[id]) return '';
+  const subcategoryId = String(options?.subcategoryId || categoryPrompt?.subcategoryId || '').trim();
   const fields = [
     ['CREATIVE FRAMEWORK', categoryPrompt.creativeFramework],
     ['HOOK STYLE', categoryPrompt.hookStyle],
@@ -192,6 +197,18 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   if (CLOSING_QUESTION_CATEGORIES.has(id)) {
     sections.push(
       '### CLOSING VOICEOVER ENGAGEMENT RULE\nJika mode suara/voiceover aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU kalimat pertanyaan terbuka lengkap (wajib berakhir dengan tanda tanya `?`, maksimal 10 kata, tidak terpotong di tengah) yang memicu reaksi dan komentar penonton. Pastikan setiap baris VO adalah kalimat utuh tanpa awalan label seperti "Bandingkan:". Lewati aturan ini jika pengguna memilih mode tanpa suara.',
+    );
+  }
+  if (id === 'stickman') {
+    // Non-overridable core Stickman 2D lock & subcategory profile: cannot be disabled by disableBuiltinDirective.
+    sections.push(
+      `### STICKMAN CORE LOCK & SUBCATEGORY RULES\n${buildStickmanSubcategoryDirective({
+        subcategoryId,
+        panelCount: options?.panelCount,
+        durationSeconds: options?.durationSeconds,
+        speechMode: options?.speechMode,
+        dialogLanguage: options?.dialogLanguage,
+      })}`,
     );
   }
   // Microdrama is governed exclusively by the Short Drama Studio rules; the generic

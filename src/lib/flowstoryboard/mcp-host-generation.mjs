@@ -31,9 +31,23 @@ export async function hostCreativeGuidance(client, inputs, stage) {
     hasCoStarImg: Boolean(inputs.coStarNotes || String(inputs.referenceImageNotes || '').includes('coStarNotes —')),
   };
   const silent = inputs.voiceoverLanguage === 'NONE' || inputs.dialogLanguage === 'none' || inputs.dialogueMode === 'none';
+  const hasExplicitSpeech = Boolean(inputs.voiceoverLanguage || inputs.dialogLanguage || inputs.dialogueMode);
   const trendMode = ideas ? inputs.trendApproach || 'trend_first' : 'balanced';
+  const promptOptions = categoryId === 'stickman'
+    ? {
+        ...(inputs.subcategoryId ? { subcategoryId: inputs.subcategoryId } : {}),
+        ...(inputs.panelCount ? { panelCount: inputs.panelCount } : {}),
+        ...(parseInt(String(inputs.duration || ''), 10) ? { durationSeconds: parseInt(String(inputs.duration || ''), 10) } : {}),
+        ...(hasExplicitSpeech
+          ? {
+              speechMode: silent ? 'none' : inputs.dialogueMode || 'auto',
+              dialogLanguage: silent ? 'none' : inputs.dialogLanguage || 'indonesian',
+            }
+          : {}),
+      }
+    : {};
   return [
-    buildCategorySystemPrompt(category),
+    buildCategorySystemPrompt(category, promptOptions),
     categoryId === 'microdrama' && !silent && dramaSpeech(inputs.dialogLanguage || inputs.voiceoverLanguage || 'indonesian'),
     categoryId === 'microdrama' && 'Di Urutan Adegan, tampilkan aksi terpisah dari Nama tokoh — “Dialog”. Pada reaksi diam cukup tulis aksi. Pertahankan sapaan serta ucapan terakhir dari episode sebelumnya dan sinkronkan dialog dengan video JSON dan prompt video.',
     buildLiveTrendDirectiveForCategory(trends, categoryId, trendMode).directiveBlock,
