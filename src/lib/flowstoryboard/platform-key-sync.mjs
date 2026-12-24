@@ -61,7 +61,9 @@ export async function checkProvider(slot, key) {
       message: restricted ? 'Kunci khusus pengiriman dikenali.' : 'Koneksi Resend berhasil.',
     };
   const ids = new Set(models.map((m) => (gemini ? m.name?.replace(/^models\//, '') : m.id)));
-  const listed = catalog.filter((id) => ids.has(id));
+  const listed = gemini
+    ? [...ids].filter((id) => /^gemini(?:-|$)/i.test(String(id || ''))).sort()
+    : catalog.filter((id) => ids.has(id));
   return {
     ok: true,
     ...(!gemini ? providerContext(headers) : {}),
