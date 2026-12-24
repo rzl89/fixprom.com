@@ -128,4 +128,14 @@ describe('Studio & MCP Consistency Audit Regressions', () => {
     expect(topicQ.options.length).toBeGreaterThan(2);
     expect(topicQ.options[0].id).toBe('skip');
   });
+
+  it('requires closing VO engagement question only for educational-facts, what-if, and mystery-horror', () => {
+    for (const id of ['educational-facts', 'what-if', 'mystery-horror']) {
+      const built = buildCategorySystemPrompt(resolveCategoryPrompt(id));
+      expect(built, `${id} missing closing VO rule`).toContain('### CLOSING VOICEOVER ENGAGEMENT RULE');
+      expect(built).toContain('SATU pertanyaan terbuka singkat');
+    }
+    const affiliate = buildCategorySystemPrompt(resolveCategoryPrompt('affiliate-marketing'));
+    expect(affiliate).not.toContain('### CLOSING VOICEOVER ENGAGEMENT RULE');
+  });
 });

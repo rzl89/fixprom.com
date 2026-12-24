@@ -361,7 +361,7 @@ export const VISUAL_STYLES_REGISTRY = [
     description:
       'Visualisasi edukasi, dokumenter & sains 2.5D/3D modern terinspirasi Vox, Kurzgesagt, Fern, 3Blue1Brown, dan Branch Education: ikonografi geometris tajam, diagram cutaway berlapis, peta/data bergerak dengan easing halus, pergantian fokus tiap 3,5–5 detik, dan kontras warna zamrud-amber yang jernih di 9:16 maupun 16:9.',
     promptKeywords:
-      'High-clarity 2.5D/3D modern motion-graphics explainer inspired by Vox, Kurzgesagt, Fern, 3Blue1Brown, and Branch Education, deep slate studio canvas, luminous geometric visual metaphors, crisp layered cutaway diagrams and animated maps, clean data-viz callout motion with smooth cubic-bezier easing, orbital volumetric particle streams, purposeful focal state change every 3.5–5 seconds, emerald and amber accent glow, native portrait 9:16 and 16:9 safe framing, zero unreadable tiny text or gibberish chart labels',
+      'High-clarity 2.5D/3D modern motion-graphics explainer inspired by Vox, Kurzgesagt, Fern, 3Blue1Brown, and Branch Education, deep slate studio canvas, luminous geometric visual metaphors, crisp layered cutaway diagrams and animated maps, clean data-viz callout motion with smooth cubic-bezier easing, volumetric orbital particle streams, purposeful focal state change every 3.5–5 seconds, emerald and amber accent glow, native portrait 9:16 and 16:9 safe framing, zero unreadable tiny text or gibberish chart labels',
     negativePrompt:
       'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, tiny cluttered text, shaky handheld camera, jarring static lecture slides',
     mcpNegativePrompt:
