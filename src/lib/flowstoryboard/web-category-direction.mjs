@@ -162,20 +162,21 @@ const entries = {
     choices: ['Mitos dan bukti', 'Mekanisme tersembunyi', 'Perbandingan skala'],
   },
   'mystery-horror': {
-    subject: 'A familiar space with one recurring anomaly that obeys the geography of the room',
+    subject: 'A familiar space undergoing astonishing, eerie visual shifts with tense, frightened, puzzled characters',
     beats: [
-      'Quiet discrepancy',
-      'False reassurance',
-      'Repeated clue',
-      'Constrained view',
-      'Unsettling implication',
+      'Unsettling visual anomaly & puzzled reaction',
+      'Connected clue raising tension',
+      'Astonishing visual transformation with light dramatization',
+      'Startling climax reveal / eerie jumpscare moment (no gore)',
+      'Unresolved open question triggering viewer reactions',
     ],
     camera:
-      'Use negative space and restrained movement toward an anomaly. Maintain readable practical shadows.',
-    voice: 'Understate the clue, leave silence for its return and avoid explaining every sound.',
-    music: 'Low dissonance broken by deliberate silence',
-    sound: 'A localized offscreen cue that returns closer',
-    trend: 'Reframe suspense through one original spatial discrepancy.',
+      'Low-key practical lighting, dramatic shifts toward the anomaly, and clear close/medium framing on tense, scared, bewildered character faces.',
+    voice:
+      'Interconnected lines with escalating voiceTag intonation: curious/puzzled → tense/whispering → fearful/astonished → provocative closing question.',
+    music: 'Low building dissonance with sudden tension drop before the reveal',
+    sound: 'Localized offscreen cue escalating into a startling practical reveal sound',
+    trend: 'Lead with an astonishing eerie visual transformation and end with a question that sparks comments.',
   },
   'animal-pet': {
     subject: 'An animal with stable markings, species-specific posture and voluntary behavior',

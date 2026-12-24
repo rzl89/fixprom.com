@@ -212,17 +212,17 @@ export function getCategoryModelActingSpec(
   if (id === 'mystery-horror') {
     return {
       categoryId: id,
-      roleSummaryId: 'Tokoh Eksplorasi Misteri Malam (Wajah Terkunci · Ekspresi Waspada & Tegang Tanpa Senyum)',
+      roleSummaryId: 'Tokoh Misteri & Horor (Wajah Terkunci · Ekspresi Tegang, Takut, Heran & Bingung)',
       recommendedAiToolId: 'black-white-fashion-portrait',
       recommendedAiToolLabelId: 'Pre-Render Ekspresi Tegang Low-Key (AI Image Tool)',
       recommendedAiToolBrief:
-        'Preserve exact facial identity from the uploaded person under moody low-key flashlight/night lighting with tense, alert, Uneasy, hushed whispering expressions—strictly zero smiling.',
+        'Preserve exact facial identity from the uploaded person under moody low-key lighting with vivid tense, frightened, puzzled, eerie, confused, and startled expressions—strictly zero smiling.',
       actingOverrideEn:
-        'SUSPENSE / HORROR ACTING OVERRIDE (STRICT ZERO SMILE): Preserve exact facial identity from IMAGE_A, but STRICTLY FORBID smiling in any panel! Depict genuine nocturnal tension: widened alert eyes scanning dark corners, parted lips whispering anxiously, furrowed brows, subtle sweat under practical flashlight/neon glow.',
+        'SUSPENSE / HORROR ACTING OVERRIDE (STRICT ZERO SMILE, CLEAR EXPRESSIONS): Preserve exact facial identity from IMAGE_A, keeping the face clearly visible (never hide behind silhouettes only). STRICTLY FORBID smiling or blank relaxed faces in any panel! Show unmistakable escalating emotion matching each beat: puzzled/confused furrowed brows, uneasy widened alert eyes, tense clenched jaw, parted lips whispering anxiously, shocked disbelief at the astonishing visual shift, and startled fear at the climax reveal.',
       wardrobeRuleEn:
-        'Realistic contemporary night/indoor clothing lit by low-key practical light sources (flashlight beam, dim corridor).',
+        'Realistic contemporary night/indoor clothing lit by dramatic low-key practical light sources (flashlight beam, flickering corridor neon, shifting shadows).',
       isolationGuardrailEn:
-        'CATEGORY ISOLATION: Atmospheric suspense/urban mystery only—zero cheerful smiles, zero bright studio lighting, zero gore.',
+        'CATEGORY ISOLATION: High-tension suspense/horror with astonishing eerie visual shifts & startling climax reveal—zero cheerful smiles, zero bright studio lighting, zero graphic gore.',
     };
   }
 
