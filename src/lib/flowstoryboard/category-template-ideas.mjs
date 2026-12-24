@@ -17,6 +17,14 @@ import {
   MYSTERY_HORROR_IDEA_GROUPS,
   MYSTERY_HORROR_IDEAS,
 } from '../../data/mystery-horror-ideas.mjs';
+import {
+  EDUCATIONAL_FACTS_IDEA_GROUPS,
+  EDUCATIONAL_FACTS_IDEAS,
+} from '../../data/educational-facts-ideas.mjs';
+import {
+  WHAT_IF_IDEA_GROUPS,
+  WHAT_IF_IDEAS,
+} from '../../data/what-if-ideas.mjs';
 import { webSubcategories } from './web-subcategories.mjs';
 
 export const VARIATION_AXES = Object.freeze({
@@ -234,6 +242,36 @@ export function getSharedTemplateIdeasForCategory(categoryId = '', lang = 'id') 
       id: group.id,
       label: lang === 'en' ? group.labelEn : group.labelId,
       items: MYSTERY_HORROR_IDEAS.filter((item) => item.group === group.id).map((item) => ({
+        id: item.id,
+        groupId: group.id,
+        groupLabel: lang === 'en' ? group.labelEn : group.labelId,
+        label: lang === 'en' ? item.titleEn : item.titleId,
+        description: item.storyIdeaId,
+        badge: item.badge,
+      })),
+    })).filter((g) => g.items.length > 0);
+  }
+
+  if (id === 'educational-facts') {
+    return EDUCATIONAL_FACTS_IDEA_GROUPS.map((group) => ({
+      id: group.id,
+      label: lang === 'en' ? group.labelEn : group.labelId,
+      items: EDUCATIONAL_FACTS_IDEAS.filter((item) => item.group === group.id).map((item) => ({
+        id: item.id,
+        groupId: group.id,
+        groupLabel: lang === 'en' ? group.labelEn : group.labelId,
+        label: lang === 'en' ? item.titleEn : item.titleId,
+        description: item.storyIdeaId,
+        badge: item.badge,
+      })),
+    })).filter((g) => g.items.length > 0);
+  }
+
+  if (id === 'what-if') {
+    return WHAT_IF_IDEA_GROUPS.map((group) => ({
+      id: group.id,
+      label: lang === 'en' ? group.labelEn : group.labelId,
+      items: WHAT_IF_IDEAS.filter((item) => item.group === group.id).map((item) => ({
         id: item.id,
         groupId: group.id,
         groupLabel: lang === 'en' ? group.labelEn : group.labelId,
