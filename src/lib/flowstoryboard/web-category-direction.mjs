@@ -162,21 +162,21 @@ const entries = {
     choices: ['Mitos dan bukti', 'Mekanisme tersembunyi', 'Perbandingan skala'],
   },
   'mystery-horror': {
-    subject: 'A familiar space undergoing astonishing, eerie visual shifts with tense, frightened, puzzled characters',
+    subject: 'An authentic Indonesian night setting featuring realistic Indonesian ghosts (pocong, kuntilanak, genderuwo, wewe gombel, suster ngesot) or strange realistic monsters with tense, frightened, puzzled characters',
     beats: [
-      'Unsettling visual anomaly & puzzled reaction',
-      'Connected clue raising tension',
+      'Logical opening anomaly in an Indonesian setting & puzzled reaction',
+      'Connected clue escalating tension naturally',
       'Astonishing visual transformation with light dramatization',
-      'Startling climax reveal / eerie jumpscare moment (no gore)',
+      'Startling climax reveal of realistic Indonesian ghost/monster (no gore)',
       'Unresolved open question triggering viewer reactions',
     ],
     camera:
       'Low-key practical lighting in authentic Indonesian settings, flickering light/shadows, light fog, slow push-in, subtle Dutch angle, slight handheld tremor, and clear close/medium framing on tense, scared, bewildered faces.',
     voice:
-      'Familiar, logical everyday Indonesian lines interconnected across panels with escalating voiceTag intonation: curious/puzzled → tense/whispering → fearful/astonished → provocative closing question.',
+      'Logical, natural everyday Indonesian lines interconnected across panels (zero foreign jargon/tropes) with escalating voiceTag intonation: curious/puzzled → tense/whispering → fearful/astonished → provocative closing question.',
     music: 'Low building dissonance/bass drone cutting to brief tense silence right before the climax reveal',
     sound: 'Localized Indonesian night ambience, creaking wooden door, held breath, low bass hit, and brief dead silence before a startling reveal cue',
-    trend: 'Lead with an astonishing eerie visual transformation and end with a question that sparks comments.',
+    trend: 'Lead with an authentic Indonesian eerie visual shift or realistic ghost/monster reveal and end with a question that sparks comments.',
   },
   'animal-pet': {
     subject: 'An animal with stable markings, species-specific posture and voluntary behavior',

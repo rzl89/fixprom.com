@@ -222,7 +222,7 @@ export function getCategoryModelActingSpec(
       wardrobeRuleEn:
         'Realistic contemporary night/indoor clothing lit by dramatic low-key practical light sources (flashlight beam, flickering corridor neon, shifting shadows).',
       isolationGuardrailEn:
-        'CATEGORY ISOLATION: High-tension suspense/horror with astonishing eerie visual shifts & startling climax reveal—zero cheerful smiles, zero bright studio lighting, zero graphic gore.',
+        'CATEGORY ISOLATION: 100% Indonesian suspense/horror with realistic Indonesian ghost apparitions (pocong, kuntilanak, genderuwo, wewe gombel, suster ngesot) or strange realistic monsters—zero foreign horror tropes, zero cheerful smiles, zero bright studio lighting, zero graphic gore.',
     };
   }
 

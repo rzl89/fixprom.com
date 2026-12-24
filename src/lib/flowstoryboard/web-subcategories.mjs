@@ -93,11 +93,11 @@ export const webSubcategories = {
     'edu-space-universe': 'Kosmos, Lubang Hitam & Batas Alam Semesta',
   },
   'mystery-horror': {
-    'mystery-unsolved': 'Misteri Nyata yang Belum Terpecahkan',
-    'mystery-horror-story': 'Kisah Horor & Teror Rumah Kosong',
-    'mystery-conspiracy': 'Teori Konspirasi & Ruang Bawah Tanah Rahasia',
-    'mystery-glitch-matrix': 'Glitch in The Matrix & Rekaman CCTV Ganjil',
-    'mystery-cryptid-creature': 'Makhluk Misterius di Hutan Belantara',
+    'mystery-unsolved': 'Misteri Nyata Nusantara yang Belum Terpecahkan',
+    'mystery-horror-story': 'Teror Rumah Kosong & Hantu Indonesia',
+    'mystery-conspiracy': 'Kisah Pos Ronda & Jalan Malam Angker',
+    'mystery-glitch-matrix': 'Rekaman CCTV Ganjil & Anomali Waktu Lokal',
+    'mystery-cryptid-creature': 'Sosok Aneh & Monster Realistis Nusantara',
   },
   'animal-pet': {
     'animal-pov': 'POV Pikiran Lucu Anabul Kucing & Anjing',

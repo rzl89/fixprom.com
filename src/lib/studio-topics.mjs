@@ -299,23 +299,23 @@ export const topics = {
   "mystery-horror": [
     {
       "id": "mystery-unsolved",
-      "name": "Misteri Nyata yang Belum Terpecahkan"
+      "name": "Misteri Nyata Nusantara yang Belum Terpecahkan"
     },
     {
       "id": "mystery-horror-story",
-      "name": "Kisah Horor & Teror Rumah Kosong"
+      "name": "Teror Rumah Kosong & Hantu Indonesia"
     },
     {
       "id": "mystery-conspiracy",
-      "name": "Teori Konspirasi & Ruang Bawah Tanah Rahasia"
+      "name": "Kisah Pos Ronda & Jalan Malam Angker"
     },
     {
       "id": "mystery-glitch-matrix",
-      "name": "Glitch in The Matrix & Rekaman CCTV Ganjil"
+      "name": "Rekaman CCTV Ganjil & Anomali Waktu Lokal"
     },
     {
       "id": "mystery-cryptid-creature",
-      "name": "Makhluk Misterius di Hutan Belantara"
+      "name": "Sosok Aneh & Monster Realistis Nusantara"
     }
   ],
   "animal-pet": [
