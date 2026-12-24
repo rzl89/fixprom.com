@@ -23,15 +23,15 @@ const entries = {
       'Borrow only the timing of a reveal and map it onto the documented or explicitly speculative event.',
   },
   stickman: {
-    subject: 'A flat line figure with stable stroke weight and one recognizable everyday prop',
-    beats: ['Confident pose', 'Tiny obstacle', 'Exaggerated effort', 'Awkward pause', 'Visual punchline'],
+    subject: 'Minimalist 2D stick figure(s) with unique visual IDs, consistent stroke weight, and subcategory-appropriate props',
+    beats: ['Opening motion or dilemma', 'Obstacle or rule trigger', 'First attempt', 'Escalation or adaptation', 'Payoff faithful to subcategory'],
     camera:
-      'Flat graphic staging, clean silhouettes, solid fills, hold the anticipation pose before the snap.',
-    voice: 'Default to pantomime. If speech is requested, let the gesture land before the line.',
-    music: 'Sparse playful pizzicato with a comic rest',
-    sound: 'Rubber squeak, dry tap and a precisely timed pop',
-    trend: 'Translate the rhythm of a joke into a change of pose without borrowing the original cast.',
-    choices: ['Gestur berlebihan', 'Benda yang membandel', 'Jeda sebelum lelucon'],
+      'Flat 2D graphic staging, clean silhouettes, solid fills, consistent screen direction (180-degree rule), hold the anticipation pose before the action.',
+    voice: 'Default to silent pantomime (Foley/SFX optional). If speech is requested by user, keep lines short, natural, and responsive.',
+    music: 'Minimal underscore matched to the selected Stickman subcategory tone',
+    sound: 'Clean stylized Foley cues timed to visible contact and motion',
+    trend: 'Translate pacing into clear pose transitions matching the selected subcategory without borrowing unrelated cast or genres.',
+    choices: ['Komedi situasi', 'Pelajaran hidup', 'Aksi kartun', 'Keseharian', 'Vs kursor kreator', 'Petualangan game'],
   },
   'relatable-animated': {
     subject: 'A recurring illustrated character in a familiar Indonesian everyday setting',

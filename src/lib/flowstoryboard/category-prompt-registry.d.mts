@@ -25,7 +25,14 @@ export function resolveCategoryWithOverrides<T extends { id: string }>(
 ): (T & Record<string, any> & { isCustomized: boolean; disableBuiltinDirective: boolean }) | null;
 
 export function buildCategorySystemPrompt(
-  categoryPrompt?: (Record<string, any> & { id?: string }) | null
+  categoryPrompt?: (Record<string, any> & { id?: string }) | null,
+  options?: {
+    subcategoryId?: string;
+    panelCount?: number;
+    durationSeconds?: number;
+    speechMode?: string;
+    dialogLanguage?: string;
+  }
 ): string;
 
 export function getBuiltinCategoryDirective(categoryId: string): string;

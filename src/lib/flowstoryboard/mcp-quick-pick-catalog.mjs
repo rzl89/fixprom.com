@@ -185,7 +185,7 @@ export const MCP_CATEGORY_STYLE_MAP = {
   stickman: {
     styleId: '11_stickman',
     alternatives: ['04_2d_cartoon', '21_motion_explainer'],
-    reason: 'Figur stik kontras tinggi memaksimalkan kecepatan komedi & retensi medsos.',
+    reason: 'Figur stik 2D minimalis kontras tinggi menjaga identitas Stickman tetap tajam di semua subkategori (komedi, pelajaran hidup, aksi, keseharian, vs kreator, dan gaming).',
   },
   'relatable-animated': {
     styleId: '03_3d_animation',

@@ -400,14 +400,16 @@ export function buildPerClipVideoPrompts(flowstoryboard = {}, meta = {}) {
   };
 }
 
+import { getStickmanSubcategoryProfile } from './stickman-profile-registry.mjs';
+
 export const PILOT_VIRAL_CATEGORY_IDS = new Set(['kids-animation', 'stickman']);
 
 export const STICKMAN_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI STICKMAN (YOUTUBE SHORTS / TIKTOK):
-1. 0-2s PATTERN-INTERRUPT HOOK (CRITICAL): Start Panel 1 / Scene 1 strictly MID-ACTION or MID-CHAOS (stickman mid-air falling, lunging for the last charger, dodging a giant red hazard, or sweating in comic panic). NEVER open with a slow static standing pose.
-2. EXPRESSIVE VISUAL PANTOMIME (ZERO SPOKEN DIALOGUE WHEN SILENT): Convey 100% of the humor, tension, and implicit story purely through exaggerated facial expressions (bulging eyes, twitching brow, sweat drops, smug grin, deadpan collapse), posture, character attitude, behavioral gags, and snappy cartoon Foley SFX (whoosh, boing, elastic snap, chalk scratch, bass drop) — zero speech bubbles or narrator explanations needed.
-3. GLOBAL VISUAL CLARITY: High-contrast crisp stickman silhouettes on clean white or dark studio canvas with bold accent colors (red = hazard/anger, amber = goal, blue = shock) so viewers immediately read every implied gag effortlessly.
-4. SEAMLESS REWATCH LOOP: End the final beat with an expressive punchline pose or recursive callback that loops cleanly back into Panel 1's opening motion to boost >100% completion rate.
-5. PUBLISHING PACK REQUIRED: Output "publishingPack" JSON containing scroll-stopping viralTitle, 3-second mobile hookOverlay3s (separate from clean storyboard frames), SEO caption, hashtags, and loopCue.`;
+1. 0-2s MOTION/HOOK START: Open the first panel MID-ACTION, MID-DILEMMA, or MID-CANVAS-EVENT matching the selected Stickman subcategory (never a static idle standing pose).
+2. SUBCATEGORY FIDELITY: Match the exact creative arc of the chosen subcategory (Comedy != Life Lesson != Action != Daily Relatable != Stickman vs Creator != Gaming). Do NOT force comedy gags, karma, or moral lectures onto subcategories that do not own them.
+3. EXPRESSIVE 2D VISUAL CLARITY: High-contrast minimalist 2D stick figures with locked unique character IDs (proportions, stroke weight, accessories consistent across all panels) on a clean canvas. Keep action cartoon non-graphic (no blood/gore). When silent, convey 100% of the story through silhouettes, posture, facial lines, causal props, and Foley SFX (no speech bubbles or narrator explanations).
+4. CAUSAL PAYOFF & LOOP: Every scene progresses causally from the previous scene's end state. End on a payoff faithful to the subcategory (punchline, implied moral gesture, victory pose, realistic resolution, canvas rule payoff, or level clear) with enough hold time to read clearly.
+5. PUBLISHING PACK REQUIRED: Output "publishingPack" JSON matching the subcategory tone (viralTitle, 3-second mobile hookOverlay3s separate from clean storyboard frames, caption, hashtags, and loopCue).`;
 
 export const KIDS_ANIMATION_VIRAL_BLUEPRINT = `VIRAL SHORT-FORM PILOT DIRECTIVE — ANIMASI EDUKASI & CERITA ANAK (YOUTUBE SHORTS / TIKTOK):
 1. 0-2s ADORABLE SCROLL-STOPPER HOOK: Open Panel 1 / Scene 1 mid-discovery or mid-reaction (Baby Elephant & Baby Duck widening big expressive eyes at an oversized watermelon, giant mud splash, or mystery gift) — NEVER start with an empty static scenery shot.
@@ -458,25 +460,23 @@ export function buildPublishingPackFallback(idea, scenes = [], dialogLang = 'ind
     };
   }
 
+  const subProfile = getStickmanSubcategoryProfile(idea?.subcategoryId || '');
+  const tagLabel = subProfile ? (isEn ? subProfile.titleTagEn : subProfile.titleTagId) : (isEn ? 'Stickman Story' : 'Animasi Stickman');
+  const hashtags = subProfile
+    ? [...(isEn ? subProfile.hashtagsEn : subProfile.hashtagsId)]
+    : isEn
+      ? ['#StickmanAnimation', '#Stickman', '#2DAnimation', '#Shorts']
+      : ['#AnimasiStickman', '#Stickman', '#Animasi2D', '#Shorts'];
+
   return {
-    viralTitle: isEn
-      ? `${titleBase} 💀⚡ (Wait for the Ending!)`
-      : `${titleBase} 💀⚡ (Tonton Sampai Twist Akhir!)`,
-    hookOverlay3s: hookShort || (isEn ? 'Nobody expected what happened next 👀' : 'Plot twist-nya bikin melongo 👀'),
+    viralTitle: `${titleBase} — ${tagLabel}`,
+    hookOverlay3s: hookShort || (isEn ? 'Watch how it unfolds' : 'Lihat kelanjutannya'),
     caption: isEn
-      ? `${titleBase} — Fast-paced stickman comedy & kinetic action. Would you do the same? Drop your reaction below!`
-      : `${titleBase} — Animasi stickman cepat penuh aksi & komedi relatable. Pernah ngalamin? Tulis di komentar!`,
-    hashtags: [
-      '#StickmanAnimation',
-      '#AnimasiStickman',
-      '#Stickman',
-      '#PlotTwist',
-      '#Shorts',
-      '#FYP',
-      '#AnimasiLucu',
-    ],
+      ? `${titleBase} — Minimalist 2D ${tagLabel.toLowerCase()} animation built for clear visual storytelling.`
+      : `${titleBase} — Animasi stickman 2D (${tagLabel}) dengan alur visual yang jelas dan berkesinambungan.`,
+    hashtags,
     loopCue: isEn
-      ? 'Cut directly on the final punchline freeze-frame or reset bounce back into Scene 1 opening motion.'
-      : 'Potong tepat di ekspresi punchline terakhir atau pantulan balik agar langsung menyambung ke gerakan awal Scene 1.',
+      ? 'Hold on the closing payoff pose long enough to read, then match back into Scene 1 opening motion.'
+      : 'Tahan pose penyelesaian akhir sejenak agar terbaca jelas sebelum kembali ke gerakan pembuka Scene 1.',
   };
 }

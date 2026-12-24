@@ -349,7 +349,12 @@ function resolveFamily(id) {
   if (key.startsWith('animal-')) return 'animals';
   if (key.startsWith('food-')) return 'food';
   if (key.startsWith('mystery-')) return 'mystery';
-  if (key.startsWith('comedy-') || key.startsWith('stickman-') || key.startsWith('relatable-')) return 'comedy';
+  if (key === 'stickman-comedy') return 'comedy';
+  if (key === 'stickman-life-lesson') return 'relationships';
+  if (key === 'stickman-action' || key === 'stickman-gaming') return 'challenge';
+  if (key === 'stickman-daily-relatable') return 'comedy';
+  if (key === 'stickman-vs-creator') return 'transformation';
+  if (key.startsWith('comedy-') || key.startsWith('relatable-')) return 'comedy';
   if (key.startsWith('social-')) return 'relationships';
   if (key.startsWith('challenge-')) return 'challenge';
   if (key.startsWith('time-travel-')) return 'time_travel';
