@@ -46,7 +46,7 @@ export const QUARKS_MOTION_PRESETS: Record<QuarksMotionVariant, QuarksMotionPres
   motion_explainer_21: {
     id: 'motion_explainer_21',
     title: '21 — Motion Graphic Explainer Live',
-    subtitle: 'Simulasi aliran orbital zamrud-amber ala Kurzgesagt/Vox bertenaga Three.Quarks.',
+    subtitle: 'Simulasi aliran orbital zamrud-amber ala Vox, Kurzgesagt, Fern & 3Blue1Brown bertenaga Three.Quarks.',
     badge: '3D Live VFX',
     surfaceMode: 'dark_slate',
     blendingMode: 'additive',

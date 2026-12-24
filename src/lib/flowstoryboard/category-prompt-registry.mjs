@@ -159,6 +159,12 @@ export function getCategoryClaimPolicy(categoryId = '') {
   return { categoryId: id, ...policy };
 }
 
+const CLOSING_QUESTION_CATEGORIES = new Set([
+  'educational-facts',
+  'what-if',
+  'mystery-horror',
+]);
+
 /**
  * Merakit lima direktif kategori dan aturan bawaan kategori menjadi satu system prompt.
  * Tidak menyisipkan prompt/archetype global.
@@ -181,6 +187,11 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   if (claim) {
     sections.push(
       `### CLAIM POLICY & AI DISCLOSURE\n- Claim Policy: ${claim.claimPolicy}\n- AI Disclosure: ${claim.aiDisclosure}`,
+    );
+  }
+  if (CLOSING_QUESTION_CATEGORIES.has(id)) {
+    sections.push(
+      '### CLOSING VOICEOVER ENGAGEMENT RULE\nJika mode suara/voiceover aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU pertanyaan terbuka singkat, natural, dan mudah dijawab yang memicu reaksi dan komentar penonton. Tetap patuhi batas kata durasi timeline (jangan memotong kalimat), dan lewati aturan ini jika pengguna memilih mode tanpa suara.',
     );
   }
   // Microdrama is governed exclusively by the Short Drama Studio rules; the generic

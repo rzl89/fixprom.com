@@ -194,7 +194,7 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "hookStyle": "0-3 detik Assumption-Break Hook: langsung patahkan dugaan umum penonton atau lempar mereka tepat ke momen perubahan terjadi dengan Bahasa Indonesia lisan yang tajam dan aktif (8–14 kata). DILARANG pembuka kaku seperti 'Dalam skenario ini' atau 'Diagram:'.",
     "visualGuidance": "Wajib full-bleed sinematik, simulasi 3D ekstrem ala Zack D. Films / What If, VLOG Host, atau First-Person POV sesuai Mode Kamera pilihan user. Terjemahkan dunia imajinatif (mis. Dunia Kuantum) menjadi lingkungan bercahaya nyata dengan manusia aktif di dalamnya. DILARANG diagram papan tulis atau gambar textbook membosankan.",
     "globalGuidance": "Jaga pemicu awal & mekanisme kausal berakar pada logika sains/realita nyata tanpa mengarang statistik/kutipan palsu, lalu bebaskan eskalasi berantai ekstrem ke skala manusia dan peradaban agar memicu dopamin & rasa penasaran hingga frame terakhir.",
-    "customDirective": "Tulis naskah berkecepatan tinggi dengan kalimat pendek (8–12 kata), ritme countdown/eskalasi jelas, dan ending loop/paradoks yang memancing komentar. DILARANG keras frasa akademis kaku ('Dalam skenario ini', 'Diagram:', 'tidak bisa dipastikan').",
+    "customDirective": "Tulis naskah berkecepatan tinggi dengan kalimat pendek sesuai anggaran kata durasi, ritme countdown/eskalasi jelas, dan ending loop/paradoks. Jika suara aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU pertanyaan terbuka singkat yang memicu reaksi dan komentar penonton (mis. 'Kalau kamu ngalamin ini, hal pertama yang kamu lakukan apa?'). DILARANG keras frasa akademis kaku ('Dalam skenario ini', 'Diagram:', 'tidak bisa dipastikan').",
     "negativePrompt": "textbook diagram, whiteboard chart, ball-and-stick molecule diagram, wooden lecture tone, fabricated statistics, fake citations, off-topic unrelated subplot"
   },
   "ai-transformation": {
@@ -250,7 +250,7 @@ export const DEFAULT_CATEGORY_PROMPTS = {
     "hookStyle": "0-3 detik Myth-Busting Visual Hook: Haram menggunakan kalimat klise 'Tahukah kamu?'. Langsung pukul dengan klaim faktual spesifik + visual makro yang memancing rasa penasaran ('Kenapa luka kertas kecil rasanya jauh lebih perih daripada luka pisau besar? Lihat ujung saraf ini...').",
     "visualGuidance": "Perpaduan tajam antara extreme macro fotografi/3D cross-section bersih yang membedah cara kerja objek dari dekat dengan perbandingan skala visual yang langsung dimengerti walau ditonton di layar HP tanpa teks rumit. Jika mode VLOG/POV aktif, presenter menunjuk langsung objek fenomenanya.",
     "globalGuidance": "Fakta sains, anatomi, sejarah, psikologi, atau teknologi wajib akurat dan dapat dipertanggungjawabkan—dilarang mengarang angka statistik palsu atau hoaks medis. Gunakan bahasa sehari-hari yang renyah dan bebas istilah akademik kaku.",
-    "customDirective": "Gunakan VO penjelasan Bahasa Indonesia bertempo sigap, jernih, dan langsung ke inti di setiap panel. Anchor = objek/fenomena utama yang dibedah konsisten dari tampilan luar hingga struktur dalamnya. Engagement Trigger: berikan wawasan 'baru tahu sekarang!' yang membuat penonton klik Save & meneruskan video ke grup keluarga/teman.",
+    "customDirective": "Gunakan VO penjelasan Bahasa Indonesia bertempo sigap, jernih, dan langsung ke inti di setiap panel sesuai anggaran kata durasi. Anchor = objek/fenomena utama yang dibedah konsisten dari tampilan luar hingga struktur dalamnya. Jika suara aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU pertanyaan terbuka singkat yang memicu reaksi dan komentar penonton (mis. 'Kamu sendiri paling sering ngalamin yang mana nih?').",
     "negativePrompt": "misspelled infographic text labels, pseudoscience medical hoaxes, soap-opera drama, blurry dark visuals, boring static lecture slide"
   },
   "mystery-horror": {
@@ -376,14 +376,14 @@ export const CATEGORY_DIALOGUE_REGISTERS = Object.freeze({
   stickman: 'Bisu default. Jika dialog diaktifkan, cukup satu-dua kata atau suara reaksi; jangan merusak pantomim.',
   'relatable-animated': 'Curhat ke teman dekat: "gue", "banget", "kan", "jadi gitu deh". Reaksi kecil seperti "ya kan" atau "aduh" lebih hidup daripada kalimat panjang.',
   microdrama: 'Konfrontasi keluarga atau pasangan. Contoh natural: "Mbak, ini kok bisa?" / "Jangan bohong deh." Hindari bahasa sinetron: "Apakah engkau tega melakukan semua ini?"',
-  'what-if': 'Narator yang penasaran dan ngobrol ke penonton: "Bayangin deh..." / "Nah, ini yang bikin gila." Bukan dosen yang membaca makalah.',
+  'what-if': 'Narator yang penasaran dan ngobrol ke penonton: "Bayangin deh..." / "Nah, ini yang bikin gila." Akhiri panel terakhir dengan satu pertanyaan terbuka singkat pemicu komentar ("Kalau ini kejadian beneran, kamu siap nggak?"). Bukan dosen yang membaca makalah.',
   'ai-transformation': 'Bisu default. Jika VO diaktifkan, cukup komentar singkat yang mengagumi perubahan: "Sabar ya, ini baru setengah."',
   'miniature-giant': 'Bisu default. Jika dialog diaktifkan, reaksi wajar manusia yang melihat skala aneh: "Ini kecil banget... atau gue yang gede?"',
   'fantasy-mythology': 'Penutur legenda boleh khidmat, tapi tokoh bicara wajar: "Eyang, ini pusaka apa?" Bukan bahasa kuno palsu yang penuh "adapun" dan "sesampainya".',
   'satisfying-restoration': 'Bisu default. Jika VO diaktifkan, bisikan santai: "Nah, ini bagian yang gue tunggu."',
   'scenic-aesthetic': 'Bisu default. Jika VO diaktifkan, monolog reflektif pendek: "Hujan di sini tuh beda rasanya."',
   'kids-animation': 'Anak-anak: kalimat pendek, ceria, tanpa slang dewasa. "Wah, warnanya biru!" / "Ayo kita hitung bareng!"',
-  'educational-facts': 'Teman yang seru, bukan guru baku: "Jadi gini..." / "Tapi tunggu, ini yang aneh."',
+  'educational-facts': 'Teman yang seru, bukan guru baku: "Jadi gini..." / "Tapi tunggu, ini yang aneh." Akhiri panel terakhir dengan satu pertanyaan terbuka singkat yang mengundang cerita/reaksi penonton ("Kamu baru tahu atau udah sering ngalamin ini?").',
   'mystery-horror': 'Dialog/VO memakai bahasa Indonesia sehari-hari yang akrab, logis, dan mudah dipahami (tanpa istilah asing/ilmiah kaku), saling bersambung dengan intonasi bertahap: awalnya heran & bingung ("Lho... kok ini pindah sendiri?"), lalu tegang & berbisik takut ("Tunggu... jangan-jangan dari tadi ada yang ikut?"), dan panel akhir ditutup pertanyaan pemicu reaksi penonton ("Kalau kamu di posisi ini, berani buka pintunya atau langsung lari?"). Jangan datar atau terputus antar panel.',
   'animal-pet': 'Monolog hewan yang polos atau julid: "Hari ini babu gue telat tiga menit." Owner bicara santai ke hewan: "Mau makan, nih?"',
   'comedy-meme': 'Sketsa. Timing pendek, saling potong, reaksi datar: "Gak usah ditanya." / "Bener gak sih?"',
