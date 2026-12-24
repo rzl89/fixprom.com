@@ -8,6 +8,7 @@ import { getCategoryMediaRule } from './category-media-rules.mjs';
 import { resolveCategoryDialogueLanguage } from './category-experience-engine.mjs';
 import { TIME_TRAVEL_LOCATIONS } from '../../data/time-travel-locations.mjs';
 import { MCP_TARGET_VIDEO_MODELS, resolveMcpCategorySmartDefaults } from './mcp-quick-pick-catalog.mjs';
+import { getSharedTemplateIdeasForCategory } from './category-template-ideas.mjs';
 import { sha256hex } from './crypto.mjs';
 
 export const hostGuide =
@@ -232,7 +233,18 @@ export function intake(category, args, styles, durations) {
     !drama &&
       !travel &&
       !a.topic &&
-      question('topic', 'Ide atau topik', [option('skip', 'Biarkan AI memilih')], true),
+      (() => {
+        const templateItems = getSharedTemplateIdeasForCategory(id, 'id')
+          .flatMap((g) => (Array.isArray(g.items) ? g.items : []))
+          .slice(0, 6)
+          .map((item) => option(item.label, item.label));
+        return question(
+          'topic',
+          'Ide atau topik',
+          [option('skip', 'Biarkan AI memilih'), ...templateItems],
+          true,
+        );
+      })(),
     a.action !== 'ideas' && !actions.some((x) => x.id === a.action) && question('action', 'Hasil yang diinginkan', actions),
     !a.references &&
       !attachments.length &&

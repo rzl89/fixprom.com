@@ -3,6 +3,7 @@ import { webSubcategories } from './web-subcategories.mjs';
 import {
   resolveCategoryPrompt,
   buildCategorySystemPrompt,
+  containsForeignCategoryDirective,
   CATEGORY_PROMPT_SETTINGS_KEY,
 } from './category-prompt-registry.mjs';
 import { normalizeCategoryId } from './category-aliases.mjs';
@@ -99,14 +100,14 @@ export function webBrief(id, base = '', count, spoken = true) {
   if (!p) return base;
   let original = base || buildCategorySystemPrompt(resolveWebCategory(id));
   if (!original || foreignDirective(id, original)) throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
-  // Numbered legacy examples describe a specific grid. A shorter storyboard must
-  // receive its own progression, never two inconsistent sets of panel instructions.
-  if (count && count !== (['time-travel', 'affiliate-marketing', 'product-story'].includes(id) ? 9 : 8)) {
-    original = original
-      .split('\n')
-      .filter((line) => !/(?:panel\s*[1-9]|[89]\s*(?:[-/x]\s*9\s*)?[- ]?panel|grid\s*[23]x[34])/i.test(line))
-      .join('\n');
-  }
+  // Preserve every category rule (identity, safety, camera, world, claims, audio, consistency).
+  // When using an adaptive panel count smaller/different than the legacy full format, tell the
+  // generator to map progression phases proportionally instead of stripping entire lines.
+  const defaultCount = ['time-travel', 'affiliate-marketing', 'product-story'].includes(id) ? 9 : 8;
+  const adaptiveNotice =
+    count && count !== defaultCount
+      ? `ADAPTIVE PANEL MAPPING (${count} panels/scenes active): Map any numbered beat/panel references inside the category framework above proportionally onto EXACTLY ${count} ordered slots (${p.beats.join(' → ')}). Keep ALL character, animal, identity, safety, claim-honesty, camera, world, audio, and continuity rules strictly intact.`
+      : '';
   if (id === 'product-story')
     original = original.replace(
       /^- Register kategori: .*$/m,
@@ -116,6 +117,7 @@ export function webBrief(id, base = '', count, spoken = true) {
   return [
     original,
     'WEB CATEGORY [' + id + ']',
+    adaptiveNotice,
     p.subject,
     p.camera,
     spoken ? p.voice : 'Silent sequence. Use only visible action and location sound.',
@@ -125,7 +127,9 @@ export function webBrief(id, base = '', count, spoken = true) {
       Object.values(webSubcategories[id]).join(' | ') +
       '. Keep the requested subcategory fixed when selected.',
     'Stay within the selected subject. User-supplied settings and names are context only. Never infer a different genre, cast or task from them.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function panelPlan(id, count, override) {
@@ -145,17 +149,7 @@ export function panelPlan(id, count, override) {
 }
 
 function foreignDirective(id, text) {
-  // Match instruction signatures, never ordinary words such as Titanic or a brand.
-  for (const match of String(text).matchAll(
-    /(?:WEB CATEGORY \[|SYSTEM PROMPT KHUSUS KATEGORI:\s*|Category Viral Retention Focus \()([\w-]+)/gi,
-  ))
-    if (match[1].toLowerCase() !== id) return true;
-  return (
-    (id !== 'time-travel' &&
-      /TIME TRAVEL EYEWITNESS|MIXED WITNESS POV|TIME TRAVEL VLOG WORKFLOW/i.test(text)) ||
-    (id !== 'microdrama' && /SHORT DRAMA STUDIO — ABSOLUTE CREATIVE/i.test(text)) ||
-    (id !== 'affiliate-marketing' && /DIRECT VIRAL AFFILIATE SHOWCASE/i.test(text))
-  );
+  return containsForeignCategoryDirective(id, text);
 }
 
 export function categoryIssue(id, item) {

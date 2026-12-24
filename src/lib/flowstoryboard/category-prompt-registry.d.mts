@@ -2,6 +2,14 @@ import type { CategoryPromptOverrides } from '@/types';
 
 export const CATEGORY_PROMPT_SETTINGS_KEY: 'category_prompt_overrides';
 
+export function containsForeignCategoryDirective(categoryId: string, text: string): boolean;
+
+export function getCategoryClaimPolicy(categoryId: string): {
+  categoryId: string;
+  claimPolicy: string;
+  aiDisclosure: string;
+} | null;
+
 export function resolveCategoryPrompt(
   categoryId: string,
   overrides?: Partial<CategoryPromptOverrides> | null

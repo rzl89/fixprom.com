@@ -25,6 +25,27 @@ const CATEGORY_PROMPT_FIELDS = Object.freeze([
   'customDirective',
 ]);
 
+/**
+ * Detects prompt-level instruction signatures belonging to a different category.
+ * Matches structural signatures only, never ordinary story words (e.g. Titanic or a brand name).
+ */
+export function containsForeignCategoryDirective(categoryId = '', text = '') {
+  const id = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
+  const raw = String(text || '');
+  if (!raw) return false;
+  for (const match of raw.matchAll(
+    /(?:WEB CATEGORY \[|SYSTEM PROMPT KHUSUS KATEGORI:\s*|Category Viral Retention Focus \()([\w-]+)/gi,
+  )) {
+    if (normalizeCategoryId(match[1].toLowerCase()) !== id) return true;
+  }
+  return (
+    (id !== 'time-travel' &&
+      /TIME TRAVEL EYEWITNESS|MIXED WITNESS POV|TIME TRAVEL VLOG WORKFLOW/i.test(raw)) ||
+    (id !== 'microdrama' && /SHORT DRAMA STUDIO — ABSOLUTE CREATIVE/i.test(raw)) ||
+    (id !== 'affiliate-marketing' && /DIRECT VIRAL AFFILIATE SHOWCASE/i.test(raw))
+  );
+}
+
 function cleanCategoryOverride(categoryId, raw = {}) {
   const categoryDefault = DEFAULT_CATEGORY_PROMPTS[categoryId];
   if (!categoryDefault || !raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -33,6 +54,7 @@ function cleanCategoryOverride(categoryId, raw = {}) {
     if (typeof raw[field] !== 'string') continue;
     const value = raw[field].trim();
     if ((field === 'creativeFramework' || field === 'hookStyle') && value.length < 20) continue;
+    if (containsForeignCategoryDirective(categoryId, value)) continue;
     cleaned[field] = value;
   }
   if (typeof raw.disableBuiltinDirective === 'boolean') {
@@ -76,6 +98,68 @@ export function resolveCategoryPrompt(categoryId = '', overrides = {}) {
 }
 
 /**
+ * Structured claim-accuracy and AI-disclosure policies wired directly into BOTH
+ * Web Studio and MCP System Prompts (never dead metadata).
+ */
+export const CATEGORY_CLAIM_POLICIES = Object.freeze({
+  'affiliate-marketing': Object.freeze({
+    claimPolicy:
+      'Gunakan hanya fakta produk yang diberikan pengguna atau terlihat jelas di foto. Foto tidak membuktikan bahan terasa adem, anti-kusut, daya tahan, khasiat kesehatan, atau performa tertentu. Dilarang merekayasa testimoni, rating, diskon, atau menyajikan simulasi AI sebagai hasil pengujian nyata.',
+    aiDisclosure:
+      'Jika bukti performa belum tersedia, tampilkan demo visual yang jujur atau beri label ilustrasi/visualisasi.',
+  }),
+  'product-story': Object.freeze({
+    claimPolicy:
+      'Gunakan hanya fakta produk yang diberikan pengguna atau terlihat jelas di foto. Foto tidak membuktikan bahan terasa adem, anti-kusut, daya tahan, khasiat kesehatan, atau performa tertentu. Dilarang merekayasa testimoni atau menyajikan simulasi AI sebagai hasil uji nyata.',
+    aiDisclosure:
+      'Jika menggunakan adegan simulasi atau ilustrasi konsep, labeli dengan jelas sebagai visualisasi/ilustrasi.',
+  }),
+  'howto-survival': Object.freeze({
+    claimPolicy:
+      'Air hasil saringan arang/pasir TIDAK otomatis layak minum. Saringan fisik hanya mengurangi partikel/kekeruhan; pengolahan sesuai standar (seperti perebusan atau disinfeksi) tetap diperlukan, dan kontaminan kimia tidak hilang hanya dengan merebus.',
+    aiDisclosure:
+      'Sertakan pengingat keselamatan praktis yang jujur pada langkah pengolahan air atau api.',
+  }),
+  'educational-facts': Object.freeze({
+    claimPolicy:
+      'Gunakan fakta mapan yang aman dan terverifikasi. Hindari mendorong tantangan/diet ekstrem atau klaim medis tanpa bukti.',
+    aiDisclosure:
+      'Bedakan dengan jelas antara fakta ilmiah, hipotesis, dan ilustrasi visual.',
+  }),
+  'satisfying-restoration': Object.freeze({
+    claimPolicy:
+      'Gunakan metode restorasi yang aman dan relevan (alat kerja dasar, sarung tangan, bahan pembersih wajar). Hindari demonstrasi bahan kimia berbahaya.',
+    aiDisclosure:
+      'Jangan sajikan hasil rekayasa AI sebagai uji kimia atau restorasi berbahaya.',
+  }),
+  'mystery-horror': Object.freeze({
+    claimPolicy:
+      'Bedakan dengan jelas antara kasus terdokumentasi, legenda/urban legend, fiksi, dan rekonstruksi AI.',
+    aiDisclosure:
+      'Jangan menyajikan rekaman CCTV, foto, atau penampakan buatan AI sebagai bukti nyata. Beri label rekonstruksi/fiksi bila relevan.',
+  }),
+  'ai-transformation': Object.freeze({
+    claimPolicy:
+      'Jaga konsistensi identitas subjek di semua tahap perubahan. Prioritaskan karakter fiktif atau generik dan hindari klaim medis/tubuh palsu.',
+    aiDisclosure:
+      'Visualisasi transformasi merupakan ilustrasi/konsep kreatif AI.',
+  }),
+  'fantasy-mythology': Object.freeze({
+    claimPolicy:
+      'Crossover antar-tradisi atau karakter fiksi boleh dibuat sebagai fiksi kreatif yang jelas dilabeli, bukan tradisi budaya atau mitologi asli yang diklaim faktual.',
+    aiDisclosure:
+      'Tandai elemen fiksi/crossover secara jujur dan hormati simbol budaya setempat.',
+  }),
+});
+
+export function getCategoryClaimPolicy(categoryId = '') {
+  const id = normalizeCategoryId(String(categoryId || '').trim().toLowerCase());
+  const policy = CATEGORY_CLAIM_POLICIES[id];
+  if (!policy) return null;
+  return { categoryId: id, ...policy };
+}
+
+/**
  * Merakit lima direktif kategori dan aturan bawaan kategori menjadi satu system prompt.
  * Tidak menyisipkan prompt/archetype global.
  */
@@ -93,6 +177,12 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   const sections = fields
     .filter(([, value]) => typeof value === 'string' && value.trim())
     .map(([label, value]) => `### ${label}\n${value.trim()}`);
+  const claim = getCategoryClaimPolicy(id);
+  if (claim) {
+    sections.push(
+      `### CLAIM POLICY & AI DISCLOSURE\n- Claim Policy: ${claim.claimPolicy}\n- AI Disclosure: ${claim.aiDisclosure}`,
+    );
+  }
   // Microdrama is governed exclusively by the Short Drama Studio rules; the generic
   // per-category dialogue register and every other category layer are intentionally skipped.
   const dialogueGuidance = id === 'microdrama' ? '' : getCategoryDialogueGuidance(id);
