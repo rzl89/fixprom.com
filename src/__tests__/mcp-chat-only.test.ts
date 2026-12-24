@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler, { executeTool } from '../../api/mcp.js';
 
 vi.mock('../lib/flowstoryboard/developer-apikey.mjs', () => ({
-  verifyDeveloperApiKey: async () => ({ ok: true, planActive: true, userId: 'paid-fixture' }),
+  verifyDeveloperApiKey: async () => ({ ok: true, planActive: true, mcpEligible: true, userId: 'paid-fixture' }),
 }));
 
 async function rpc(method, params = {}) {

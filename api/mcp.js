@@ -608,13 +608,13 @@ async function authenticateMcpRequest(authHeader, req) {
     if (!verified.ok) {
       return { ok: false, status: verified.status || 401, reason: verified.reason };
     }
-    if (!verified.planActive) {
-      return { ok: false, status: 402, reason: 'Akses FlowStoryboard Pro membutuhkan langganan Creator Pro yang masih aktif.' };
+    if (!verified.mcpEligible) {
+      return { ok: false, status: 402, reason: 'MCP khusus akun yang pernah memiliki Creator Pro atau Studio Business.' };
     }
-    return { ok: true, userId: verified.userId, isPro: true };
+    return { ok: true, userId: verified.userId, mcpEligible: true };
   }
 
-  // OAuth access tokens must remain bound to the same active Developer Tools key.
+  // OAuth access tokens must remain bound to the same non-revoked Developer Tools key.
   if (looksLikeJwt(token)) {
     if (!SIGNING_SECRET) {
       return { ok: false, status: 503, reason: 'Konfigurasi server MCP belum lengkap (signing secret kosong).' };
@@ -635,11 +635,11 @@ async function authenticateMcpRequest(authHeader, req) {
     if (!verified.ok || verified.userId !== String(payload.sub)) {
       return { ok: false, status: verified.status || 401, reason: verified.reason || 'API Key asal token OAuth tidak valid atau telah dicabut.' };
     }
-    if (!verified.planActive) {
-      return { ok: false, status: 402, reason: 'Langganan Creator Pro tidak aktif atau telah berakhir.' };
+    if (!verified.mcpEligible) {
+      return { ok: false, status: 402, reason: 'Akun ini belum memiliki hak akses MCP.' };
     }
 
-    return { ok: true, userId: String(payload.sub), isPro: true };
+    return { ok: true, userId: String(payload.sub), mcpEligible: true };
   }
 
   return {
@@ -1395,7 +1395,7 @@ function sendOAuthChallenge(res, status, message, rpcId = null, isJsonRpc = true
       id: rpcId,
       error: {
         code: -32001,
-        message: `${message} Silakan login OAuth 2.1 dengan akun Creator Pro Fixprom.`,
+        message: `${message} Silakan login OAuth 2.1 dengan akun Fixprom yang berhak mengakses MCP.`,
       },
     });
   }
@@ -1434,7 +1434,7 @@ export default async function handler(req, res) {
       version: '2.15.0',
       status: 'ready',
       revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
-      auth_required: 'oauth2_or_pro_apikey',
+      auth_required: 'oauth2_or_entitled_apikey',
       transport: 'streamable-http',
       mcp_endpoint: `${BASE_URL}/api/mcp`,
       oauth: {
@@ -1488,7 +1488,7 @@ export default async function handler(req, res) {
           description: 'Authenticated Fixprom FlowStoryboard-Pro MCP Server v2.15 (Admin Viral Highlights 🔥 + Unified Subcategory & User Brief Lock + Google Flow <= 8s Auto-Segmentation + Guided Intake + 12 Dec 2026 Video Generators across ChatGPT, Claude & Gemini).',
           homepage: BASE_URL,
         },
-        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.15 (OAuth / Creator Pro Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
+        instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.15 (OAuth / MCP Entitlement Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Produk Affiliate & Iklan, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.

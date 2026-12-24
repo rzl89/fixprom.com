@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import { handleByokRequest } from '../src/lib/byok-server-engine.mjs';
+import { readMcpEntitlement } from '../src/lib/flowstoryboard/mcp-entitlement.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -138,6 +139,13 @@ export default async function handler(req, res) {
     const planActive = (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
       (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
+    let mcpEligible;
+    try {
+      mcpEligible = Boolean(profile) && await readMcpEntitlement(adminSupabase, row.user_id, AbortSignal.timeout(8_000));
+    } catch {
+      return res.status(503).json({ error: 'verification_unavailable', message: 'Hak akses MCP belum dapat diperiksa.' });
+    }
+
     if (typeof key === 'string') {
       adminSupabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', row.id).then(() => {}, () => {});
     }
@@ -149,6 +157,7 @@ export default async function handler(req, res) {
       key_prefix: row.key_prefix || null,
       plan_tier: profile?.plan_tier || 'free',
       plan_active: planActive,
+      mcp_eligible: mcpEligible,
       has_credits: (profile?.credits_balance || 0) > 0,
     });
   }
@@ -177,6 +186,15 @@ export default async function handler(req, res) {
     return handleByokRequest(req, res, { adminSupabase, sessionUser, isPro });
   }
 
+  let mcpEligible = false;
+  if (req.method === 'GET' || action === 'get' || action === 'generate') {
+    try {
+      mcpEligible = Boolean(profile) && await readMcpEntitlement(adminSupabase, sessionUser.id, AbortSignal.timeout(8_000));
+    } catch {
+      return res.status(503).json({ success: false, error: 'MCP_ENTITLEMENT_LOOKUP_FAILED', message: 'Hak akses MCP belum dapat diperiksa.' });
+    }
+  }
+
   // ── GET: Ambil key aktif ──────────────────────────────────────────────────
   if (req.method === 'GET' || action === 'get') {
     const { data: keyRow } = await adminSupabase
@@ -193,16 +211,17 @@ export default async function handler(req, res) {
       createdAt: keyRow?.created_at || null,
       lastUsedAt: keyRow?.last_used_at || null,
       isPro,
+      mcpEligible,
     });
   }
 
   // ── POST: Generate key baru ───────────────────────────────────────────────
   if (action === 'generate') {
-    if (!isPro) {
+    if (!isPro && !mcpEligible) {
       return res.status(403).json({
         success: false,
         error: 'PRO_REQUIRED',
-        message: 'Developer Tools API Key hanya tersedia untuk user Pro. Upgrade di fixprom.com/#/pricing.',
+        message: 'API Key MCP khusus akun yang pernah memiliki paket Creator Pro atau Studio Business.',
       });
     }
 
