@@ -187,11 +187,11 @@ describe('Platform credential rotation', () => {
   it('uses headers for Gemini and recognizes Resend sending-only tokens without sending mail', async () => {
     const fn = vi
       .fn()
-      .mockResolvedValueOnce(mock({ models: [{ name: 'models/gemini-2.5-flash' }] }))
+      .mockResolvedValueOnce(mock({ models: [{ name: 'models/gemini-helium' }] }))
       .mockResolvedValueOnce(mock({ name: 'restricted_api_key' }, 403))
       .mockResolvedValueOnce(mock({ name: 'invalid_api_key' }, 403));
     vi.stubGlobal('fetch', fn);
-    expect((await checkProvider('gemini', key)).message).toContain('gemini-2.5-flash');
+    expect((await checkProvider('gemini', key)).message).toContain('gemini-helium');
     expect(fn.mock.calls[0][1].headers['x-goog-api-key']).toBe(key);
     expect(fn.mock.calls[0][0]).not.toContain(key);
     expect((await checkProvider('resend', key)).ok).toBe(true);
