@@ -191,7 +191,7 @@ export function buildCategorySystemPrompt(categoryPrompt = {}) {
   }
   if (CLOSING_QUESTION_CATEGORIES.has(id)) {
     sections.push(
-      '### CLOSING VOICEOVER ENGAGEMENT RULE\nJika mode suara/voiceover aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU pertanyaan terbuka singkat, natural, dan mudah dijawab yang memicu reaksi dan komentar penonton. Tetap patuhi batas kata durasi timeline (jangan memotong kalimat), dan lewati aturan ini jika pengguna memilih mode tanpa suara.',
+      '### CLOSING VOICEOVER ENGAGEMENT RULE\nJika mode suara/voiceover aktif, WAJIB akhiri voiceover pada panel terakhir dengan SATU kalimat pertanyaan terbuka lengkap (wajib berakhir dengan tanda tanya `?`, maksimal 10 kata, tidak terpotong di tengah) yang memicu reaksi dan komentar penonton. Pastikan setiap baris VO adalah kalimat utuh tanpa awalan label seperti "Bandingkan:". Lewati aturan ini jika pengguna memilih mode tanpa suara.',
     );
   }
   // Microdrama is governed exclusively by the Short Drama Studio rules; the generic

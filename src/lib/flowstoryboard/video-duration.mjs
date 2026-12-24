@@ -366,7 +366,15 @@ export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput =
       playbookWordBudgetLabel: `Use natural distinct Bahasa Indonesia narration on panels ${spokenPanels.join(', ')} (~1.8 words/sec per slot). Vary tone/voiceTag across consecutive spoken panels and never repeat similar lines.`,
     };
   }
-  if (String(categoryId || '').trim().toLowerCase() !== 'microdrama') return spec;
+  const cat = String(categoryId || '').trim().toLowerCase();
+  if (['educational-facts', 'what-if', 'mystery-horror'].includes(cat) && spec.panelCount >= 4 && spec.totalSeconds >= 15) {
+    return {
+      ...spec,
+      finalPanelWordLimit: Math.max(spec.finalPanelWordLimit, 10),
+      perPanelWordLimit: Math.max(spec.perPanelWordLimit, 10),
+    };
+  }
+  if (cat !== 'microdrama') return spec;
   const budget = getMicrodramaDialogueBudget(spec.totalSeconds);
   return {
     ...spec,
