@@ -4,8 +4,9 @@ import oauth from '../../api/oauth.js';
 // @ts-expect-error PKCE utility is a JavaScript server module without declarations.
 import { pkceS256 } from '../lib/flowstoryboard/crypto.mjs';
 
+const entitlement = vi.hoisted(() => ({ eligible: true }));
 vi.mock('../lib/flowstoryboard/developer-apikey.mjs', () => ({
-  verifyDeveloperApiKey: async () => ({ ok: true, planActive: true, userId: 'fixture', keyId: 'fixture-key' }),
+  verifyDeveloperApiKey: async () => ({ ok: true, planActive: false, mcpEligible: entitlement.eligible, userId: 'fixture', keyId: 'fixture-key' }),
 }));
 
 const redirects = ['', '-test', '-sandbox'].flatMap(host =>
@@ -26,6 +27,7 @@ async function request(action: string, data: Record<string, unknown>, method = '
 }
 
 beforeEach(() => {
+  entitlement.eligible = true;
   vi.stubEnv('OAUTH_SIGNING_SECRET', 'gemini-fixture-signing-secret-long-enough');
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
 });
@@ -73,6 +75,10 @@ it('registers Gemini automatically, binds consent, exchanges a code and refreshe
   expect((await request('token', refresh)).body.error).toBe('invalid_client');
   expect((await request('token', { ...refresh, client_id, client_secret: 'wrong' })).body.error).toBe('invalid_client');
   expect((await request('token', { ...refresh, client_id, client_secret })).body.access_token).toBeTruthy();
+  entitlement.eligible = false;
+  expect((await request('token', { ...refresh, client_id, client_secret })).body.error).toBe('invalid_grant');
+  const denied = await request('authorize', { ...params, api_key: 'fxp_' + 'a'.repeat(64) });
+  expect(denied.statusCode).not.toBe(302);
 });
 
 it('keeps public registration for existing clients and limits Google registrations to Gemini callbacks', async () => {

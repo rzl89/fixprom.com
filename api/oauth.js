@@ -289,9 +289,9 @@ async function verifyApiKey(rawKey) {
         status: Number(verified?.status) || 401,
       };
     }
-    if (!verified.planActive) {
+    if (!verified.mcpEligible) {
       return {
-        error: 'Akses FlowStoryboard Pro hanya tersedia selama langganan Creator Pro atau Studio Business aktif.',
+        error: 'MCP hanya tersedia untuk akun yang pernah memiliki Creator Pro atau Studio Business.',
         status: 403,
       };
     }
@@ -306,7 +306,7 @@ async function verifyApiKey(rawKey) {
       keyId: verified.keyId,
       keyPrefix: verified.keyPrefix,
       planTier: verified.planTier,
-      isPro: true,
+      mcpEligible: true,
       authMethod: 'apikey',
     };
   } catch (error) {
@@ -744,10 +744,10 @@ export default async function handler(req, res) {
           error_description: codeKey.reason || 'API Key asal kode otorisasi tidak aktif.',
         });
       }
-      if (!codeKey.planActive) {
+      if (!codeKey.mcpEligible) {
         return res.status(400).json({
           error: 'invalid_grant',
-          error_description: 'Langganan Creator Pro / Studio Business tidak aktif atau telah berakhir.',
+          error_description: 'Akun ini belum memiliki hak akses MCP.',
         });
       }
 
@@ -855,10 +855,10 @@ export default async function handler(req, res) {
           error_description: refreshKey.reason || 'API Key asal refresh token tidak aktif.',
         });
       }
-      if (!refreshKey.planActive) {
+      if (!refreshKey.mcpEligible) {
         return res.status(400).json({
           error: 'invalid_grant',
-          error_description: 'Langganan Creator Pro / Studio Business tidak aktif atau telah berakhir.',
+          error_description: 'Akun ini belum memiliki hak akses MCP.',
         });
       }
 
@@ -1003,7 +1003,7 @@ export default async function handler(req, res) {
 
     if (!verified || verified.error) {
       const cleanError = verified?.status === 403
-        ? 'Koneksi memerlukan langganan Creator Pro atau Studio Business aktif.'
+        ? 'Koneksi memerlukan akun yang pernah memiliki Creator Pro atau Studio Business.'
         : verified?.status === 401
           ? 'API Key tidak valid atau sudah dicabut. Periksa kembali kunci Anda.'
           : 'Verifikasi belum tersedia. Silakan coba lagi.';

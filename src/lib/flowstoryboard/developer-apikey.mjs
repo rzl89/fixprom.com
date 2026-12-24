@@ -8,6 +8,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
+import { readMcpEntitlement } from './mcp-entitlement.mjs';
 
 const API_KEY_RE = /^fxp_[0-9a-f]{64}$/;
 const KEY_ID_RE = /^[0-9a-zA-Z-]{8,64}$/;
@@ -85,6 +86,7 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey, signal }) {
     (profile?.plan_tier === 'pro' || profile?.plan_tier === 'studio') &&
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
   const hasCredits = (profile?.credits_balance || 0) > 0;
+  const mcpEligible = Boolean(profile) && await readMcpEntitlement(adminSupabase, row.user_id, createVerificationSignal(signal));
 
   if (typeof key === 'string') {
     // Await with a short timeout so the serverless runtime does not freeze before recording
@@ -108,6 +110,7 @@ async function verifyDirectViaSupabase({ key, keyId, serviceRoleKey, signal }) {
     keyPrefix: row.key_prefix || null,
     planTier: profile?.plan_tier || 'free',
     planActive,
+    mcpEligible,
     hasCredits,
   };
 }
@@ -202,6 +205,7 @@ export async function verifyDeveloperApiKey({ key, keyId, signal } = {}) {
     keyPrefix: result.key_prefix || null,
     planTier: result.plan_tier || 'free',
     planActive: result.plan_active === true,
+    mcpEligible: result.mcp_eligible === true,
     hasCredits: result.has_credits === true,
   };
 }

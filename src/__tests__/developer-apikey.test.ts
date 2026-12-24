@@ -35,6 +35,7 @@ describe('Developer Tools API key verifier', () => {
           key_prefix: 'fxp_12345678',
           plan_tier: 'pro',
           plan_active: true,
+          mcp_eligible: true,
           has_credits: false,
         }),
     });
@@ -52,6 +53,7 @@ describe('Developer Tools API key verifier', () => {
       userId: 'user-123',
       keyId: '12345678-abcd-1234-abcd-123456789012',
       planActive: true,
+      mcpEligible: true,
       hasCredits: false,
     });
   });
@@ -104,7 +106,7 @@ describe('Developer Tools API key verifier', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('supports key ID checks for OAuth token binding without granting access to inactive plans', async () => {
+  it('supports expired paid entitlement without granting active plan status', async () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     process.env.MCP_VERIFY_SECRET = 'unit_test_verification_secret_123';
     const fetchMock = vi.fn().mockResolvedValue({
@@ -117,6 +119,7 @@ describe('Developer Tools API key verifier', () => {
           key_id: '12345678-abcd-1234-abcd-123456789012',
           plan_tier: 'pro',
           plan_active: false,
+          mcp_eligible: true,
           has_credits: true,
         }),
     });
@@ -125,6 +128,6 @@ describe('Developer Tools API key verifier', () => {
     const result = await verifyDeveloperApiKey({ keyId: '12345678-abcd-1234-abcd-123456789012' });
 
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ key_id: '12345678-abcd-1234-abcd-123456789012' });
-    expect(result).toMatchObject({ ok: true, planActive: false, hasCredits: true });
+    expect(result).toMatchObject({ ok: true, planActive: false, mcpEligible: true, hasCredits: true });
   });
 });

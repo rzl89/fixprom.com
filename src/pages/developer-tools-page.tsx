@@ -33,6 +33,7 @@ interface ApiKeyState {
   createdAt: string | null;
   lastUsedAt: string | null;
   isPro: boolean;
+  mcpEligible: boolean;
 }
 
 type TabId = 'apikey' | 'chatgpt' | 'claude' | 'gemini' | 'api';
@@ -110,7 +111,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 // ─── Tab: API Key Generator ───────────────────────────────────────────────────
-function ApiKeyTab({ isPro }: { isPro: boolean }) {
+function ApiKeyTab({ isPro, onEligibility }: { isPro: boolean; onEligibility: (eligible: boolean) => void }) {
   const { user } = useAuthStore();
   const proPriceMonthly = useAdminStore((s) => s.settings.proPriceMonthly || 69000);
   const formattedMonthlyPrice = `Rp ${proPriceMonthly.toLocaleString('id-ID')}`;
@@ -125,6 +126,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
 
   const fetchKeyState = useCallback(async () => {
     if (!user) return;
+    setState(null);
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -133,11 +135,11 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const json = await res.json();
-      if (json.success) setState(json);
+      if (json.success) { setState(json); onEligibility(json.mcpEligible === true); }
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, onEligibility]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -179,16 +181,17 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
     } finally { setRevoking(false); }
   };
 
-  if (!isPro) {
+  if (!isPro && loading) return <p className="text-sm text-ink-secondary">Memeriksa hak akses MCP…</p>;
+  if (!isPro && !state?.mcpEligible) {
     return (
       <div className="flex flex-col items-center justify-center py-14 gap-5 text-center">
         <div className="w-14 h-14 rounded-xl bg-cinema-accent/10 border border-cinema-accent/25 flex items-center justify-center">
           <Lock className="w-6 h-6 text-cinema-accent" />
         </div>
         <div className="space-y-1.5">
-          <p className="font-display text-lg font-bold text-ink">Developer Tools — Khusus Pro</p>
+          <p className="font-display text-lg font-bold text-ink">Developer Tools — Khusus pelanggan Pro/Studio</p>
           <p className="text-xs sm:text-sm text-ink-secondary max-w-xs leading-relaxed">
-            Generate API key, sambungkan Fixprom ke ChatGPT, Claude, Gemini, atau akses langsung via REST API. Semua fitur tersedia di paket Pro.
+            MCP tetap tersedia setelah paket Pro/Studio berakhir. Direct API memerlukan paket aktif.
           </p>
         </div>
         <NavLink
@@ -206,6 +209,7 @@ function ApiKeyTab({ isPro }: { isPro: boolean }) {
     <div className="space-y-6">
       <div>
         <h3 className="font-display text-sm font-bold text-ink mb-1">API Key Anda</h3>
+        {!isPro && <p className="text-xs text-ink-secondary">Akses MCP tetap aktif. Direct API dan BYOK web memerlukan paket aktif.</p>}
         <p className="text-xs text-ink-secondary">
           Format: <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-ink border border-paper-line font-mono">fxp_...</code> —
           gunakan sebagai <code className="bg-paper-subtle px-1.5 py-0.5 rounded text-ink border border-paper-line font-mono">Authorization: Bearer {'<key>'}</code> di semua integrasi eksternal Anda.
@@ -316,7 +320,7 @@ function ChatGptTab({ isPro }: { isPro: boolean }) {
     <div className="space-y-8">
       <InfoBox type="info">
         Unduh paket <strong className="text-ink">FlowStoryboard_Pro.zip</strong> dan unggah langsung ke menu Plugin ChatGPT untuk terhubung otomatis ke akun Fixprom Anda.
-        {!isPro && <span className="ml-1 text-cinema-accent font-semibold">— Membutuhkan paket Creator Pro atau Studio Business aktif.</span>}
+        {!isPro && <span className="ml-1 text-cinema-accent font-semibold">— Membutuhkan akun yang pernah memiliki Creator Pro atau Studio Business.</span>}
       </InfoBox>
 
       {/* Cara 1 — Upload Plugin ZIP */}
@@ -652,6 +656,11 @@ curl -X POST "${MCP_URL}" \\
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export function DeveloperToolsPage() {
   const [activeTab, setActiveTab] = useState<TabId>('apikey');
+  const [mcpEligible, setMcpEligible] = useState(false);
+  const { user } = useAuthStore();
+  useEffect(() => {
+    setMcpEligible(false);
+  }, [user?.id]);
   const { isFeatureAccessible } = useSubscriptionStore();
   const { t } = useLanguageStore();
 
@@ -667,9 +676,9 @@ export function DeveloperToolsPage() {
               <Terminal className="w-4 h-4 text-cinema-accent" />
             </div>
             <h1 className="font-display text-xl font-bold text-ink">Developer Tools</h1>
-            {isPro ? (
+            {isPro || mcpEligible ? (
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                PRO ACTIVE
+                {isPro ? 'PRO ACTIVE' : 'MCP AKTIF'}
               </span>
             ) : (
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-cinema-accent/10 text-cinema-accent border border-cinema-accent/25">
@@ -714,8 +723,8 @@ export function DeveloperToolsPage() {
         </div>
 
         <div className="p-5 sm:p-8 max-w-3xl">
-          {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} />}
-          {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro} />}
+          {activeTab === 'apikey' && <ApiKeyTab isPro={isPro} onEligibility={setMcpEligible} />}
+          {activeTab === 'chatgpt' && <ChatGptTab isPro={isPro || mcpEligible} />}
           {activeTab === 'claude' && <ClaudeTab />}
           {activeTab === 'gemini' && <GeminiTab />}
           {activeTab === 'api' && <DirectApiTab isPro={isPro} />}
