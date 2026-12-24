@@ -81,7 +81,7 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
       'VLOG Masa Depan: Jalan-jalan sore di Jakarta tahun 2120 sambil mewawancarai warga lokal yang naik transportasi udara',
     ],
     exampleIdeasEn: [
-      "POV: You are an ancient spice merchant in 1527 suddenly teleported into the bustling center of 2024",
+      "POV: You are an ancient spice merchant in 1527 suddenly teleported into a bustling modern-day city center",
       "A child discovers an antique mirror that reflects daily life in the year 2100",
       "Side-by-side comparison: A student day in an ancient empire vs a modern Gen-Z student"
 ],
@@ -486,12 +486,12 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: identical camera angle, pose, and composition before and after; the same person keeps identical identity features (face shape, skin tone) across stages except for the intended change. Forbidden: real people, objects shifting position, \"before/after\" text inside the image (add it during editing), mocking the \"before\" state.",
     suggestedDuration: ['15-30s', '30-60s'],
     exampleIdeas: [
-      'Transformasi AI: Bagaimana wajah pahlawan nasional Indonesia akan terlihat jika hidup di tahun 2024',
+      'Transformasi AI: Bagaimana gaya busana tokoh fiktif klasik akan terlihat jika hidup di masa kini',
       'Before-After: Warung pinggir jalan ditransformasi AI menjadi restoran bintang 5 tapi menu tetap sama',
       'Mengubah foto lama hitam-putih keluarga menjadi berwarna dan hidup dengan AI',
     ],
     exampleIdeasEn: [
-      "AI Transformation: How iconic historical heroes would dress and look in modern 2024 streetwear",
+      "AI Transformation: How classic fictional heroes would dress and look in modern-day streetwear",
       "Before-After: A rustic street food cart transformed into a Michelin-star dining aesthetic",
       "Restoring and animating a faded 100-year-old black-and-white family photograph into vivid 4K life"
 ],
@@ -928,12 +928,12 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     suggestedDuration: ['30-60s', '1-3min'],
     exampleIdeas: [
       'Kenapa Indonesia punya 17.000 pulau tapi mayoritas penduduknya tinggal di Jawa? Penjelasan geologis dan historis',
-      'Apa yang terjadi pada tubuhmu kalau kamu hanya makan Indomie selama 30 hari? Penjelasan ilmiah',
+      'Mengapa tubuh membutuhkan elektrolit dan keseimbangan nutrisi, bukan hanya satu jenis makanan atau cairan?',
       'Komodo Dragon: satu-satunya naga sungguhan di dunia — fakta yang bikin merinding',
     ],
     exampleIdeasEn: [
       "Why our oceans contain more historical artifacts than all world museums combined",
-      "What happens to human cellular biology if you drink only pure water for 7 straight days",
+      "Why the human body needs balanced electrolytes and nutrients rather than extreme single-item diets",
       "The bizarre truth about deep-sea creatures that produce their own bioluminescent headlights"
 ],
     icon: 'Lightbulb',
@@ -1411,9 +1411,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: one step per panel, no skipped steps, consistent hands. Forbidden: faces, unsafe handling (hot oil splashing, knives pointed at hands), brand logos, readable text inside frames (step numbers and labels are added during editing).",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Make the Perfect Cheeseburger',
-      'How to Brew Perfect Drip Coffee',
-      'How to Make Crispy French Fries',
+      'Cara Membuat Cheeseburger Rumahan yang Lumer dan Juicy',
+      'Cara Menyeduh Kopi Drip yang Wangi dan Seimbang di Rumah',
+      'Cara Membuat Kentang Goreng Renyah Tahan Lama di Rumah',
     ],
     exampleIdeasEn: [
       'How to Make the Perfect Cheeseburger',
@@ -1530,9 +1530,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: materials and tools consistent, and every step visibly changes the object. Forbidden: unsafe tool use, uninsulated electrical work, faces, readable text inside frames.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Make a DIY Air Cooler with Ice and a Fan',
-      'How to Build a Modern Desk Lamp from Scrap Wood',
-      'How to Make an Automatic Plant Watering System',
+      'Cara Membuat Pendingin Ruangan Mini Sederhana dengan Es dan Kipas',
+      'Cara Membuat Lampu Meja Modern dari Kayu Bekas',
+      'Cara Membuat Penyiram Tanaman Otomatis Sederhana',
     ],
     exampleIdeasEn: [
       'How to Make a DIY Air Cooler with Ice and a Fan',
@@ -1571,8 +1571,8 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
         id: 'survival-water-shelter',
         name: 'Filter Air Darurat & Tenda Alam',
         nameEn: 'Water Filtration & Emergency Shelters',
-        description: 'Menyaring air keruh menjadi layak minum dengan arang dan pasir',
-        descriptionEn: 'Purifying wild water using layered sand, charcoal, and stone filtration',
+        description: 'Mengurangi kekeruhan air dengan arang dan pasir sebelum diolah lebih lanjut — tidak otomatis layak minum dan bahan kimia tidak hilang hanya dengan merebus',
+        descriptionEn: 'Reducing turbidity with layered sand and charcoal before proper treatment — not automatically potable and chemical contaminants are not removed by boiling alone',
       },
       {
         id: 'outdoor-knots-rigging',
@@ -1607,14 +1607,14 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: show the safety step (clearing the fire spot, treating water) as a visible action, with consistent hands and gear. Forbidden: unsafe fire use, drinking untreated water, harm to animals, faces, readable text inside frames.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Build a Mini Campfire Stove from Tin Cans',
-      'How to Start a Fire in the Wild with a Ferro Rod',
-      'How to Filter Dirty River Water Using Charcoal & Sand',
+      'Cara Membuat Kompor Darurat Mini dari Kaleng Bekas',
+      'Cara Menyalakan Api di Alam Terbuka dengan Ferro Rod Secara Aman',
+      'Cara Mengurangi Kekeruhan Air Sungai dengan Arang & Pasir Sebelum Diolah Sesuai Standar',
     ],
     exampleIdeasEn: [
       'How to Build a Mini Campfire Stove from Tin Cans',
-      'How to Start a Fire in the Wild with a Ferro Rod',
-      'How to Filter Dirty River Water Using Charcoal & Sand',
+      'How to Start a Fire in the Wild with a Ferro Rod Safely',
+      'How to Reduce River Water Turbidity with Charcoal & Sand Before Proper Treatment',
     ],
     icon: 'Flame',
   },
@@ -1665,9 +1665,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: same plant and container, with realistic growth timing (shown as time passing, not instant). Forbidden: harmful chemicals, endangered or protected plants, faces, readable text inside frames.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Grow Unlimited Fresh Basil at Home',
-      'How to Propagate Houseplants in Water Jars',
-      'How to Revive a Dying Houseplant in 3 Days',
+      'Cara Menanam Daun Basil Segar di Pot Kecil Rumah',
+      'Cara Memperbanyak Tanaman Hias dengan Stek Air',
+      'Cara Merawat Tanaman Hias Layu agar Kembali Segar Bertahap',
     ],
     exampleIdeasEn: [
       'How to Grow Unlimited Fresh Basil at Home',
@@ -1722,9 +1722,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: the experiment is safe for a beginner, the explanation is accurate, the setup is consistent. Forbidden: hazardous chemicals, explosions, ingesting materials, faces, readable text inside frames.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Create a Miniature Tornado Inside a Water Bottle',
-      'How to Reverse Images with a Single Glass of Water',
-      'How to Make Slime with Amazing Non-Newtonian Physics',
+      'Cara Membuat Pusaran Air Mini di Dalam Botol Plastik',
+      'Cara Membalik Arah Panah dengan Pembiasan Segelas Air',
+      'Cara Membuat Cairan Non-Newtonian Aman dari Tepung Maizena dan Air',
     ],
     exampleIdeasEn: [
       'How to Create a Miniature Tornado Inside a Water Bottle',
@@ -1793,9 +1793,9 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
     customDirective: "Mandatory: same desk and framing before and after, consistent hands. Forbidden: faces, app brand logos, readable text on screens or notes inside frames, exaggerated results.",
     suggestedDuration: ['10s', '15s', '15-30s'],
     exampleIdeas: [
-      'How to Set Up a Distraction-Free Desk in 5 Minutes',
-      'How to Master the 25-Minute Deep Work Sprint',
-      'How to Clean Your Computer Desktop with the 3-Folder Rule',
+      'Cara Menata Meja Kerja Bebas Distraksi dalam 5 Menit',
+      'Cara Mengatur Ritme Fokus 25 Menit (Pomodoro) yang Realistis',
+      'Cara Merapikan Desktop Komputer dengan Aturan 3 Folder',
     ],
     exampleIdeasEn: [
       'How to Set Up a Distraction-Free Desk in 5 Minutes',
@@ -1870,17 +1870,25 @@ export function getCategoriesByGroup(group: string, lang: 'id' | 'en' = 'id'): C
 }
 
 /**
- * Case-insensitive search across category `name` and `description`.
- * Returns all categories whose name OR description contains the query string.
+ * Case-insensitive search across category `name`, `description`, and all subcategory
+ * `name` / `description` fields (trims whitespace; supports ID and EN fields).
  */
 export function searchCategories(query: string, lang: 'id' | 'en' = 'id'): ContentCategory[] {
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
   const categories = getLocalizedCategories(lang);
+  if (!q) return categories;
   return categories.filter(
     (c) =>
       c.name.toLowerCase().includes(q) ||
       c.description.toLowerCase().includes(q) ||
       (c.nameEn && c.nameEn.toLowerCase().includes(q)) ||
-      (c.descriptionEn && c.descriptionEn.toLowerCase().includes(q)),
+      (c.descriptionEn && c.descriptionEn.toLowerCase().includes(q)) ||
+      c.subcategories.some(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.description.toLowerCase().includes(q) ||
+          (s.nameEn && s.nameEn.toLowerCase().includes(q)) ||
+          (s.descriptionEn && s.descriptionEn.toLowerCase().includes(q)),
+      ),
   );
 }

@@ -1449,12 +1449,22 @@ const StudioSession: React.FC = () => {
     'How-To & Viral Knowledge',
   ];
 
+  const normalizedCategorySearch = categorySearch.trim().toLowerCase();
   const filteredCategories = localizedCategories.filter((cat) => {
     const matchGroup = selectedGroupId === 'all' || cat.group === selectedGroupId || (cat.groupEn && cat.groupEn === selectedGroupId);
     const matchSearch =
-      categorySearch === '' ||
-      cat.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
-      cat.description.toLowerCase().includes(categorySearch.toLowerCase());
+      normalizedCategorySearch === '' ||
+      cat.name.toLowerCase().includes(normalizedCategorySearch) ||
+      cat.description.toLowerCase().includes(normalizedCategorySearch) ||
+      (cat.nameEn && cat.nameEn.toLowerCase().includes(normalizedCategorySearch)) ||
+      (cat.descriptionEn && cat.descriptionEn.toLowerCase().includes(normalizedCategorySearch)) ||
+      cat.subcategories.some(
+        (sub) =>
+          sub.name.toLowerCase().includes(normalizedCategorySearch) ||
+          sub.description.toLowerCase().includes(normalizedCategorySearch) ||
+          (sub.nameEn && sub.nameEn.toLowerCase().includes(normalizedCategorySearch)) ||
+          (sub.descriptionEn && sub.descriptionEn.toLowerCase().includes(normalizedCategorySearch)),
+      );
     return matchGroup && matchSearch;
   });
 
