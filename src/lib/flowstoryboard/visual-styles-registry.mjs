@@ -359,13 +359,13 @@ export const VISUAL_STYLES_REGISTRY = [
     name: '21 — Motion Graphic / Infographic Explainer',
     category: 'Commercial',
     description:
-      'Visualisasi edukasi & sains 2.5D modern ala Kurzgesagt/Vox dengan ikonografi geometris tajam, partikel orbital 3D bercahaya, dan kontras warna zamrud-amber.',
+      'Visualisasi edukasi, dokumenter & sains 2.5D/3D modern terinspirasi Vox, Kurzgesagt, Fern, 3Blue1Brown, dan Branch Education: ikonografi geometris tajam, diagram cutaway berlapis, peta/data bergerak dengan easing halus, pergantian fokus tiap 3,5–5 detik, dan kontras warna zamrud-amber yang jernih di 9:16 maupun 16:9.',
     promptKeywords:
-      'Clean 2.5D modern vector motion-graphics explainer, deep slate canvas, luminous geometric visual metaphors and clean cutaway diagrams, volumetric orbital particle streams, emerald and amber accent glow, Kurzgesagt-grade visual clarity, zero unreadable tiny text',
+      'High-clarity 2.5D/3D modern motion-graphics explainer inspired by Vox, Kurzgesagt, Fern, 3Blue1Brown, and Branch Education, deep slate studio canvas, luminous geometric visual metaphors, crisp layered cutaway diagrams and animated maps, clean data-viz callout motion with smooth cubic-bezier easing, orbital volumetric particle streams, purposeful focal state change every 3.5–5 seconds, emerald and amber accent glow, native portrait 9:16 and 16:9 safe framing, zero unreadable tiny text or gibberish chart labels',
     negativePrompt:
-      'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, shaky handheld camera',
+      'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, tiny cluttered text, shaky handheld camera, jarring static lecture slides',
     mcpNegativePrompt:
-      'no photorealistic human skin, no messy cluttered backgrounds, no film grain, no handheld camera shake',
+      'no photorealistic human skin, no messy cluttered backgrounds, no gibberish chart labels, no film grain, no handheld camera shake',
     sampleImageUrl: '/previews/styles/21_motion-graphic-explainer.png',
   },
   {
