@@ -19,12 +19,18 @@ describe('Category template ideas & isolated variation axes', () => {
     const fantasy = getTemplateIdeasForCategory('fantasy-mythology', 'id').flatMap((g) => g.items);
     const cooking = getTemplateIdeasForCategory('howto-cooking', 'id').flatMap((g) => g.items);
     const mystery = getTemplateIdeasForCategory('mystery-horror', 'id').flatMap((g) => g.items);
+    const edu = getTemplateIdeasForCategory('educational-facts', 'id').flatMap((g) => g.items);
+    const whatIf = getTemplateIdeasForCategory('what-if', 'id').flatMap((g) => g.items);
 
     expect(stickman.length).toBeGreaterThan(0);
     expect(fantasy.length).toBeGreaterThan(0);
     expect(cooking.length).toBeGreaterThan(0);
     expect(mystery.length).toBe(15);
     expect(getTemplateIdeasForCategory('mystery-horror', 'id')).toHaveLength(5);
+    expect(edu.length).toBe(15);
+    expect(getTemplateIdeasForCategory('educational-facts', 'id')).toHaveLength(5);
+    expect(whatIf.length).toBe(15);
+    expect(getTemplateIdeasForCategory('what-if', 'id')).toHaveLength(5);
 
     const stickmanIds = new Set(stickman.map((i) => i.id));
     const fantasyIds = new Set(fantasy.map((i) => i.id));
@@ -42,6 +48,10 @@ describe('Category template ideas & isolated variation axes', () => {
     expect(findCategoryTemplateById('howto-cooking', stickman[0].id)).toBeNull();
     expect(findCategoryTemplateById('stickman', 'mh_pocong_gang_makam')).toBeNull();
     expect(findCategoryTemplateById('mystery-horror', 'mh_pocong_gang_makam')?.badge).toBe('Pocong');
+    expect(findCategoryTemplateById('what-if', 'ef_luka_kertas_perih')).toBeNull();
+    expect(findCategoryTemplateById('educational-facts', 'wi_internet_mati_7hari')).toBeNull();
+    expect(findCategoryTemplateById('educational-facts', 'ef_luka_kertas_perih')?.badge).toBe('Tubuh');
+    expect(findCategoryTemplateById('what-if', 'wi_internet_mati_7hari')?.badge).toBe('Internet');
   });
 
   it('uses distinct variation indicators for storytelling, how-to/education, kids, what-if, and visual sensory', () => {

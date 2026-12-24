@@ -25,7 +25,12 @@ export function getTemplateIdeasForCategory(
   const id = String(categoryId || '').trim();
   if (!id) return [];
 
-  if (id === 'fantasy-mythology' || id === 'mystery-horror') {
+  if (
+    id === 'fantasy-mythology' ||
+    id === 'mystery-horror' ||
+    id === 'educational-facts' ||
+    id === 'what-if'
+  ) {
     return getSharedTemplateIdeasForCategory(id, lang);
   }
 
