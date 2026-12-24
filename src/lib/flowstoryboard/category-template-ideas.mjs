@@ -13,6 +13,10 @@ import {
   FANTASY_IDEA_GROUPS,
   FANTASY_MYTHOLOGY_IDEAS,
 } from '../../data/fantasy-mythology-ideas.mjs';
+import {
+  MYSTERY_HORROR_IDEA_GROUPS,
+  MYSTERY_HORROR_IDEAS,
+} from '../../data/mystery-horror-ideas.mjs';
 import { webSubcategories } from './web-subcategories.mjs';
 
 export const VARIATION_AXES = Object.freeze({
@@ -221,6 +225,21 @@ export function getSharedTemplateIdeasForCategory(categoryId = '', lang = 'id') 
         label: lang === 'en' ? item.titleEn : item.titleId,
         description: item.storyIdeaId,
         badge: item.eraBadge,
+      })),
+    })).filter((g) => g.items.length > 0);
+  }
+
+  if (id === 'mystery-horror') {
+    return MYSTERY_HORROR_IDEA_GROUPS.map((group) => ({
+      id: group.id,
+      label: lang === 'en' ? group.labelEn : group.labelId,
+      items: MYSTERY_HORROR_IDEAS.filter((item) => item.group === group.id).map((item) => ({
+        id: item.id,
+        groupId: group.id,
+        groupLabel: lang === 'en' ? group.labelEn : group.labelId,
+        label: lang === 'en' ? item.titleEn : item.titleId,
+        description: item.storyIdeaId,
+        badge: item.badge,
       })),
     })).filter((g) => g.items.length > 0);
   }

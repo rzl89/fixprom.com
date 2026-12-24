@@ -1006,16 +1006,6 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
       'Misteri hilangnya kapal dan sinyal radio ganjil di perairan Laut Jawa & Selat Makassar',
       'Monster aneh realistis muncul di tepi hutan hujan Kalimantan saat penjelajah malam kehilangan arah',
     ],
-    exampleIdeasEn: [
-      'A realistic pocong apparition spotted at the end of a narrow Indonesian village alley past a graveyard at night',
-      'A kuntilanak standing beneath a banyan tree near grandma’s village home that shifts position with every flashlight sweep',
-      '02:00 AM terror in an old Indonesian boarding-house corridor as an empty room door swings open revealing a shadow',
-      'Village night watch post (pos ronda): approaching footsteps lead to a towering dark genderuwo-like figure in the mist',
-      'Closed Indonesian roadside stall CCTV at 03:00 AM catches a creeping figure across the tiled porch',
-      'Eerie late-night incident on Indonesia’s quiet Pantura road or Cipularang toll highway as sudden fog closes in',
-      'Missing vessel and strange radio signals across the Java Sea and Makassar Strait',
-      'An uncanny, realistic forest monster spotted on the edge of a misty Kalimantan rainforest at night',
-    ],
     icon: 'Ghost',
   },
 

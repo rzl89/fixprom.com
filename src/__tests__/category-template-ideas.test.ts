@@ -18,22 +18,30 @@ describe('Category template ideas & isolated variation axes', () => {
     const stickman = getTemplateIdeasForCategory('stickman', 'id').flatMap((g) => g.items);
     const fantasy = getTemplateIdeasForCategory('fantasy-mythology', 'id').flatMap((g) => g.items);
     const cooking = getTemplateIdeasForCategory('howto-cooking', 'id').flatMap((g) => g.items);
+    const mystery = getTemplateIdeasForCategory('mystery-horror', 'id').flatMap((g) => g.items);
 
     expect(stickman.length).toBeGreaterThan(0);
     expect(fantasy.length).toBeGreaterThan(0);
     expect(cooking.length).toBeGreaterThan(0);
+    expect(mystery.length).toBe(15);
+    expect(getTemplateIdeasForCategory('mystery-horror', 'id')).toHaveLength(5);
 
     const stickmanIds = new Set(stickman.map((i) => i.id));
     const fantasyIds = new Set(fantasy.map((i) => i.id));
     const cookingIds = new Set(cooking.map((i) => i.id));
+    const mysteryIds = new Set(mystery.map((i) => i.id));
 
     for (const id of fantasyIds) expect(stickmanIds.has(id)).toBe(false);
     for (const id of cookingIds) expect(stickmanIds.has(id)).toBe(false);
     for (const id of cookingIds) expect(fantasyIds.has(id)).toBe(false);
+    for (const id of mysteryIds) expect(stickmanIds.has(id)).toBe(false);
+    for (const id of mysteryIds) expect(fantasyIds.has(id)).toBe(false);
 
     // Cross-category lookup must return null
     expect(findCategoryTemplateById('stickman', 'folklore_danau_toba')).toBeNull();
     expect(findCategoryTemplateById('howto-cooking', stickman[0].id)).toBeNull();
+    expect(findCategoryTemplateById('stickman', 'mh_pocong_gang_makam')).toBeNull();
+    expect(findCategoryTemplateById('mystery-horror', 'mh_pocong_gang_makam')?.badge).toBe('Pocong');
   });
 
   it('uses distinct variation indicators for storytelling, how-to/education, kids, what-if, and visual sensory', () => {
