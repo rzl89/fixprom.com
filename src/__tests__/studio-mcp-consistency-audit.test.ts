@@ -5,7 +5,8 @@ import {
   getCategoryById,
   searchCategories,
 } from '@/context-engine';
-import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
+import { DEFAULT_CATEGORY_PROMPTS, sanitizeVoiceoverLine } from '@/lib/flowstoryboard/category-defaults.mjs';
+import { buildPanelTimelineSpec } from '@/lib/flowstoryboard/video-duration.mjs';
 import {
   buildCategorySystemPrompt,
   containsForeignCategoryDirective,
@@ -133,9 +134,25 @@ describe('Studio & MCP Consistency Audit Regressions', () => {
     for (const id of ['educational-facts', 'what-if', 'mystery-horror']) {
       const built = buildCategorySystemPrompt(resolveCategoryPrompt(id));
       expect(built, `${id} missing closing VO rule`).toContain('### CLOSING VOICEOVER ENGAGEMENT RULE');
-      expect(built).toContain('SATU pertanyaan terbuka singkat');
+      expect(built).toContain('SATU kalimat pertanyaan terbuka lengkap');
     }
     const affiliate = buildCategorySystemPrompt(resolveCategoryPrompt('affiliate-marketing'));
     expect(affiliate).not.toContain('### CLOSING VOICEOVER ENGAGEMENT RULE');
+  });
+
+  it('prevents closing question truncation on 30s edu/what-if/mystery and strips Bandingkan label', () => {
+    for (const id of ['educational-facts', 'what-if', 'mystery-horror']) {
+      const spec = buildPanelTimelineSpec(30, 8, id);
+      expect(spec.finalPanelWordLimit, `${id} finalPanelWordLimit too small`).toBeGreaterThanOrEqual(10);
+      expect(spec.perPanelWordLimit, `${id} perPanelWordLimit too small`).toBeGreaterThanOrEqual(10);
+    }
+    const eduPrompt = buildCategorySystemPrompt(resolveCategoryPrompt('educational-facts'));
+    expect(eduPrompt).toContain('konsensus ilmiah terbaru');
+    const whatIfPrompt = buildCategorySystemPrompt(resolveCategoryPrompt('what-if'));
+    expect(whatIfPrompt).toContain('fakta ilmiah terbaru');
+
+    const cleaned = sanitizeVoiceoverLine('Bandingkan: "yang diiris punya permukaan terbuka"', 10);
+    expect(cleaned).not.toMatch(/^Bandingkan/i);
+    expect(cleaned.toLowerCase()).toContain('yang diiris punya permukaan terbuka');
   });
 });
