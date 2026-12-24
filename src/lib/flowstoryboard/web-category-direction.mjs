@@ -171,11 +171,11 @@ const entries = {
       'Unresolved open question triggering viewer reactions',
     ],
     camera:
-      'Low-key practical lighting, dramatic shifts toward the anomaly, and clear close/medium framing on tense, scared, bewildered character faces.',
+      'Low-key practical lighting in authentic Indonesian settings, flickering light/shadows, light fog, slow push-in, subtle Dutch angle, slight handheld tremor, and clear close/medium framing on tense, scared, bewildered faces.',
     voice:
-      'Interconnected lines with escalating voiceTag intonation: curious/puzzled → tense/whispering → fearful/astonished → provocative closing question.',
-    music: 'Low building dissonance with sudden tension drop before the reveal',
-    sound: 'Localized offscreen cue escalating into a startling practical reveal sound',
+      'Familiar, logical everyday Indonesian lines interconnected across panels with escalating voiceTag intonation: curious/puzzled → tense/whispering → fearful/astonished → provocative closing question.',
+    music: 'Low building dissonance/bass drone cutting to brief tense silence right before the climax reveal',
+    sound: 'Localized Indonesian night ambience, creaking wooden door, held breath, low bass hit, and brief dead silence before a startling reveal cue',
     trend: 'Lead with an astonishing eerie visual transformation and end with a question that sparks comments.',
   },
   'animal-pet': {
