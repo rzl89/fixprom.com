@@ -346,25 +346,43 @@ export function computeAutoClipSegmentationSpec(
 export function getTimeTravelSpokenPanels(totalSecondsInput = 30) {
   const sec = parseDurationSeconds(totalSecondsInput, 30);
   if (sec <= 16) return [1, 2, 5, 7];
-  if (sec <= 35) return [1, 2, 4, 7, 9];
-  return [1, 2, 4, 5, 7, 9];
+  return Array.from({ length: 9 }, (_, i) => i + 1);
+}
+
+// All longer travel-vlog shots are available for connected narration; short clips keep
+// natural silence and urgent moments may pause for physical sound.
+export function timeTravelSpeechProfile(panelSeconds = []) {
+  if (!Array.isArray(panelSeconds) || !panelSeconds.length || panelSeconds.some(sec => !Number.isFinite(sec) || sec <= 0)) return null;
+  const seconds = panelSeconds.reduce((sum, sec) => sum + sec, 0);
+  const count = panelSeconds.length;
+  const activePanels = count === 9 ? getTimeTravelSpokenPanels(seconds) : Array.from({length:count},(_,i)=>i+1);
+  const endBufferSeconds = seconds > 16 ? 0.5 : 0;
+  const rate = seconds > 16 ? 2.05 : 1.8;
+  const panelWordCaps = panelSeconds.map((sec, i) => activePanels.includes(i+1)
+    ? Math.max(0, Math.floor((sec - (i === count - 1 ? endBufferSeconds : 0)) * rate)) : 0);
+  const maxWords = panelWordCaps.reduce((sum, n) => sum + n, 0);
+  const targetMin = Math.floor(maxWords * .8);
+  const coverage = 'Connected natural Bahasa Indonesia travel-vlog narration, not merely peak reactions. Open with the era/year and place if it fits; later lines explain new visible discoveries and activities in order. Leave brief natural pauses only as appropriate to the event. Off-camera host voice on POV shots; no forced lip-sync.';
+  const label = `Aim for ${targetMin}–${maxWords} words across ${Math.round(seconds)}s when the visit supports that depth. Available spoken panels: ${activePanels.join(', ')}; per-shot word caps: ${panelWordCaps.join(', ')}. Never pad or invent facts; leave genuinely silent shots empty.`;
+  return {activePanels, panelWordCaps, maxWords, targetMin, endBufferSeconds, coverage, label};
 }
 
 export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8, categoryId = '') {
   const spec = buildStandardPanelTimelineSpec(totalSecondsInput, panelCountInput);
-  if (categoryId === 'time-travel' && spec.panelCount === 9) {
-    const spokenPanels = getTimeTravelSpokenPanels(spec.totalSeconds);
-    const panelCaps = spec.panelSeconds.map((sec) => Math.max(2, Math.floor(sec * 1.8)));
-    const maxTotalVoWords = spokenPanels.reduce((sum, p) => sum + panelCaps[p - 1], 0);
+  if (categoryId === 'time-travel' && (spec.panelCount === 9 || spec.totalSeconds > 16)) {
+    const travelSpeechProfile = timeTravelSpeechProfile(spec.panelSeconds);
     return {
       ...spec,
-      peakPanel: 7,
-      recommendedSpokenPanels: spokenPanels,
-      maxSpokenPanels: spokenPanels.length,
-      finalPanelWordLimit: panelCaps[8],
-      perPanelWordLimit: Math.max(...panelCaps),
-      maxTotalVoWords,
-      playbookWordBudgetLabel: `Use natural distinct Bahasa Indonesia narration on panels ${spokenPanels.join(', ')} (~1.8 words/sec per slot). Vary tone/voiceTag across consecutive spoken panels and never repeat similar lines.`,
+      travelSpeechProfile,
+      ...(spec.panelCount === 9 ? { peakPanel: 7 } : {}),
+      recommendedSpokenPanels: travelSpeechProfile.activePanels,
+      maxSpokenPanels: travelSpeechProfile.activePanels.length,
+      finalPanelWordLimit: travelSpeechProfile.panelWordCaps.at(-1),
+      perPanelWordLimit: Math.max(...travelSpeechProfile.panelWordCaps),
+      maxTotalVoWords: travelSpeechProfile.maxWords,
+      commercialMaxWords: travelSpeechProfile.maxWords,
+      endBufferSeconds: travelSpeechProfile.endBufferSeconds,
+      playbookWordBudgetLabel: travelSpeechProfile.label,
     };
   }
   const cat = String(categoryId || '').trim().toLowerCase();
@@ -581,7 +599,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     let effectiveCap = spec.peakPanel === idx + 1
       ? Math.max(2, Math.floor((spec.panelSeconds?.[idx] || 1.5) * 1.8))
       : perPanelWordLimit;
-    if (spec.commercialCopyProfile) effectiveCap = spec.commercialCopyProfile.panelWordCaps[idx] || 0;
+    if (spec.commercialCopyProfile || spec.travelSpeechProfile) effectiveCap = (spec.commercialCopyProfile || spec.travelSpeechProfile).panelWordCaps[idx] || 0;
     else if (isFinal && finalPanelWordLimit > 0) {
       const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,64}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
       const rawSpokenWords = strippedRaw ? strippedRaw.split(/\s+/).filter(Boolean).length : 0;
@@ -622,7 +640,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   });
 
   const lastIdx = cleaned.length - 1;
-  if (lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
+  if (!spec.travelSpeechProfile && lastIdx >= 1 && finalPanelWordLimit === 0 && cleaned[lastIdx].line) {
     // The final slot is a mandatory silent landing hold. Rescue the complete final
     // utterance only when the preceding panel is empty; never splice two speakers together.
     if (!cleaned[lastIdx - 1].line) {
@@ -805,7 +823,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       : [];
     let syncedLines = rawLines;
 
-    if (!spec.peakPanel && !spec.commercialCopyProfile && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
+    if (!spec.travelSpeechProfile && !spec.commercialCopyProfile && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
       const cap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
       syncedLines = [
         {
@@ -834,7 +852,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       const perPanelRaw = Array.from({ length: panelCount }, (_, idx) => {
         const audioStr = String(existingTimeline[idx]?.audio || '');
         const audioQuoteMatch = /\b(?:VO|Dialogue)(?:\s*\[[^\]]*\])?\s*:\s*["“]([^"”]+)["”]/i.exec(audioStr);
-        if (audioQuoteMatch) {
+        if (audioQuoteMatch && !spec.commercialCopyProfile && !spec.travelSpeechProfile) {
           if (!isCharDialogue) return audioQuoteMatch[1];
           const parsed = splitCharacterDialogueLine(
             audioQuoteMatch[1],
@@ -842,7 +860,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
           );
           return parsed.speaker ? parsed.speaker + ': ' + parsed.spokenText : parsed.spokenText;
         }
-        if (rawLines.length === panelCount) {
+        if (!spec.commercialCopyProfile && !spec.travelSpeechProfile && rawLines.length === panelCount) {
           return isCharDialogue ? toSpeakerPrefixedLine(rawLines[idx] || {}) : rawLines[idx]?.line || '';
         }
         return '';
@@ -850,14 +868,21 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
 
       rawLines.forEach((ln) => {
         if (!ln?.line) return;
-        const matchedIdx = oldSlotToIdx.get(String(ln.time || '').trim());
+        const lineTime = String(ln.time || '').trim();
+        const exactIdx = oldSlotToIdx.get(lineTime) ?? slots.indexOf(lineTime);
+        // Older short templates store one line over two adjacent shots. Retiming
+        // into a detailed profile keeps the utterance on the window's actual start.
+        const legacyStart = lineTime.split('-')[0];
+        const matchedIdx = exactIdx >= 0 ? exactIdx : (spec.commercialCopyProfile || spec.travelSpeechProfile)
+          ? existingTimeline.findIndex(item => String(item?.time || '').split('-')[0] === legacyStart)
+          : -1;
         if (typeof matchedIdx === 'number' && matchedIdx >= 0 && matchedIdx < panelCount && !perPanelRaw[matchedIdx]) {
           perPanelRaw[matchedIdx] = isCharDialogue ? toSpeakerPrefixedLine(ln) : ln.line;
         }
       });
 
       // Fallback if timestamps came from a custom external format with no slot match
-      if (perPanelRaw.every((v) => !v)) {
+      if (!spec.commercialCopyProfile && !spec.travelSpeechProfile && perPanelRaw.every((v) => !v)) {
         rawLines.slice(0, panelCount).forEach((ln, idx) => {
           perPanelRaw[idx] = isCharDialogue ? toSpeakerPrefixedLine(ln || {}) : ln?.line || '';
         });
@@ -924,8 +949,8 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         ? 'No voiceover — pure visual motion, music, and SFX only'
         : spec.commercialCopyProfile
         ? spec.commercialCopyProfile.coverage + ' ' + spec.commercialCopyProfile.label
-        : spec.peakPanel
-        ? 'Begin the short reaction on the visible action in panel 7. Leave the rest of the panel for event sound only.'
+        : spec.travelSpeechProfile
+        ? spec.travelSpeechProfile.coverage + ' ' + spec.travelSpeechProfile.label
         : panelCount === 9 && syncedLines.length <= 2
         ? `LIGHT background narration (~50% runtime coverage, about ${Math.round(totalSeconds * 0.5)} seconds of speech out of ${totalSeconds}s; -14 LUFS vocal mix, -8 dB SFX ducking, >= ${spec.endBufferSeconds.toFixed(1)}s landing buffer before end).`
         : rawCoverage
@@ -955,7 +980,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         total_word_limit:
           syncedLines.length === 0
             ? '0 words'
-            : !spec.peakPanel && !spec.commercialCopyProfile && panelCount === 9 && syncedLines.length <= 2
+            : !spec.travelSpeechProfile && !spec.commercialCopyProfile && panelCount === 9 && syncedLines.length <= 2
             ? `maximum ${spec.commercialMaxWords} spoken words across the ${totalSeconds}s video`
             : spec.playbookWordBudgetLabel,
       },

@@ -329,8 +329,8 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
   it('accepts a clean travel storyboard locally and only spends a second LLM review when speech checks fail', async () => {
     const spec = buildPanelTimelineSpec('30s', 9, 'time-travel');
     const activePanels = new Set(spec.recommendedSpokenPanels);
-    const lines = ['Awas, air naik!', 'Deknya miring!', 'Pegangan ku lepas!', 'Cepat naik sekarang!', 'Kapal makin miring!', 'Tolong aku!'];
-    const tags = ['panicked, breathless', 'fearful, trembling', 'anxious, hushed', 'urgent, cracking', 'shaken, urgent', 'terrified, breathless'];
+    const lines = ['Titanic, tahun 1912!', 'Deknya miring!', 'Pegangan ku lepas!', 'Cepat naik sekarang!', 'Airnya sudah sampai rel!', 'Lampunya mulai padam!', 'Lihat, haluannya turun!', 'Aku berpegangan di sini!', 'Kita harus tetap waspada.'];
+    const tags = ['panicked, breathless', 'fearful, trembling', 'anxious, hushed', 'urgent, cracking', 'shaken, urgent', 'terrified, breathless', 'stunned', 'straining', 'uneasy'];
     let lineIndex = 0;
     let tagIndex = 0;
     const scenes = spec.slots.map((_, i) => {

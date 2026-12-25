@@ -364,7 +364,7 @@ Repeat the scene object for sceneNumber 2 through ${panelTotal}, filling distinc
 }`;
   }
 
-  const spec = buildPanelTimelineSpec(totalSec, panelTotal);
+  const spec = buildPanelTimelineSpec(totalSec, panelTotal, categoryId);
   const isCharacterDialogue = includeVoiceover && dialogueMode === 'character_dialogue';
   const isNarrationOnly = includeVoiceover && dialogueMode === 'narration';
 
@@ -912,7 +912,7 @@ export function compileCanonicalStoryboardBlueprint(
     const cleanDialogue = includeVoiceover && !isNarrationMode ? cleanVo : '';
     const cleanNarration =
       includeVoiceover && !isCharacterDialogueMode
-        ? timelineSpec.commercialCopyProfile
+        ? (timelineSpec.commercialCopyProfile || timelineSpec.travelSpeechProfile)
           ? isNarrationMode ? cleanVo : ''
           : isNarrationMode || shortAd
           ? cleanVo
@@ -1252,7 +1252,7 @@ export function compileCanonicalStoryboardBlueprint(
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
 
   const rawBaseVideoPromptJson =
-    !isMicrodrama && !isTravel && pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
+    !isMicrodrama && !isTravel && !timelineSpec.commercialCopyProfile && pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
       ? pkg.videoPromptJson
       : isAdOrAffiliate
       ? {
@@ -1288,7 +1288,7 @@ export function compileCanonicalStoryboardBlueprint(
                     ? timelineSpec.commercialCopyProfile.coverage + ' ' + timelineSpec.commercialCopyProfile.label
                     : `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
                   voice_match_rule: isTimeTravelVlog
-                    ? 'Keep spontaneous Indonesian reactions short. Off-camera host voice on POV shots. Let the environmental sound take over after the climax.'
+                    ? 'Natural connected Indonesian travel-vlog narration, beginning with the era/year. Explain the visible activities and discoveries with the available time; use off-camera host voice on POV shots and leave brief natural event-sound pauses.'
                     : expectedPanelCount === 2
                     ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
                     : isCharacterDialogueMode
@@ -1339,7 +1339,7 @@ export function compileCanonicalStoryboardBlueprint(
               ? {
                   coverage_rule: `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${totalSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${totalSec}.0s so final word never cuts off).`,
                   voice_match_rule: isTimeTravelVlog
-                    ? 'Keep spontaneous Indonesian reactions short. Off-camera host voice on POV shots. Let the environmental sound take over after the climax.'
+                    ? 'Natural connected Indonesian travel-vlog narration, beginning with the era/year. Explain the visible activities and discoveries with the available time; use off-camera host voice on POV shots and leave brief natural event-sound pauses.'
                     : expectedPanelCount === 2
                     ? 'Off-camera voiceover added in post-editing — NO lip-sync mouth movement on the 2-Keyframe morph clip (mouths stay naturally relaxed)'
                     : isCharacterDialogueMode

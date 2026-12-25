@@ -160,6 +160,9 @@ it.each(travelDurations)(
             'Lampu lorong mulai berkedip.',
             'Ombak menghantam dinding baja.',
             'Haluan perlahan menghilang.',
+            'Air terus naik di tangga.',
+            'Di depan masih ada cahaya.',
+            'Aku masih memegang pagar.',
             'Sunyi kembali di laut.',
           ];
     const sampleTags = [
@@ -169,6 +172,9 @@ it.each(travelDurations)(
       'urgent, breathless',
       'awed, low voice',
       'somber, reflective',
+      'watchful',
+      'nervous',
+      'quietly astonished',
     ];
     const scenes = spec.slots.map((_, i) => {
       const idx = activePanels.indexOf(i + 1);
@@ -211,6 +217,8 @@ it.each(travelDurations)(
     ).structuredContent;
     const expected = activePanels.map((p) => spec.slots[p - 1]);
     expect(b.timeline.voiceover_windows).toEqual(expected);
+    // A validation call receives the actual host-authored lines, not an empty template.
+    b.templates.video_json.audio_design.voiceover.lines = result.videoPromptJson.audio_design.voiceover.lines;
     const checked = await executeTool(
       'flowstoryboard_validate',
       {

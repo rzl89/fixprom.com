@@ -760,10 +760,9 @@ export async function executeTool(toolName, args) {
     const baseCommercialTimeline = isCommercialCategory(args.category_id) && durations && buildTimeline(durations);
     const copyProfile = baseCommercialTimeline?.ok ? commercialSpeechProfile(args.category_id, durations) : null;
     const windows =
-      args.voiceover_windows ||
       (travelSpec
         ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
-        : copyProfile ? copyProfile.activePanels.map(p => baseCommercialTimeline.slots[p - 1]) : undefined);
+        : copyProfile ? copyProfile.activePanels.map(p => baseCommercialTimeline.slots[p - 1]) : args.voiceover_windows);
     const normalizedStyle = normalizeStyleCode(
       args.style_code,
       args.image_json?.style || args.video_json?.style || ''
@@ -1109,7 +1108,7 @@ export async function executeTool(toolName, args) {
     );
     if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
-    const commercialSilent = isCommercialCategory(args?.categoryId) && (args?.includeVoiceover === false || args?.dialogueMode === 'none' || args?.dialogLanguage === 'none');
+    const commercialSilent = (isCommercialCategory(args?.categoryId) || isTimeTravelBlueprint) && (args?.includeVoiceover === false || args?.dialogueMode === 'none' || args?.dialogLanguage === 'none');
     const voLang = requestedVoice === 'NONE' || commercialSilent ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
     const productFacts = isCommercialCategory(args?.categoryId) ? commercialCopyEvidence({
       description: args?.productDescription, facts: args?.productFacts || args?.productKeyFeatures,
@@ -1126,7 +1125,7 @@ export async function executeTool(toolName, args) {
       categoryId: args?.categoryId || '',
     });
     const mediaRule = getCategoryMediaRule(args?.categoryId, args?.projectType);
-    const isAd = mediaRule.mediaMode === 'commercial_ad' || Boolean(args?.productCategory);
+    const isAd = mediaRule.mediaMode === 'commercial_ad' || (!isTimeTravelBlueprint && Boolean(args?.productCategory));
     if (isAd) {
       const productAdImageLock = [
         'no product redesign', 'no substitute product', 'no altered product silhouette', 'no changed packaging geometry',
@@ -1318,8 +1317,11 @@ export async function executeTool(toolName, args) {
         voiceoverTemplate.total_word_limit = '0 words';
       } else {
         if (isTimeTravelBlueprint) {
-          const activePanels = travelSpec?.recommendedSpokenPanels || [1, 2, 4, 7, 9];
-          voiceoverTemplate.coverage_rule = `Use natural distinct Bahasa Indonesia narration across panels ${activePanels.join(', ')} (~1.8 words/sec per slot), Panel 1 introduces the era or year and the location if it fits. Like a professional travel vlogger, each later line adds plain-language context about a new visible discovery or activity. Leave silent panels for event sound. Never repeat or paraphrase the same sentence across panels and vary voiceTag tone on consecutive spoken panels.`;
+          const activePanels = travelSpec?.recommendedSpokenPanels || Array.from({length:9},(_,i)=>i+1);
+          voiceoverTemplate.coverage_rule = travelSpec?.travelSpeechProfile
+            ? travelSpec.travelSpeechProfile.coverage + ' ' + travelSpec.travelSpeechProfile.label + ' Panel 1 introduces the era or year. Leave silent panels for event sound. Never repeat or paraphrase the same sentence across panels.'
+            : `Use natural distinct Bahasa Indonesia narration across panels ${activePanels.join(', ')} with an era-first opening, connected discoveries and natural pauses.`;
+          if (travelSpec?.travelSpeechProfile) voiceoverTemplate.total_word_limit = 'maximum ' + travelSpec.travelSpeechProfile.maxWords + ' spoken words across the whole voiceover';
           voiceoverTemplate.voice_match_rule = 'Same host voice across all shots, off-camera in eye-level POV. Never lip-sync a listener.';
           voiceoverTemplate.lines = timeline.voiceover_windows.map((time, index) => ({
             time,

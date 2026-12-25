@@ -764,6 +764,7 @@ export async function developStoryFromIdea(
         // Microdrama dialogue is one utterance with 1–4 short sentences per panel (9–22 words).
         // The old 10-word sanitize cap silently truncated it, so TTS read a different script
         // than the generated storyboard. Keep the full speaker-prefixed line for microdrama.
+        const preserveProfileSpeech = isAdOrAffiliate || idea.categoryId === 'time-travel';
         const mapSceneDialogueForClient = (rawScene: any): string | undefined => {
           const rawDialogue = String(rawScene?.dialogue || '').trim();
           if (isMicrodramaCategory) {
@@ -774,13 +775,13 @@ export async function developStoryFromIdea(
             );
           }
           return includeVoiceoverInVideo
-            ? sanitizeVoiceoverLine(rawScene?.dialogue, 10) || rawScene?.dialogue
+            ? sanitizeVoiceoverLine(rawScene?.dialogue, preserveProfileSpeech ? 100000 : 10, { preserveSpeakerPrefix: preserveProfileSpeech }) || rawScene?.dialogue
             : undefined;
         };
         const mapSceneNarrationForClient = (rawScene: any): string | undefined => {
           if (isMicrodramaCategory) return '';
           return includeVoiceoverInVideo
-            ? sanitizeVoiceoverLine(rawScene?.narration, 12) || rawScene?.narration
+            ? sanitizeVoiceoverLine(rawScene?.narration, preserveProfileSpeech ? 100000 : 12) || rawScene?.narration
             : undefined;
         };
 
@@ -840,7 +841,7 @@ export async function developStoryFromIdea(
                   : s.voiceoverLine || s.voiceover || s.dialogue || s.narration || '';
                 const cleanSceneVo = isMicrodramaCategory
                   ? ''
-                  : sanitizeVoiceoverLine(rawVoForTag, 10);
+                  : sanitizeVoiceoverLine(rawVoForTag, preserveProfileSpeech ? 100000 : 10);
                 const hasSpokenSpeech = isMicrodramaCategory
                   ? Boolean(String(s.dialogue || '').trim())
                   : Boolean(cleanSceneVo);
@@ -853,7 +854,7 @@ export async function developStoryFromIdea(
                   // Microdrama has no narrator/voiceover field: all speech stays in `dialogue`.
                   voiceoverLine: isMicrodramaCategory
                     ? ''
-                    : sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, 10),
+                    : sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, preserveProfileSpeech ? 100000 : 10),
                 };
               })()
             : { voiceoverLine: '' }),

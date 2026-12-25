@@ -424,7 +424,7 @@ ${staticBlueprintSchema}`;
   const dynamicTail = [
     runtimeVoiceoverBlock,
     flowAndLongSegmentDirective || null,
-    includeVoiceover && categoryId==='time-travel' && activeSlotCount===9 ? dialogueModeDirective : null,
+    includeVoiceover && categoryId==='time-travel' ? [spec.travelSpeechProfile?.coverage, spec.travelSpeechProfile?.label].filter(Boolean).join(' ') : null,
     panelPlan(categoryId,activeSlotCount,adaptivePanelDirective),
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     categoryId === 'time-travel' && timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
@@ -1753,7 +1753,7 @@ export default async function handler(req, res) {
           : isCommercialCategory
             ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken selling point; "premise" as the buyer-focused ad angle; "synopsis" as the complete natural voiceover in the selected spoken language timed to the selected duration. Each "storyBeats" item contains a distinct visual cue and, only when speech fits, a separate complete benefit-led VO line. Adjust the number and length of sentences to duration and supplied facts; reserve room for the CTA.'
             : isTimeTravelIdea
-              ? 'TIME TRAVEL PREVIEW: Give each storyBeats item one specific, visible action that follows from the previous beat. Add a short named line in Bahasa Indonesia when the host reacts to a visible change, narrates a fact or answers someone present. Keep the time shift, planted clue, decision, and payoff legible in hook, premise, synopsis, conflict, and ending.'
+              ? 'TIME TRAVEL PREVIEW: Give each storyBeats item one specific, visible action that follows from the previous beat. Open with the year or era and add connected, informative named Indonesian spoken lines across the available timeline, describing new sights, activities and grounded facts. Keep the time shift, planted clue, decision, and payoff legible in hook, premise, synopsis, conflict, and ending.'
               : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, clear, and free of filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words containing one distinct visual action and, when audio is enabled, one natural spoken line of roughly 5-14 words. The spoken line must react to that exact moment or move the story forward; use everyday Indonesian, consistent character names, and clear speaker labels. Never put camera directions in a quote, repeat the same obstacle, or use a stiff 3-word poetic caption. Keep the cause-and-effect chain clear from opening to payoff; "conflict", "ending", "localizationNotes", and "creativeRationale" should each be 12-20 words. If "seriesBible" is present, keep each episode outline field 8-15 words.';
 
       const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
@@ -2218,7 +2218,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 - ZERO NARRATOR / ZERO STORYTELLING VOICEOVER. Set "narration": "" on EVERY scene.
 - Every spoken line in "dialogue" MUST contain a COMPLETE audible utterance using EXACT format "Character Name: \\"full spoken sentence\\"". Never output only a speaker name, "Speaker → Listener", an empty pair, an unfinished fragment, or stage directions.
 - Every reply must directly answer, challenge, question, or react to the immediately previous spoken line. Keep one coherent subject, reveal one new fact per turn, and repeat key names/objects when needed for clarity.
-- Include at least 3 complete dialogue turns when the runtime and panel timing allow. Open mid-conflict, build pressure, let the other character answer, reveal evidence or a reversal, and end with a motivated payoff or cliffhanger. Keep each line concise, complete, and pronounceable inside its time slot.
+- ${ideaCatId === 'time-travel' ? 'Use natural host questions and grounded local replies only where appropriate; open by orienting the viewer in the era and continue the exploration. Keep each line complete and pronounceable inside its time slot.' : isAdOrAffiliate ? 'Use the supplied product facts to explain benefits and answer buyer questions, without a fictional conflict or cliffhanger. Keep each line complete and pronounceable inside its time slot.' : 'Include at least 3 complete dialogue turns when the runtime and panel timing allow. Open mid-conflict, build pressure, let the other character answer, reveal evidence or a reversal, and end with a motivated payoff or cliffhanger. Keep each line concise, complete, and pronounceable inside its time slot.'}
 - Use natural everyday language suited to each speaker's age, job, relationship, social position, location, and emotional state. Avoid random one-liners, repetitive exposition, stiff formal speech, and forced slang.
 - "englishAction" and "englishReaction" must identify the active speaker and silent listener on every dialogue panel. Only the active speaker lip-syncs; listeners keep lips closed and react through eye contact, blinking, and micro-expressions.`
           : isNarrationMode
@@ -2307,9 +2307,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           ? (() => {
               const activeTravelPanels = timelineSpec.recommendedSpokenPanels || [1, 2, 4, 7, 9];
               const travelBudgetSummary = activeTravelPanels
-                .map((p) => `Panel ${p} (max ${Math.max(2, Math.floor(timelineSpec.panelSeconds[p - 1] * 1.8))} kata)`)
+                .map((p) => `Panel ${p} (max ${timelineSpec.travelSpeechProfile?.panelWordCaps[p - 1] ?? Math.max(2, Math.floor(timelineSpec.panelSeconds[p - 1] * 1.8))} kata)`)
                 .join(', ');
-              return `HOST VOICE ONLY. Use natural Bahasa Indonesia narration across the duration-scaled witness panels: ${travelBudgetSummary}. Open on Panel 1 with the year or era and place if it fits. Speak like a professional travel vlogger, adding useful context about the visible activity or new discovery in each panel; match the tone to the actual event. STRICT ANTI-DUPLICATION: never repeat or paraphrase the same sentence across any two panels, and vary the voiceTag tone on consecutive spoken panels. Leave all other panels empty. Do not add a conversation partner.`;
+              return `HOST VOICE ONLY. Use natural Bahasa Indonesia narration across the duration-scaled witness panels: ${travelBudgetSummary}. Open on Panel 1 with the year or era and place if it fits. Speak like a professional travel vlogger, adding useful context about the visible activity or new discovery in each panel; match the tone to the actual event. STRICT ANTI-DUPLICATION: never repeat or paraphrase the same sentence across any two panels, and vary the voiceTag tone on consecutive spoken panels. Use the available panels for a substantial connected travel-vlog narrative; allow genuinely silent beats for physical sound. Do not add a conversation partner.`;
             })()
           : dialogueModeDirective;
       const adaptivePanelDirective = buildAdaptivePanelPromptDirective({

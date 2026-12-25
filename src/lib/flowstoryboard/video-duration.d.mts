@@ -14,6 +14,7 @@ export interface PanelTimelineSpec {
   playbookWordBudgetLabel: string;
   sliceSummaryLabel: string;
   commercialCopyProfile?: { panelWordCaps: number[]; maxWords: number; targetMin: number; activePanels: number[]; endBufferSeconds: number; label: string; coverage: string };
+  travelSpeechProfile?: { panelWordCaps: number[]; maxWords: number; targetMin: number; activePanels: number[]; endBufferSeconds: number; label: string; coverage: string };
   recommendedSpokenPanels: number[];
   maxSpokenPanels: number;
   maxTotalVoWords: number;
