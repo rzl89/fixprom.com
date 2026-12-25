@@ -105,3 +105,105 @@ it.each([
     }
   }
 });
+
+import { validateWitnessStateChain, witnessContinuityAt } from '../lib/flowstoryboard/time-travel-witness.mjs';
+
+const historicalStyle = {
+  id: 'imax_epic_historical', label: 'Hyper-Realistic Historical / IMAX 65mm Epic',
+  promptKeywords: 'Monumental IMAX 65mm, sweeping atmospheric depth with volumetric sunlight and mist, historically authentic weathered stone, wood, and handwoven textile fidelity, grand scale framing',
+  negativePrompt: 'blur',
+};
+const lunarArgs = { categoryId, timeTravelLocationId: 'world_apollo11_1969', cameraMode: 'auto' };
+function lunarScenes(count = 9) {
+  const climax = witnessContinuityAt(1, count, { lunar: true }).climax;
+  let start = 'Eagle remains high above the surface';
+  return Array.from({ length: count }, (_, idx) => {
+    const panel = idx + 1;
+    const end = panel === climax ? 'Eagle is grounded with thrust off' : panel < climax ? 'Eagle descends to lower altitude ' + panel : start;
+    const eventState = { phase: witnessContinuityAt(panel, count, { lunar: true }).phase, start, end };
+    start = end;
+    return { englishAction: 'The host witnesses the event beside the fixed rock', englishSfx: 'Engine roaring and wind', eventState };
+  });
+}
+
+it('locks lunar physics and the visible touchdown across prompt generation, rendering, timeline and individual outputs', async () => {
+  const location = buildTimeTravelLocationDirective({ ...lunarArgs, locationId: lunarArgs.timeTravelLocationId, stage: 'storyboard' });
+  const web = buildStaticFirstStorySystemPrompt({ ...lunarArgs, styleSpec: historicalStyle, timeTravelStoryLocationDirective: location }).systemPrompt;
+  expect(web).toContain('eventState');
+  expect(web).toContain('LUNAR ENVIRONMENT LOCK');
+  expect(web).not.toContain('volumetric sunlight and mist');
+  const result = compileCanonicalStoryboardBlueprint({ scenes: lunarScenes() }, { ...lunarArgs, styleSpec: historicalStyle, totalSec: 30, includeVoiceover: false });
+  expect(result.imagePromptJson.style).not.toContain('wood, and handwoven textile');
+  expect(result.imagePromptJson.global_consistency.environment).toContain('clear pressure helmet stays sealed');
+  expect(result.scenes[4].imagePrompt).toContain('landing-pad gap never increases');
+  expect(result.scenes[6].videoPrompt).toContain('landing pads contact the surface');
+  expect(result.scenes[6].videoPrompt).toContain('ONE uninterrupted shot');
+  expect(result.videoPromptJson.timeline[6].action).toContain('no cut before touchdown');
+  expect(result.videoPromptJson.timeline[7].action).toContain('no thruster restart');
+  expect(result.videoPromptJson.timeline[8].action).toContain('earned emotional response');
+  expect(result.videoPromptJson.audio_design.sfx_layers).toContain('no airborne engine roar');
+  expect(result.videoPromptJson.audio_design.voiceover.lines).toEqual([]);
+  expect(result.scenes.every(s => !s.voiceoverLine)).toBe(true);
+  expect(result.imagePromptJson.panels[6].event_state).toEqual(result.videoPromptJson.timeline[6].event_state);
+  const render = buildStoryboardRenderPrompt({ ...lunarArgs, imagePromptJson: result.imagePromptJson, scenes: result.scenes });
+  expect(render).toContain('LUNAR ENVIRONMENT LOCK');
+  expect(render).toContain('Exact opening physical state');
+  expect(render).not.toContain('historically authentic weathered stone, wood');
+  const mcp = (await executeTool('flowstoryboard_prepare_blueprint', { ...lunarArgs, duration: '30s', voiceoverLanguage: 'NONE' }, {})).structuredContent;
+  expect(mcp.timeTravelCreativeRules).toContain('LUNAR ENVIRONMENT LOCK');
+  expect(mcp.templates.image_json.panels[6].description).toContain('immediately before the irreversible change');
+  expect(mcp.templates.video_json.timeline[6].action).toContain('no cut before touchdown');
+  expect(mcp.templates.video_json.timeline[7].action).toContain('no thruster restart');
+  expect(mcp.templates.video_json.audio_design.sfx_layers).toContain('no airborne engine roar');
+  expect(mcp.strictValidatorRules.join(' ')).toContain('Fill every event_state.start/end');
+  expect(mcp.templates.video_json.timeline[6]).not.toHaveProperty('0');
+});
+
+it('requires a linked event state ledger, rejects a reset and a skipped climax', () => {
+  const scenes = lunarScenes();
+  expect(validateWitnessStateChain(scenes)).toBe('');
+  const reset = structuredClone(scenes);
+  reset[4].eventState.start = 'Eagle is high above the surface again';
+  expect(validateWitnessStateChain(reset)).toContain('discontinuity');
+  const rewind = structuredClone(scenes);
+  rewind[4].eventState.end = rewind[1].eventState.start;
+  expect(validateWitnessStateChain(rewind)).toContain('replays');
+  const skipped = structuredClone(scenes);
+  skipped[6].eventState.end = skipped[6].eventState.start;
+  expect(validateWitnessStateChain(skipped)).toContain('no visible climax');
+  expect(validateWitnessStateChain([])).toContain('incomplete');
+});
+
+it('keeps legacy saved projects readable and does not apply lunar rules to other categories', () => {
+  const raw = { scenes: [{ englishAction: 'Subject studies a landmark' }] };
+  const plain = compileCanonicalStoryboardBlueprint(raw, { categoryId: 'product-story', styleSpec: historicalStyle, includeVoiceover: false, targetPanelCount: 1 });
+  expect(plain.imagePromptJson.style).toContain('volumetric sunlight and mist');
+  expect(plain.scenes[0].videoPrompt).not.toContain('LUNAR ENVIRONMENT LOCK');
+  const legacy = compileCanonicalStoryboardBlueprint({ scenes: lunarScenes().map(({ eventState, ...s }) => s) }, { ...lunarArgs, styleSpec: historicalStyle, totalSec: 30, includeVoiceover: false });
+  expect(legacy.imagePromptJson.panels).toHaveLength(9);
+  expect(legacy.videoPromptJson.timeline[6].action).toContain('no cut before touchdown');
+});
+
+it('adapts the climax to 4 scenes, keeps the selected POV and avoids replaying an aftermath', () => {
+  const four = compileCanonicalStoryboardBlueprint({ scenes: lunarScenes(4) }, { ...lunarArgs, totalSec: 15, targetPanelCount: 4, cameraMode: 'first_person_pov', includeVoiceover: false });
+  expect(four.videoPromptJson.timeline).toHaveLength(4);
+  expect(four.videoPromptJson.timeline[2].action).toContain('no cut before touchdown');
+  expect(four.videoPromptJson.timeline[3].action).toContain('no thruster restart');
+  expect(witnessContinuityAt(7, 9, { drastic: true }).motion).toContain('never replay the original peak');
+});
+
+it('reports new MCP event-state mismatches in both text and structured validation', async () => {
+  const b = (await executeTool('flowstoryboard_prepare_blueprint', { ...lunarArgs, duration: '30s' }, {})).structuredContent;
+  const scenes = lunarScenes();
+  const img = b.templates.image_json;
+  const vid = b.templates.video_json;
+  img.panels.forEach((p, i) => { p.event_state = scenes[i].eventState; });
+  vid.timeline.forEach((p, i) => { p.event_state = { ...scenes[i].eventState }; });
+  const validate = () => executeTool('flowstoryboard_validate', { category_id: categoryId, duration_preset: '30s', image_json: img, video_json: vid }, {});
+  expect((await validate()).structuredContent.time_travel_continuity.ok).toBe(true);
+  vid.timeline[4].event_state.start = 'Eagle jumps back upward';
+  const failed = await validate();
+  expect(failed.structuredContent.valid).toBe(false);
+  expect(failed.structuredContent.time_travel_continuity.ok).toBe(false);
+  expect(failed.content[0].text).toContain('PERLU PERBAIKAN');
+});

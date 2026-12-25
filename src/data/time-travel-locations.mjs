@@ -285,11 +285,11 @@ export const TIME_TRAVEL_LOCATIONS = [
     titleId: 'Detik-Detik Pendaratan Apollo 11 di Bulan',
     titleEn: 'Apollo 11 Moon Landing Final Touchdown Moments (1969)',
     researchFactId:
-      'Momen paling ikonik sepanjang sejarah antariksa: alarm komputer berbunyi dengan sisa bahan bakar hanya ~25 detik sebelum modul mendarat dan manusia pertama melangkah ke debu Bulan yang sunyi.',
+      'Pada 20 Juli 1969, Apollo 11 mendarat di Sea of Tranquility setelah melakukan pendekatan dengan sisa bahan bakar yang terbatas. Astronaut baru keluar dan menginjak permukaan Bulan beberapa jam setelah pendaratan.',
     englishSettingAnchor:
-      'July 20, 1969 Sea of Tranquility on the Moon, metallic gold-foiled Apollo Lunar Module Eagle hovering above sunlit silver lunar dust with jet thrusters kicking regolith sparkles against pitch-black starry space and glowing blue Earth rising in the distance',
+      'July 20, 1969, Sea of Tranquility on the Moon; gold-foiled Eagle at its fixed landing site during the final approach and touchdown sequence, sunlit gray regolith, low outward ballistic dust streaks where thrust is active, hard sunlight, black airless sky, and stable Earth sightline when visible',
     eraWardrobeHint:
-      '1969 white pressurized Apollo lunar EVA spacesuit with gold reflective visor catching bright harsh lunar sunlight',
+      '1969 white pressurized Apollo-style lunar EVA spacesuit; transparent pressure helmet sealed at all times, with separate outer gold sun visor',
   },
   {
     id: 'world_giza_2560bc',

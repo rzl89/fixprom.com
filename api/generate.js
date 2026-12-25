@@ -1,3 +1,4 @@
+import { contextualizeWitnessStyle, validateWitnessStateChain } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
@@ -305,7 +306,7 @@ export function buildStaticFirstIdeasSystemPrompt({
     }) ||
     String(timeTravelIdeasLocationDirective || '').includes('AFTERMATH TIMING LOCK')
   );
-  const timeTravelContext = { drastic: timeTravelDrastic };
+  const timeTravelContext = { drastic: timeTravelDrastic, locationId: timeTravelLocationId, customLocation: customTimeTravelLocation, userBrief: timeTravelUserBrief };
   const systemPrompt = [
     staticPrefix,
     '=== OUTPUT FORMAT CONTRACT ===',
@@ -366,12 +367,13 @@ export function buildStaticFirstStorySystemPrompt({
     }) ||
     String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK')
   );
-  const timeTravelContext = { drastic: timeTravelDrastic };
+  const timeTravelContext = { drastic: timeTravelDrastic, locationId: timeTravelLocationId, customLocation: customTimeTravelLocation, userBrief: timeTravelUserBrief };
 
   const staticBlueprintSchema = buildCanonicalStoryboardSchemaPrompt({
     isAdOrAffiliate,
     staticPrefixFriendly: true,
     panelCount: activeSlotCount,
+    categoryId,
   });
   const staticBlueprintContract = `OUTPUT SCHEMA CONTRACT (TECHNICAL — NOT AN ADDITIONAL CREATIVE ENGINE):
 - Return only a valid JSON object matching the canonical storyboard schema below.
@@ -396,7 +398,7 @@ ${staticBlueprintSchema}`;
   const runtimeVoiceoverBlock = `=== SESSION RUNTIME PARAMETERS ===
 - Category: ${categoryId} | Aspect Ratio: ${targetAspectRatio} | Target AI Video Model: ${resolvedTargetModel}
 - Total duration: exactly ${totalSec} seconds across ${activeSlotCount} time slots: ${spec.slots.join(', ')}.
-- Selected visual style: ${styleSpec.label} (${styleSpec.id}) — ${styleSpec.promptKeywords}
+- Selected visual style: ${styleSpec.label} (${styleSpec.id}) — ${categoryId === 'time-travel' ? contextualizeWitnessStyle(styleSpec.promptKeywords) : styleSpec.promptKeywords}
 - ${includeVoiceover
     ? characterDialogueOnly
       ? `CHARACTER-TO-CHARACTER DIALOGUE ONLY is enabled. There is NO narrator and NO voice-over. Spoken lines must be natural ${speechLanguage}; visual/camera/lighting fields remain pure English. Keep speech concise, complete, synchronized to the selected duration, and free of camera directions. ${dialogueModeDirective}`
@@ -2311,7 +2313,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       // Visual Style & Target Model resolution (full render keywords + style & category negative prompts)
       const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
-      const resolvedVisualStyle = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
+      const resolvedVisualStyle = `${styleSpec.label} — ${ideaCatId === 'time-travel' ? contextualizeWitnessStyle(styleSpec.promptKeywords) : styleSpec.promptKeywords}`;
       const catNegative = getCategoryNegativePrompt(ideaCatId);
       const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
       const resolvedTargetModel = payload?.targetModel || idea?.targetModel || targetModel || 'universal-neutral';
@@ -2884,6 +2886,21 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           rawParsed.scenes.some(scene => !scene || categoryIssue(ideaCatId,scene) ||
             !String(scene.englishAction || scene.visualDescription || scene.action || scene.summary || '').trim()))) {
         return refuseMismatch(res,'scenes');
+      }
+      if (ideaCatId === 'time-travel') {
+        const eventIssue = validateWitnessStateChain(rawParsed.scenes, {
+          expectedPanelCount,
+          drastic: isDrasticTimeTravelEvent({
+            locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
+            customLocation: payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null,
+            userBrief: resolvedUserBrief,
+          }) || String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK'),
+        });
+        if (eventIssue) return res.status(422).json({
+          success: false, error: 'TIME_TRAVEL_EVENT_CONTINUITY_FAILED', creditsCost: 0,
+          message: 'Kontinuitas kejadian Time Travel belum valid. Kredit tidak dipotong; silakan buat ulang storyboard.',
+          validationReport: { issues: [eventIssue] },
+        });
       }
       // A model cannot bypass the category compiler by returning its own prompt blocks.
       delete rawParsed.videoPromptJson;

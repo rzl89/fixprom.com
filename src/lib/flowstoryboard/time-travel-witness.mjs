@@ -54,6 +54,96 @@ const aftermathMovements = [
   'Slow, uneasy ease back to the transformed landmark and hold',
 ];
 
+
+export function isLunarWitness({ locationId = '', brief = '', environment = '' } = {}) {
+  if (locationId === 'world_apollo11_1969') return true;
+  if (locationId && /^(?:world_|future_|[a-z]+_.*_\d+$)/.test(locationId) && !locationId.startsWith('custom')) return false;
+  return /\b(?:apollo\s*11|sea of tranquility|mare tranquillitatis|lunar module|moon landing|pendaratan (?:di |ke )?bulan|permukaan bulan)\b/i.test(
+    [brief, environment].join(' ')
+  );
+}
+
+export const lunarWitnessEnvironment = 'LUNAR ENVIRONMENT LOCK: The Sea of Tranquility is an airless vacuum. Hard direct sunlight and black sky; no atmospheric mist, clouds or volumetric fog. Engine-driven regolith travels outward in low ballistic streaks and clears when thrust ends. Keep one fixed rock, stable Earth sightline and coherent lander geometry. The panel-specific event state overrides any generic reference to descent in the environment description. The clear pressure helmet stays sealed; the outer gold sun visor may be raised only with the transparent pressure bubble visibly intact. No bare face exposed to vacuum.';
+
+export const lunarWitnessAudio = 'Suit-internal breath and physically transmitted suit contact only; recorded microphone/radio speech only when speech is enabled; when silent, no speech; no airborne engine roar, wind, or open-air footsteps in vacuum. Preserve silence outside the suit.';
+
+export function contextualizeWitnessStyle(style = '', { lunar = false } = {}) {
+  const contextual = String(style)
+    .replace(/sweeping atmospheric depth with volumetric sunlight and mist/gi, 'depth from era-appropriate physical lighting and composition')
+    .replace(/historically authentic weathered stone, wood, and handwoven textile fidelity/gi, 'materials and textures appropriate to the actual place and era');
+  return lunar ? contextual.replace(/volumetric depth (?:interaction|& accurate world physics)/gi, 'spatial depth and accurate vacuum physics') : contextual;
+}
+
+export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar = false } = {}) {
+  const climax = count <= 2 ? count : Math.max(2, Math.round(count * 7 / 9));
+  const last = panel === count;
+  const before = panel < climax;
+  const phase = drastic
+    ? last ? 'aftermath closing' : panel === climax ? 'strongest ongoing consequence' : 'ongoing aftermath'
+    : panel === climax ? 'defining change' : before ? 'approach / buildup' : 'post-event consequence';
+  let still, motion;
+  if (!drastic && count === 2) {
+    still = panel === 1
+      ? 'START KEYFRAME: show the uncompleted event before its defining change.'
+      : 'END KEYFRAME: show the completed event and visible consequence from the same camera, no repeated onset.';
+    motion = 'Traverse the defining change once between the two keyframes in an uninterrupted visible action; do not skip the transition or reset positions.';
+  } else if (panel === climax && !drastic) {
+    still = 'Start with the defining action visibly in progress, immediately before the irreversible change; frame its point of contact or transformation unobstructed.';
+    motion = 'CLIMAX: capture the irreversible change visibly within this ONE uninterrupted shot, from the exact opening state through completion. Hold the completed state before the cut. Never skip directly from buildup to aftermath.';
+  } else if (drastic) {
+    still = 'Remain inside the already-started aftermath; inherit the previous changed geography and ongoing physical effects. Never replay the original onset.';
+    motion = panel === climax
+      ? 'CLIMAX: show the strongest ongoing consequence developing visibly in this uninterrupted shot, hold the result; never replay the original peak.'
+      : 'Advance the already-unfolding consequences without rewinding; preserve the physical state inherited from the previous shot.';
+  } else if (before) {
+    still = panel === 1 ? 'Establish the first visible physical state of the event and its fixed landmark.' : 'Inherit the previous physical state; show only the next forward stage of the same event, not an earlier stage.';
+    motion = 'Advance the event continuously from this exact still. Finish at the next shot’s starting physical state, never repeat or reverse an earlier action.';
+  } else {
+    still = 'The decisive change is complete. Keep the new physical state, never return to buildup.';
+    motion = 'Keep the completed event intact while showing its visible consequence and the host reaction.';
+  }
+  if (last) motion += ' CLOSE: hold the changed landmark and the host’s earned emotional response, using face only when allowed by the selected camera; leave a clean final hold.';
+  if (lunar && !drastic) {
+    if (before) {
+      still += ' Eagle is descending toward the same touchdown point; the landing-pad gap never increases between shots.';
+      motion += ' Preserve scale, sightline and ground landmarks across cuts; the landing-pad gap decreases naturally, never lifts or jumps backward.';
+    } else if (panel === climax) {
+      still += count === 2 ? ' Eagle is grounded, with the engine off.' : ' Eagle landing pads are just above the same regolith surface.';
+      motion += ' Show the landing pads contact the surface, the descent stop, engine thrust end and low dust streaks clear; no cut before touchdown.';
+    } else {
+      still += ' Eagle remains grounded, engine off; dust has settled or is clearing.';
+      motion += ' Keep Eagle motionless on the same landing point; no thruster restart, hovering or renewed descent.';
+    }
+    still += ' Clear pressure helmet stays sealed, no atmospheric haze.';
+    motion += ' Vacuum physics and sealed pressure helmet stay intact.';
+  }
+  return { phase, still, motion, climax };
+}
+
+// For new generated blueprints. Saved projects without this metadata remain readable.
+export function validateWitnessStateChain(scenes = [], { expectedPanelCount = Array.isArray(scenes) ? scenes.length : 0, drastic = false } = {}) {
+  if (!Array.isArray(scenes) || scenes.length !== expectedPanelCount || !scenes.length) return 'incomplete event state plan';
+  const normalize = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').toLowerCase() : '';
+  const seen = new Set();
+  let previousEnd = '';
+  for (let idx = 0; idx < scenes.length; idx++) {
+    const state = scenes[idx]?.eventState;
+    const start = normalize(state?.start), end = normalize(state?.end);
+    const expected = witnessContinuityAt(idx + 1, scenes.length, { drastic });
+    if (!start || !end || normalize(state?.phase) !== expected.phase) return 'missing or invalid event state at panel ' + (idx + 1);
+    if (idx && start !== previousEnd) return 'event state discontinuity at panel ' + (idx + 1);
+    if (end !== start && seen.has(end)) return 'event state replays an earlier stage at panel ' + (idx + 1);
+    // A defining change must be visible, not merely the same still state.
+    if (idx + 1 === expected.climax && start === end) return 'no visible climax transition at panel ' + (idx + 1);
+    seen.add(start);
+    seen.add(end);
+    previousEnd = end;
+  }
+  return '';
+}
+
+const eventStateLock = 'EVENT STATE CONTINUITY: Plan the physical start and end state of each shot; inherit the preceding end state exactly, then advance it once. Keep the same geography, screen direction, object scale, key prop positions, and accumulated physical effects. Changes of camera angle must not reset the event. The climax must be an uninterrupted visible transition, not a cut from before to after. Let the closing reaction arise from the actual completed event.';
+
 export function witnessShot(panel, camera = 'auto', options = {}) {
   const afterPeak = Boolean(options?.drastic);
   const [beat, action] = (afterPeak ? aftermathBeats : beats)[panel - 1];
@@ -81,6 +171,8 @@ function aftermathDirection(camera, count) {
   return [
     'TIME TRAVEL EYEWITNESS: ONE MINUTE AFTER THE PEAK. The defining event has already happened one minute ago. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or hazard, and do NOT show the portal on Panels 2–9). The host is physically inside the still-dangerous aftermath, never before it and never at the original onset. Do not rewind to the normal scene or show the peak as a future beat. Panel 7 is the strongest visible consequence of the aftermath, not the original event.',
     witnessCamera(camera),
+    eventStateLock,
+    'ENVIRONMENT LOCK: match the actual era and physical conditions; do not transfer unrelated atmosphere, materials or sound into the setting.',
     'Show the ongoing force at human height: smoke, ashfall, fire, failing structures, surging water, gale, shaken ground or changed sky as fits the event. Spread environmental damage and weathering coherently across the frames. The event must fill the view, not a distant postcard. No outside view of the camera operator.',
     'EMOTIONAL ACTING LOCK: The host visibly feels the danger one minute after the peak. Use intense, candid, lived-in reactions: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, gripping a rail or clothing, hunched protective posture, looking for escape or shelter, trembling hands. Dialogue-face sync must show real fear, panic, anxiety or shock. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile, relaxed posture or cheerful delivery. Let emotion evolve but never reset to calm.',
     'Dress the host for this era and these exact conditions: period-appropriate garments affected by the event (soot, ash, dust, rain, sea spray, mud, smoke, windblown hair, soaked or torn fabric where plausible). The host face stays consistent; outfit is not copied from a modern reference photo.',
@@ -97,8 +189,10 @@ export function witnessDirection(camera = 'auto', count = 9, options = {}) {
   return [
     'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or event, and do NOT show the portal on Panels 2–9). No retrospective tour, posed introduction or unrelated twist. For peaceful events use anticipation and a tangible change instead of invented danger.',
     witnessCamera(camera),
+    eventStateLock,
+    'ENVIRONMENT LOCK: actual location, era, physics, protective equipment, light, materials and sound take precedence over generic visual-style keywords. Do not import atmospheres, materials or effects from unrelated settings.',
     'Capture the seconds of the event from within it, at human height. In stills convey movement with foreground parallax, a sleeve, grip or environmental particles where plausible. Use realistic scale, never arbitrary shake or smeared faces. In video, start from the exact still, move in response to what is seen, and settle before the peak. Keep the same sightline from 4 through 7. The event must fill the view, not a distant postcard. No outside view of the camera operator.',
-    'Panel 7 shows the irreversible change itself, neither the buildup nor just its aftermath. If speech is enabled, one brief Indonesian reaction at onset, then clear space for the physically timed sound or silence. Never invent an immediate boom from a distant flash.',
+    'The climax shows the irreversible change itself, neither the buildup nor just its aftermath. In a nine-panel sequence this is Panel 7. Start its video just before the transition, show the action complete without a cut, then hold the changed state. If speech is enabled, one brief Indonesian reaction at onset, then clear space for physically timed sound or silence. Never invent an immediate boom from a distant flash.',
     'Use cinematic realism unless the user specified another style. Show scale with nearby textures, midground action and a distant landmark. Track one coherent light source, horizon, screen direction, wardrobe, weather and accumulated wetness or dust. Keep the action legible at thumbnail size. An identity anchor describes continuity, not a demand for a visible face.',
     count === 9
       ? 'Nine-panel progression (adapt only if a different panel count was explicitly requested):\n' +
@@ -110,6 +204,8 @@ export function witnessDirection(camera = 'auto', count = 9, options = {}) {
 
 export function eventDirection(locationId = '', brief = '') {
   const text = String(brief).split('\n')[0].toLowerCase();
+  if (isLunarWitness({ locationId, brief: text }))
+    return 'Apollo 11, 20 July 1969: Eagle touches down in the Sea of Tranquility; the first crew moonwalk occurs later, not during this sequence. ' + lunarWitnessEnvironment + ' ' + lunarWitnessAudio + ' Show the pad gap decreasing continuously, then actual pad contact in one shot; after touchdown the lander remains grounded and the host observes the changed site.';
   if (!locationId && /jakarta/.test(text) && /(?:3|tiga) juta tahun/.test(text) && /lalu|silam/.test(text))
     return 'Illustration of Pliocene terrain in the area now called Jakarta. Preserve the requested place and era. No settlement, vehicles, other humans, or non-avian dinosaurs. Do not claim the local shoreline is known.';
   if (locationId === 'world_titanic_1912' || (!locationId && /titanic|titanik/.test(text)))

@@ -8,7 +8,7 @@ import {
   getPostEventDetail,
 } from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
-import { witnessDirection, eventDirection, witnessShot } from './time-travel-witness.mjs';
+import { witnessDirection, eventDirection, witnessShot, witnessContinuityAt, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment } from './time-travel-witness.mjs';
 /**
  * Fixprom — Direct Storyboard Contact Sheet Image Renderer (`gpt-6.1-terra`)
  *
@@ -155,7 +155,7 @@ export function buildStoryboardRenderPrompt({
   const travel = categoryId === 'time-travel';
 
   const style = compactText(
-    imagePromptJson?.style || 'Cinematic Realistic — high-craft 35mm film still photography, crisp detail',
+    travel ? contextualizeWitnessStyle(imagePromptJson?.style || 'Cinematic Realistic — high-craft 35mm film still photography, crisp detail') : imagePromptJson?.style || 'Cinematic Realistic — high-craft 35mm film still photography, crisp detail',
     240
   );
   const aspectRatio = String(imagePromptJson?.aspect_ratio || (isPlaybook8 ? '9:16' : '16:9')).trim();
@@ -183,6 +183,11 @@ export function buildStoryboardRenderPrompt({
           : getTimeTravelLocationById(timeTravelLocationId))
       : null;
   const travelContextText = String(timeTravelUserBrief || '');
+  const lunarWitness = travel && isLunarWitness({
+    locationId: ttLocation?.id || timeTravelLocationId,
+    brief: travelContextText,
+    environment: imagePromptJson?.global_consistency?.environment,
+  });
   const travelDrastic = travel && isDrasticTimeTravelEvent({
     locationId: ttLocation?.id || timeTravelLocationId,
     customLocation: ttLocation,
@@ -215,7 +220,7 @@ export function buildStoryboardRenderPrompt({
   const cameraPerspectiveLock = travel
     ? travelDrastic
       ? [witnessDirection(normCamMode, totalPanels, { drastic: true }), postEventRule, travelPostEventDetail].filter(Boolean).join('\n')
-      : [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, '')].filter(Boolean).join('\n')
+      : [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, travelContextText)].filter(Boolean).join('\n')
     : direction && normCamMode === 'cinematic_third_person' ? direction.camera
     : normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
@@ -336,7 +341,10 @@ export function buildStoryboardRenderPrompt({
       .filter(Boolean)
       .join('; ');
 
-    panelLines.push(`Panel ${pNum} (${view ? (view.pov ? 'Eye-level wide' : 'Host in wide selfie') : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]`);
+    const actualState = p.event_state || sc?.eventState;
+    const temporalStill = travel ? ' EVENT STATE: ' + witnessContinuityAt(pNum, totalPanels, { drastic: travelDrastic, lunar: lunarWitness }).still +
+      (typeof actualState?.start === 'string' && actualState.start.trim() ? ' Exact opening physical state: ' + actualState.start : '') : '';
+    panelLines.push(`Panel ${pNum} (${view ? (view.pov ? 'Eye-level wide' : 'Host in wide selfie') : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill}`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({
@@ -360,7 +368,8 @@ export function buildStoryboardRenderPrompt({
     refDirectives.length > 0 ? refDirectives.join('\n\n') : null,
     `VISUAL STYLE (${aspectRatio} framing feel — strictly obey art medium): ${style}`,
     `GLOBAL SUBJECT CONTINUITY: ${anchor}`,
-    `ENVIRONMENT & LIGHTING: ${environment} | Lighting: ${lighting} | Palette: ${palette}`,
+    `ENVIRONMENT & LIGHTING: ${environment} | Lighting: ${lunarWitness ? 'Hard direct lunar sunlight and crisp contact shadows; no atmospheric diffusion' : lighting} | Palette: ${palette}`,
+    lunarWitness ? lunarWitnessEnvironment : null,
     totalPanels === 1
       ? `SINGLE MASTER FRAME SPECIFICATION:\n${panelLines.join('\n')}`
       : `SEQUENTIAL ${totalPanels}-PANEL BREAKDOWN:\n${panelLines.join('\n')}`,
