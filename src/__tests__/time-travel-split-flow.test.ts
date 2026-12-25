@@ -360,6 +360,6 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
     expect(await alignTravelStory(faulty, spec, { brief: 'Malam di Titanic', voiced: true, dialogue: false }, request, { skipReviewWhenValid: true })).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
     expect(read('api/generate.js')).toContain('}, { skipReviewWhenValid: true });');
-    expect(read('api/generate.js')).toContain("phase: 'review', totalBudgetMs: 86_000, minTimeoutMs: 1_500");
+    expect(read('api/generate.js')).toContain("phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000");
   });
 });
