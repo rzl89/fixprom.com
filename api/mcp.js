@@ -826,7 +826,7 @@ export async function executeTool(toolName, args) {
       if (targetImg?.event_state_plan !== targetVid?.event_state_plan) return 'Image and video event phase plans do not match';
       const drastic = (targetImg?.event_state_plan || targetVid?.event_state_plan) === 'aftermath';
       const expectedPanelCount = 9;
-      const imageIssue = validateWitnessStateChain(imageStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic });
+      const imageIssue = validateWitnessStateChain(imageStates.map(p => ({ eventState: p?.event_state, description: p?.description })), { expectedPanelCount, drastic });
       const videoIssue = validateWitnessStateChain(videoStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic });
       if (imageIssue || videoIssue) return imageIssue || videoIssue;
       const mismatch = imageStates.some((p, i) => ['phase', 'start', 'end'].some(k => p.event_state?.[k] !== videoStates[i]?.event_state?.[k]));
@@ -1292,11 +1292,11 @@ export async function executeTool(toolName, args) {
         const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp });
         frame.beat = shot.beat;
         const state = witnessContinuityAt(index + 1, imageJsonTemplate.panels.length, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
-        frame.description = shot.action + ' EVENT STATE: ' + state.still;
+        frame.description = shot.action + ' EVENT STATE: ' + state.still + ' Fill with the actual era-specific scene setting, focal subject and concrete visible discovery; do not copy generic guidance as the action.';
         frame.event_state = { phase: state.phase, start: '', end: '' };
         frame.time = timeline.slots[index];
         frame.camera = shot.angle;
-        frame.shot_type = shot.pov ? 'Eye-level wide' : 'Host reaction in context';
+        frame.shot_type = shot.shot;
         const clip = videoJsonTemplate.timeline[index];
         clip.action = shot.action + ' EVENT STATE: ' + state.motion;
         clip.event_state = { ...frame.event_state };
@@ -1379,7 +1379,7 @@ export async function executeTool(toolName, args) {
         `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
         'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
         ...(copyProfile ? ['Use only productFacts and visible reference details as claim evidence. Write benefit-led spoken lines only in the supplied windows; omit genuinely silent slots, never fabricate filler, and retain a complete CTA in the last spoken slot. Respect commercialCopyProfile.panelWordCaps.'] : []),
-        ...(isTimeTravelBlueprint ? ['Fill every event_state.start/end with concrete physical event states, not camera angle; copy the preceding end verbatim into the next start. Keep phase as provided and event_state identical between image/clip. The climax visibly changes the physical state before the cut. Preserve event_state_plan.'] : []),
+        ...(isTimeTravelBlueprint ? ['Fill every event_state.start/end with concrete physical event states, not camera angle; copy the preceding end verbatim into the next start. Keep phase as provided and event_state identical between image/clip. The climax visibly changes the physical state before the cut. Preserve event_state_plan. Each frame description and clip action must identify the same distinct era-specific visual discovery, setting and focal subject; no repeated minor prop or background with only a different host expression.'] : []),
         ...(isScenicBlueprint
           ? [
               'SCENIC-AESTHETIC SMOOTH TRANSITION LOCK: Keep timeline[0..7].transition_to_next strictly as soft cross-dissolves / gentle rack-focus dissolves / seamless floating camera glides (NEVER use "cut", "hard cut", "jump cut", or "match-cut"); keep timeline[8].transition_to_next = "end" with a gentle lingering loop hold.',

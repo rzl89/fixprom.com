@@ -704,7 +704,7 @@ export function compileCanonicalStoryboardBlueprint(
       ? {...template,beat:direction.beats[phase],movement:direction.camera,emotion:''}
       : template;
 
-    const witness = isTimeTravelVlog && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic }) : null;
+    const witness = isTravel && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic }) : null;
     const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
     const angle = witness ? witness.angle :
       effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
@@ -712,9 +712,9 @@ export function compileCanonicalStoryboardBlueprint(
         : effectiveCameraMode === 'vlog_host' && !/vlog|selfie|handheld/i.test(rawAngle)
         ? 'Handheld selfie vlog eye-level'
         : rawAngle;
-    const shot = witness ? (witness.pov ? 'Eye-level environmental wide' : 'Wide handheld selfie') : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
+    const shot = witness ? witness.shot : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
     const movement = witness?.movement || String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
-    const framing = witness ? (witness.pov ? 'Unobstructed host sightline' : 'Host at frame edge with event in depth') : String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
+    const framing = witness ? (witness.pov ? 'Unobstructed host sightline, ' + witness.visualFocus : effectiveCameraMode === 'cinematic_third_person' ? 'Event in depth, ' + witness.visualFocus : 'Host at frame edge with event in depth, ' + witness.visualFocus) : String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
     const lighting = lunarWitness
       ? 'Hard direct lunar sunlight, crisp contact shadows, black airless sky, no atmospheric diffusion'
       : String(rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast').trim();
@@ -933,6 +933,7 @@ export function compileCanonicalStoryboardBlueprint(
       summary: rawScene?.summary || rawScene?.characterActions || rawScene?.action || `Adegan ke-${panelNum} berlangsung secara berkesinambungan.`,
       action: rawScene?.action || rawScene?.characterActions || `Subjek menjalankan aksi utama di panel ${panelNum}.`,
       englishAction,
+      ...(isTravel ? { englishSetting, englishKeyObject } : {}),
       reaction: rawScene?.reaction || 'Reaksi ekspresif yang alami sesuai situasi.',
       timeHint: panelTimeHint,
       keyObject: rawScene?.keyObject || (productBrandName || 'Objek utama adegan'),
@@ -1063,7 +1064,7 @@ export function compileCanonicalStoryboardBlueprint(
       time: timelineSpec.slots[idx],
       action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : vendorTimelineShot.action,
       ...(suppliedState ? { event_state: { ...suppliedState } } : {}),
-      camera_move: isTimeTravelVlog && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
+      camera_move: isTravel && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
       motion_intensity: isScenicLoopSingle || (travelState && panelNum === travelState.climax) ? 'low' : motionIntensity,
       transition_to_next: isScenicLoopSingle
         ? 'seamless loop bridge back to 0.0s opening frame'

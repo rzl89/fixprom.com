@@ -344,7 +344,14 @@ export function buildStoryboardRenderPrompt({
     const actualState = p.event_state || sc?.eventState;
     const temporalStill = travel ? ' EVENT STATE: ' + witnessContinuityAt(pNum, totalPanels, { drastic: travelDrastic, lunar: lunarWitness }).still +
       (typeof actualState?.start === 'string' && actualState.start.trim() ? ' Exact opening physical state: ' + actualState.start : '') : '';
-    panelLines.push(`Panel ${pNum} (${view ? (view.pov ? 'Eye-level wide' : 'Host in wide selfie') : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill}`);
+    // The global location anchor alone cannot describe the changing local environment.
+    const sceneDetail = travel ? [
+      sc?.englishSetting && 'Specific panel setting: ' + compactText(sc.englishSetting, 280),
+      (p.key_object || sc?.englishKeyObject) && 'Key visible object: ' + compactText(p.key_object || sc.englishKeyObject, 140),
+      sc?.lighting && 'Panel lighting: ' + compactText(sc.lighting, 140),
+      !sc?.englishSetting && p.description && 'Panel context: ' + compactText(p.description, 850),
+    ].filter(Boolean).join('. ') : '';
+    panelLines.push(`Panel ${pNum} (${view ? view.shot : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill}${sceneDetail ? ' ' + sceneDetail : ''}`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({
@@ -354,7 +361,7 @@ export function buildStoryboardRenderPrompt({
   });
 
   const qualityGuardrails = travel
-    ? 'Physically coherent lighting, consistent geography, believable motion and precise anatomy. Every frame advances the event.'
+    ? 'Physically coherent lighting, consistent geography, believable motion and precise anatomy. Every frame advances the event or reveals a distinctly new era-specific visual focus. Keep the actual scene setting and key objects; never turn the sheet into repeated crops of one minor object.'
     : [direction?.subject,direction?.camera,
        totalPanels===2 ? 'Same camera, lens and scale in both keyframes.' : '',
        categoryId==='microdrama' ? 'Keep the actors identifiable. Only the current speaker articulates a line.' : '',

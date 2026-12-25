@@ -207,3 +207,77 @@ it('reports new MCP event-state mismatches in both text and structured validatio
   expect(failed.structuredContent.time_travel_continuity.ok).toBe(false);
   expect(failed.content[0].text).toContain('PERLU PERBAIKAN');
 });
+
+import { witnessVisualAt, witnessVisualDirection, witnessShot, witnessDirection } from '../lib/flowstoryboard/time-travel-witness.mjs';
+
+it.each([1, 2, 4, 6, 8, 9])('uses distinct visual discoveries without breaking physical state for %i frames', count => {
+  for (const drastic of [false, true]) {
+    const states = Array.from({length: count}, (_, idx) => witnessContinuityAt(idx + 1, count, {drastic}));
+    expect(states.every(state => state.still.includes('VISUAL DISCOVERY'))).toBe(true);
+    expect(witnessVisualDirection(count)).toContain('TIME TRAVEL VISUAL DISCOVERY');
+    if (count > 2) {
+      expect(witnessVisualAt(states[0].climax, count).focus).toBe('defining spectacle');
+      expect(witnessVisualAt(count, count).focus).toBe('changed world');
+    }
+    if (count === 2) expect(witnessVisualAt(1, count).shot).toBe(witnessVisualAt(2, count).shot);
+  }
+});
+
+it.each(['auto', 'first_person_pov', 'vlog_host', 'cinematic_third_person'])('varies shot focus, preserving %s camera perspective', camera => {
+  const shots = Array.from({length: 9}, (_, i) => witnessShot(i + 1, camera));
+  expect(new Set(shots.map(shot => shot.visualFocus)).size).toBe(9);
+  expect(new Set(shots.map(shot => shot.shot)).size).toBeGreaterThan(4);
+  expect(witnessDirection(camera)).not.toContain('Keep the same sightline from 4 through 7');
+  expect(witnessDirection(camera)).toContain('A quiet historical encounter can be astonishing');
+  expect(shots[6].movement).toContain('hold steady');
+  if (camera === 'first_person_pov') expect(shots.every(shot => shot.pov)).toBe(true);
+  if (camera === 'cinematic_third_person') expect(shots.every(shot => !shot.pov && !shot.shot.includes('selfie'))).toBe(true);
+});
+
+it('shares era-rich creative direction and distinct Pakuan panel context across web, MCP, compiler and contact sheet', async () => {
+  const locationId = 'pakuan_pajajaran_siliwangi';
+  const context = {categoryId, timeTravelLocationId: locationId, cameraMode: 'auto'};
+  const loc = buildTimeTravelLocationDirective({categoryId, locationId, stage: 'storyboard'});
+  const story = buildStaticFirstStorySystemPrompt({...context,timeTravelStoryLocationDirective:loc}).systemPrompt;
+  const ideas = buildStaticFirstIdeasSystemPrompt({...context,timeTravelIdeasLocationDirective:loc}).systemPrompt;
+  const host = await executeTool('flowstoryboard_prepare_blueprint', {...context,duration:'30s',premise:'Pakuan Pajajaran'}, {});
+  const list = await executeTool('generate_viral_ideas', {...context,category: categoryId, topic:'Pakuan Pajajaran'}, {});
+  for(const prompt of [story, ideas, host.structuredContent.timeTravelCreativeRules, list.structuredContent.directives.join(' ')]) {
+    expect(prompt).toContain('TIME TRAVEL VISUAL DISCOVERY');
+    expect(prompt).toContain('ANTI-MONOTONY');
+    expect(prompt).toContain('No anachronisms');
+  }
+  expect(loc).toContain('broader court settlement');
+  const scenes = Array.from({length:9}, (_, i) => ({
+    englishAction:'The witness discovers a different place detail '+i,
+    englishSetting:i===3?'A timber courtyard with woven goods and a green upland skyline':'Period-inspired settlement lane '+i,
+    englishKeyObject:i===3?'Clay pottery beside a woven screen':'Distinct period object '+i,
+  }));
+  const compiled=compileCanonicalStoryboardBlueprint({scenes},{...context,totalSec:30,includeVoiceover:false});
+  const render=buildStoryboardRenderPrompt({...context,imagePromptJson:compiled.imagePromptJson,scenes:compiled.scenes});
+  expect(render).toContain('TIME TRAVEL VISUAL DISCOVERY');
+  expect(render).toContain('Specific panel setting: A timber courtyard with woven goods and a green upland skyline');
+  expect(render).toContain('Key visible object: Clay pottery beside a woven screen');
+  expect(compiled.scenes[3].imagePrompt).toContain('VISUAL DISCOVERY');
+  expect(compiled.scenes[3].videoPrompt).toContain('change spreads');
+  expect(host.structuredContent.templates.image_json.panels[3].description).toContain('VISUAL DISCOVERY');
+  expect(compiled.imagePromptJson.panels.map(p=>p.shot_type)).toEqual(host.structuredContent.templates.image_json.panels.map(p=>p.shot_type));
+  expect(buildStoryboardRenderPrompt({categoryId:'microdrama'})).not.toContain('TIME TRAVEL VISUAL DISCOVERY');
+});
+
+it('rejects three identical visual compositions in a new Web storyboard or MCP image blueprint', async () => {
+  const scenes = lunarScenes().map(s => ({
+    ...s, englishSetting:'Same rock and horizon', englishKeyObject:'Same rock',
+  }));
+  expect(validateWitnessStateChain(scenes)).toContain('repeated visual composition');
+  const diverse = scenes.map((s,i)=>({...s,englishKeyObject:'Distinct visible detail '+i}));
+  expect(validateWitnessStateChain(diverse)).toBe('');
+  const blueprint = (await executeTool('flowstoryboard_prepare_blueprint', {...lunarArgs,duration:'30s'}, {})).structuredContent;
+  const img=blueprint.templates.image_json;
+  const vid=blueprint.templates.video_json;
+  img.panels.forEach((p,i)=>{p.event_state=scenes[i].eventState;p.description='Identical fixed vista with the same rock';});
+  vid.timeline.forEach((p,i)=>{p.event_state={...scenes[i].eventState};});
+  const rejected=await executeTool('flowstoryboard_validate',{category_id:categoryId,duration_preset:'30s',image_json:img,video_json:vid},{});
+  expect(rejected.structuredContent.time_travel_continuity.ok).toBe(false);
+  expect(rejected.structuredContent.time_travel_continuity.issues[0]).toContain('repeated visual composition');
+});
