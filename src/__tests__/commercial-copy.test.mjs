@@ -1,0 +1,92 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { commercialCopyEvidence, commercialCopyDirection, commercialSpeechProfile, reviewCommercialSpeech } from '../lib/flowstoryboard/commercial-copy.mjs';
+import { buildPanelTimelineSpec, allocateVoiceoverAcrossPanels } from '../lib/flowstoryboard/video-duration.mjs';
+import { buildStaticFirstStorySystemPrompt, buildStaticFirstIdeasSystemPrompt, buildEnhanceIdeaPrompts } from '../../api/generate.js';
+import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
+import { productPlan, productFields } from '../lib/flowstoryboard/product-production.mjs';
+import { intake } from '../lib/flowstoryboard/mcp-intake.mjs';
+import { executeTool } from '../../api/mcp.js';
+import { mcpHostInputs } from '../lib/flowstoryboard/mcp-host-generation.mjs';
+const listing = 'Mesin cuci Sanken dua tabung. Kapasitas 8 kg, panel kontrol putar. Warna abu-abu. Harga Rp1.200.000. Gratis ongkir. #viral';
+const facts = ['Mesin cuci Sanken dua tabung', 'Kapasitas 8 kg', 'panel kontrol putar', 'Warna abu-abu'];
+beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => Response.json([]))));
+afterEach(() => vi.unstubAllGlobals());
+describe('description-first commercial copy', () => {
+  it('extracts exact user facts from raw and structured listing context, not boilerplate', () => {
+    expect(commercialCopyEvidence({description:listing})).toEqual(facts);
+    expect(commercialCopyEvidence({description:JSON.stringify({listingFacts:facts,callToAction:'Cek keranjang kuning'})})).toEqual(facts);
+    expect(commercialCopyEvidence({description:listing+'\n\nPertahankan nilai terkunci.\nKeunggulan terverifikasi — Material kokoh\nGunakan hanya fakta produk.'})).toEqual([...facts,'Material kokoh']);
+    expect(commercialCopyEvidence({description:listing,request:'Sebutkan harga'})).toContain('Harga Rp1.200.000');
+    expect(commercialCopyEvidence({description:listing,request:'Jangan sebut harga'})).not.toContain('Harga Rp1.200.000');
+  });
+  it.each(['affiliate-marketing','product-story'])('applies description-first rules through web and MCP for %s', async categoryId => {
+    const spec = buildPanelTimelineSpec(30,9,categoryId);
+    const direction = commercialCopyDirection(categoryId,30,true);
+    expect(buildStaticFirstStorySystemPrompt({categoryId,totalSec:30,timelineSpec:spec}).systemPrompt).toContain(direction);
+    expect(buildStaticFirstIdeasSystemPrompt({categoryId,totalSec:30}).systemPrompt).toContain(direction);
+    expect(buildEnhanceIdeaPrompts({categoryId,duration:'30s',rawIdea:listing}).systemPrompt).toContain(direction);
+    const settings = Object.fromEntries(productFields(categoryId).map(f=>[f.id,f.options[0].id]));
+    const answers = {...settings,duration:'30s',productName:'Sanken',imageBRef:'Mesin cuci asli',productDescription:listing};
+    const review = intake({id:categoryId},{answers}).structuredContent;
+    const result = intake({id:categoryId},review.choices[0].next.arguments);
+    expect(result.inputs.productFacts).toEqual(facts);
+    expect(result.product.instructions).toContain(direction);
+    expect(productPlan(categoryId,{...settings,duration:'30s',dialogueMode:'none'}).instructions).toContain(commercialCopyDirection(categoryId,30,false));
+    expect(mcpHostInputs({categoryId,productDescription:listing}).productFacts).toEqual(facts);
+    const blueprint = (await executeTool('flowstoryboard_prepare_blueprint',{categoryId,duration:'30s',productDescription:listing})).structuredContent;
+    expect(blueprint.productFacts).toEqual(facts);
+    expect(blueprint.creativeGuidance.join(' ')).toContain(direction);
+    expect(blueprint.templates.video_json.audio_design.voiceover.lines.length).toBeGreaterThan(2);
+    expect(blueprint.templates.video_json.audio_design.voiceover.total_word_limit).not.toContain('15 spoken');
+  });
+  it('MCP canonicalizer preserves sparse complete copy, validates timing and never fabricates missing CTA', async () => {
+    const categoryId = 'affiliate-marketing';
+    const b = (await executeTool('flowstoryboard_prepare_blueprint',{categoryId,duration:'30s',productDescription:listing})).structuredContent;
+    const img = b.templates.image_json, vid = b.templates.video_json;
+    const lines = [{time:b.timeline.slots[0],line:'Desain Sanken tampil elegan.'},{time:b.timeline.slots.at(-1),line:'Cek keranjang kuning.'}];
+    vid.audio_design.voiceover.lines = lines;
+    const validate = () => executeTool('flowstoryboard_validate',{category_id:categoryId,duration_preset:'30s',image_json:img,video_json:vid});
+    const checked = (await validate()).structuredContent;
+    expect(checked.canonical_video_json.audio_design.voiceover.lines).toEqual(lines);
+    expect(checked.checks.find(c=>c.id==='video.voiceover.windows')?.status).toBe('pass');
+    vid.audio_design.voiceover.lines = [lines[0]];
+    const missing = (await validate()).structuredContent;
+    expect(missing.canonical_video_json.audio_design.voiceover.lines).toHaveLength(1);
+    expect(missing.checks.find(c=>c.id==='video.voiceover.windows')?.status).toBe('fail');
+    vid.audio_design.voiceover.lines = [lines[0], {...lines[1],line:'Ayo beli mesin cuci sekarang karena produk ini sangat bagus sekali.'}];
+    const overflow = (await validate()).structuredContent;
+    expect(overflow.checks.find(c=>c.id==='video.voiceover.commercial_slot')?.status).toBe('fail');
+  });
+  it('gives Affiliate a fuller budget while cinematic ads retain breathing room', () => {
+    const a = buildPanelTimelineSpec(30,9,'affiliate-marketing');
+    const p = buildPanelTimelineSpec(30,9,'product-story');
+    expect(a.maxTotalVoWords).toBeGreaterThanOrEqual(45);
+    expect(a.commercialCopyProfile.targetMin).toBeGreaterThanOrEqual(43);
+    expect(a.commercialCopyProfile.activePanels).toContain(9);
+    expect(p.maxTotalVoWords).toBeLessThan(a.maxTotalVoWords);
+    expect(p.commercialCopyProfile.activePanels).toContain(9);
+    expect(commercialSpeechProfile('time-travel',a.panelSeconds)).toBeNull();
+    expect(commercialCopyDirection('time-travel',30,true)).toBe('');
+  });
+  it('preserves complete selling lines, avoids incomplete specs and keeps final CTA', () => {
+    const spec = buildPanelTimelineSpec(30,9,'affiliate-marketing');
+    const lines = ['Sanken ini tampil modern dan praktis.', 'Dua tabung dengan fungsi terpisah.', 'Panel putar mudah dijangkau.', 'Kapasitas 8 kg untuk cucian.', 'Desain abu-abu terlihat elegan.', 'Atur proses sesuai kebutuhan harian.', 'Pilihan untuk area laundry rumah.', 'Detail produk terlihat makin jelas.', 'Cek keranjang kuning sekarang.'];
+    const alloc = allocateVoiceoverAcrossPanels(lines,spec,{commercial:true});
+    expect(alloc.panelLines.filter(Boolean)).toHaveLength(9);
+    expect(alloc.panelLines.at(-1)).toBe('Cek keranjang kuning sekarang.');
+    const compiled = compileCanonicalStoryboardBlueprint({
+      scenes: lines.map((voiceoverLine,i)=>({sceneNumber:i+1,englishAction:'Presenter shows the product and its visible detail.',voiceoverLine}))
+    },{categoryId:'affiliate-marketing',includeVoiceover:true,totalSec:30,targetPanelCount:9,isAdOrAffiliate:true});
+    const vo=compiled.videoPromptJson.audio_design.voiceover;
+    expect(vo.lines).toHaveLength(9);
+    expect(vo.lines.at(-1).line).toContain('Cek keranjang');
+    expect(reviewCommercialSpeech(vo.lines,spec)).toBe('');
+    expect(reviewCommercialSpeech(vo.lines.slice(0,-1),spec)).toContain('penutup');
+    expect(vo.coverage_rule).toContain('Benefit-led');
+    expect(compiled.videoPromptJson.timeline.at(-1).audio).toContain('Cek keranjang');
+    const overflow = allocateVoiceoverAcrossPanels(['Kapasitas 8 kg dengan banyak fitur yang tidak dijelaskan lebih lanjut.'],buildPanelTimelineSpec(30,1,'affiliate-marketing'),{commercial:true});
+    expect(overflow.panelLines[0]).toContain('8 kg');
+    const long = allocateVoiceoverAcrossPanels([...lines.slice(0,8),'Ayo beli produk ini sekarang karena tampilannya sangat bagus dan praktis sekali.'],spec,{commercial:true});
+    expect(long.panelLines.at(-1)).toBe('');
+  });
+});

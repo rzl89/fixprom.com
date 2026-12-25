@@ -9,6 +9,7 @@ import {
 import { buildCameraModeDirective } from './category-defaults.mjs';
 import { buildVisionIdeasDirective, buildVisionStoryDirective } from './category-media-rules.mjs';
 import { isCommercialCategory } from './commercial-continuity.mjs';
+import { commercialCopyDirection, commercialCopyEvidence } from './commercial-copy.mjs';
 
 export async function hostCreativeGuidance(client, inputs, stage) {
   const ideas = stage === 'ideas';
@@ -48,6 +49,7 @@ export async function hostCreativeGuidance(client, inputs, stage) {
     : {};
   return [
     buildCategorySystemPrompt(category, promptOptions),
+    commercialCopyDirection(categoryId, parseInt(String(inputs.duration || '30'),10) || 30, !silent),
     categoryId === 'microdrama' && !silent && dramaSpeech(inputs.dialogLanguage || inputs.voiceoverLanguage || 'indonesian'),
     categoryId === 'microdrama' && 'Di Urutan Adegan, tampilkan aksi terpisah dari Nama tokoh — “Dialog”. Pada reaksi diam cukup tulis aksi. Pertahankan sapaan serta ucapan terakhir dari episode sebelumnya dan sinkronkan dialog dengan video JSON dan prompt video.',
     buildLiveTrendDirectiveForCategory(trends, categoryId, trendMode).directiveBlock,
@@ -62,5 +64,15 @@ export async function hostCreativeGuidance(client, inputs, stage) {
 export function mcpHostInputs(args = {}) {
   // Keep reference media in the chat host.
   const omitted = ['modelImage', 'productImage', 'imageADataUrl', 'imageBDataUrl', 'imageAUrl', 'imageBUrl', 'customApiKey', 'quoteToken', 'acceptedCredits', 'hostStatus'];
-  return Object.fromEntries(Object.entries(args || {}).filter(([key]) => !omitted.includes(key)));
+  const inputs = Object.fromEntries(Object.entries(args || {}).filter(([key]) => !omitted.includes(key)));
+  if (isCommercialCategory(inputs.categoryId || inputs.category)) {
+    inputs.productFacts = commercialCopyEvidence({
+      description: inputs.productDescription,
+      facts: inputs.productFacts || inputs.productKeyFeatures,
+      benefits: inputs.creativeBrief?.values?.['Keunggulan terverifikasi'],
+      request: [inputs.topic, inputs.ctaText, inputs.creativeBrief?.values?.['Harga dan promo']].filter(Boolean).join(' '),
+    });
+    delete inputs.productDescription;
+  }
+  return inputs;
 }

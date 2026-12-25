@@ -1,4 +1,5 @@
-import { isCommercialCategory } from './commercial-continuity.mjs';
+import { isCommercialCategory, speechCost } from './commercial-continuity.mjs';
+import { commercialSpeechProfile } from './commercial-copy.mjs';
 /**
  * Fixprom — Universal Video Duration & Timeline Synchronizer (Browser + Node Serverless)
  *
@@ -367,6 +368,21 @@ export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput =
     };
   }
   const cat = String(categoryId || '').trim().toLowerCase();
+  const commercialCopyProfile = commercialSpeechProfile(cat, spec.panelSeconds);
+  if (commercialCopyProfile) {
+    return {
+      ...spec,
+      commercialCopyProfile,
+      recommendedSpokenPanels: commercialCopyProfile.activePanels,
+      maxSpokenPanels: commercialCopyProfile.activePanels.length,
+      perPanelWordLimit: Math.max(...commercialCopyProfile.panelWordCaps),
+      finalPanelWordLimit: commercialCopyProfile.panelWordCaps.at(-1),
+      maxTotalVoWords: commercialCopyProfile.maxWords,
+      commercialMaxWords: commercialCopyProfile.maxWords,
+      endBufferSeconds: commercialCopyProfile.endBufferSeconds,
+      playbookWordBudgetLabel: commercialCopyProfile.label,
+    };
+  }
   if (['educational-facts', 'what-if', 'mystery-horror'].includes(cat) && spec.panelCount >= 4 && spec.totalSeconds >= 15) {
     return {
       ...spec,
@@ -565,7 +581,8 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     let effectiveCap = spec.peakPanel === idx + 1
       ? Math.max(2, Math.floor((spec.panelSeconds?.[idx] || 1.5) * 1.8))
       : perPanelWordLimit;
-    if (isFinal && finalPanelWordLimit > 0) {
+    if (spec.commercialCopyProfile) effectiveCap = spec.commercialCopyProfile.panelWordCaps[idx] || 0;
+    else if (isFinal && finalPanelWordLimit > 0) {
       const strippedRaw = extracted.cleanedText.replace(/^[^:]{1,64}:\s*/, '').replace(/^["“”]+|["“”]+$/g, '').trim();
       const rawSpokenWords = strippedRaw ? strippedRaw.split(/\s+/).filter(Boolean).length : 0;
       const finalSlotSec = Array.isArray(spec.panelSeconds) && spec.panelSeconds[idx] ? spec.panelSeconds[idx] : 3.5;
@@ -581,7 +598,21 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
       // Never silently clip Microdrama dialogue; validate the complete utterance instead.
       // Keep the complete utterance, but still run the normal stage-direction and pronunciation cleanup.
       // A generous cap prevents truncation while preserving the safety filters.
-      line: preserveFullLine
+      line: spec.commercialCopyProfile
+        ? (() => {
+            if (!effectiveCap) return '';
+            const exact = sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix, commercial });
+            const spoken = stripSpeakerPrefix(exact);
+            if (speechCost(spoken) <= effectiveCap) return exact;
+            // Keep only a whole sentence if one fits, rather than truncating at a word or specification.
+            const sentences = spoken.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
+            const cta = isFinal && sentences.findLast(part => /\b(?:cek|lihat|beli|pesan|checkout|discover|shop|learn more)\b/i.test(part));
+            const best = [cta, ...sentences].filter(Boolean).find(part => speechCost(part.trim()) <= effectiveCap);
+            if (!best) return '';
+            const prefix = preserveSpeakerPrefix ? /^([^:]{1,64}):\s*/.exec(exact)?.[0] || '' : '';
+            return prefix + best.trim();
+          })()
+        : preserveFullLine
         ? sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix })
         : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix, commercial }),
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
@@ -652,9 +683,9 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     const reserve = spec.peakPanel && idx < spec.peakPanel - 1 && chosenSet.has(spec.peakPanel - 1)
       ? cleaned[spec.peakPanel - 1].effectiveCap : 0;
     const remainingBudget = maxTotalVoWords - runningWords - reserve;
-    if (preserveFullLine) {
+    if (preserveFullLine || spec.commercialCopyProfile) {
       const spokenOnly = stripSpeakerPrefix(entry.line);
-      const wordCount = spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
+      const wordCount = spec.commercialCopyProfile ? speechCost(spokenOnly) : spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
       if (wordCount < 2 || runningWords + wordCount > maxTotalVoWords) return '';
       runningWords += wordCount;
       return entry.line;
@@ -774,7 +805,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       : [];
     let syncedLines = rawLines;
 
-    if (!spec.peakPanel && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
+    if (!spec.peakPanel && !spec.commercialCopyProfile && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
       const cap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
       syncedLines = [
         {
@@ -891,6 +922,8 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
     const updatedCoverage =
       rawLines.length === 0
         ? 'No voiceover — pure visual motion, music, and SFX only'
+        : spec.commercialCopyProfile
+        ? spec.commercialCopyProfile.coverage + ' ' + spec.commercialCopyProfile.label
         : spec.peakPanel
         ? 'Begin the short reaction on the visible action in panel 7. Leave the rest of the panel for event sound only.'
         : panelCount === 9 && syncedLines.length <= 2
@@ -922,7 +955,7 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
         total_word_limit:
           syncedLines.length === 0
             ? '0 words'
-            : !spec.peakPanel && panelCount === 9 && syncedLines.length <= 2
+            : !spec.peakPanel && !spec.commercialCopyProfile && panelCount === 9 && syncedLines.length <= 2
             ? `maximum ${spec.commercialMaxWords} spoken words across the ${totalSeconds}s video`
             : spec.playbookWordBudgetLabel,
       },
