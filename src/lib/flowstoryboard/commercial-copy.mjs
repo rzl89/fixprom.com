@@ -30,9 +30,9 @@ export function commercialCopyDirection(categoryId, seconds = 30, spoken = true)
     'Preserve exact model, quantities, units, qualifiers and variant. If only visual evidence is available, speak only about visible appearance or clearly identified function. Never infer performance, comparisons, certifications, discounts, scarcity, testimonials or personal experience. Omit conflicting or unsupported claims and never portray AI simulation as real test evidence.',
   ];
   if (affiliate) shared.push(affiliateDirection(seconds, spoken));
-  else shared.push('CINEMATIC PRODUCT AD: deliver refined, confident benefit-led brand copy; emphasize the strongest verified product distinction, design and functional value. Show proof only when genuine evidence exists; retain premium visual breathing room.');
+  else shared.push('CINEMATIC PRODUCT AD: deliver refined, confident benefit-led brand copy; emphasize the strongest verified product distinction, design and functional value. Show proof only when genuine evidence exists; retain natural pauses without limiting narration to a few fragments.');
   shared.push(spoken
-    ? 'Build a connected hook → strongest selling point → supporting feature/benefit → single natural CTA. Match each spoken line to the visual focus without describing simple hand or camera movements. Use the selected spoken language; leave intentional pauses and finish whole sentences before the cut. If evidence is sparse, prefer fewer meaningful claims over filler. Do not invent a CTA offer or price.'
+    ? 'Build a connected hook → strongest selling point → supporting feature/benefit → single natural CTA. Match each spoken line to the visual focus without describing simple hand or camera movements. Use the selected spoken language; leave intentional pauses and finish whole sentences before the cut. Develop a complete, well-paced promotion with as much of the supplied evidence as fits; for 30 seconds aim for roughly 50–60 spoken words, not two short lines. If evidence is sparse, prefer fewer meaningful claims over filler. Do not invent a CTA offer or price.'
     : 'Silent mode: no dialogue, narration or spoken CTA. Communicate evidence through visual product details and a closing shot only.');
   return shared.join(' ');
 }
@@ -44,19 +44,17 @@ export function commercialSpeechProfile(categoryId, panelSeconds = []) {
   if (seconds < 25 || !panelSeconds.length) return null;
   const affiliate = categoryId === 'affiliate-marketing';
   const count = panelSeconds.length;
-  const active = affiliate || count <= 4
-    ? Array.from({ length: count }, (_, i) => i)
-    : [...new Set([0, Math.round((count - 1) * .25), Math.round((count - 1) * .4), Math.round((count - 1) * .5), Math.round((count - 1) * .75), count - 1])];
+  const active = Array.from({ length: count }, (_, i) => i);
   const endBufferSeconds = 1;
   const panelWordCaps = panelSeconds.map((s, i) => active.includes(i)
-    ? Math.max(0, Math.floor((s - (i === count - 1 ? endBufferSeconds : 0)) * (affiliate ? 2.05 : 1.85)))
+    ? Math.max(0, Math.floor((s - (i === count - 1 ? endBufferSeconds : 0)) * (affiliate ? 2.25 : 2.10)))
     : 0);
   const maxWords = panelWordCaps.reduce((a,b) => a+b, 0);
-  const targetMin = Math.floor(maxWords * (affiliate ? .87 : .75));
-  const label = `Aim for ${targetMin}–${maxWords} spoken words across ${Math.round(seconds)}s when supplied facts support that depth; maximum ${maxWords} words, never pad sparse evidence. Finish the complete CTA at least 1s before the video ends.`;
+  const targetMin = Math.floor(maxWords * (affiliate ? .83 : .92));
+  const label = `Aim for ${targetMin}–${maxWords} spoken words across ${Math.round(seconds)}s when supplied facts support that depth; maximum ${maxWords} words, never pad sparse evidence or reduce a full draft to two lines. Finish the complete CTA at least 1s before the video ends.`;
   const coverage = affiliate
-    ? 'Benefit-led conversational UGC voiceover, using most available spoken shots with natural pauses; no step-by-step tutorial.'
-    : 'Refined benefit-led cinematic product voiceover, keeping deliberate visual and sound-design breathing room; no step-by-step tutorial.';
+    ? 'Benefit-led conversational UGC voiceover, using all available speech slots for a complete promotion, with natural pauses; no step-by-step tutorial.'
+    : 'Refined benefit-led cinematic product voiceover, using the available speech slots to explain verified selling points with natural breathing room; no step-by-step tutorial.';
   return { panelWordCaps, maxWords, targetMin, activePanels: active.filter(i => panelWordCaps[i] > 0).map(i => i + 1), endBufferSeconds, label, coverage };
 }
 
