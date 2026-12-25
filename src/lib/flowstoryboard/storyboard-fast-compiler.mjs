@@ -252,6 +252,41 @@ export function buildCanonicalStoryboardSchemaPrompt({
 }) {
   const panelTotal = panelCount || (isAdOrAffiliate ? 9 : 8);
 
+  // Time Travel needs a single, compact witnessed-event ledger. The deterministic
+  // compiler already constructs the image/video JSON and derives presentation fields.
+  // Requesting 30+ repeated fields across every shot creates unnecessary latency and
+  // increases the chance that the model returns a partial or wrongly wrapped story.
+  if (staticPrefixFriendly && categoryId === 'time-travel') {
+    return `Return exactly one JSON object with these top-level keys, never an array or another storyboard wrapper. The scenes array MUST contain exactly ${panelTotal} items in sequence; write each scene once. Do not output an image/video JSON, markdown, explanation, or placeholder. A complete scene needs a concrete English action, distinct era/location focus, and the linked physical event state. Apply selected speech rules; provide one spoken field per speaking panel, not copies in all three fields.
+{
+  "planSummary": ["Ringkasan pengalaman perjalanan dan gaya visual (Bahasa Indonesia)"],
+  "characters": [{"name":"Nama host atau tokoh sesuai brief","role":"peran","appearance":"ciri visual","clothing":"pakaian sesuai era","voiceStyle":"karakter suara","englishAnchor":"40-65 words, exact recognizable identity and appropriate wardrobe in English"}],
+  "worldBible": {"name":"lokasi/era","environmentType":"historical | natural | futuristic | mixed","description":"latar yang konkret","englishEnvironment":"Specific era, site, plausible materials, flora/fauna/inhabitants where appropriate in English","timeOfDay":"waktu","weather":"cuaca yang sesuai","colorPalette":["#HEX1","#HEX2","#HEX3"],"rules":["kontinuitas fisik"]},
+  "audioMood":{"musicMood":"English atmosphere","sfxLayers":"English physical sounds"},
+  "scenes":[{
+    "sceneNumber":1,
+    "beatTitle":"judul adegan Indonesia",
+    "englishBeat":"2-5 word English beat",
+    "eventState":{"phase":"exact phase from SHOT STATE PLAN","start":"concrete English physical opening; copy previous end verbatim","end":"concrete English physical ending"},
+    "action":"aksi visual spesifik dan jelas dalam Bahasa Indonesia",
+    "summary":"detail era atau perubahan baru yang terlihat dalam Bahasa Indonesia",
+    "englishAction":"18-32 words of actual visible action and meaningful change in English, matching exact starting state",
+    "englishReaction":"6-14 words in English, physical response",
+    "englishKeyObject":"2-6 words, specific period-appropriate visible focal element",
+    "englishSetting":"8-16 words, distinct plausible period setting and visual depth in English",
+    "englishEmotion":"brief English emotion",
+    "englishSfx":"4-10 words, plausible sounds or silence in English",
+    "camera":{"shot":"English shot size","angle":"English viewpoint","movement":"English motivated motion","framing":"English composition"},
+    "lighting":"English scene lighting",
+    "voiceTag":"English delivery cue or empty",
+    "voiceoverLine":"natural complete Indonesian words or empty",
+    "dialogue":"named speaker and actual Indonesian words or empty",
+    "narration":"natural Indonesian narration or empty"
+  }]
+}
+Repeat the scene object for sceneNumber 2 through ${panelTotal}, filling distinct actions and setting details. The example above is a schema, NOT a one-scene storyboard. Scene count, event era, visual progression, selected camera and spoken budget are mandatory. Keep local attire, artifacts and environment accurately grounded; no invented facts, repeated background/prop or forced disaster.`;
+  }
+
   if (staticPrefixFriendly) {
     return `{
   "planSummary": [
