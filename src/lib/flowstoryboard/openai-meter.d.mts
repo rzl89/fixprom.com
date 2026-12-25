@@ -8,6 +8,7 @@ export function createMeter(db: { from(name: string): unknown }, userId: string 
   actionId: string;
   category: string | null;
   blocked: boolean;
+  dispatchedCount: number;
   assertRecorded(): void;
   fetchFor(source: string, phase: string, fallbackKey?: string): typeof fetch;
 };

@@ -105,6 +105,7 @@ export function createMeter(db, userId, feature, category) {
     actionId: randomBytes(12).toString('hex'),
     category: identifier(category),
     blocked: false,
+    dispatchedCount: 0,
     assertRecorded() {
       if (!meter.blocked) return;
       const error = new Error('Pencatatan penggunaan AI belum tersedia. Permintaan provider tidak dikirim; silakan coba lagi.');
@@ -154,6 +155,7 @@ export function createMeter(db, userId, feature, category) {
         }
         let response, failure;
         try {
+          meter.dispatchedCount++;
           response = await globalThis.fetch(url, {...init,headers});
           return response;
         } catch (error) {

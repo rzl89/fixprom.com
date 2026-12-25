@@ -2623,23 +2623,29 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       );
 
       const rawParsed = parseSafeLlmJson(content);
+      const storyWarnings = [];
       if (ideaCatId === 'time-travel' && expectedPanelCount === 9 && !isSingleSceneOnly) {
-        const valid = await alignTravelStory(rawParsed?.scenes, timelineSpec,
-          { brief: resolvedUserBrief || idea.title, voiced: includeVoiceover, dialogue: isCharacterDialogueMode },
-          async data => {
-            const response = await callOpenAI([
-              { role: 'system', content: sceneReviewRule },
-              { role: 'user', content: JSON.stringify(data) },
-            ], 0.1, '', { phase: 'review', totalBudgetMs: 86_000, minTimeoutMs: 1_500 });
-            for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
-              usage[key] = (usage[key] || 0) + (response.usage?.[key] || 0);
-            }
-            return response.content;
-          }, { skipReviewWhenValid: true });
-        if (!valid) return res.status(422).json({
-          success: false, error: 'TRAVEL_ALIGNMENT_FAILED', creditsCost: 0,
-          message: 'Adegan atau reaksi host belum sesuai dengan momen yang dipilih. Kredit Fixprom tidak dipotong.',
-        });
+        try {
+          const valid = await alignTravelStory(rawParsed?.scenes, timelineSpec,
+            { brief: resolvedUserBrief || idea.title, voiced: includeVoiceover, dialogue: isCharacterDialogueMode },
+            async data => {
+              const response = await callOpenAI([
+                { role: 'system', content: sceneReviewRule },
+                { role: 'user', content: JSON.stringify(data) },
+              ], 0.1, '', { phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000 });
+              for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
+                usage[key] = (usage[key] || 0) + (response.usage?.[key] || 0);
+              }
+              return response.content;
+            }, { skipReviewWhenValid: true });
+          if (!valid) {
+            console.warn('[Time Travel review soft-warning] alignment returned false; keeping primary storyboard');
+            storyWarnings.push('Pemeriksaan keselarasan adegan Time Travel memberi catatan minor; storyboard utama tetap dilanjutkan.');
+          }
+        } catch (travelReviewErr) {
+          console.warn('[Time Travel review skipped after error]', travelReviewErr?.message || travelReviewErr);
+          storyWarnings.push('Pemeriksaan tambahan Time Travel melewati batas waktu; storyboard utama dari OpenAI tetap dilanjutkan.');
+        }
       }
       if (ideaCatId === 'affiliate-marketing' && rawParsed?.needsProductDetail === true) {
         return res.status(422).json({
@@ -2840,26 +2846,23 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
               alignmentMessages,
               0.15,
               '',
-              { hasVisionImages: false, phase: 'review', totalBudgetMs: 180_000, minTimeoutMs: 5_000 }
+              { hasVisionImages: false, phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000 }
             );
             alignmentText = alignmentResponse?.content || '';
           } catch (alignmentError) {
-            console.error('[Microdrama alignment review failed before credit charge]', alignmentError);
-            return res.status(502).json({
-              success: false,
-              error: 'MICRODRAMA_ALIGNMENT_REVIEW_UNAVAILABLE',
-              message: 'Pemeriksaan kesesuaian dialog dan adegan tidak tersedia. Kredit tidak dipotong; silakan coba lagi.',
-            });
+            console.warn('[Microdrama alignment review skipped after error]', alignmentError?.message || alignmentError);
+            storyWarnings.push('Pemeriksaan tambahan dialog Microdrama melewati batas waktu; storyboard utama tetap dilanjutkan.');
+            reviewOutcome = null;
+            break;
           }
           let alignmentResult;
           try {
             alignmentResult = parseSafeLlmJson(alignmentText);
           } catch {
-            return res.status(502).json({
-              success: false,
-              error: 'MICRODRAMA_ALIGNMENT_REVIEW_INVALID',
-              message: 'Hasil pemeriksaan dialog tidak valid. Kredit tidak dipotong; silakan coba lagi.',
-            });
+            console.warn('[Microdrama alignment review invalid JSON; keeping primary storyboard]');
+            storyWarnings.push('Hasil pemeriksaan tambahan dialog tidak terbaca; storyboard utama tetap dilanjutkan.');
+            reviewOutcome = null;
+            break;
           }
           reviewOutcome = evaluateAlignmentResult(alignmentResult);
           if (reviewOutcome.issues.length === 0) break;
@@ -2905,11 +2908,10 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
             userBrief: resolvedUserBrief,
           }) || String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK'),
         });
-        if (eventIssue) return res.status(422).json({
-          success: false, error: 'TIME_TRAVEL_EVENT_CONTINUITY_FAILED', creditsCost: 0,
-          message: 'Kontinuitas kejadian Time Travel belum valid. Kredit tidak dipotong; silakan buat ulang storyboard.',
-          validationReport: { issues: [eventIssue] },
-        });
+        if (eventIssue) {
+          console.warn('[Time Travel witness chain soft-warning]', eventIssue);
+          storyWarnings.push(String(eventIssue));
+        }
       }
       // A model cannot bypass the category compiler by returning its own prompt blocks.
       delete rawParsed.videoPromptJson;
@@ -2992,6 +2994,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         return res.status(200).json({
           success: true, package: parsed, modelUsed, usage, visionApiUsed: hasVisionImages,
           ...(isMicrodramaStory && activeStorySeriesBible ? { seriesBible: activeStorySeriesBible } : {}),
+          ...(storyWarnings.length ? { warnings: storyWarnings } : {}),
           includedImageRender: true, bundleRenderToken: token, creditsCost: 0, newBalance: held.balance,
         });
       }
@@ -3023,6 +3026,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         success: true,
         package: parsed,
         ...(isMicrodramaStory && activeStorySeriesBible ? {seriesBible:activeStorySeriesBible} : {}),
+        ...(storyWarnings.length ? { warnings: storyWarnings } : {}),
         modelUsed,
         usage,
         visionApiUsed: hasVisionImages,
@@ -4156,6 +4160,9 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         }
       } finally {
         if (reserved && (!result?.ok || meter.blocked)) await reservation('release');
+        // A legacy prepaid token must remain redeemable when no provider request was sent.
+        if (isRedeemedFromPaidBundle && !reserved && meter.blocked && meter.dispatchedCount === 0)
+          consumedBundleNonces.delete(nonce);
       }
 
       if (!result.ok) {
@@ -4232,6 +4239,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
     console.error('AI Gateway Error:', error);
     const status = Number.isInteger(error?.status) ? error.status : 500;
     return res.status(status).json({
+      ...(error?.code === 'USAGE_METER_UNAVAILABLE' ? { success:false, creditsCost:0 } : {}),
       error: error?.code || 'AI_GATEWAY_FAILED',
       message: error?.message || 'Internal error in AI proxy',
     });
