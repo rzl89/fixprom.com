@@ -3,7 +3,7 @@ import { customResearchRule, travelDurations, isMovedTimeTravelLocation, fantasy
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
-import { witnessShot } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
+import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
@@ -807,29 +807,47 @@ export async function executeTool(toolName, args) {
         })
       : null;
 
-    const mergedValid = stickmanContinuity ? (r.valid && stickmanContinuity.ok) : r.valid;
+    const hasTravelState = resolvedCategoryId === 'time-travel' && (
+      targetImg?.event_state_plan || targetVid?.event_state_plan ||
+      (Array.isArray(targetImg?.panels) && targetImg.panels.some(p => p?.event_state)) || (Array.isArray(targetVid?.timeline) && targetVid.timeline.some(p => p?.event_state))
+    );
+    const travelStateIssue = hasTravelState ? (() => {
+      const imageStates = Array.isArray(targetImg?.panels) ? targetImg.panels : [];
+      const videoStates = Array.isArray(targetVid?.timeline) ? targetVid.timeline : [];
+      if (targetImg?.event_state_plan !== targetVid?.event_state_plan) return 'Image and video event phase plans do not match';
+      const drastic = (targetImg?.event_state_plan || targetVid?.event_state_plan) === 'aftermath';
+      const expectedPanelCount = 9;
+      const imageIssue = validateWitnessStateChain(imageStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic });
+      const videoIssue = validateWitnessStateChain(videoStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic });
+      if (imageIssue || videoIssue) return imageIssue || videoIssue;
+      const mismatch = imageStates.some((p, i) => ['phase', 'start', 'end'].some(k => p.event_state?.[k] !== videoStates[i]?.event_state?.[k]));
+      return mismatch ? 'Image and video event states do not match' : '';
+    })() : '';
+    const mergedValid = travelStateIssue ? false : stickmanContinuity ? (r.valid && stickmanContinuity.ok) : r.valid;
     const fullResult = {
       ...r,
       valid: mergedValid,
-      summary: stickmanContinuity && !stickmanContinuity.ok
+      summary: travelStateIssue ? { ...r.summary, errors: (r.summary?.errors || 0) + 1 } : stickmanContinuity && !stickmanContinuity.ok
         ? { ...r.summary, errors: (r.summary?.errors || 0) + stickmanContinuity.issues.length }
         : r.summary,
       ...(stickmanContinuity ? { stickman_continuity: stickmanContinuity } : {}),
+      ...(hasTravelState ? { time_travel_continuity: { ok: !travelStateIssue, issues: travelStateIssue ? [travelStateIssue] : [] } } : {}),
       auto_canonicalized: shouldCanonicalize,
       voice_profile_applied: targetVoiceProfile || null,
       canonical_image_json: targetImg,
       canonical_video_json: targetVid,
     };
 
+    const displayResult = hasTravelState ? fullResult : r;
     return {
       content: [
         {
           type: 'text',
           text:
-            `### ✅ Laporan Validasi FlowStoryboard-Pro (${r.valid ? 'LOLOS SEMUA' : 'PERLU PERBAIKAN'} — ${r.summary.passed} Lolos, ${r.summary.errors} Gagal, ${r.summary.warnings} Peringatan):\n\n` +
-            `\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`\n\n` +
+            `### ✅ Laporan Validasi FlowStoryboard-Pro (${displayResult.valid ? 'LOLOS SEMUA' : 'PERLU PERBAIKAN'} — ${displayResult.summary.passed} Lolos, ${displayResult.summary.errors} Gagal, ${displayResult.summary.warnings} Peringatan):\n\n` +
+            `\`\`\`json\n${JSON.stringify(hasTravelState ? { ...r, valid: fullResult.valid, summary: fullResult.summary, time_travel_continuity: fullResult.time_travel_continuity } : r, null, 2)}\n\`\`\`\n\n` +
             (shouldCanonicalize
-              ? `*(Catatan Kanonis: \`anchor_description\` telah disinkronkan verbatim di seluruh 9 \`panels[].description\`, \`consistency_lock\`, dan 9 \`timeline[].action\`, beserta \`negative_prompt\` lengkap dan \`voice_profile\` otomatis. Gunakan \`canonical_image_json\` dan \`canonical_video_json\` pada \`structuredContent\` sebagai JSON final yang 100% tervalidasi.)*\n\n`
+              ? `*(Catatan Kanonis: \`anchor_description\` telah disinkronkan verbatim di seluruh 9 \`panels[].description\`, \`consistency_lock\`, dan 9 \`timeline[].action\`, beserta \`negative_prompt\` lengkap dan \`voice_profile\` otomatis. Gunakan \`canonical_image_json\` dan \`canonical_video_json\` pada \`structuredContent\` sebagai JSON final setelah semua pemeriksaan dinyatakan lolos.)*\n\n`
               : '') +
             `*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*`,
         },
@@ -1179,7 +1197,12 @@ export async function executeTool(toolName, args) {
       : { directiveText: '', anchorHint: '', ingredientsReferences: [] };
 
     const selectedAspectRatio = args?.aspectRatio || '9:16';
-    const descriptiveStyleString = `${styleObj.name} — ${styleObj.description}`;
+    const lunarWitness = isTimeTravelBlueprint && isLunarWitness({
+      locationId: args?.timeTravelLocationId,
+      brief: args?.premise || args?.topic || args?.ideaTitle,
+      environment: args?.customTimeTravelLocation?.englishSettingAnchor,
+    });
+    const descriptiveStyleString = `${styleObj.name} — ${isTimeTravelBlueprint ? contextualizeWitnessStyle(styleObj.description) : styleObj.description}`;
     const resolvedRefs = isAd ? (adDir.ingredientsReferences || []) : (charAnchorDir.ingredientsReferences || []);
     const resolvedAnchorHint = isAd ? (adDir.anchorHint || '') : (charAnchorDir.anchorHint || '');
 
@@ -1242,18 +1265,29 @@ export async function executeTool(toolName, args) {
 
     if (isTimeTravelBlueprint) {
       const camera = normalizeCameraMode(args?.cameraMode);
+      imageJsonTemplate.event_state_plan = videoJsonTemplate.event_state_plan = timeTravelDrasticMcp ? 'aftermath' : 'eyewitness';
+      if (lunarWitness) {
+        imageJsonTemplate.global_consistency.environment = [timeTravelPreset?.englishSettingAnchor, lunarWitnessEnvironment].filter(Boolean).join(' ');
+        videoJsonTemplate.audio_design.sfx_layers = lunarWitnessAudio;
+        imageJsonTemplate.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne sound';
+        videoJsonTemplate.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';
+      }
       imageJsonTemplate.panels.forEach((frame,index) => {
         const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp });
         frame.beat = shot.beat;
-        frame.description = shot.action;
+        const state = witnessContinuityAt(index + 1, imageJsonTemplate.panels.length, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
+        frame.description = shot.action + ' EVENT STATE: ' + state.still;
+        frame.event_state = { phase: state.phase, start: '', end: '' };
         frame.time = timeline.slots[index];
         frame.camera = shot.angle;
         frame.shot_type = shot.pov ? 'Eye-level wide' : 'Host reaction in context';
         const clip = videoJsonTemplate.timeline[index];
-        clip.action = shot.action;
+        clip.action = shot.action + ' EVENT STATE: ' + state.motion;
+        clip.event_state = { ...frame.event_state };
         clip.audio = index===6
           ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Short panicked host reaction inside the aftermath, then ongoing event sound' : 'Short host reaction at onset, then event sound alone')
           : 'Match environmental sound to the visible action';
+        if (lunarWitness) clip.audio += ' ' + lunarWitnessAudio;
         clip.camera_move = shot.angle + ', ' + shot.movement;
         clip.transition_to_next = index===8 ? 'end' : 'match on action';
       });
@@ -1314,7 +1348,7 @@ export async function executeTool(toolName, args) {
       timeline,
       voiceoverLanguage: voLang,
       voiceProfile: blueprintVoiceProfile,
-      visualStyle: styleObj,
+      visualStyle: isTimeTravelBlueprint ? { ...styleObj, description: contextualizeWitnessStyle(styleObj.description, { lunar: lunarWitness }) } : styleObj,
       negativePrompts: negatives,
       strictValidatorRules: [
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
@@ -1322,6 +1356,7 @@ export async function executeTool(toolName, args) {
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
         `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
         'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
+        ...(isTimeTravelBlueprint ? ['Fill every event_state.start/end with concrete physical event states, not camera angle; copy the preceding end verbatim into the next start. Keep phase as provided and event_state identical between image/clip. The climax visibly changes the physical state before the cut. Preserve event_state_plan.'] : []),
         ...(isScenicBlueprint
           ? [
               'SCENIC-AESTHETIC SMOOTH TRANSITION LOCK: Keep timeline[0..7].transition_to_next strictly as soft cross-dissolves / gentle rack-focus dissolves / seamless floating camera glides (NEVER use "cut", "hard cut", "jump cut", or "match-cut"); keep timeline[8].transition_to_next = "end" with a gentle lingering loop hold.',
@@ -1369,8 +1404,8 @@ export async function executeTool(toolName, args) {
       ...(isTimeTravelBlueprint ? {
         timeTravelCreativeRules: [
           !args?.timeTravelLocationId && customResearchRule,
-          buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, userBrief: args?.premise || args?.topic || args?.ideaTitle, stage: 'storyboard' }),
-          buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode), 9, { drastic: timeTravelDrasticMcp }),
+          buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: args?.timeTravelLocationId, customLocation: args?.customTimeTravelLocation, userBrief: args?.premise || args?.topic || args?.ideaTitle, stage: 'storyboard' }),
+          buildTimeTravelVlogDirective('time-travel', 'story', normalizeCameraMode(args?.cameraMode), 9, { drastic: timeTravelDrasticMcp, locationId: args?.timeTravelLocationId, customLocation: args?.customTimeTravelLocation, userBrief: args?.premise || args?.topic || args?.ideaTitle }),
           buildTimeTravelDialogueDirective('time-travel', 'story', { drastic: timeTravelDrasticMcp }),
         ].filter(Boolean).join('\n\n'),
       } : {}),

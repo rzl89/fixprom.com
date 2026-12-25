@@ -1,4 +1,4 @@
-import { witnessDirection } from './time-travel-witness.mjs';
+import { witnessDirection, eventDirection, witnessContinuityAt, isLunarWitness } from './time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from './time-travel-events.mjs';
 /**
  * Fixprom Category Experience Engine
@@ -386,7 +386,16 @@ const TRAVEL_DRASTIC_DIALOGUE_OVERRIDE = [
 export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', cameraMode = 'auto', count = 9, context = {}) {
   if (resolveFamily(categoryId) !== 'time_travel') return '';
   const drastic = isDrasticTimeTravelEvent(context);
-  const witness = witnessDirection(cameraMode, count, { drastic });
+  const lunar = isLunarWitness({ locationId: context.locationId || context.customLocation?.id, brief: context.userBrief, environment: context.customLocation?.englishSettingAnchor });
+  const event = lunar ? eventDirection('world_apollo11_1969') : '';
+  const phases = stage === 'story'
+    ? Array.from({ length: count }, (_, idx) => {
+        const state = witnessContinuityAt(idx + 1, count, { drastic, lunar });
+        return 'Panel ' + (idx + 1) + ' (' + state.phase + '): opening still: ' + state.still + ' Video: ' + state.motion;
+      }).join('\n')
+    : '';
+  const witness = [witnessDirection(cameraMode, count, { drastic }), event,
+    phases && 'SHOT STATE PLAN — adapt to the selected event and preserve the exact sequential state across outputs. For every scene return eventState with phase from the plan, start and end as concrete short English descriptions of the physical focal event at the beginning and end. Copy the previous end VERBATIM into the following start. Do not rewind to any earlier state; the defining change must be visibly different at its end. This is the event state, not the camera angle or facial expression.\n' + phases].filter(Boolean).join('\n');
   if (cameraMode === 'cinematic_third_person') return witness;
   return [
     'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
@@ -412,10 +421,10 @@ export function buildTimeTravelDialogueDirective(categoryId = '', stage = 'ideas
   return [
     'TIME TRAVEL DIALOGUE CONTINUITY (takes precedence over generic per-scene speech guidance; honor the selected audio mode):',
     'TIME TRAVEL SPEECH LANGUAGE: When speech is enabled, all audible dialogue, narration and voiceover must be natural Bahasa Indonesia. Never translate the actual utterance into English or code-switch, while keeping technical camera and acting directions in English where the schema requires it. When speech is disabled, do not add any.',
-    'OPENING ORIENTATION LINE (Panel 1): When speech is enabled, Panel 1 MUST open with a brief, natural Bahasa Indonesia line right after stepping out of the time-travel portal that immediately tells viewers WHAT YEAR or WHAT ERA the host is in and WHERE they just landed (for example: "Barusan keluar portal... ini 66 juta tahun lalu, zaman dinosaurus!", "Aku baru nyampe tahun 1883, di dekat Gunung Krakatau!", or "Baru tembus portal ke tahun 1912, di dek Titanic!"), sized to Panel 1\'s time slot so viewers immediately grasp the arrival and time period. Keep it spontaneous and natural, never stiff exposition.',
+    'OPENING ORIENTATION LINE (Panel 1): When speech is enabled, Panel 1 MUST open with a brief, natural Bahasa Indonesia line right after stepping out of the time-travel portal that immediately tells viewers WHAT YEAR or WHAT ERA the host is in and WHERE they just landed (for example: "Barusan keluar portal... ini 66 juta tahun lalu, zaman dinosaurus!", "Aku baru nyampe tahun 1883, di dekat Gunung Krakatau!", or "Baru tembus portal ke tahun 1912, di dek Titanic!"), sized to Panel 1\'s time slot so viewers immediately grasp the arrival and time period. Keep it spontaneous and natural, never stiff exposition. If the slot is short, use a compact orientation and immediate visible clue (e.g. "Bulan, 1969... itu Eagle!"); do not spend the whole hook repeating a formal introduction.',
     'PLAIN EVERYDAY INDONESIAN (NO SCIENTIFIC JARGON): In ALL spoken dialogue, narration, and voiceover lines, NEVER use difficult scientific, geological, or academic terms such as "Akhir Kapur", "Cretaceous", "Pliosen", "Pleistosen", "Chicxulub", "piroklastik", "kaldera", "sedimentasi", "seismik", or "atmosferik". Always translate them into simple, everyday Indonesian anyone instantly understands (e.g. say "66 juta tahun lalu, zaman dinosaurus" instead of "Akhir Kapur"; "3 juta tahun lalu" instead of "Pliosen"; "awan panas dan abu tebal" instead of "piroklastik"; "cekungan gunung" instead of "kaldera").',
     'Show the time shift through a concrete clue or change in the setting. Each following scene must develop a clue, action or choice already on screen. Plant evidence before a reveal and give the person a reason to respond or confess.',
-    'At the climax when speech is enabled, use a brief spontaneous Indonesian reaction (2–5 words) linked to the opening clue, then give the event sound a clean tail. Emphasize physical sound from visible sources. No explanatory monologue. Honor silence and timing limits.',
+    'At the climax when speech is enabled, use a brief spontaneous Indonesian reaction (2–5 words) linked to the opening clue, then give the event sound or physically appropriate silence a clean tail. Let the final reaction acknowledge the outcome; never end with an unrelated inventory of props. Emphasize physical sound from visible sources. No explanatory monologue. Honor silence and timing limits.',
     'STRICT SPOKEN CHAIN applies only to an actual conversation. For a direct question, a reaction only to a new visual event does not count as the answer. Answer the immediately preceding spoken line. A silent scene never resets the chain. For host observations, narration, and the spontaneous panel 7 reaction, follow the physical event on screen instead. No artificial question or reply is needed.',
     'Answer the actual question with a complete thought before introducing a new subject. For example, after "Daunnya masih urut, Mas?" use "Ada dua yang tertukar. Lihat tandanya." A follow-up can be "Tanda ini yang duluan?" Do not simulate continuity by repeating a keyword without answering. A visitor can speak casually; locals speak according to their roles and what they could plausibly know.',
     'Even when audio is enabled, not every scene should speak. Let a look, hesitation, or physical reaction stand on its own when a line would just repeat the image. Keep spoken lines short enough to say in the time slot after allowing room for the physical action.',

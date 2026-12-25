@@ -1,6 +1,6 @@
 import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
-import { witnessShot } from './time-travel-witness.mjs';
+import { witnessShot, witnessContinuityAt, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from './time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from './time-travel-events.mjs';
 /**
  * Fixprom — Single-Pass Canonical Storyboard Blueprint & Deterministic Server Compiler
@@ -248,6 +248,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
   dialogueMode = 'auto',
   staticPrefixFriendly = false,
   panelCount,
+  categoryId = '',
 }) {
   const panelTotal = panelCount || (isAdOrAffiliate ? 9 : 8);
 
@@ -291,7 +292,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
     {
       "sceneNumber": 1,
       "beatTitle": "string (Bahasa Indonesia — buat TEPAT ${panelTotal} item scene berurutan 1..${panelTotal})",
-      "englishBeat": "concise 2-5 word English beat label",
+      "englishBeat": "concise 2-5 word English beat label",${categoryId === 'time-travel' ? '\n      "eventState": {"phase":"exact phase from SHOT STATE PLAN","start":"concrete physical opening state in English; previous end verbatim","end":"concrete physical ending state in English"},' : ''}
       "purpose": "string (Bahasa Indonesia)",
       "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
       "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
@@ -386,7 +387,7 @@ export function buildCanonicalStoryboardSchemaPrompt({
     {
       "sceneNumber": 1,
       "beatTitle": "string (Bahasa Indonesia — buat TEPAT ${panelTotal} item scene berurutan 1..${panelTotal})",
-      "englishBeat": "concise 2-5 word English beat label",
+      "englishBeat": "concise 2-5 word English beat label",${categoryId === 'time-travel' ? '\n      "eventState": {"phase":"exact phase from SHOT STATE PLAN","start":"concrete physical opening state in English; previous end verbatim","end":"concrete physical ending state in English"},' : ''}
       "purpose": "string (Bahasa Indonesia)",
       "summary": "string (Penjelasan adegan dalam Bahasa Indonesia agar kreator paham)",
       "action": "string (Aksi spesifik dalam Bahasa Indonesia)",
@@ -498,9 +499,16 @@ export function compileCanonicalStoryboardBlueprint(
   const expectedPanelCount = panelSpec.panelCount;
   const isCommercialNineGrid = isAdOrAffiliate && expectedPanelCount === 9;
   const timelineSpec = buildPanelTimelineSpec(totalSec, expectedPanelCount, categoryId);
-  const resolvedStyleLabel = `${styleSpec.label} — ${styleSpec.promptKeywords}`;
+  const isTravel = resolveIdeaCategoryFamily(categoryId) === 'time_travel';
+  const lunarWitness = isTravel && isLunarWitness({
+    locationId: timeTravelLocationId || idea?.timeTravelLocationId || '',
+    brief: [timeTravelUserBrief, idea?.premise, idea?.title, customTimeTravelLocation?.titleEn].filter(Boolean).join(' '),
+    environment: pkg.worldBible?.englishEnvironment || pkg.imagePromptJson?.global_consistency?.environment || '',
+  });
+  const styleKeywords = isTravel ? contextualizeWitnessStyle(styleSpec.promptKeywords, { lunar: lunarWitness }) : styleSpec.promptKeywords;
+  const resolvedStyleLabel = `${styleSpec.label} — ${styleKeywords}`;
   const catNegative = getCategoryNegativePrompt(categoryId);
-  const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
+  const styleNegativeClause = [styleSpec.negativePrompt, catNegative, lunarWitness ? 'atmospheric fog, mist, clouds, exposed unsealed pressure helmet, airborne sound' : ''].filter(Boolean).join(', ');
   const voAudioQualityNegClause = includeVoiceover
     ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
     : ', no voiceover, no spoken narration, no talking, no speech';
@@ -640,11 +648,12 @@ export function compileCanonicalStoryboardBlueprint(
 
   // 2. Normalize World Bible
   const wb = pkg.worldBible && typeof pkg.worldBible === 'object' ? pkg.worldBible : {};
-  const englishEnv = String(
+  const rawEnglishEnv = String(
     wb.englishEnvironment ||
       pkg.imagePromptJson?.global_consistency?.environment ||
       'Authentic well-lit environment with grounded spatial architecture and cinematic depth'
   ).trim();
+  const englishEnv = lunarWitness ? `${rawEnglishEnv}. ${lunarWitnessEnvironment}` : rawEnglishEnv;
   const paletteList =
     Array.isArray(wb.colorPalette) && wb.colorPalette.length > 0
       ? wb.colorPalette
@@ -706,9 +715,9 @@ export function compileCanonicalStoryboardBlueprint(
     const shot = witness ? (witness.pov ? 'Eye-level environmental wide' : 'Wide handheld selfie') : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
     const movement = witness?.movement || String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
     const framing = witness ? (witness.pov ? 'Unobstructed host sightline' : 'Host at frame edge with event in depth') : String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
-    const lighting = String(
-      rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast'
-    ).trim();
+    const lighting = lunarWitness
+      ? 'Hard direct lunar sunlight, crisp contact shadows, black airless sky, no atmospheric diffusion'
+      : String(rawScene?.lighting || 'Natural directional key light, soft rim highlight, balanced cinematic contrast').trim();
 
     const englishBeat = String(rawScene?.englishBeat || witness?.beat || defBeat.beat || `Panel ${panelNum} Beat`).trim();
     const englishAction = String(
@@ -729,8 +738,9 @@ export function compileCanonicalStoryboardBlueprint(
     const englishEmotion = String(
       rawScene?.englishEmotion || (witness && travelDrastic ? 'Fearful, tense, overwhelmed' : defBeat.emotion) || 'Focused'
     ).trim();
-    const englishSetting = String(rawScene?.englishSetting || englishEnv).trim();
-    const englishSfx = String(
+    const sceneSetting = String(rawScene?.englishSetting || rawEnglishEnv).trim();
+    const englishSetting = lunarWitness ? `${sceneSetting}. ${lunarWitnessEnvironment}` : sceneSetting;
+    const englishSfx = lunarWitness ? lunarWitnessAudio : String(
       rawScene?.englishSfx || direction?.sound || 'Crisp tactile Foley and natural room ambience'
     ).trim();
 
@@ -872,22 +882,26 @@ export function compileCanonicalStoryboardBlueprint(
           : sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
         : '';
 
+    const travelState = isTravel ? witnessContinuityAt(panelNum, expectedPanelCount, { drastic: travelDrastic, lunar: lunarWitness }) : null;
+    const suppliedState = isTravel && rawScene?.eventState && typeof rawScene.eventState.start === 'string' && typeof rawScene.eventState.end === 'string' ? rawScene.eventState : null;
+    const stillDirection = travelState ? ` EVENT STATE: ${travelState.still}${suppliedState ? ' Exact opening physical state: ' + suppliedState.start + '.' : ''}` : '';
+    const motionDirection = travelState ? ` EVENT STATE: ${travelState.motion}${suppliedState ? ' Physical start: ' + suppliedState.start + '. Physical end: ' + suppliedState.end + '.' : ''}` : '';
     const hostPov = isTimeTravelVlog && (effectiveCameraMode === 'first_person_pov' || angle.startsWith('Eye-level POV'));
     const visibleSubject = hostPov ? 'host behind lens, no host face, hands or sleeve at frame edge only' : canonicalAnchor;
     const imagePrompt =
-      !(isTimeTravelVlog && expectedPanelCount===9) && typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
+      !isTravel && typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
         ? (subjectRefTag && !rawScene.imagePrompt.includes('IMAGE_')
             ? `${subjectRefTag}${rawScene.imagePrompt.trim()}`
             : rawScene.imagePrompt.trim())
-        : `${subjectRefTag}Cinematic still frame. ${styleSpec.promptKeywords}. Setting: ${englishSetting}. Subject: ${visibleSubject}. Action: ${englishAction}. Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
+        : `${subjectRefTag}Cinematic still frame. ${styleKeywords}. Setting: ${englishSetting}. Subject: ${visibleSubject}. Action: ${englishAction}.${stillDirection} Key prop: ${englishKeyObject}. Camera: ${shot}, ${angle} angle, ${framing}. Lighting: ${lighting}. Pure visual frame, crisp focus, zero text overlays.`.trim();
 
-    const videoPrompt =
-      !isTimeTravelVlog && !isAdOrAffiliate && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
+    const rawVideoPrompt =
+      !isTravel && !isAdOrAffiliate && typeof rawScene?.videoPrompt === 'string' && rawScene.videoPrompt.trim().length > 35
         ? rawScene.videoPrompt.trim()
         : formatVendorVideoPrompt({
             targetModel: effectiveTargetModel,
             movement,
-            englishAction: `${vlogFirstFrame}${englishAction}`,
+            englishAction: `${vlogFirstFrame}${englishAction}${motionDirection}`,
             englishSetting,
             lighting,
             dialogue: cleanVo,
@@ -899,10 +913,11 @@ export function compileCanonicalStoryboardBlueprint(
             speakerVisible: isTimeTravelVlog ? delivery.faceVisible : undefined,
             hasModelImg,
             hasProductImg,
-          });
+          }) + (lunarWitness ? ' ' + lunarWitnessAudio : '');
 
+    const videoPrompt = lunarWitness ? contextualizeWitnessStyle(rawVideoPrompt, { lunar: true }) : rawVideoPrompt;
     const negativePrompt =
-      typeof rawScene?.negativePrompt === 'string' && rawScene.negativePrompt.trim().length > 15
+      !lunarWitness && typeof rawScene?.negativePrompt === 'string' && rawScene.negativePrompt.trim().length > 15
         ? rawScene.negativePrompt.trim()
         : sceneNegativeBase;
 
@@ -910,6 +925,7 @@ export function compileCanonicalStoryboardBlueprint(
 
     compiledScenes.push({
       sceneNumber: panelNum,
+      ...(suppliedState ? { eventState: { ...suppliedState } } : {}),
       beatTitle: rawScene?.beatTitle || `Panel ${panelNum}: ${englishBeat}`,
       purpose: rawScene?.purpose || `Membangun progresi cerita pada panel ${panelNum}`,
       summary: rawScene?.summary || rawScene?.characterActions || rawScene?.action || `Adegan ke-${panelNum} berlangsung secara berkesinambungan.`,
@@ -962,15 +978,16 @@ export function compileCanonicalStoryboardBlueprint(
         shot_type: shot,
         camera: cameraSummary,
         action: englishAction,
-        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Key focus: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}.`,
       });
     } else {
       compiledPanels.push({
         panel: panelNum,
+        ...(suppliedState ? { event_state: { ...suppliedState } } : {}),
         beat: englishBeat,
         shot_type: shot,
         camera: cameraSummary,
-        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleSpec.promptKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}. Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}.${stillDirection} Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
         action: englishAction,
         reaction: englishReaction,
         time_hint: panelTimeHint,
@@ -1023,7 +1040,7 @@ export function compileCanonicalStoryboardBlueprint(
       targetModel: effectiveTargetModel,
       shot,
       movement,
-      baseAction: `${vlogFirstFrame}${englishAction}. Maintain identical subject and prop geometry.${orientationActionSuffix}${landingHoldSuffix}`,
+      baseAction: `${vlogFirstFrame}${englishAction}. Maintain identical subject and prop geometry.${motionDirection}${orientationActionSuffix}${landingHoldSuffix}`,
       lighting,
     });
 
@@ -1042,9 +1059,10 @@ export function compileCanonicalStoryboardBlueprint(
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
-      action: vendorTimelineShot.action,
+      action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : vendorTimelineShot.action,
+      ...(suppliedState ? { event_state: { ...suppliedState } } : {}),
       camera_move: isTimeTravelVlog && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
-      motion_intensity: isScenicLoopSingle || (isTimeTravelVlog && expectedPanelCount === 9 && panelNum === 7) ? 'low' : motionIntensity,
+      motion_intensity: isScenicLoopSingle || (travelState && panelNum === travelState.climax) ? 'low' : motionIntensity,
       transition_to_next: isScenicLoopSingle
         ? 'seamless loop bridge back to 0.0s opening frame'
         : isLast
@@ -1053,7 +1071,7 @@ export function compileCanonicalStoryboardBlueprint(
         ? 'continuous keyframe morph transition'
         : isAdOrAffiliate
         ? 'Match on action, preserving product state'
-        : 'natural motion cut',
+        : isTravel ? 'match on action; preserve previous end state and geography' : 'natural motion cut',
       audio: attachVoHere
         ? `SFX: ${englishSfx} (-8 dB ducked under speech) | ${speechAudioLabel}: "${isCharacterDialogueMode ? cleanVo.replace(/^[^:]{1,64}:\s+/, '') : cleanVo}"`
         : includeVoiceover
@@ -1105,7 +1123,7 @@ export function compileCanonicalStoryboardBlueprint(
   // 5. Build or Merge CODE BLOCK 1 (`imagePromptJson`)
   const audioMood = pkg.audioMood && typeof pkg.audioMood === 'object' ? pkg.audioMood : {};
   const imagePromptJson =
-    pkg.imagePromptJson && Array.isArray(pkg.imagePromptJson.panels) && pkg.imagePromptJson.panels.length === expectedPanelCount
+    !isTravel && pkg.imagePromptJson && Array.isArray(pkg.imagePromptJson.panels) && pkg.imagePromptJson.panels.length === expectedPanelCount
       ? pkg.imagePromptJson
       : isAdOrAffiliate
       ? {
@@ -1147,6 +1165,7 @@ export function compileCanonicalStoryboardBlueprint(
     imagePromptJson.category_id = categoryId;
     imagePromptJson.camera_mode = effectiveCameraMode;
     imagePromptJson.speech_enabled = includeVoiceover;
+    if (isTravel && preparedPanels.every(p => p.rawScene?.eventState)) imagePromptJson.event_state_plan = travelDrastic ? 'aftermath' : 'eyewitness';
   }
 
   // 6. Build or Merge CODE BLOCK 2 (`videoPromptJson`)
@@ -1195,7 +1214,7 @@ export function compileCanonicalStoryboardBlueprint(
       : `image-to-video, single continuous ${totalSec}-second multi-shot video built from the ${expectedPanelCount}-panel storyboard grid, optimized for ${effectiveTargetModel}`;
 
   const rawBaseVideoPromptJson =
-    !isMicrodrama && pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
+    !isMicrodrama && !isTravel && pkg.videoPromptJson && Array.isArray(pkg.videoPromptJson.timeline) && pkg.videoPromptJson.timeline.length === expectedPanelCount
       ? pkg.videoPromptJson
       : isAdOrAffiliate
       ? {
@@ -1322,6 +1341,14 @@ export function compileCanonicalStoryboardBlueprint(
         }
       : {}),
   };
+  if (isTravel) {
+    if (imagePromptJson.event_state_plan) finalVideoPromptJson.event_state_plan = imagePromptJson.event_state_plan;
+    finalVideoPromptJson.closing_directive = 'Lock the previous shot end state to the next shot start state; show the defining change once, without cutting past it, and finish with an earned host reaction and changed landmark.' + (lunarWitness ? ' ' + lunarWitnessEnvironment : '');
+    if (lunarWitness && finalVideoPromptJson.audio_design) {
+      finalVideoPromptJson.audio_design.sfx_layers = lunarWitnessAudio;
+      finalVideoPromptJson.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';
+    }
+  }
   const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];
