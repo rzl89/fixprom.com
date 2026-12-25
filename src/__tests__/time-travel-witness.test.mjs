@@ -281,3 +281,45 @@ it('rejects three identical visual compositions in a new Web storyboard or MCP i
   expect(rejected.structuredContent.time_travel_continuity.ok).toBe(false);
   expect(rejected.structuredContent.time_travel_continuity.issues[0]).toContain('repeated visual composition');
 });
+
+it('uses a true walking travel-vlog route in all live Web/MCP prompt and render entry points', async () => {
+  const locationId = 'pakuan_pajajaran_siliwangi';
+  const args = { categoryId, timeTravelLocationId: locationId, cameraMode: 'auto', duration:'30s' };
+  const location = buildTimeTravelLocationDirective({ categoryId, locationId, stage:'storyboard' });
+  const web = buildStaticFirstStorySystemPrompt({ ...args, timeTravelStoryLocationDirective:location }).systemPrompt;
+  const ideas = buildStaticFirstIdeasSystemPrompt({ ...args, timeTravelIdeasLocationDirective:location }).systemPrompt;
+  const mcp = (await executeTool('flowstoryboard_prepare_blueprint', args, {})).structuredContent;
+  const hostIdeas = (await executeTool('generate_viral_ideas', {...args,category:categoryId,topic:'Pakuan Pajajaran'}, {})).structuredContent;
+  for (const prompt of [web, ideas, mcp.timeTravelCreativeRules, hostIdeas.directives.join(' ')]) {
+    expect(prompt).toContain('PROFESSIONAL WALKING TIME TRAVEL VLOG');
+    expect(prompt).toContain('several DISTINCT nearby places');
+    expect(prompt).toContain('OPENING ORIENTATION LINE (Panel 1)');
+    expect(prompt).toContain('PROFESSIONAL VLOGGER SPEECH');
+    expect(prompt).toContain('Do not skip the era/year');
+  }
+  const scenes = Array.from({length:9},(_,i)=>({
+    englishAction:'Host reaches distinct nearby location '+i,
+    englishSetting:'Pakuan Pajajaran route point '+i,
+    englishKeyObject:'Era detail '+i,
+  }));
+  const compiled = compileCanonicalStoryboardBlueprint({scenes},{ ...args,totalSec:30,includeVoiceover:false });
+  const render = buildStoryboardRenderPrompt({...args,imagePromptJson:compiled.imagePromptJson,scenes:compiled.scenes});
+  expect(render).toContain('PROFESSIONAL WALKING TIME TRAVEL VLOG');
+  for (const idx of [1,3,5]) {
+    expect(compiled.scenes[idx].imagePrompt).toContain('WALKING VLOG ROUTE');
+    expect(compiled.videoPromptJson.timeline[idx].camera_move.toLowerCase()).toMatch(/walk|continue/);
+    expect(mcp.templates.video_json.timeline[idx].camera_move).toBe(compiled.videoPromptJson.timeline[idx].camera_move);
+  }
+  expect(mcp.templates.video_json.audio_design.voiceover.coverage_rule).toContain('Panel 1 introduces the era or year');
+  expect(compiled.scenes.every(scene=>!scene.voiceoverLine)).toBe(true);
+});
+
+it('keeps safe event-specific motion, muted speech, and matched keyframes instead of forcing walking', () => {
+  expect(witnessDirection('auto',9,{drastic:true})).toContain('Never force walking during immediate peril');
+  expect(witnessDirection('auto',9,{lunar:true})).not.toContain('PROFESSIONAL WALKING TIME TRAVEL VLOG');
+  expect(witnessShot(4,'auto',{lunar:true}).movement).toContain('Lean past the same landmark');
+  expect(witnessContinuityAt(4,9,{lunar:true}).still).not.toContain('WALKING VLOG ROUTE');
+  expect(witnessContinuityAt(4,9,{drastic:true}).still).not.toContain('WALKING VLOG ROUTE');
+  expect(witnessDirection('first_person_pov',2)).toContain('Two matched keyframes keep the camera fixed');
+  expect(witnessContinuityAt(1,2).still).not.toContain('WALKING VLOG ROUTE');
+});

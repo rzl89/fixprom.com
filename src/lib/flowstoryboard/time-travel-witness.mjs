@@ -29,6 +29,40 @@ const movements = [
   'Ease back to the changed landmark, let the last image breathe',
 ];
 
+// A travel vlog follows a walkable route, not nine crops from one fixed observation point.
+// The original witness choreography remains available for the lunar landing and urgent aftermath.
+const explorationBeats = [
+  ['Portal arrival & era reveal', 'Step out of the fading portal and start walking; establish the era and a landmark that orients the viewer.'],
+  ['First discovery', 'Walk toward a distinct nearby era-specific activity or sight, showing how the route connects to arrival.'],
+  ['Host check-in', 'Continue along the route; glance back at the viewer while indicating a new detail in the surroundings.'],
+  ['New surroundings', 'Enter or pass a different reachable part of the setting and reveal a genuinely different activity, structure or natural feature.'],
+  ['Close discovery', 'Pause briefly near a distinct artifact or activity, observe a meaningful detail, and continue toward the next discovery.'],
+  ['Scale builds', 'Move past the foreground into a wider view as the main event or landmark becomes clear.'],
+  ['Iconic instant', 'Reach the best physically accessible viewpoint; reveal the defining event or an extraordinary new sight, not an invented crisis.'],
+  ['Host response', 'Continue from that spot or turn to a nearby consequence; share an authentic reaction or useful observation.'],
+  ['Closing discovery', 'End at a fresh reachable viewpoint with the wider world visible; connect the final discovery to the journey.'],
+];
+const explorationMovements = [
+  'Walk forward out of the fading portal, natural handheld walk-and-talk sway, keep the era in depth',
+  'Walk toward the next distinct visible activity with foreground parallax, then turn toward it',
+  'Keep walking and briefly glance toward the lens or turn the eye-level view to a fresh discovery',
+  'Walk through the connected lane, doorway, path or terrain into a different reachable view',
+  'Approach the distinct foreground detail, pause briefly, then reorient toward the next discovery',
+  'Continue past foreground objects toward the wider view, reveal scale with organic handheld motion',
+  'Reach a clear viewpoint, hold steady on the defining event or surprising discovery, no whip pan or zoom',
+  'Turn or take a few motivated steps toward the immediate consequence or next visual detail',
+  'Walk or turn toward the closing vista and settle naturally for the final beat',
+];
+
+export function witnessExplorationDirection({ drastic = false, lunar = false, count = 9 } = {}) {
+  if (drastic || lunar) return 'TRAVEL VLOGGER: explore and explain the unfolding visible world in a natural first-person voice; choose safe, physically possible steps, turns or head movements. Never force walking during immediate peril or a constrained observation, invent local witnesses, or miss the defining event.';
+  return [
+    'PROFESSIONAL WALKING TIME TRAVEL VLOG: the host is an active travel guide, not a stationary witness. Plan a connected, walkable route through the selected era with several DISTINCT nearby places or points of interest before drafting. Start walking at arrival; progress through new surroundings and reveal a fresh era-specific activity, architecture, artifact, landscape or natural detail at each beat. Do not spend the whole vlog watching one object or the same two people. Use visible parallax, turns, changing foregrounds and new background depth, not just different expressions.',
+    'Talk naturally to viewers about the location, era and what people or nature are doing, using observable details and grounded context; show the discovery in the same shot. For a peaceful visit, a new viewpoint or meaningful discovery is the visual payoff: do not manufacture danger, a confession, or a minor prop crisis. Keep the requested event and physical continuity; only cover distance plausible within the duration.',
+    count === 2 ? 'Two matched keyframes keep the camera fixed and show the visible change instead of forcing a walking route.' : count === 1 ? 'One frame captures a striking discovery while the host is moving where physically appropriate.' : 'For three or more panels, describe the specific next reachable micro-location or point of interest in English action and setting; carry the route and host position across cuts without teleportation.',
+  ].join('\n');
+}
+
 // A drastic event starts one minute AFTER its peak. The same nine camera positions carry
 // the aftermath stages without replaying the original onset as a future beat.
 const aftermathBeats = [
@@ -147,6 +181,10 @@ export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar =
     still = 'The decisive change is complete. Keep the new physical state, never return to buildup.';
     motion = 'Keep the completed event intact while showing its visible consequence and the host reaction.';
   }
+  if (!drastic && !lunar && count > 2) {
+    still += ' WALKING VLOG ROUTE: ' + explorationBeats[Math.round((panel - 1) * 8 / (count - 1))][1];
+    motion += ' Follow the reachable route with visible host movement or a motivated pause; reveal a different era-specific point of interest. For a peaceful visit the defining change is the host physically reaching and revealing a new sight; interpret event state and changed world as the connected exploration route rather than fabricating a crisis or reset.';
+  }
   if (last) motion += ' CLOSE: hold the changed landmark and the host’s earned emotional response, using face only when allowed by the selected camera; leave a clean final hold.';
   if (lunar && !drastic) {
     if (before) {
@@ -211,7 +249,7 @@ const eventStateLock = 'EVENT STATE CONTINUITY: Plan the physical start and end 
 
 export function witnessShot(panel, camera = 'auto', options = {}) {
   const afterPeak = Boolean(options?.drastic);
-  const [beat, action] = (afterPeak ? aftermathBeats : beats)[panel - 1];
+  const [beat, action] = (afterPeak ? aftermathBeats : options?.lunar ? beats : explorationBeats)[panel - 1];
   const pov =
     camera === 'first_person_pov' || (camera === 'auto' && !facePanels.has(panel));
   const angle = pov
@@ -224,7 +262,7 @@ export function witnessShot(panel, camera = 'auto', options = {}) {
     : camera === 'cinematic_third_person' ? visual.shot
     : 'Handheld wide selfie — ' + visual.shot + ' in depth';
   return { panel, beat, action, pov, angle, shot, visualFocus: visual.focus,
-    movement: (afterPeak ? aftermathMovements : movements)[panel - 1] };
+    movement: (afterPeak ? aftermathMovements : options?.lunar ? movements : explorationMovements)[panel - 1] };
 }
 
 export function witnessCamera(camera = 'auto') {
@@ -243,6 +281,7 @@ function aftermathDirection(camera, count) {
     witnessCamera(camera),
     eventStateLock,
     witnessVisualDirection(count),
+    witnessExplorationDirection({ drastic: true, count }),
     'ENVIRONMENT LOCK: match the actual era and physical conditions; do not transfer unrelated atmosphere, materials or sound into the setting.',
     'Show the ongoing force at human height: smoke, ashfall, fire, failing structures, surging water, gale, shaken ground or changed sky as fits the event. Spread environmental damage and weathering coherently across the frames. The event must fill the view, not a distant postcard. No external view of the camera operator unless third-person mode was selected.',
     'EMOTIONAL ACTING LOCK: The host visibly feels the danger one minute after the peak. Use intense, candid, lived-in reactions: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, gripping a rail or clothing, hunched protective posture, looking for escape or shelter, trembling hands. Dialogue-face sync must show real fear, panic, anxiety or shock. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile, relaxed posture or cheerful delivery. Let emotion evolve but never reset to calm.',
@@ -258,19 +297,20 @@ function aftermathDirection(camera, count) {
 export function witnessDirection(camera = 'auto', count = 9, options = {}) {
   if (options?.drastic) return aftermathDirection(camera, count);
   return [
-    'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or event, and do NOT show the portal on Panels 2–9). No retrospective tour, posed introduction or unrelated twist. For peaceful events use anticipation and a tangible change instead of invented danger.',
+    'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or event, and do NOT show the portal on Panels 2–9). Explore the selected era in real time, never as a retrospective lecture, posed introduction or unrelated twist. For peaceful visits show a meaningful new discovery instead of invented danger.',
     witnessCamera(camera),
     eventStateLock,
     witnessVisualDirection(count),
+    witnessExplorationDirection({ lunar: options?.lunar, count }),
     'ENVIRONMENT LOCK: actual location, era, physics, protective equipment, light, materials and sound take precedence over generic visual-style keywords. Do not import atmospheres, materials or effects from unrelated settings.',
-    'Capture the seconds of the event from within it, at human height. In stills convey movement with foreground parallax, a sleeve, grip or environmental particles where plausible. Use realistic scale, never arbitrary shake or smeared faces. In video, start from the exact still, move in response to what is seen, and settle before the peak. Maintain the same event axis and spatial landmarks from 4 through 7, but change the point of interest, scale and reachable viewing position across cuts. The event must be legible, never a distant postcard. An external view is allowed only in third-person mode.',
-    'The climax shows the irreversible change itself, neither the buildup nor just its aftermath. In a nine-panel sequence this is Panel 7. Start its video just before the transition, show the action complete without a cut, then hold the changed state. If speech is enabled, one brief Indonesian reaction at onset, then clear space for physically timed sound or silence. Never invent an immediate boom from a distant flash.',
+    'Capture the seconds of the event from within it, at human height. In stills convey movement with foreground parallax, a sleeve, grip or environmental particles where plausible. Use realistic scale, never arbitrary shake or smeared faces. In video, start from the exact still, move in response to what is seen, and settle before the peak. Maintain coherent geography and event axis where relevant; actively advance along a connected route with changing foreground, scale and points of interest across cuts. The event must be legible, never a distant postcard. An external view is allowed only in third-person mode.',
+    'For a defining physical event, the climax shows the irreversible change itself, neither the buildup nor just its aftermath. For a peaceful visit, the climax is reaching and revealing the most remarkable sight or activity. In a nine-panel sequence this is Panel 7. Start its video just before that visible transition, show the action or reveal complete without a cut, then hold on the new view or changed state. If speech is enabled, share a brief natural Indonesian observation or reaction, then leave room for physically timed sound or silence. Never invent an immediate boom from a distant flash.',
     'Use cinematic realism unless the user specified another style. Show scale with nearby textures, midground action and a distant landmark. Track one coherent light source, horizon, screen direction, wardrobe, weather and accumulated wetness or dust. Keep the action legible at thumbnail size. An identity anchor describes continuity, not a demand for a visible face.',
     count === 9
       ? 'Nine-panel progression (adapt only if a different panel count was explicitly requested):\n' +
-        beats.map(([name, action], i) => i + 1 + '. ' + name + ' — ' + action + ' ' + witnessShot(i + 1, camera).angle + '. ' + witnessShot(i + 1, camera).shot + '. ' + witnessVisualAt(i + 1, count).direction + ' ' + movements[i] + '.').join('\n')
-      : 'Fit warning, escalation, unmistakable event and physical consequence to the requested frame count. Prioritize the event if only one frame.',
-    'Before delivery check that the event is identifiable without captions, that its onset and climax are visibly different, and that the same action and framing carry into each motion prompt.',
+        (options?.lunar ? beats : explorationBeats).map(([name, action], i) => i + 1 + '. ' + name + ' — ' + action + ' ' + witnessShot(i + 1, camera, options).angle + '. ' + witnessShot(i + 1, camera, options).shot + '. ' + witnessVisualAt(i + 1, count).direction + ' ' + witnessShot(i + 1, camera, options).movement + '.').join('\n')
+      : 'Fit era arrival, exploration, unmistakable discovery or event and its consequence to the requested frame count. Prioritize the event if only one frame.',
+    'Before delivery check that the era and event are identifiable without captions, that the beginning and defining discovery or climax are visibly different, and that the same action and framing carry into each motion prompt.',
   ].join('\n');
 }
 

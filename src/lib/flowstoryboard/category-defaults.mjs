@@ -62,8 +62,8 @@ export function buildCameraModeDirective({
     return [
       mode === 'vlog_host' ? 'MODE KAMERA & INTERAKSI WAJIB: VLOG HOST ON-CAMERA' : mode === 'first_person_pov' ? 'INTERACTIVE FIRST-PERSON POV VLOGGER' : 'TIME TRAVEL CAMERA',
       witnessCamera(mode),
-      'The event drives host reactions. Do not require a conversation or a face in every frame.',
-      isSilent ? 'No speech.' : 'A short first-person Indonesian reaction, then location sound.',
+      'The location and event drive professional walk-and-talk exploration; move and observe naturally where physically possible. Do not require a conversation or a face in every frame.',
+      isSilent ? 'No speech.' : 'Natural everyday Indonesian travel-vlog orientation and useful observations tied to the visible discoveries, with room for location sound.',
     ].join('\n');
   }
   if (mode === 'vlog_host') {
@@ -163,11 +163,11 @@ ${isSilent ? '' : '- Voiceover & spoken lines MUST be written in engaging First-
 
 export const DEFAULT_CATEGORY_PROMPTS = {
   "time-travel": {
-    "creativeFramework": "Alur 'Vlogger & POV Penjelajah Lintas Zaman': Ikuti format VLOG LINTAS ZAMAN (kamera selfie handheld) atau FIRST-PERSON POV VLOGGER (kamera menjadi mata penjelajah) sesuai pilihan kreator. Buka saat penjelajah tiba dan menangkap petunjuk konkret tentang tempat atau era. Biarkan rasa ingin tahu atau kebutuhan penjelajah memicu interaksi. Tanam petunjuk sebelum kejutan, beri setiap tokoh alasan untuk menanggapi, lalu akhiri dengan konsekuensi dari tindakan mereka. Jangan menambah peristiwa besar atau punchline yang tidak berkaitan.",
-    "hookStyle": "Detik 0–3: mulai dari reaksi penjelajah terhadap perubahan yang jelas, seperti suara mesin yang berhenti lalu digantikan derit roda kayu. Tunjukkan petunjuk itu dari sudut kamera yang dipilih. Tidak perlu sapaan ke kamera, penjelasan tahun, atau portal yang panjang.",
+    "creativeFramework": "Alur 'Vlogger & POV Penjelajah Lintas Zaman': Ikuti format VLOG LINTAS ZAMAN (kamera selfie handheld) atau FIRST-PERSON POV VLOGGER (kamera menjadi mata penjelajah) sesuai pilihan kreator. Buka saat host tiba, menyebut tempat dan zaman bila suara aktif, lalu berjalan menjelajahi lokasi seperti travel vlogger profesional. Setiap panel mengungkap tempat atau kegiatan baru di rute yang masuk akal, dengan informasi sederhana yang berhubungan dengan visual dan narasi sebelumnya. Interaksi dengan warga hanya bila alami. Jangan menambah peristiwa besar atau punchline yang tidak berkaitan.",
+    "hookStyle": "Detik 0–3: mulai dari reaksi penjelajah terhadap perubahan yang jelas, seperti suara mesin yang berhenti lalu digantikan derit roda kayu. Tunjukkan petunjuk itu dari sudut kamera yang dipilih. Jika suara aktif, host wajib menyebut tahun atau era sejak panel pertama dengan bahasa sehari-hari. Hindari intro atau portal yang panjang.",
     "visualGuidance": "Pada mode VLOG, potong dari reaksi wajah host ke arah pandangannya. Jaga kesinambungan garis mata, cahaya dan kostum. Perlihatkan perubahan ikonik secara utuh dari mata host. Setiap panel mengungkap detail era, sudut pandang yang dapat dijangkau, skala atau konsekuensi visual baru; jangan ulangi latar diam hanya untuk ekspresi host. Jika dipilih POV murni, hanya tampilkan tangan atau tepi lengan host. Hormati mode orang ketiga.",
     "globalGuidance": "Adaptasi legenda dan cerita rakyat khusus kategori Fantasy & Mythology, bukan Time Travel. Riset detail sejarah & budaya secara hidup dan autentik (Pasar Majapahit 1350, Sunda Kelapa 1527, Batavia 1920, Pompeii 79 M, Mesir Kuno, Era Dinosaurus, atau Jakarta 2120): pakaian warga, makanan jalanan kuno, mata uang, dan arsitektur akurat. Hadirkan warga lokal hanya jika sesuai dengan tempat dan zaman—jangan memakai wajah tokoh politik/agama nyata dan hindari kekerasan berdarah.",
-    "customDirective": "Jadikan host saksi yang ikut merasakan dampak tanpa mengubah hasil kejadian. Dahulukan aksi yang terlihat. Saat puncak, cukup reaksi pendek lalu suara peristiwa. Hormati mode senyap.",
+    "customDirective": "Jadikan host pemandu perjalanan yang aktif menjelajah dan menjelaskan penemuan tanpa mengubah sejarah. Pada kejadian berbahaya, gerak dan reaksi tetap realistis. Tampilkan penemuan yang beragam, bukan satu objek berulang. Gunakan bahasa Indonesia natural jika audio aktif; hormati mode senyap.",
     "negativePrompt": "anachronistic modern objects, modern skyscrapers or modern cars in ancient historical background, watermark text banners, speech bubbles, garbled subtitles, distorted hands, extra limbs, gore, graphic blood"
   },
   "stickman": {

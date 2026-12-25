@@ -220,7 +220,7 @@ export function buildStoryboardRenderPrompt({
   const cameraPerspectiveLock = travel
     ? travelDrastic
       ? [witnessDirection(normCamMode, totalPanels, { drastic: true }), postEventRule, travelPostEventDetail].filter(Boolean).join('\n')
-      : [witnessDirection(normCamMode,totalPanels), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, travelContextText)].filter(Boolean).join('\n')
+      : [witnessDirection(normCamMode,totalPanels,{ lunar: lunarWitness }), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, travelContextText)].filter(Boolean).join('\n')
     : direction && normCamMode === 'cinematic_third_person' ? direction.camera
     : normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
@@ -312,7 +312,7 @@ export function buildStoryboardRenderPrompt({
     const p = rawPanels[i] || {};
     const sc = Array.isArray(scenes) ? scenes[i] : null;
     const shot = compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
-    const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic }) : null;
+    const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic, lunar: lunarWitness }) : null;
     const cam = view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);

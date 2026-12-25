@@ -61,14 +61,17 @@ it('keeps a complete direct Time Travel storyboard on the 3-credit text path, wi
   const prompt=JSON.parse(call[1].body).messages.map(m=>m.content).join(' ');
   expect(prompt).not.toContain('Generic beat four');
   expect(prompt).toContain('exactly 9 items in sequence');
+  expect(prompt).toContain('PROFESSIONAL WALKING TIME TRAVEL VLOG');
+  expect(prompt).toContain('OPENING ORIENTATION LINE (Panel 1)');
 });
 it('preserves natural timed Indonesian lines in a full nine-panel direct storyboard',async()=>{
-  const lines={1:'Gue sampai di Pajajaran!',2:'Lihat pasar kayu itu!',4:'Warga menuju pendapa.',7:'Gerbangnya terbuka lebar!',9:'Pajajaran benar-benar hidup.'};
+  const lines={1:'Pajajaran, sekitar tahun 1500!',2:'Lihat pasar kayu itu!',4:'Warga menuju pendapa.',7:'Gerbangnya terbuka lebar!',9:'Pajajaran benar-benar hidup.'};
   const voiced=scenes().map(s=>({...s,narration:lines[s.sceneNumber]||'',voiceTag:lines[s.sceneNumber]?'tone '+s.sceneNumber:''}));
   const {res}=await invoke({scenes:voiced},true);
   expect(res.code,res.body?.message||res.body?.error).toBe(200);
   expect(usage.size).toBe(1);
   expect(res.body.package.videoPromptJson.audio_design.voiceover.lines.length).toBe(5);
+  expect(res.body.package.scenes[0].voiceoverLine).toContain('1500');
   expect(res.body.package.scenes).toHaveLength(9);
   expect(charge).toHaveBeenCalledExactlyOnceWith(3);
 });
