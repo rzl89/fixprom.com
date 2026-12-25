@@ -402,7 +402,7 @@ export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', c
     witness,
     drastic
       ? 'Build one causal chain inside the already-started aftermath. Let people, animal behavior, failing structures or physical clues show how the danger is still unfolding around the host. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.'
-      : 'Build one connected exploration route around the requested place and event; use different nearby era-specific activities, landmarks or natural details to lead the viewer to the defining discovery. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
+      : 'Build one causal encounter across a connected exploration route around the requested place and event; use different nearby era-specific activities, landmarks or natural details to lead the viewer to the defining discovery. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
     drastic
       ? 'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the most legible ongoing hazard with the host face.'
       : 'Walk and talk like a professional travel vlogger wherever physically plausible; make purposeful stops, turns and discoveries in a connected route. Never block the iconic moment with the host face.',
