@@ -1289,7 +1289,7 @@ export async function executeTool(toolName, args) {
         videoJsonTemplate.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';
       }
       imageJsonTemplate.panels.forEach((frame,index) => {
-        const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp });
+        const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
         frame.beat = shot.beat;
         const state = witnessContinuityAt(index + 1, imageJsonTemplate.panels.length, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
         frame.description = shot.action + ' EVENT STATE: ' + state.still + ' Fill with the actual era-specific scene setting, focal subject and concrete visible discovery; do not copy generic guidance as the action.';
@@ -1301,7 +1301,7 @@ export async function executeTool(toolName, args) {
         clip.action = shot.action + ' EVENT STATE: ' + state.motion;
         clip.event_state = { ...frame.event_state };
         clip.audio = index===6
-          ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Short panicked host reaction inside the aftermath, then ongoing event sound' : 'Short host reaction at onset, then event sound alone')
+          ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Short panicked host reaction inside the aftermath, then ongoing event sound' : 'Brief natural host observation of the defining discovery or event, then event sound')
           : 'Match environmental sound to the visible action';
         if (lunarWitness) clip.audio += ' ' + lunarWitnessAudio;
         clip.camera_move = shot.angle + ', ' + shot.movement;
@@ -1319,7 +1319,7 @@ export async function executeTool(toolName, args) {
       } else {
         if (isTimeTravelBlueprint) {
           const activePanels = travelSpec?.recommendedSpokenPanels || [1, 2, 4, 7, 9];
-          voiceoverTemplate.coverage_rule = `Use natural distinct Bahasa Indonesia narration across panels ${activePanels.join(', ')} (~1.8 words/sec per slot), tailored to what is visibly happening in each panel. Leave silent panels for event sound. Never repeat or paraphrase the same sentence across panels and vary voiceTag tone on consecutive spoken panels.`;
+          voiceoverTemplate.coverage_rule = `Use natural distinct Bahasa Indonesia narration across panels ${activePanels.join(', ')} (~1.8 words/sec per slot), Panel 1 introduces the era or year and the location if it fits. Like a professional travel vlogger, each later line adds plain-language context about a new visible discovery or activity. Leave silent panels for event sound. Never repeat or paraphrase the same sentence across panels and vary voiceTag tone on consecutive spoken panels.`;
           voiceoverTemplate.voice_match_rule = 'Same host voice across all shots, off-camera in eye-level POV. Never lip-sync a listener.';
           voiceoverTemplate.lines = timeline.voiceover_windows.map((time, index) => ({
             time,

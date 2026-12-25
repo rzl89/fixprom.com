@@ -2309,7 +2309,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
               const travelBudgetSummary = activeTravelPanels
                 .map((p) => `Panel ${p} (max ${Math.max(2, Math.floor(timelineSpec.panelSeconds[p - 1] * 1.8))} kata)`)
                 .join(', ');
-              return `HOST VOICE ONLY. Use natural Bahasa Indonesia narration across the duration-scaled witness panels: ${travelBudgetSummary}. Tailor each line and voiceTag specifically to what is visibly happening in that panel (arrival clue, sightline, escalation, peak reaction, aftermath). STRICT ANTI-DUPLICATION: never repeat or paraphrase the same sentence across any two panels, and vary the voiceTag tone on consecutive spoken panels. Leave all other panels empty. Do not add a conversation partner.`;
+              return `HOST VOICE ONLY. Use natural Bahasa Indonesia narration across the duration-scaled witness panels: ${travelBudgetSummary}. Open on Panel 1 with the year or era and place if it fits. Speak like a professional travel vlogger, adding useful context about the visible activity or new discovery in each panel; match the tone to the actual event. STRICT ANTI-DUPLICATION: never repeat or paraphrase the same sentence across any two panels, and vary the voiceTag tone on consecutive spoken panels. Leave all other panels empty. Do not add a conversation partner.`;
             })()
           : dialogueModeDirective;
       const adaptivePanelDirective = buildAdaptivePanelPromptDirective({

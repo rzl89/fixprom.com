@@ -739,7 +739,7 @@ export function compileCanonicalStoryboardBlueprint(
       ? {...template,beat:direction.beats[phase],movement:direction.camera,emotion:''}
       : template;
 
-    const witness = isTravel && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic }) : null;
+    const witness = isTravel && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic, lunar: lunarWitness }) : null;
     const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
     const angle = witness ? witness.angle :
       effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
