@@ -3,7 +3,7 @@ import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.
 import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
-import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
+import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule, normalizeTravelStoryboardDraft } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { commercialCopyDirection, commercialCopyEvidence, reviewCommercialSpeech } from '../src/lib/flowstoryboard/commercial-copy.mjs';
@@ -2523,9 +2523,13 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         },
       });
 
-      const hasStoryBeats = Array.isArray(idea?.storyBeats)
+      // The direct Time Travel form generates generic fallback beats (often four).
+      // Its original brief and exact witness/panel plan are the creative source, not
+      // the fallback outline's count. Preserve outlines from selected generated ideas.
+      const isDirectTravel = ideaCatId === 'time-travel' && (idea?.isDirectUserBrief === true || String(idea?.id || '').startsWith('idea_manual_'));
+      const hasStoryBeats = !isDirectTravel && (Array.isArray(idea?.storyBeats)
         ? idea.storyBeats.length > 0
-        : Boolean(String(idea?.storyBeats || '').trim());
+        : Boolean(String(idea?.storyBeats || '').trim()));
 
       const serverTemplateId = String(payload?.templateId || '').trim();
       const serverTemplateItem = serverTemplateId
@@ -2569,14 +2573,14 @@ Title: ${idea.title}
 Hook: ${idea.hook}
 Premise: ${idea.premise}
 Synopsis: ${idea.synopsis}
-${hasStoryBeats ? `Story Beats:\n${Array.isArray(idea.storyBeats) ? idea.storyBeats.join('\n') : idea.storyBeats}` : ''}
+${hasStoryBeats ? `${ideaCatId === 'time-travel' ? 'Source outline (expand into exactly ' + expectedPanelCount + ' sequential scenes; do not copy the outline quantity)' : 'Story Beats'}:\n${Array.isArray(idea.storyBeats) ? idea.storyBeats.join('\n') : idea.storyBeats}` : ''}
 ${idea.conflict ? `Central Conflict: ${idea.conflict}` : ''}
 ${idea.ending ? `Ending / Payoff / CTA: ${idea.ending}` : ''}
 ${idea.suggestedLocation ? `Location Cue: ${idea.suggestedLocation}` : ''}
 ${idea.creativeRationale ? `Creative Rationale: ${idea.creativeRationale}` : ''}
 
 Ensure all ${expectedPanelCount} ${expectedPanelCount === 1 ? 'master scene' : 'scenes'} strictly reflect Visual Style (${resolvedVisualStyle}), Aspect Ratio (${targetAspectRatio}), and Duration (${totalSec}s).${viralArcStoryDirective ? `\n${viralArcStoryDirective}` : ''}
-HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".
+${ideaCatId === 'time-travel' ? 'COMPACT WITNESS SCHEMA: Return exactly the scene count, concise Indonesian action/summary and full specific English visual action, setting, key object and linked physical event states. Do not add duplicate scene prose, extra JSON sections, or fill generic placeholders. Keep the distinctive visual discoveries and natural spoken lines.' : 'HIGH-SPEED BLUEPRINT DENSITY (MANDATORY — ZERO QUALITY LOSS): Write Bahasa Indonesia creator explanation fields ("purpose", "summary", "action", "reaction", "characterActions", "location.description") in 1 crisp, vivid sentence (10-18 words each, without duplicating prose between "action" and "characterActions"), while keeping 100% full 40-65 word precision on "characters[].englishAnchor" and 18-32 word precision on "scenes[].englishAction".'}
 CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending seamlessly from ${resolvedUserBrief ? '"USER PRIMARY IDEA & DESCRIPTION BRIEF" and ' : ''}"STORY IDEA TO DEVELOP" above — ${hasVisionImages ? `HOWEVER, ATTACHED PHOTO(S) IMAGE_A / IMAGE_COSTAR / IMAGE_B ARE PRIORITY #1 FOR SUBJECT APPEARANCE! Visually inspect the attached image(s) and lock exact gender/species, age, face, hair/hijab/fur, and ${resolvedLockMode === 'face_only_adaptive' ? 'canonical facial identity (with era/story-appropriate wardrobe per beat)' : 'exact outfit, colors, and accessories'} across Character Bible and characters[].englishAnchor (overriding any conflicting placeholder character description in the text idea)!` : 'faithfully adapt and develop the user’s core characters, setting, conflict, story beats, and ending without inventing unrelated premises!'}`;
 
       const visionImageParts = [
@@ -2622,8 +2626,32 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         }
       );
 
-      const rawParsed = parseSafeLlmJson(content);
+      let rawParsed;
+      try { rawParsed = parseSafeLlmJson(content); }
+      catch (parseError) {
+        if (ideaCatId !== 'time-travel') throw parseError;
+        console.warn('[Time Travel storyboard rejected]', 'parse_json', 'expected='+expectedPanelCount);
+        return res.status(422).json({success:false,error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:'parse_json',creditsCost:0,
+          message:'Respons AI bukan JSON storyboard yang lengkap. Kredit Fixprom tidak dipotong; percobaan ulang tetap dapat memakai token provider.'});
+      }
       const storyWarnings = [];
+      if (ideaCatId === 'time-travel') {
+        const foreign = categoryIssue(ideaCatId,rawParsed);
+        if (foreign) {
+          console.warn('[Time Travel storyboard rejected]', 'category', foreign);
+          return refuseMismatch(res,foreign);
+        }
+        const prepared = normalizeTravelStoryboardDraft(rawParsed,expectedPanelCount);
+        if (prepared.issue) {
+          console.warn('[Time Travel storyboard rejected]', prepared.issue, JSON.stringify(prepared.details));
+          return res.status(422).json({success:false,error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:prepared.issue,
+            validationReport:prepared.details,creditsCost:0,
+            message:prepared.issue==='scene_count'
+              ? 'AI menghasilkan '+prepared.details.actual+' dari '+expectedPanelCount+' adegan. Kredit Fixprom tidak dipotong.'
+              : 'Respons AI belum memiliki aksi visual bahasa Inggris dan urutan panel yang lengkap. Kredit Fixprom tidak dipotong.'});
+        }
+        rawParsed = prepared.draft;
+      }
       if (ideaCatId === 'time-travel' && expectedPanelCount === 9 && !isSingleSceneOnly) {
         try {
           const valid = await alignTravelStory(rawParsed?.scenes, timelineSpec,
@@ -2897,6 +2925,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           !Array.isArray(rawParsed.scenes) || rawParsed.scenes.length !== expectedPanelCount ||
           rawParsed.scenes.some(scene => !scene || categoryIssue(ideaCatId,scene) ||
             !String(scene.englishAction || scene.visualDescription || scene.action || scene.summary || '').trim()))) {
+        if (ideaCatId === 'time-travel') console.warn('[Time Travel storyboard rejected]', 'pre_compile_category_or_scene', 'expected='+expectedPanelCount);
         return refuseMismatch(res,'scenes');
       }
       if (ideaCatId === 'time-travel') {
@@ -2979,7 +3008,10 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         });
       }
       const mismatch = renderIssue(ideaCatId,parsed.imagePromptJson,parsed.scenes,resolvedStoryCameraMode,includeVoiceover,expectedPanelCount);
-      if (mismatch) return refuseMismatch(res,mismatch);
+      if (mismatch) {
+        if (ideaCatId === 'time-travel') console.warn('[Time Travel storyboard rejected]', 'compiled_render_guard', mismatch);
+        return refuseMismatch(res,mismatch);
+      }
 
       // Reserve only for billable web bundles. Drafts and failed renders never create a debit.
       const reserve = isPaidBundleActive &&

@@ -205,6 +205,41 @@ function localSpeechIssue(panels, voiced, dialogue) {
   return false;
 }
 
+// Recover only fully supplied, ordered scenes that use harmless wrapper or English
+// field aliases. Never generate missing panels, translate unknown language, change
+// physical states or treat a partial story as complete.
+export function normalizeTravelStoryboardDraft(raw, expectedPanelCount) {
+  const plain = value => value && typeof value === 'object' && !Array.isArray(value);
+  const fail = (issue, details = {}) => ({draft:null, issue, details:{expected:expectedPanelCount,...details}});
+  if (!plain(raw)) return fail('invalid_object');
+  const candidate = Array.isArray(raw.scenes) ? raw
+    : [raw.package,raw.storyboard].find(value=>plain(value)&&Array.isArray(value.scenes))
+      || (Array.isArray(raw.panels) ? {...raw,scenes:raw.panels} : null);
+  if (!candidate) return fail('missing_scenes',{actual:0});
+  if (candidate.scenes.length !== expectedPanelCount)
+    return fail('scene_count',{actual:candidate.scenes.length});
+  const str = (...values) => values.find(v=>typeof v==='string'&&v.trim())?.trim() || '';
+  const scenes = [];
+  for (const [idx,s] of candidate.scenes.entries()) {
+    if (!plain(s)) return fail('invalid_scene',{panel:idx+1});
+    const explicit = s.sceneNumber ?? s.scene_number ?? s.panelNumber ?? s.panel;
+    const sceneNumber = explicit == null ? idx+1 : Number(explicit);
+    const englishAction = str(s.englishAction,s.english_action,s.englishVisualAction,s.visualActionEn);
+    if (!englishAction) return fail('missing_english_action',{panel:idx+1,actual:candidate.scenes.length});
+    if (!Number.isInteger(sceneNumber)||sceneNumber<1||sceneNumber>expectedPanelCount)
+      return fail('scene_order',{panel:idx+1});
+    scenes.push({...s,sceneNumber,englishAction,
+      englishSetting:str(s.englishSetting,s.english_setting,s.settingEn),
+      englishKeyObject:str(s.englishKeyObject,s.english_key_object,s.keyObjectEn),
+    });
+  }
+  const numbers = new Set(scenes.map(s=>s.sceneNumber));
+  if (numbers.size!==expectedPanelCount) return fail('scene_order',{actual:numbers.size});
+  scenes.sort((a,b)=>a.sceneNumber-b.sceneNumber);
+  const {panels: _panels, ...rest}=candidate;
+  return {draft:{...rest,scenes},issue:'',details:{expected:expectedPanelCount,actual:scenes.length}};
+}
+
 export async function alignTravelStory(scenes, spec, { brief, voiced, dialogue }, request, options = {}) {
   if (
     !Array.isArray(scenes) ||
