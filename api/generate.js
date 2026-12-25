@@ -6,7 +6,7 @@ import { dramaDirection } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
-import { affiliateDirection } from '../src/lib/flowstoryboard/affiliate-brief.mjs';
+import { commercialCopyDirection, commercialCopyEvidence, reviewCommercialSpeech } from '../src/lib/flowstoryboard/commercial-copy.mjs';
 import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
 import {
   fetchWebOverrides, webBrief, webTrend, categoryHistory, ownTopic, categoryIssue,
@@ -271,6 +271,7 @@ export function buildStaticFirstIdeasSystemPrompt({
   categorySystemPrompt = '',
   ideaPanelCount,
   spoken = true,
+  totalSec = 30,
   liveTrendDirective = '',
   cameraModeIdeasDirective = '',
   cameraMode = 'auto',
@@ -313,6 +314,7 @@ export function buildStaticFirstIdeasSystemPrompt({
     `Return only valid JSON with one top-level key "ideas" containing an array. Each idea must include: id, title, cameraMode, hook, premise, synopsis, storyBeats, conflict, ending, suggestedLocation, localizationNotes, creativeRationale, storyDNA, and viralMetrics${isTimeTravelFormat ? ', plus timeTravelDialogueLinks' : ''}.`,
     'Write creator-facing concepts in natural Bahasa Indonesia. Keep visual execution details in the language required by the selected category and existing output schema. Do not invent facts, testimonials, prices, or claims.',
     tailBlocks,
+    commercialCopyDirection(categoryId, totalSec, spoken),
     buildTimeTravelVlogDirective(categoryId, 'ideas', cameraMode, 9, timeTravelContext),
     buildTimeTravelDialogueDirective(categoryId, 'ideas', timeTravelContext),
   ].filter(Boolean).join('\n\n').trim();
@@ -430,10 +432,12 @@ ${staticBlueprintSchema}`;
     buildTimeTravelDialogueDirective(categoryId, 'story', timeTravelContext),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
     visionDirectives ? visionDirectives.trim() : null,
-    categoryId === 'affiliate-marketing' ? [
-      affiliateDirection(totalSec, includeVoiceover),
-      includeVoiceover && spec.maxTotalVoWords && 'Maximum '+spec.maxTotalVoWords+' spoken words total. Leave time for the demonstration.',
-      'Only if neither the photo nor the supplied facts identify what the product is, return {"needsProductDetail":true} instead of a storyboard.',
+    isAdOrAffiliate ? [
+      commercialCopyDirection(categoryId, totalSec, includeVoiceover),
+      includeVoiceover && spec.maxTotalVoWords && 'Maximum '+spec.maxTotalVoWords+' spoken words total.',
+      includeVoiceover && spec.commercialCopyProfile && spec.commercialCopyProfile.label,
+      includeVoiceover && spec.commercialCopyProfile && 'Per-shot spoken word caps in order (0 = silent): '+spec.commercialCopyProfile.panelWordCaps.join(', ')+'. Allocate the strongest selling points across those slots and put a complete CTA in the final spoken slot.',
+      categoryId === 'affiliate-marketing' && 'Only if neither the photo nor the supplied facts identify what the product is, return {"needsProductDetail":true} instead of a storyboard.',
     ].filter(Boolean).join(' ') : null,
   ].filter(Boolean).join('\n\n');
 
@@ -492,6 +496,7 @@ export function buildEnhanceIdeaPrompts({
 
   const systemPrompt = [
     webBrief(normalizedEnhanceCategory,resolvedCategorySystemPrompt,undefined,!isSilentNoVoice),
+    commercialCopyDirection(normalizedEnhanceCategory, parseDurationSeconds(duration, 30), !isSilentNoVoice),
     normalizedEnhanceCategory === 'time-travel' && buildTimeTravelLocationDirective({
       categoryId: normalizedEnhanceCategory, locationId: timeTravelLocationId,
       customLocation: customTimeTravelLocation, userBrief: rawIdea, stage: 'ideas',
@@ -1695,6 +1700,7 @@ export default async function handler(req, res) {
         categoryId,
         categorySystemPrompt,
         ideaPanelCount: ideaPanelSpec.panelCount,
+        totalSec: ideaTotalSec,
         spoken: !isSilentIdeaMode,
         liveTrendDirective,
         cameraModeIdeasDirective,
@@ -1717,6 +1723,7 @@ export default async function handler(req, res) {
         JSON.stringify({
           creativeBrief: {values:creative.values,locks:creative.locks},
           userTopic: effectiveTopic || '',
+          ...(isCommercialCategory ? { productFacts: commercialCopyEvidence({ description: rawTopic, benefits: creative.values['Keunggulan terverifikasi'], request: creative.values['Harga dan promo'] ? 'Harga dan promo: '+creative.values['Harga dan promo'] : '' }) } : {}),
           categoryId,
           subcategory: {
             id: payload?.subcategoryId || '',
@@ -1736,14 +1743,13 @@ export default async function handler(req, res) {
         '=== END USER INPUT CONTEXT ===',
       ].join('\\n');
 
-      const isProductStoryDirectCategory = String(categoryId || '').trim().toLowerCase() === 'product-story';
       const isTimeTravelIdea = resolveIdeaCategoryFamily(categoryId) === 'time_travel';
       const conciseIdeaDensityRule = isMicrodramaIdeas
         ? 'SHORT DRAMA STUDIO IDEA DENSITY (MANDATORY): Keep every creator-facing field in natural Bahasa Indonesia: "hook" is the opening event (one physical event or one unmissable line); each "storyBeats" item is one visible event of Episode 1, 8–28 words, with a quoted spoken line in the chosen language when that panel speaks (normal spoken budget: 3–8 words; one long line up to 15 words at the key moment only); "premise" and "synopsis" state the unfair wrong, the goal and the deadline — not vague themes; "conflict" and "ending" are concrete. If "seriesBible" is present, each episode outline field must be one complete sentence; together the five fields of one episode read as a 3–5 sentence mini-story with a visible reason in every decision. Never put camera directions inside a quote.'
         : isSilentIdeaMode
           ? 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — NO SPOKEN LINES): Keep every field crisp and vividly visual — "hook" 14-24 words (pure silent visual/expression hook, ZERO spoken quotes); "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 16-26 words describing unmistakable facial expressions, body language, character behavior, attitude, and visual cause-and-effect event ONLY — STRICTLY ZERO "Narator:", ZERO dialog, ZERO quoted speech!; "conflict", "ending", "localizationNotes", & "creativeRationale" 12-20 words each; if "seriesBible" is present, keep each episode outline field 8-15 words.'
-          : isProductStoryDirectCategory
-            ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken line; "premise" as a 16-26 word buyer-focused ad angle; "synopsis" as the complete natural Indonesian voiceover timed to the selected duration (usually 5-8 short sentences); each "storyBeats" item as one distinct visual cue plus one separate, complete spoken VO line. For a 15-second video, keep each spoken line concise (about 3-7 words) and make the full script flow naturally from hook to CTA.'
+          : isCommercialCategory
+            ? 'PRODUCT AD COPY DENSITY: Keep "hook" as one strong spoken selling point; "premise" as the buyer-focused ad angle; "synopsis" as the complete natural voiceover in the selected spoken language timed to the selected duration. Each "storyBeats" item contains a distinct visual cue and, only when speech fits, a separate complete benefit-led VO line. Adjust the number and length of sentences to duration and supplied facts; reserve room for the CTA.'
             : isTimeTravelIdea
               ? 'TIME TRAVEL PREVIEW: Give each storyBeats item one specific, visible action that follows from the previous beat. Add a short named line in Bahasa Indonesia when the host reacts to a visible change, narrates a fact or answers someone present. Keep the time shift, planted clue, decision, and payoff legible in hook, premise, synopsis, conflict, and ending.'
               : 'HIGH-IMPACT CONCISE DIRECTORIAL DENSITY (MANDATORY — ZERO QUALITY LOSS): Keep every field sharp, clear, and free of filler — "hook" 14-24 words; "premise" 16-28 words; "synopsis" 24-38 words; each "storyBeats" item 18-30 words containing one distinct visual action and, when audio is enabled, one natural spoken line of roughly 5-14 words. The spoken line must react to that exact moment or move the story forward; use everyday Indonesian, consistent character names, and clear speaker labels. Never put camera directions in a quote, repeat the same obstacle, or use a stiff 3-word poetic caption. Keep the cause-and-effect chain clear from opening to payoff; "conflict", "ending", "localizationNotes", and "creativeRationale" should each be 12-20 words. If "seriesBible" is present, keep each episode outline field 8-15 words.';
@@ -2506,6 +2512,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const resolvedStorySubcatDesc = '';
       const storyInputReferenceData = JSON.stringify({
         userTopic: resolvedUserBrief,
+        ...(isAdOrAffiliate ? { productFacts: commercialCopyEvidence({ description: resolvedUserBrief, benefits: payload?.creativeBrief?.values?.['Keunggulan terverifikasi'], request: payload?.creativeBrief?.values?.['Harga dan promo'] ? 'Harga dan promo: '+payload.creativeBrief.values['Harga dan promo'] : '' }) } : {}),
         selectedCategory: ideaCatId,
         selectedSubcategory: {
           id: payload?.subcategoryId || idea?.subcategoryId || '',
@@ -2959,6 +2966,14 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         });
       }
 
+      if (isAdOrAffiliate && includeVoiceover && timelineSpec.commercialCopyProfile) {
+        const speechIssue = reviewCommercialSpeech(parsed.videoPromptJson?.audio_design?.voiceover?.lines, timelineSpec);
+        if (speechIssue) return res.status(422).json({
+          success: false, error: 'COMMERCIAL_COPY_TIMING_FAILED',
+          message: speechIssue + ' Kredit tidak dipotong; silakan buat ulang storyboard.',
+          creditsCost: 0,
+        });
+      }
       const mismatch = renderIssue(ideaCatId,parsed.imagePromptJson,parsed.scenes,resolvedStoryCameraMode,includeVoiceover,expectedPanelCount);
       if (mismatch) return refuseMismatch(res,mismatch);
 

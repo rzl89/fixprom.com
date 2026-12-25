@@ -37,16 +37,16 @@ export function affiliateDirection(seconds, spoken = true) {
     'Extract product identity, purpose, benefits, material and specifications. Ignore shop policies, shipping, hashtags, hype and unsupported claims. Omit prices and promotions unless explicitly requested and supplied.',
     'Use only consistent facts for this variant. Preserve numbers, units and qualifiers. Photos prove visible details only. Never invent a personal experience, buyer result, test, certification or discount.',
     'When details conflict omit the disputed point. When sparse, demonstrate a visible detail instead of guessing.',
-    'Lead with one demonstrable benefit. Maximum ' +
+    'Lead with one buyer-relevant verified selling point, not a tutorial. Maximum ' +
       limit +
       ' distinct product points in ' +
       seconds +
       ' seconds, including the lead. Never pad to reach this ceiling.',
     seconds >= 45
-      ? 'Spend extra time showing the process and result in depth.'
-      : 'Keep the demonstration compact.',
+      ? 'Spend extra time explaining why verified features matter to the buyer; demonstrate selectively, do not teach a procedure.'
+      : 'Keep visual demonstration compact; speech explains advantages, appearance, function and relevant specifications rather than narrating each action.',
     'When the listing is sparse, a visible detail and use case are enough. A single product feature may anchor several shots without repeating the wording.',
-    'Use the selected creator format. Start on a buyer need with the product in action, show how the detail helps, then a gentle invitation. No fictional conflict.',
+    'Use the selected creator format. Open on the strongest product selling point with the product visible, explain what the detail means for the buyer, and close with a clear invitation. No fictional conflict.',
     spoken
       ? 'Write natural conversational creator speech in the selected language. For Indonesian use casual everyday Bahasa Indonesia. Match each line to what is visible at that moment. Use complete short sentences, count pronounced units and digits, allow pauses, lip-sync only visible speech. Drop secondary points before cutting a sentence. No repeated hook, CTA or catalogue recitation.'
       : 'No dialogue, narration, speech or spoken CTA. Let the demonstration and a closing gesture carry the message.',

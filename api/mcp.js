@@ -2,6 +2,7 @@ import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-cat
 import { customResearchRule, travelDurations, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
 import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/lib/flowstoryboard/video-duration.mjs';
+import { commercialCopyDirection, commercialCopyEvidence, commercialSpeechProfile } from '../src/lib/flowstoryboard/commercial-copy.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
@@ -429,7 +430,9 @@ const TOOLS = [
         modelDescription: { type: 'string', description: 'Deskripsi penampilan model kustom dari foto yang diunggah user' },
         imageARef: { type: 'string', description: 'Referensi IMAGE_A: deskripsi wajah/penampilan model yang diunggah atau dipilih dari galeri' },
         imageBRef: { type: 'string', description: 'Referensi IMAGE_B: deskripsi detail foto produk/outfit (warna, kemasan/kain, label, tekstur, proporsi)' },
-        productKeyFeatures: { type: 'array', items: { type: 'string' }, description: '2-3 fitur unggulan produk yang ditampilkan di panel 4-6' },
+        productKeyFeatures: { type: 'array', items: { type: 'string' }, description: 'Fitur unggulan yang benar-benar diberikan atau dikonfirmasi pengguna' },
+        productDescription: { type: 'string', description: 'Deskripsi asli produk dari pengguna, sumber utama VO promosi' },
+        productFacts: { type: 'array', items: { type: 'string' }, description: 'Poin faktual produk yang diekstrak dari deskripsi pengguna' },
         ctaText: { type: 'string', description: 'Teks CTA pada panel 9 (misal: "Beli Sekarang", "Shop Now")' },
         ideaTitle: { type: 'string', description: 'Nama produk (jika iklan) atau judul cerita/film (jika sinematik)' },
         premise: { type: 'string', description: 'Ide atau skrip premis cerita realistis' },
@@ -499,6 +502,8 @@ const TOOLS = [
         dialogueMode: {type:'string'}, dialogLanguage: {type:'string'}, targetModel: {type:'string'},
         topic: { type: 'string', description: 'Ide kustom, premis, atau topik yang ditulis mandiri oleh user (Priority #1)' },
         category: { type: 'string', description: 'ID kategori resmi Fixprom' },
+        productDescription: { type: 'string', description: 'Deskripsi asli produk dari pengguna' },
+        productFacts: { type: 'array', items: { type: 'string' } },
         subcategoryId: { type: 'string', description: 'ID subkategori pilihan user (opsional)' },
         subcatName: { type: 'string', description: 'Nama subkategori / tema pilihan user (dikunci agar ide 100% relevan)' },
         subcatDescription: { type: 'string', description: 'Fokus subkategori pilihan user' },
@@ -545,6 +550,8 @@ const TOOLS = [
         brandName: { type: 'string' },
         productName: { type: 'string' },
         productKeyFeatures: { type: 'array', items: { type: 'string' } },
+        productDescription: { type: 'string', description: 'Deskripsi asli produk dari pengguna' },
+        productFacts: { type: 'array', items: { type: 'string' } },
         includeModel: { type: 'boolean' },
         modelId: { type: 'string' },
         imageARef: { type: 'string' },
@@ -750,11 +757,13 @@ export async function executeTool(toolName, args) {
     const travelSpec = args.category_id === 'time-travel' && travelDurations.includes(preset) && !args.panel_durations
       ? buildPanelTimelineSpec(preset,9,'time-travel') : null;
     const durations = args.panel_durations || travelSpec?.panelSeconds || DURATION_PRESETS[args.duration_preset];
+    const baseCommercialTimeline = isCommercialCategory(args.category_id) && durations && buildTimeline(durations);
+    const copyProfile = baseCommercialTimeline?.ok ? commercialSpeechProfile(args.category_id, durations) : null;
     const windows =
       args.voiceover_windows ||
       (travelSpec
         ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
-        : undefined);
+        : copyProfile ? copyProfile.activePanels.map(p => baseCommercialTimeline.slots[p - 1]) : undefined);
     const normalizedStyle = normalizeStyleCode(
       args.style_code,
       args.image_json?.style || args.video_json?.style || ''
@@ -1089,16 +1098,23 @@ export async function executeTool(toolName, args) {
     const travelSpec = isTimeTravelBlueprint && travelDurations.includes(durKey)
       ? buildPanelTimelineSpec(durKey, 9, 'time-travel') : null;
     const durations = travelSpec?.panelSeconds || DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
+    const baseCommercialTimeline = isCommercialCategory(args?.categoryId) ? buildTimeline(durations) : null;
+    const copyProfile = baseCommercialTimeline?.ok ? commercialSpeechProfile(args.categoryId, durations) : null;
     const timeline = buildTimeline(
       durations,
       travelSpec
         ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
-        : undefined,
-      { allowVariableWindows: Boolean(travelSpec) },
+        : copyProfile ? copyProfile.activePanels.map(p => baseCommercialTimeline.slots[p - 1]) : undefined,
+      { allowVariableWindows: Boolean(travelSpec || copyProfile) },
     );
     if (!timeline.ok) return { isError: true, content: [{ type: 'text', text: timeline.error }] };
     const requestedVoice = String(args?.voiceoverLanguage || '').trim().toUpperCase();
-    const voLang = requestedVoice === 'NONE' ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
+    const commercialSilent = isCommercialCategory(args?.categoryId) && (args?.includeVoiceover === false || args?.dialogueMode === 'none' || args?.dialogLanguage === 'none');
+    const voLang = requestedVoice === 'NONE' || commercialSilent ? 'NONE' : LANGS.includes(requestedVoice) && !isTimeTravelBlueprint ? requestedVoice : 'ID';
+    const productFacts = isCommercialCategory(args?.categoryId) ? commercialCopyEvidence({
+      description: args?.productDescription, facts: args?.productFacts || args?.productKeyFeatures,
+      benefits: args?.creativeBrief?.values?.['Keunggulan terverifikasi'], request: [args?.topic, args?.ctaText, args?.creativeBrief?.values?.['Harga dan promo']].filter(Boolean).join(' '),
+    }) : null;
     const rawStyleId = String(args?.visualStyleId || (isTimeTravelBlueprint ? 'imax_epic_historical' : '01_cinematic_realistic'));
     const styleObj = FLOWSTORYBOARD_STYLES.find((s) => s.id === rawStyleId || rawStyleId.includes(s.id)) || FLOWSTORYBOARD_STYLES[0];
     const styleCodeMatch = styleObj.id.match(/^(\d{2})_/);
@@ -1169,7 +1185,7 @@ export async function executeTool(toolName, args) {
       referenceImageNotes: args?.visionNotes || '',
       productOrTitle: args?.productName || args?.brandName || args?.ideaTitle || '',
       productCategory: args?.productCategory || args?.categoryId || '',
-      productKeyFeatures: args?.productKeyFeatures || [],
+      productKeyFeatures: productFacts || args?.productKeyFeatures || [],
       ctaText: args?.ctaText || '',
       models: galleryModels,
     });
@@ -1309,6 +1325,10 @@ export async function executeTool(toolName, args) {
             time,
             line: voiceoverTemplate.lines?.[index]?.line || '',
           }));
+        } else if (copyProfile) {
+          voiceoverTemplate.coverage_rule = copyProfile.coverage + ' ' + copyProfile.label;
+          voiceoverTemplate.total_word_limit = 'maximum ' + copyProfile.maxWords + ' spoken words across the whole voiceover';
+          voiceoverTemplate.lines = timeline.voiceover_windows.map(time => ({time, line: ''}));
         } else if (Array.isArray(voiceoverTemplate.lines) && Array.isArray(timeline.voiceover_windows)) {
           voiceoverTemplate.lines = voiceoverTemplate.lines.map((line, index) => ({
             ...line,
@@ -1317,7 +1337,7 @@ export async function executeTool(toolName, args) {
         }
         voiceoverTemplate.language = spec.voiceoverLanguageStrings[voLang] || spec.voiceoverLanguageStrings.ID;
         const approximateSpeechSeconds = Math.round(timeline.total_seconds * 0.44 * 10) / 10;
-        if (!isTimeTravelBlueprint) voiceoverTemplate.coverage_rule =
+        if (!isTimeTravelBlueprint && !copyProfile) voiceoverTemplate.coverage_rule =
           `LIGHT background narration — voiceover covers approximately half the selected ${timeline.total_seconds}-second runtime (about ${approximateSpeechSeconds} seconds of speech). Use only the supplied voiceover windows; music + SFX carry the remaining time. Never use wall-to-wall talking.`;
       }
     }
@@ -1329,6 +1349,8 @@ export async function executeTool(toolName, args) {
     const clips = computeAutoClipSegmentationSpec(timeline.total_seconds, args.targetModel);
     const blueprint = {
       creativeGuidance,
+      ...(productFacts ? { productFacts } : {}),
+      ...(copyProfile ? { commercialCopyProfile: copyProfile } : {}),
       ...(isAd && clips.shouldSegment ? {
         clipPlan: groupShots(9, clips.segmentCount).map((shots, i) => ({
           clip: i + 1,
@@ -1356,6 +1378,7 @@ export async function executeTool(toolName, args) {
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
         `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
         'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
+        ...(copyProfile ? ['Use only productFacts and visible reference details as claim evidence. Write benefit-led spoken lines only in the supplied windows; omit genuinely silent slots, never fabricate filler, and retain a complete CTA in the last spoken slot. Respect commercialCopyProfile.panelWordCaps.'] : []),
         ...(isTimeTravelBlueprint ? ['Fill every event_state.start/end with concrete physical event states, not camera angle; copy the preceding end verbatim into the next start. Keep phase as provided and event_state identical between image/clip. The climax visibly changes the physical state before the cut. Preserve event_state_plan.'] : []),
         ...(isScenicBlueprint
           ? [
@@ -1364,7 +1387,7 @@ export async function executeTool(toolName, args) {
           : []),
       ],
       outfit3QuarterView: isFashionAd ? (adDir.outfit3QuarterView || null) : null,
-      productAdDirective: isAd ? [adDir.directiveText, COMMERCIAL_STORY, FRAME_RULE].filter(Boolean).join('\n') : '',
+      productAdDirective: isAd ? [adDir.directiveText, COMMERCIAL_STORY, commercialCopyDirection(args.categoryId || 'product-story', timeline.total_seconds, voLang !== 'NONE'), FRAME_RULE].filter(Boolean).join('\n') : '',
       characterAnchorDirective: charAnchorDir.directiveText || '',
       modelActingSpec,
       timeTravelDestination: timeTravelPreset,
@@ -1578,7 +1601,7 @@ export default async function handler(req, res) {
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
   - \`affiliate-marketing\`: Respect selected audio, focus on creator demonstration & I2V product showcase without fictional storytelling.
-  - For both commercial categories follow the returned product plan. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
+  - For both commercial categories follow the returned product plan. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Speak from the extracted user product facts: explain feature, appearance, functionality and buyer benefit, not a step-by-step tutorial. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
   - Long durations (>= 30s) & Google Flow (\`google-veo-3-1\` > 8s): Auto-segments into continuous <= 8s clips with natural sentence-complete VO scripts.
   - For legacy templates only, deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
       },

@@ -11,7 +11,7 @@ export const PRODUCT_CONTINUITY = [
 
 export const COMMERCIAL_STORY = [
   'Open on an observable need or striking product action. For affiliate content show the product in use immediately.',
-  'Select one verified benefit and demonstrate cause, use and observable result before the closing shot. When only appearance is known, demonstrate a visible detail without guessing performance, ratings or claims.',
+  'Select one verified benefit as the lead, then develop the strongest supporting selling points from the product description; show their design, functionality and buyer relevance using credible visual evidence. When only appearance is known, show the visible detail without guessing performance, ratings or claims. Never present generated footage as actual proof.',
   'Use the available panels in order for setup, pickup or activation, use, proof and a stable closing view. Combine adjacent beats on short boards. Each action must begin in the actual state left by its predecessor.',
   'Write the physical change and resulting component locations into each English action. Preserve the same inventory in every image and video prompt.',
   PRODUCT_CONTINUITY,

@@ -204,7 +204,7 @@ const entries = {
     subject: 'The verified hero product with faithful brand geometry and a controlled presentation surface',
     beats: ['Consumer need', 'Hero reveal', 'Precision demonstration', 'Visible proof', 'Brand invitation'],
     camera: 'Controlled dolly, precise macro detail, sculpted reflections and a deliberate brand end frame.',
-    voice: 'Concise polished brand language, one substantiated benefit and an understated invitation.',
+    voice: 'Polished brand language built from the strongest description-backed product distinctions, functional value and an understated invitation.',
     music: 'Restrained branded instrumental resolving at the hero shot',
     sound: 'Precisely synchronized product actions and a clean sonic finish',
     trend: 'Interpret an attention cue as a premium product reveal in the brand setting.',
@@ -221,7 +221,7 @@ const entries = {
     camera:
       'Handheld smartphone framing in available light, direct interaction and an unobstructed close view of use.',
     voice:
-      'Casual Indonesian review in the creator’s register. Never invent personal results, price or specifications.',
+      'Casual creator copy that develops the strongest user-supplied selling points into buyer benefits, not a how-to. Never invent personal results, price or specifications.',
     music: 'Light social review beat kept below the demonstration',
     sound: 'Phone room tone and real handling sounds',
     trend: 'Use a buyer question as the opening for a demonstration grounded in the listing.',

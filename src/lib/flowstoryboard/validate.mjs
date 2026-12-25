@@ -1,3 +1,4 @@
+import { commercialSpeechProfile } from './commercial-copy.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, spokenProductWords, speechCost } from './commercial-continuity.mjs';
 // Validator deterministik & kanonikalizer untuk pasangan Image JSON (9 panel) + Video JSON (5s/10s/15s/30s/60s).
 // Mengikuti SKILL.md FlowStoryboard-Pro. Tanpa LLM. Memeriksa struktur, negative prompt, profil suara, dan konsistensi anchor verbatim.
@@ -264,9 +265,12 @@ export function canonicalizeStoryboardPair({
   vid.consistency_lock = anchor;
 
   // 4. Timeline & Duration sync
-  const allowVariableWindows = category_id === 'time-travel';
   const effectiveDurations = panel_durations || deriveDurationsFromVideoTimeline(vid);
-  const tlInfo = buildTimeline(effectiveDurations, voiceover_windows, { allowVariableWindows });
+  const copyProfile = commercialSpeechProfile(category_id, effectiveDurations || []);
+  const allowVariableWindows = category_id === 'time-travel' || Boolean(copyProfile);
+  const baseTimeline = copyProfile && buildTimeline(effectiveDurations);
+  const copyWindows = baseTimeline?.ok ? copyProfile.activePanels.map(p => baseTimeline.slots[p - 1]) : undefined;
+  const tlInfo = buildTimeline(effectiveDurations, voiceover_windows || copyWindows, { allowVariableWindows });
   const T = tlInfo.ok ? tlInfo : buildTimeline();
 
   vid.duration_seconds = T.total_seconds;
@@ -426,12 +430,16 @@ export function canonicalizeStoryboardPair({
       vid.audio_design.voiceover.voice_match_rule =
         'voice MUST match the on-screen character from anchor_description (or brand-appropriate narrator when no character is on screen)';
     }
-    vid.audio_design.voiceover.total_word_limit = 'maximum 15 spoken words across the whole voiceover';
+    vid.audio_design.voiceover.total_word_limit = copyProfile ? 'maximum ' + copyProfile.maxWords + ' spoken words across the whole voiceover' : 'maximum 15 spoken words across the whole voiceover';
+    if (copyProfile) vid.audio_design.voiceover.coverage_rule = copyProfile.coverage + ' ' + copyProfile.label;
 
     const existingLines = Array.isArray(vid.audio_design.voiceover.lines)
       ? vid.audio_design.voiceover.lines.filter((l) => nonEmpty(l?.line))
       : [];
-    if (allowVariableWindows && T.voiceover_windows.length > 2) {
+    if (copyProfile) {
+      // Never fabricate missing sales lines or move them to the wrong shot. Host must repair absent/invalid speech.
+      vid.audio_design.voiceover.lines = existingLines.map(line => ({ ...line, line: norm(line.line).replace(/\.{3}|…/g, '') }));
+    } else if (allowVariableWindows && T.voiceover_windows.length > 2) {
       vid.audio_design.voiceover.lines = T.voiceover_windows.map((time, idx) => ({
         time,
         line: existingLines[idx]
@@ -523,9 +531,12 @@ export function validateStoryboard({
 
   const resolvedStyleCode = normalizeStyleCode(style_code, img?.style || vid?.style);
   const effectiveDurations = panel_durations ?? deriveDurationsFromVideoTimeline(vid) ?? undefined;
-  const allowVariableWindows = category_id === 'time-travel';
+  const copyProfile = commercialSpeechProfile(category_id, effectiveDurations || []);
+  const allowVariableWindows = category_id === 'time-travel' || Boolean(copyProfile);
+  const baseTimeline = copyProfile && buildTimeline(effectiveDurations);
+  const copyWindows = baseTimeline?.ok ? copyProfile.activePanels.map(p => baseTimeline.slots[p - 1]) : undefined;
 
-  let T = buildTimeline(effectiveDurations, voiceover_windows, { allowVariableWindows });
+  let T = buildTimeline(effectiveDurations, voiceover_windows || copyWindows, { allowVariableWindows });
   if (!T.ok) {
     add('fail', 'timing.config', T.error);
     T = buildTimeline();
@@ -559,6 +570,7 @@ export function validateStoryboard({
         user_dialogue_supplied,
         voice_profile,
         strict_word_limit,
+        copyProfile,
         allowed_terms,
         anchor: img?.global_consistency?.anchor_description ?? vid.consistency_lock,
         include_voiceover,
@@ -822,6 +834,7 @@ function validateVideo(
     user_dialogue_supplied,
     voice_profile,
     strict_word_limit,
+    copyProfile,
     allowed_terms,
     anchor,
     include_voiceover,
@@ -1001,10 +1014,12 @@ function validateVideo(
 
       const lines = vo.lines;
       const expectedLineCount = T.voiceover_windows.length;
-      if (!Array.isArray(lines) || lines.length !== expectedLineCount) {
-        add('fail', 'video.voiceover.lines', `voiceover.lines harus tepat ${expectedLineCount} baris.`, 'audio_design.voiceover.lines');
+      if (!Array.isArray(lines) || (copyProfile ? lines.length < 1 || lines.length > expectedLineCount : lines.length !== expectedLineCount)) {
+        add('fail', 'video.voiceover.lines', copyProfile ? `Isi satu sampai ${expectedLineCount} baris sesuai bukti dan CTA.` : `voiceover.lines harus tepat ${expectedLineCount} baris.`, 'audio_design.voiceover.lines');
       } else {
-        const timesOk = lines.every((l, i) => l?.time === T.voiceover_windows[i]);
+        const timesOk = copyProfile
+          ? lines.every((l, i) => T.voiceover_windows.includes(l?.time) && (i === 0 || T.voiceover_windows.indexOf(l.time) > T.voiceover_windows.indexOf(lines[i - 1]?.time))) && lines.at(-1)?.time === T.slots[copyProfile.activePanels.at(-1)-1]
+          : lines.every((l, i) => l?.time === T.voiceover_windows[i]);
         if (timesOk) {
           pass('video.voiceover.windows', `${expectedLineCount} baris tepat di jendela ${T.voiceover_windows.join(', ')}.`);
         } else {
@@ -1029,7 +1044,7 @@ function validateVideo(
           return speechCost(spokenProductWords(text));
         });
         const total = counts.reduce((a, b) => a + b, 0);
-        const maxWordCap = strict_word_limit ? 15 : Math.max(15, Math.round(T.total_seconds * 0.9));
+        const maxWordCap = copyProfile ? copyProfile.maxWords : strict_word_limit ? 15 : Math.max(15, Math.round(T.total_seconds * 0.9));
         if (total > maxWordCap) {
           add(
             wordLevel,
@@ -1041,7 +1056,15 @@ function validateVideo(
           pass('video.voiceover.word_limit', `Total ${total} kata (maks ${maxWordCap}).`);
         }
 
-        const rates = counts.map((c, i) => c / (T.window_seconds[i] || 1));
+        if (copyProfile) {
+          const over = lines.findIndex((line, i) => {
+            const panel = T.slots.indexOf(line.time);
+            return panel < 0 || counts[i] > copyProfile.panelWordCaps[panel];
+          });
+          if (over !== -1) add('fail', 'video.voiceover.commercial_slot', 'Naskah promosi melebihi batas ucapan per shot atau berada di slot diam; tulis ulang kalimat lengkap sebelum render.', 'audio_design.voiceover.lines');
+        }
+
+        const rates = counts.map((c, i) => c / (T.window_seconds[copyProfile ? T.voiceover_windows.indexOf(lines[i]?.time) : i] || 1));
         if (rates.some((r) => r > 3.5)) {
           add(
             'warn',

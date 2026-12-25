@@ -13,11 +13,17 @@ export interface PanelTimelineSpec {
   commercialMaxWords: number;
   playbookWordBudgetLabel: string;
   sliceSummaryLabel: string;
+  commercialCopyProfile?: { panelWordCaps: number[]; maxWords: number; targetMin: number; activePanels: number[]; endBufferSeconds: number; label: string; coverage: string };
+  recommendedSpokenPanels: number[];
+  maxSpokenPanels: number;
+  maxTotalVoWords: number;
+  finalPanelWordLimit: number;
+  endBufferSeconds: number;
 }
 
 export function parseDurationSeconds(rawInput?: unknown, fallbackSeconds?: number): number;
 export function formatDurationPreset(seconds: unknown): DurationRange;
-export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number): PanelTimelineSpec;
+export function buildPanelTimelineSpec(totalSecondsInput?: unknown, panelCountInput?: number, categoryId?: string): PanelTimelineSpec;
 export function allocateVoiceoverAcrossPanels(
   panelCandidates?: Array<string | { rawVo?: string; faceVisible?: boolean }>,
   specInput?: PanelTimelineSpec | null,

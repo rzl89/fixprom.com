@@ -811,7 +811,7 @@ export function compileCanonicalStoryboardBlueprint(
   }
 
   const playbookVoAllocation =
-    includeVoiceover && !isCommercialNineGrid
+    includeVoiceover && (!isCommercialNineGrid || timelineSpec.commercialCopyProfile)
       ? allocateVoiceoverAcrossPanels(
           preparedPanels.map((p) => ({
             rawVo: p.rawVo,
@@ -853,7 +853,7 @@ export function compileCanonicalStoryboardBlueprint(
 
     const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
     let cleanVo = includeVoiceover
-      ? isCommercialNineGrid
+      ? isCommercialNineGrid && !timelineSpec.commercialCopyProfile
         ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode, commercial: true })
         : playbookVoAllocation.panelLines[idx] || ''
       : '';
@@ -877,7 +877,9 @@ export function compileCanonicalStoryboardBlueprint(
     const cleanDialogue = includeVoiceover && !isNarrationMode ? cleanVo : '';
     const cleanNarration =
       includeVoiceover && !isCharacterDialogueMode
-        ? isNarrationMode || shortAd
+        ? timelineSpec.commercialCopyProfile
+          ? isNarrationMode ? cleanVo : ''
+          : isNarrationMode || shortAd
           ? cleanVo
           : sanitizeVoiceoverLine(rawScene?.narration || '', isAdOrAffiliate ? adWordCap : timelineSpec.perPanelWordLimit)
         : '';
@@ -1246,7 +1248,9 @@ export function compileCanonicalStoryboardBlueprint(
             sfx_layers: `${String(audioMood.sfxLayers || direction?.sound || 'Crisp product tactile Foley, subtle whoosh transitions, clean room tone').trim()} — Dynamic mix: foreground Foley in pauses; duck ambient bed -8 dB under speech.`,
             voiceover: includeVoiceover
               ? {
-                  coverage_rule: `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
+                  coverage_rule: timelineSpec.commercialCopyProfile
+                    ? timelineSpec.commercialCopyProfile.coverage + ' ' + timelineSpec.commercialCopyProfile.label
+                    : `LIGHT background ${isCharacterDialogueMode ? 'character dialogue' : 'narration'} (~50% runtime coverage, about ${Math.round(totalSec * 0.5)} seconds of speech out of ${totalSec}s; -14 LUFS vocal mix, -3 dBTP headroom, >= ${timelineSpec.endBufferSeconds.toFixed(1)}s landing buffer before end).`,
                   voice_match_rule: isTimeTravelVlog
                     ? 'Keep spontaneous Indonesian reactions short. Off-camera host voice on POV shots. Let the environmental sound take over after the climax.'
                     : expectedPanelCount === 2

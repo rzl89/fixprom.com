@@ -1,4 +1,4 @@
-import { affiliateDirection } from './affiliate-brief.mjs';
+import { commercialCopyDirection } from './commercial-copy.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, groupShots } from './commercial-continuity.mjs';
 
 export const productModes = {
@@ -72,10 +72,10 @@ export function productPlan(categoryId, a) {
   const clips = Math.ceil(duration / 8);
   const beats = affiliate
     ? [
-        'Tunjukkan pemakaian langsung',
-        'Perlihatkan cara kerja dari dekat',
-        'Buktikan detail saat dipakai',
-        'Tahan hasil dan tutup dengan ajakan',
+        'Tampilkan produk dan selling point utama',
+        'Sorot fitur atau tampilan yang mendukung manfaat',
+        'Perlihatkan fungsi relevan tanpa membuat tutorial',
+        'Tahan hero shot dan sampaikan CTA',
       ]
     : [
         'Ungkap siluet dengan cahaya terarah',
@@ -103,7 +103,9 @@ export function productPlan(categoryId, a) {
       ? 'Rekam seperti kreator sungguhan dengan ponsel, gestur alami dan demonstrasi nyata.'
       : 'Gunakan gerak kamera terkendali, pantulan realistis dan pencahayaan iklan profesional.',
     COMMERCIAL_STORY,
-    ...(affiliate ? [affiliateDirection(duration, !silent)] : []),
+    commercialCopyDirection(categoryId, duration, !silent),
+    !silent && duration >= 25 && `Target ${Math.floor(Math.min(segments.reduce((s,x)=>s+x.max_spoken_words,0),duration*(affiliate?1.75:1.15))*.86)}–${Math.floor(Math.min(segments.reduce((s,x)=>s+x.max_spoken_words,0),duration*(affiliate?1.75:1.15)))} total spoken words if evidence supports it; omit unsupported filler. Keep the last segment for a complete CTA.`,
+    !silent && (affiliate ? 'Prioritaskan narasi manfaat di sebagian besar jendela suara yang tersedia, gunakan kata sesuai bukti.' : 'Beri ruang khusus detail desain, manfaat utama dan ajakan yang berkelas; jangan memenuhi semua detik dengan suara.'),
     FRAME_RULE,
     'Pengaturan dan jadwal berikut mengikat, mengesampingkan saran kreatif yang bertentangan. Variasikan aksi tiap panel. Periksa kesinambungan dan total waktu.',
     'A. Buat gambar storyboard dengan fitur gambar bawaan. Ikuti jumlah panel persis, bagi beberapa lembar jika perlu, setiap panel sesuai rasio. Jangan tampilkan Image JSON.',
