@@ -304,7 +304,7 @@ export const PublicCategoriesCatalogPage: React.FC = () => {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SEO_TOPIC_GUIDES.filter(g => categories.some(c => c.id === g.recommendedCategoryId)).map((g) => (
+              {SEO_TOPIC_GUIDES.map((g) => (
                 <NavLink
                   key={g.slug}
                   to={g.path}

@@ -1,34 +1,41 @@
-# Fixprom — Generator Prompt Video AI Konsisten Karakter & Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)
+# Fixprom — AI Video Prompt & Storyboard Studio
 
-> Fixprom (https://www.fixprom.com) is an AI video prompt generator, 8/9-panel visual storyboard studio, and character-consistency workflow platform for TikTok, YouTube Shorts, and Instagram Reels creators (primary market: Indonesia & global bilingual creators). Last updated: 2026-12-08.
+> Fixprom helps creators turn an idea or a real product description into a script, visual storyboard, and synchronized image/video prompts. Primary language: Bahasa Indonesia; English UI and guides are available.
 
-## Core Capabilities
-- **Model-Native AI Video Prompt Compiler (12 Engines)**: Compiles synchronized Image JSON, Video + Voiceover JSON (10s, 15s, 30s, 60s), and standalone per-panel prompts for **Google Veo 3.1 (Google Flow)**, **Kling 3.0 Omni**, **ByteDance Seedance 2.5**, **OpenAI Sora 2**, **Runway Gen-4.5**, **Alibaba Wan 2.2**, **Luma Ray 3.2**, **MiniMax Hailuo 2.3**, **PixVerse v4**, **Pika 2.2**, **Midjourney v6.1 (`--cref`)**, and **Flux**.
-- **3-Layer Character & Product Consistency Lock (`IMAGE_A` / `IMAGE_B`)**: Eliminates AI video character drift using verbatim 45–65 word Canonical English Character Anchors, uploaded face identity locking (Full Outfit Lock vs Adaptive Historical/Story Wardrobe), exact product packaging lock (`REF_PRODUCT_01`), and single-canvas 8/9-panel visual storyboard contact sheets.
-- **31 Viral Short-Form Content Categories & 26 Visual Styles**: Includes TikTok/Shopee Affiliate UGC, 9-Panel Brand Commercials, Historical Time-Travel Selfie Vlogs (Majapahit 1350, Sunda Kelapa 1527, Borobudur), Stylized 3D Pixar Kids Animation with ASMR, Relatable Stickman Storytime Comedy, Interactive POV, Vertical Microdrama, 3D Science What-If Explainers, Satisfying ASMR Restoration, Atmospheric Ad-Safe Horror, Tilt-Shift Miniature Chefs, Macro Culinary F&B, Pet Collar POV, Nusantara Mythology, Smooth-Dissolve Scenic Loops, Locked-Tripod Before-After Renovation, and Goal-First DIY/Home Hacks.
-- **Natural Bahasa Indonesia & Multilingual Dialogue Sync**: Supports on-camera character lip-sync dialogue and narrator voiceover in Bahasa Indonesia, English, Javanese, Sundanese, or pure silent ASMR/SFX mode with automatic ~2.0 words/sec anti-cutoff budgeting.
-- **Official Remote MCP Server (OAuth 2.1)**: Connects directly to **ChatGPT**, **Claude**, and **Gemini** at `https://www.fixprom.com/api/mcp`.
+Last updated: 2026-12-25. Canonical site: https://www.fixprom.com/
 
-## Public Pillar & Viral Format Guides (23 Canonical Pages)
-- Homepage: https://www.fixprom.com/
-- Directory of 31 Viral Categories & 26 Visual Styles: https://www.fixprom.com/katalog-kategori
-- AI Video Prompt Guide (Veo 3.1, Flow, Kling 3.0, Seedance 2.5, Sora 2): https://www.fixprom.com/panduan/prompt-video-ai
-- Character & Face Consistency Lock Guide: https://www.fixprom.com/panduan/konsistensi-karakter-ai
-- Viral AI Time-Travel & Nusantara Historical Vlog Prompts: https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai
-- 3D Pixar Kids Animation, Stickman Storytime & POV Prompts: https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov
-- TikTok & Shopee Affiliate UGC Product Review Prompts: https://www.fixprom.com/panduan/prompt-video-affiliate-tiktok-shopee
-- Cinematic 9-Panel Brand & Product Commercial Prompts: https://www.fixprom.com/panduan/prompt-iklan-produk-komersial-ai
-- Vertical Microdrama & Korean Webtoon Plot-Twist Prompts: https://www.fixprom.com/panduan/prompt-microdrama-cerita-pendek-ai
-- Satisfying ASMR Restoration & Deep-Cleaning Prompts: https://www.fixprom.com/panduan/prompt-video-asmr-satisfying-restorasi
-- Ad-Safe Atmospheric Horror & Nusantara Mystery Prompts: https://www.fixprom.com/panduan/prompt-cerita-horor-misteri-ai
-- 3D Science Cutaway, Curiosity Facts & What-If Simulation Prompts: https://www.fixprom.com/panduan/prompt-fakta-unik-edukasi-sains-3d
-- Miniature Chefs & Macro Tilt-Shift Diorama Prompts: https://www.fixprom.com/panduan/prompt-dunia-miniatur-tilt-shift-ai
-- Macro Culinary, Viral Recipe & F&B Commercial Prompts: https://www.fixprom.com/panduan/prompt-kuliner-masak-makanan-asmr-ai
-- Cute Cat Stories & Fisheye Pet Collar POV Prompts: https://www.fixprom.com/panduan/prompt-hewan-lucu-pov-kucing-ai
-- Nusantara Mythology, Indonesian Folklore & Epic Fantasy Prompts: https://www.fixprom.com/panduan/prompt-fantasi-mitologi-legenda-nusantara
-- Smooth-Dissolve Scenic Aesthetic & Lo-Fi Healing Loop Prompts: https://www.fixprom.com/panduan/prompt-visual-scenic-estetik-transisi-halus
-- Relatable Daily Comedy, Office Satire & Meme Prompts: https://www.fixprom.com/panduan/prompt-komedi-meme-relatable-harian-ai
-- Locked-Tripod Before-After Room Makeover & Renovation Prompts: https://www.fixprom.com/panduan/prompt-transformasi-before-after-renovasi-ai
-- Goal-First How-To Tutorial, DIY Craft & Home Hacks Prompts: https://www.fixprom.com/panduan/prompt-tutorial-diy-lifehacks-howto-ai
-- Pricing & Plans: https://www.fixprom.com/pricing
-- Full Technical Knowledge Base for LLMs: https://www.fixprom.com/llms-full.txt
+## What Fixprom does
+- Content Idea Studio: brainstorm ideas, draft scenes and dialogue, and compile Image JSON, Video JSON and standalone per-panel prompts. Storyboard images can be requested separately within applicable Web Studio limits.
+- Affiliate and Product Ads: extract user-provided product facts and develop benefit-led Indonesian promotional speech; no fabricated performance tests, specifications or testimonials. For 30 seconds, Web Studio Affiliate targets about 50–61 words; Product Ad about 50–55 when evidence supports the detail.
+- Time Travel: era-first travel vlog, connected visual discoveries, Vlog Host, POV or mixed camera; roughly 42–53 words for a voiced 30-second video when scene timing allows. Historical scenes may be illustrative reconstructions; folklore belongs in Fantasy & Mythology.
+- Character and product reference instructions (IMAGE_A / IMAGE_B): repeat visible identity and product details in prompts. The output depends on the generation model; identity, virality and monetization are not guaranteed.
+- Prompt formats include Google Veo 3.1 (Google Flow), Kling 3.0, Seedance 2.5 and OpenAI Sora 2. Fixprom provides prompts; external providers determine availability, supported features and video costs.
+- Remote MCP endpoint: https://www.fixprom.com/api/mcp. MCP workflow access is available without Fixprom credit deduction for eligible current and former Creator Pro and Studio Business customers, including after expiration. Ideas and storyboard images use the host application account's native capabilities and limits; no Fixprom admin AI fallback. Actual connection depends on the host application, plan and MCP support.
+- Web Studio and direct developer API have separate plan and credit rules. See the live pricing and help pages.
+
+## Public guides and official pages
+- [Fixprom — Generator Prompt Video AI & Storyboard Indonesia](https://www.fixprom.com/)
+- [Katalog Ide Konten & Gaya Visual Video AI — Fixprom](https://www.fixprom.com/katalog-kategori)
+- [Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom](https://www.fixprom.com/pricing)
+- [Pusat Bantuan, Tutorial Storyboard AI & Kontak Resmi — Fixprom](https://www.fixprom.com/help)
+- [Kebijakan Privasi & Pengaturan Data — Fixprom](https://www.fixprom.com/privacy)
+- [Generator Prompt Video AI Bahasa Indonesia: Panduan Sintaks Google Veo 3.1, Google Flow, Kling 3.0, Seedance 2.5 & Sora 2](https://www.fixprom.com/panduan/prompt-video-ai)
+- [Cara Menjaga Konsistensi Wajah & Karakter di Video AI (Kunci Wajah IMAGE_A & Storyboard 8/9 Panel)](https://www.fixprom.com/panduan/konsistensi-karakter-ai)
+- [Prompt AI Time Travel & VLOG Sejarah Indonesia Viral (Majapahit 1350, Sunda Kelapa, Borobudur & Masa Depan)](https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai)
+- [Prompt Video AI Animasi 3D Pixar Anak, Stickman Storytime & First-Person POV Viral Tanpa Tampil Wajah](https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov)
+- [Prompt Video Affiliate TikTok & Shopee AI: Rumus UGC Review Produk Konsisten Tanpa Stok Barang](https://www.fixprom.com/panduan/prompt-video-affiliate-tiktok-shopee)
+- [Prompt Iklan Produk Sinematik AI: Cara Membuat Video Komersial Brand & UMKM Sekelas Studio](https://www.fixprom.com/panduan/prompt-iklan-produk-komersial-ai)
+- [Prompt Microdrama & Film Pendek Vertikal AI: Cara Bikin Mini Seri Plot-Twist Konsisten Wajah](https://www.fixprom.com/panduan/prompt-microdrama-cerita-pendek-ai)
+- [Prompt Video ASMR & Satisfying Restorasi AI: Jangkau Penonton Global Tanpa Dialog](https://www.fixprom.com/panduan/prompt-video-asmr-satisfying-restorasi)
+- [Prompt Video Cerita Horor & Misteri AI: Atmosfer Mencekam Aman Monetisasi Tanpa Gore](https://www.fixprom.com/panduan/prompt-cerita-horor-misteri-ai)
+- [Prompt Video Fakta Unik, Edukasi Sains 3D & Simulasi "Bagaimana Jika" untuk YouTube Shorts](https://www.fixprom.com/panduan/prompt-fakta-unik-edukasi-sains-3d)
+- [Prompt Video Dunia Miniatur & Pekerja Kecil AI: Rumus Lensa Tilt-Shift Makanan Raksasa Viral](https://www.fixprom.com/panduan/prompt-dunia-miniatur-tilt-shift-ai)
+- [Prompt Video Kuliner, Resep Masak & Iklan Makanan AI: Sinematografi Makro Menggugah Selera](https://www.fixprom.com/panduan/prompt-kuliner-masak-makanan-asmr-ai)
+- [Prompt Video Kucing Lucu & POV Hewan Peliharaan AI: Cara Kunci Pola Bulu Konsisten 8 Adegan](https://www.fixprom.com/panduan/prompt-hewan-lucu-pov-kucing-ai)
+- [Prompt Video Fantasi, Mitologi & Cerita Rakyat Nusantara AI: Visualisasi Legenda Indonesia Skala IMAX](https://www.fixprom.com/panduan/prompt-fantasi-mitologi-legenda-nusantara)
+- [Prompt Video Visual Estetik, Lo-Fi Healing & Seamless Loop AI dengan Transisi Halus Antar-Panel](https://www.fixprom.com/panduan/prompt-visual-scenic-estetik-transisi-halus)
+- [Prompt Video Komedi Receh, Meme & Sketsa Relatable Harian AI Bahasa Indonesia](https://www.fixprom.com/panduan/prompt-komedi-meme-relatable-harian-ai)
+- [Prompt Video Transformasi Before-After & Time-Lapse Renovasi Ruangan AI Kamera Terkunci](https://www.fixprom.com/panduan/prompt-transformasi-before-after-renovasi-ai)
+- [Prompt Video Tutorial How-To, DIY Kerajinan & Trik Rumah Tangga (Life Hacks) AI](https://www.fixprom.com/panduan/prompt-tutorial-diy-lifehacks-howto-ai)
+
+- [Full reference](https://www.fixprom.com/llms-full.txt)

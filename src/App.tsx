@@ -21,6 +21,7 @@ import { SignupPage } from '@/pages/signup-page';
 import { EmailConfirmPage } from '@/pages/email-confirm-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { DynamicSeoHead } from '@/components/seo/DynamicSeoHead';
+import { PublicAnalyticsBoundary } from '@/components/seo/PublicAnalytics';
 
 // Lazy-loaded feature, admin, and secondary public pages (keeps mobile initial JS minimal)
 const PricingPage = lazy(() =>
@@ -205,6 +206,7 @@ export function App() {
         <LegacyHashBridge />
         <DynamicSeoHead />
         <RouteScrollReset />
+        <PublicAnalyticsBoundary>
         <RouteErrorBoundary>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
@@ -265,6 +267,7 @@ export function App() {
             </Routes>
           </Suspense>
         </RouteErrorBoundary>
+        </PublicAnalyticsBoundary>
       </Router>
     </ToastProvider>
   );

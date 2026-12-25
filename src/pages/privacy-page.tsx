@@ -272,7 +272,7 @@ export const PrivacyPage: React.FC = () => {
               ['Session cookie (Supabase)', 'Menjaga sesi login Anda tetap aktif — wajib untuk fungsi autentikasi', 'Wajib'],
               ['Device fingerprint cookie', 'Hash anonim untuk membatasi klaim Free Trial ganda — tidak mengandung data pribadi', 'Keamanan'],
               ['Preferensi bahasa', 'Menyimpan pilihan bahasa (ID/EN) di localStorage', 'Fungsional'],
-              ['Google Analytics (GTM)', 'Analitik penggunaan fitur secara agregat — anonim', 'Analitik'],
+              ['Google Tag Manager', 'Pengukuran kunjungan halaman publik hanya setelah izin analitik. Pelacakan iklan tetap nonaktif.', 'Opsional'],
             ].map(([name, desc, type]) => (
               <div key={name} className="py-2.5 flex items-start gap-3">
                 <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded bg-paper text-ink font-mono font-semibold border border-paper-line">
@@ -285,6 +285,10 @@ export const PrivacyPage: React.FC = () => {
               </div>
             ))}
           </div>
+          <button type="button" onClick={() => window.dispatchEvent(new Event('fixprom:analytics-settings'))}
+            className="rounded-lg border border-paper-line px-3 py-2 font-semibold hover:bg-paper-subtle">
+            Ubah pilihan analitik
+          </button>
         </div>
       ),
     },
@@ -298,7 +302,7 @@ export const PrivacyPage: React.FC = () => {
             { name: 'Supabase', purpose: 'Database, autentikasi, dan penyimpanan data', link: 'https://supabase.com/privacy' },
             { name: 'Google OAuth', purpose: 'Autentikasi login via akun Google', link: 'https://policies.google.com/privacy' },
             { name: 'Vercel', purpose: 'Hosting dan pengiriman konten web', link: 'https://vercel.com/legal/privacy-policy' },
-            { name: 'Google Analytics (GTM)', purpose: 'Analitik penggunaan fitur secara anonim', link: 'https://policies.google.com/privacy' },
+            { name: 'Google Analytics (GTM)', purpose: 'Pengukuran kunjungan situs publik dengan izin pengguna', link: 'https://policies.google.com/privacy' },
             { name: 'OpenAI / Anthropic / Google AI', purpose: 'API untuk generasi ide konten AI — input tidak disimpan oleh pihak ketiga untuk pelatihan', link: '#' },
           ].map((svc) => (
             <div key={svc.name} className="py-2.5 flex items-center justify-between gap-3">
