@@ -28,9 +28,9 @@ describe('Affiliate listing and dialogue', () => {
     [8, 1],
     [10, 1],
     [15, 2],
-    [30, 3],
-    [45, 4],
-    [60, 4],
+    [30, null],
+    [45, null],
+    [60, null],
   ])('uses the same %i-second limits in both hosts', (totalSec, limit) => {
     const direction = affiliateDirection(totalSec);
     const timelineSpec = buildPanelTimelineSpec(totalSec, 9, id);
@@ -42,7 +42,13 @@ describe('Affiliate listing and dialogue', () => {
     });
     expect(systemPrompt).toContain(direction);
     expect(systemPrompt).toContain('Maximum ' + timelineSpec.maxTotalVoWords + ' spoken words');
-    expect(direction).toContain('Maximum ' + limit + ' distinct');
+    if (limit) expect(direction).toContain('Maximum ' + limit + ' distinct');
+    else {
+      expect(direction).toContain('No fixed limit on the number of supported product points');
+      expect(direction).toContain('never pad or invent claims');
+      expect(timelineSpec.commercialCopyProfile.targetMin).toBeGreaterThanOrEqual(50);
+      expect(timelineSpec.commercialCopyProfile.activePanels).toHaveLength(9);
+    }
     expect(productPlan(id, { ...settings, duration: totalSec + 's' }).instructions).toContain(direction);
   });
   it('respects silence and leaves cinematic ads separate', () => {

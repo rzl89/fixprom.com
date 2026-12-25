@@ -369,7 +369,7 @@ export function timeTravelSpeechProfile(panelSeconds = []) {
 
 export function buildPanelTimelineSpec(totalSecondsInput = 15, panelCountInput = 8, categoryId = '') {
   const spec = buildStandardPanelTimelineSpec(totalSecondsInput, panelCountInput);
-  if (categoryId === 'time-travel') {
+  if (categoryId === 'time-travel' && (spec.panelCount === 9 || spec.totalSeconds > 16)) {
     const travelSpeechProfile = timeTravelSpeechProfile(spec.panelSeconds);
     return {
       ...spec,
