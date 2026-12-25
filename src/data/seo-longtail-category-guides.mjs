@@ -28,11 +28,11 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     keywords:
       'prompt video affiliate tiktok shopee ai, cara bikin video ugc review produk pakai ai, prompt iklan affiliate keranjang kuning, prompt review skincare ai konsisten, buat video promosi produk tanpa stok barang',
     tldrId:
-      'Video affiliate yang menghasilkan klik keranjang kuning tertinggi bukanlah iklan studio yang kaku, melainkan gaya UGC Smartphone Handheld (gaya 15) dengan hook masalah nyata di 2 detik pertama. Di Fixprom, Anda cukup mengunggah foto produk asli (IMAGE_B) dan opsional foto presenter (IMAGE_A), lalu sistem menyusun storyboard 9 panel sekaligus JSON video berdialog Bahasa Indonesia santai.',
+      'Mulai video affiliate dengan kebutuhan pembeli yang relevan, perlihatkan produk, lalu jelaskan manfaat yang didukung deskripsi produk. Masukkan informasi produk dan foto referensi IMAGE_B, serta foto presenter IMAGE_A bila diperlukan. Fixprom menyusun storyboard, Image JSON dan Video JSON dengan narasi Bahasa Indonesia sesuai durasi.',
     tldrEn:
-      'Top-converting affiliate videos rely on authentic UGC Smartphone Handheld framing (Style 15) opening with a 0–2s relatable problem hook. Fixprom locks your exact product packaging (IMAGE_B) and presenter identity (IMAGE_A) across a 9-panel commercial storyboard and lip-synced video JSON.',
-    comparisonTitleId: '3 Struktur Hook Video Affiliate Paling Tinggi Konversi Klik',
-    comparisonTitleEn: '3 Highest-Converting Affiliate Video Hook Structures',
+      'Open an affiliate video with a relevant buyer need and a visible product. Provide the listing description, product reference IMAGE_B and optional presenter IMAGE_A. Fixprom prepares a storyboard and timed Indonesian sales copy, using the supplied details rather than fabricated tests.',
+    comparisonTitleId: '3 Pilihan Struktur Hook Video Affiliate',
+    comparisonTitleEn: '3 Affiliate Video Hook Structures',
     comparisonRows: [
       {
         model: 'Problem-Solution UGC (0–2s Pain Hook)',
@@ -48,8 +48,8 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
       },
       {
         model: 'Before vs After Bukti Pemakaian',
-        strengthId: 'Membangun kepercayaan instan untuk produk pembersih, fashion fit, lampu kamar, dan organizer',
-        strengthEn: 'Builds instant buyer trust for home organizers, lighting, fashion fit, and cleaning gear',
+        strengthId: 'Gunakan perbandingan hanya dari rekaman pemakaian asli; simulasi AI bukan bukti hasil produk',
+        strengthEn: 'Use genuine product-use footage for performance comparisons; AI simulations do not prove results',
         syntaxCue: '9-Panel Commercial Grid + Matched Room Lighting + Natural Reaction CTA',
       },
     ],
@@ -70,6 +70,12 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
         bodyEn:
           'Short-form shoppers skip stiff brochure copy. Fixprom writes natural, conversational review lines paced at ~2 words/sec with a clean 1.3s closing buffer so the CTA lands smoothly.',
       },
+      {
+        headingId: '3. Naskah voiceover 30 detik dari deskripsi produk',
+        headingEn: '3. Writing a 30-second voiceover from the product description',
+        bodyId: 'Isi nama, material, fungsi, ukuran, desain dan informasi produk yang benar. Fixprom mengambil poin tersebut untuk menulis manfaat, bukan tutorial pemakaian. Untuk video 30 detik, target narasi Affiliate sekitar 50–61 kata dengan penyesuaian jeda; jangan menambahkan klaim performa, testimoni, atau harga yang tidak diberikan. Tinjau Code Block 2 sebelum render gambar atau video.',
+        bodyEn: 'Supply the actual name, materials, functionality, dimensions and design. Fixprom uses those details to develop benefit-led copy rather than a tutorial. For 30 seconds, Affiliate targets roughly 50–61 words when the evidence supports that depth, with natural pauses. Review Code Block 2 before rendering.',
+      },
     ],
     samplePrompts: [
       {
@@ -77,14 +83,14 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
         badgeEn: 'Ready-to-Copy Sample • UGC Skincare Review (Google Veo 3.1 / Flow 9:16)',
         titleId: 'Review Jujur Presenter UGC Memperlihatkan Tekstur Produk Asli',
         titleEn: 'Authentic Bedroom UGC Presenter Demonstrating Real Serum Bottle',
-        code: `High-definition 4K vertical UGC smartphone capture (26mm natural daylight window key light): [Ingredients: REF_CHARACTER_01 = IMAGE_A face lock, REF_PRODUCT_01 = IMAGE_B exact frosted-glass serum bottle lock] Young Indonesian woman Maya, 25, glowing natural skin, casual cream cardigan, sits in tidy sunlit bedroom holding the exact IMAGE_B dropper bottle near cheek while dispensing one clear droplet onto back of hand. Candid mid-conversation brow lift, subtle handheld phone micro-sway, authentic skin pores. Spoken Bahasa Indonesia (~130 WPM, -14 LUFS): "Awalnya kukira bakal lengket, ternyata sekali tetes langsung nyerep ringan banget di kulit!" | SFX (-8 dB): soft glass dropper click, subtle room tone. Negative: morphed bottle shape, garbled fake label text, stiff studio smile, oversaturated filter, watermark.`,
+        code: `High-definition 4K vertical UGC smartphone capture (26mm natural daylight window key light): [Ingredients: REF_CHARACTER_01 = IMAGE_A face lock, REF_PRODUCT_01 = IMAGE_B exact frosted-glass serum bottle lock] Young Indonesian woman Maya, 25, glowing natural skin, casual cream cardigan, sits in tidy sunlit bedroom holding the exact IMAGE_B dropper bottle near cheek while dispensing one clear droplet onto back of hand. Candid mid-conversation brow lift, subtle handheld phone micro-sway, authentic skin pores. Spoken Bahasa Indonesia (~130 WPM, -14 LUFS): "Lihat bentuk botol dan pipetnya. Cek detail komposisi produk di deskripsi." | SFX (-8 dB): soft glass dropper click, subtle room tone. Negative: morphed bottle shape, garbled fake label text, stiff studio smile, oversaturated filter, watermark.`,
       },
       {
         badgeId: 'Contoh Siap Salin • Faceless Unboxing Alat Rumah Tangga (Kling 3.0 9:16)',
         badgeEn: 'Ready-to-Copy Sample • Faceless Home Gadget Demo (Kling 3.0 9:16)',
         titleId: 'POV Tangan Unboxing & Demo Produk Dapur Estetik Tanpa Tampil Wajah',
         titleEn: 'Faceless First-Person Hands Demo on Minimalist Kitchen Counter',
-        code: `[Camera: Crisp eye-level first-person POV slight push-in] [Product Continuity: IMAGE_B exact portable mini blender] Clean warm wooden kitchen counter in morning sunlight; neat creator hands place fresh strawberries and milk into the exact IMAGE_B portable blender, press power button, and swirl smooth pink smoothie inside clear cup. Tactile condensation droplets, 50mm f/2.2 shallow depth of field. Off-camera Indonesian review VO: "Anak kos wajib punya sih, nggak nyampe tiga puluh detik smoothie pagi langsung halus tanpa ribet cuci gelas gede!" --camera smooth_push_in --cfg 0.5`,
+        code: `[Camera: Crisp eye-level first-person POV slight push-in] [Product Continuity: IMAGE_B exact portable mini blender] Clean warm wooden kitchen counter in morning sunlight; neat creator hands place fresh strawberries and milk into the exact IMAGE_B portable blender, press power button, and swirl smooth pink smoothie inside clear cup. Tactile condensation droplets, 50mm f/2.2 shallow depth of field. Off-camera Indonesian review VO: "Lihat bentuk blender portabel ini. Cek kapasitas dan spesifikasi di deskripsi produk." --camera smooth_push_in --cfg 0.5`,
       },
     ],
     faqs: [
@@ -159,6 +165,12 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
         bodyEn:
           'Turn a simple phone photo into a luxury studio hero image using Fixprom Product Packshot Studio first, then feed it as IMAGE_B into Content Idea Studio for a 15–30s multi-shot commercial.',
       },
+      {
+        headingId: '3. Iklan sinematik dengan VO berbasis fakta produk',
+        headingEn: '3. Cinematic product ads with evidence-led voiceover',
+        bodyId: 'Tulis deskripsi produk dengan spesifikasi, desain, fungsi serta manfaat yang memang diketahui. Untuk durasi 30 detik, Iklan Produk menggunakan target sekitar 50–55 kata apabila informasi cukup. Tampilan makro dan hero packshot mendukung narasi yang menjelaskan keunggulan, bukan membuktikan klaim yang hanya disimulasikan AI.',
+        bodyEn: 'Use the actual specifications, look, functionality and verified product advantages. A voiced 30-second Product Ad targets about 50–55 words when the supplied facts support it. Macro views and hero shots support the narration rather than fabricating performance evidence.',
+      },
     ],
     samplePrompts: [
       {
@@ -166,7 +178,7 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
         badgeEn: 'Ready-to-Copy Sample • Luxury Fragrance Hero Commercial (Veo 3.1 / Runway)',
         titleId: 'Slow-Motion Siluet Cahaya Emas & Tetesan Embun pada Botol Kaca',
         titleEn: 'Golden Rim-Lit Glass Bottle on Wet Travertine Stone with Mist',
-        code: `[Camera Movement / Framing]: Ultra-smooth 100mm macro orbital dolly push-in at 120fps slow-motion; [Subject Action]: Exact product bottle from IMAGE_B (REF_PRODUCT_01) rests atop sculpted wet travertine stone podium as fine golden bergamot mist and crystalline water micro-droplets drift past glass edges without obscuring the front label; [Atmosphere / Lighting]: Warm sunset caustic reflections rippling across dark espresso background, crisp twin softbox rim-lights, ARRI commercial tabletop optics. Audio: Subtle crystal chime, soft velvet mist whoosh, warm cello swell (-10 dB) | Indonesian Brand VO: "Satu semprotan hangat yang meninggalkan kesan tenang sepanjang hari." | Negative: distorted glass, altered logo lettering, cheap plastic sheen, cluttered props.`,
+        code: `[Camera Movement / Framing]: Ultra-smooth 100mm macro orbital dolly push-in at 120fps slow-motion; [Subject Action]: Exact product bottle from IMAGE_B (REF_PRODUCT_01) rests atop sculpted wet travertine stone podium as fine golden bergamot mist and crystalline water micro-droplets drift past glass edges without obscuring the front label; [Atmosphere / Lighting]: Warm sunset caustic reflections rippling across dark espresso background, crisp twin softbox rim-lights, ARRI commercial tabletop optics. Audio: Subtle crystal chime, soft velvet mist whoosh, warm cello swell (-10 dB) | Indonesian Brand VO: "Detail botol kaca dengan tampilan elegan. Lihat pilihan aromanya di deskripsi." | Negative: distorted glass, altered logo lettering, cheap plastic sheen, cluttered props.`,
       },
     ],
     faqs: [
@@ -351,7 +363,7 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     metaTitleEn:
       'Atmospheric AI Horror, Urban Legend & Mystery Shorts Prompts — Fixprom',
     metaDescriptionId:
-      'Cara membuat video cerita horor psikologis, urban legend Indonesia, dan misteri tak terjelaskan untuk TikTok & YouTube Shorts dengan pencahayaan noir mencekam yang 100% aman dari pembatasan iklan.',
+      'Cara membuat video cerita horor psikologis, urban legend Indonesia, dan misteri tak terjelaskan untuk TikTok & YouTube Shorts dengan pencahayaan noir mencekam dengan arahan non-grafis; kelayakan iklan bergantung pada platform dan hasil akhir.',
     metaDescriptionEn:
       'Generate spine-chilling psychological horror, urban legend, and mystery Shorts prompts with chiaroscuro noir lighting and ad-safe suspense.',
     keywords:
@@ -812,7 +824,7 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     faqs: [
       {
         qId: 'Apakah fitur transisi lembut ini juga aktif jika saya men-generate dari ChatGPT / Claude MCP Fixprom?',
-        aId: 'Ya, 100% aktif! Baik dari Web Studio maupun MCP Server, memilih kategori scenic-aesthetic otomatis menyematkan aturan soft-cross-dissolve dan kontinuitas gerak lambat pada timeline JSON serta prompt per-panel.',
+        aId: 'Ya, aturan ini tersedia di kedua alur. Baik dari Web Studio maupun MCP Server, memilih kategori scenic-aesthetic otomatis menyematkan aturan soft-cross-dissolve dan kontinuitas gerak lambat pada timeline JSON serta prompt per-panel.',
         qEn: 'Are smooth scenic transitions also active on the Fixprom MCP Server?',
         aEn: 'Yes. Choosing scenic-aesthetic on either Web Studio or MCP automatically injects soft-cross-dissolve and matched-horizon continuity rules.',
       },
@@ -901,9 +913,9 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
     metaTitleEn:
       'Before-After Room Renovation & Time-Lapse AI Video Prompts — Fixprom',
     metaDescriptionId:
-      'Rumus membuat video viral time-lapse renovasi kamar sempit, lantai epoxy, dan perubahan bangunan tua menjadi interior estetik modern dengan posisi kamera tripod terkunci 100% di Veo 3.1 & Kling 3.0.',
+      'Rumus membuat video viral time-lapse renovasi kamar sempit, lantai epoxy, dan perubahan bangunan tua menjadi interior estetik modern dengan acuan posisi kamera tripod yang konsisten di Veo 3.1 & Kling 3.0.',
     metaDescriptionEn:
-      'Create viral locked-tripod room renovation, epoxy floor, and abandoned-to-luxury makeover Shorts where walls and windows stay 100% aligned across 8 stages.',
+      'Create viral locked-tripod room renovation, epoxy floor, and abandoned-to-luxury makeover Shorts with aligned wall and window reference cues across 8 stages.',
     keywords:
       'prompt video renovasi kamar time lapse ai, prompt transformasi before after ruangan ai, cara buat video renovasi rumah kosong jadi mewah ai, locked camera timelapse prompt veo kling',
     tldrId:

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguageStore } from '@/stores/language-store';
 import { resolveRouteSeoMeta } from '@/data/seo-topic-clusters.mjs';
+import { buildRouteJsonLd, serializeRouteJsonLd } from '../../data/seo-structured-data.mjs';
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
   if (typeof document === 'undefined') return;
@@ -25,26 +26,22 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
-function syncHreflangAlternates(href: string, isIndexable: boolean) {
-  if (typeof document === 'undefined') return;
-  const langs = ['id', 'en', 'x-default'] as const;
-  for (const hl of langs) {
-    const existing = document.querySelector(
-      `link[rel="alternate"][hreflang="${hl}"]`
-    ) as HTMLLinkElement | null;
-    if (!isIndexable) {
-      existing?.remove();
-      continue;
-    }
-    let link = existing;
-    if (!link) {
-      link = document.createElement('link');
-      link.setAttribute('rel', 'alternate');
-      link.setAttribute('hreflang', hl);
-      document.head.appendChild(link);
-    }
-    link.setAttribute('href', href);
+function syncRouteSchema(pathname: string, language: 'id' | 'en') {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(link => link.remove());
+  const schema = buildRouteJsonLd(pathname, language);
+  let el = document.getElementById('fixprom-jsonld');
+  if (!schema) {
+    el?.remove();
+    return;
   }
+  if (!el) {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.id = 'fixprom-jsonld';
+    document.head.appendChild(script);
+    el = script;
+  }
+  el.textContent = serializeRouteJsonLd(schema);
 }
 
 export function DynamicSeoHead() {
@@ -70,7 +67,8 @@ export function DynamicSeoHead() {
     upsertMetaTag('name', 'twitter:url', meta.canonicalUrl);
 
     upsertCanonical(meta.canonicalUrl);
-    syncHreflangAlternates(meta.canonicalUrl, meta.isIndexable);
+    syncRouteSchema(pathname, language === 'en' ? 'en' : 'id');
+    upsertMetaTag('property', 'og:locale', language === 'en' ? 'en_US' : 'id_ID');
   }, [pathname, language]);
 
   return null;

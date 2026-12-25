@@ -18,10 +18,11 @@ import {
   SITE_ORIGIN,
   resolveRouteSeoMeta,
 } from '../src/data/seo-topic-clusters.mjs';
+import { buildRouteJsonLd, serializeRouteJsonLd } from '../src/data/seo-structured-data.mjs';
 import { VISUAL_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST_DIR = path.resolve(__dirname, '../dist');
+const DIST_DIR = process.env.FIXPROM_SEO_DIST_DIR ? path.resolve(process.env.FIXPROM_SEO_DIST_DIR) : path.resolve(__dirname, '../dist');
 const BASE_HTML_PATH = path.join(DIST_DIR, 'index.html');
 
 function escapeHtml(str = '') {
@@ -60,27 +61,13 @@ function applyHeadMeta(
     );
   }
 
-  // Self-referencing canonical + hreflang (strip hreflang on noindex pages)
+  // One canonical per URL. Language toggling is not a distinct URL.
   html = html.replace(
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
   );
-  if (isIndexable) {
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="id"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="id" href="${escapeHtml(canonicalUrl)}" />`
-    );
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`
-    );
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />`
-    );
-  } else {
-    html = html.replace(/\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>/gi, '');
-  }
+  html = html.replace(/\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>/gi, '');
+  html = html.replace(/data-fixprom-analytics-surface="[^"]*"/, `data-fixprom-analytics-surface="${isIndexable ? 'public' : 'private'}"`);
 
   // OpenGraph & Twitter
   html = html.replace(
@@ -108,13 +95,11 @@ function applyHeadMeta(
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`
   );
 
-  if (jsonLdObj) {
-    const jsonString = JSON.stringify(jsonLdObj, null, 2);
-    html = html.replace(
-      /<script\s+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/i,
-      `<script type="application/ld+json" id="fixprom-jsonld">\n${jsonString}\n    </script>`
-    );
-  }
+  // No home/product schema may leak into login, admin or unknown route output.
+  const schemaPattern = /<script\s+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/i;
+  html = html.replace(schemaPattern, jsonLdObj && isIndexable
+    ? '<script type="application/ld+json" id="fixprom-jsonld">' + serializeRouteJsonLd(jsonLdObj) + '</script>'
+    : '');
 
   return html;
 }
@@ -136,8 +121,8 @@ function buildHomepageSemanticShell() {
 
   return `<main data-seo-prerender-shell="1" style="max-width:1080px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;">
     <header>
-      <h1>Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Visual 8/9 Panel</h1>
-      <p>Studio pembuatan ide konten viral, kunci konsistensi wajah karakter (IMAGE_A), dan compiler prompt JSON siap tempel untuk Google Veo 3.1 (Google Flow), Kling 3.0 Omni, ByteDance Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5.</p>
+      <h1>Fixprom — Generator Prompt Video AI &amp; Storyboard</h1>
+      <p>Ubah ide atau deskripsi produk menjadi naskah, storyboard visual dan prompt gambar/video per adegan. Buat konten affiliate, iklan produk, Time Travel dan format kreator lainnya dengan narasi Bahasa Indonesia.</p>
       <nav aria-label="Navigasi Utama">
         <a href="/katalog-kategori">Kategori Ide Konten Viral &amp; ${VISUAL_STYLES_REGISTRY.length} Gaya Visual</a> |
         <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a> |
@@ -145,6 +130,10 @@ function buildHomepageSemanticShell() {
         <a href="/pricing">Harga &amp; Paket</a>
       </nav>
     </header>
+    <section aria-label="Panduan penggunaan Fixprom">
+      <h2>Panduan dan contoh prompt video</h2>
+      <ul>${SEO_TOPIC_GUIDES.filter(g => ['prompt-video-ai','konsistensi-karakter-ai','prompt-time-travel-sejarah-ai','prompt-video-affiliate-tiktok-shopee','prompt-iklan-produk-komersial-ai'].includes(g.slug)).map(g => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`).join('')}</ul>
+    </section>
     <section>
       <h2>Pertanyaan Umum (FAQ)</h2>
       ${faqMarkup}
@@ -226,62 +215,6 @@ function buildGuideSemanticShell(guide) {
   </main>`;
 }
 
-function buildGuideJsonLd(guide, canonicalUrl) {
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'TechArticle',
-        '@id': `${canonicalUrl}#article`,
-        headline: guide.titleId,
-        description: guide.metaDescriptionId,
-        datePublished: '2026-11-28',
-        dateModified: SEO_LAST_UPDATED,
-        inLanguage: 'id-ID',
-        mainEntityOfPage: canonicalUrl,
-        author: {
-          '@type': 'Organization',
-          name: 'Fixprom Editorial Studio',
-          url: SITE_ORIGIN,
-        },
-        publisher: {
-          '@type': 'Organization',
-          name: 'Fixprom',
-          url: SITE_ORIGIN,
-          logo: {
-            '@type': 'ImageObject',
-            url: `${SITE_ORIGIN}/fixprom-icon-2026.png`,
-          },
-        },
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Fixprom', item: `${SITE_ORIGIN}/` },
-          { '@type': 'ListItem', position: 2, name: 'Kategori & Panduan', item: `${SITE_ORIGIN}/katalog-kategori` },
-          { '@type': 'ListItem', position: 3, name: guide.metaTitleId, item: canonicalUrl },
-        ],
-      },
-      ...(guide.faqs.length > 0
-        ? [
-            {
-              '@type': 'FAQPage',
-              '@id': `${canonicalUrl}#faq`,
-              mainEntity: guide.faqs.map((f) => ({
-                '@type': 'Question',
-                name: f.qId,
-                acceptedAnswer: {
-                  '@type': 'Answer',
-                  text: f.aId,
-                },
-              })),
-            },
-          ]
-        : []),
-    ],
-  };
-}
-
 function buildCatalogSemanticShell() {
   const styleItems = VISUAL_STYLES_REGISTRY.map(
     (s) => `<li><strong>${escapeHtml(s.code)} — ${escapeHtml(s.label)}</strong>: ${escapeHtml(s.description)}</li>`
@@ -291,6 +224,10 @@ function buildCatalogSemanticShell() {
     <nav><a href="/">Beranda Fixprom</a> / <span>Katalog Kategori &amp; ${VISUAL_STYLES_REGISTRY.length} Gaya Visual</span></nav>
     <h1>Kategori Ide Konten TikTok, Reels &amp; YouTube Shorts Viral + ${VISUAL_STYLES_REGISTRY.length} Gaya Visual Video AI</h1>
     <p>Direktori resmi Fixprom Studio: setiap kategori memiliki struktur hook 0–3 detik, pengunci wajah karakter IMAGE_A, dan output JSON untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, serta OpenAI Sora 2.</p>
+    <section aria-label="Panduan konten">
+      <h2>Panduan kategori dan contoh prompt</h2>
+      <ul>${SEO_TOPIC_GUIDES.map(g=>`<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.titleId)}</a></li>`).join('')}</ul>
+    </section>
     <section>
       <h2>Daftar Lengkap ${VISUAL_STYLES_REGISTRY.length} Gaya Visual Sinematik Resmi</h2>
       <ul>${styleItems}</ul>
@@ -316,7 +253,7 @@ function run() {
   // 1. Enhance root dist/index.html with semantic crawlable shell
   const homeMeta = resolveRouteSeoMeta('/', 'id');
   const homeHtml = injectSemanticRootHtml(
-    applyHeadMeta(rawTemplate, homeMeta),
+    applyHeadMeta(rawTemplate, { ...homeMeta, jsonLdObj: buildRouteJsonLd('/', 'id') }),
     buildHomepageSemanticShell()
   );
   writeRouteHtml('/', homeHtml);
@@ -324,7 +261,7 @@ function run() {
   // 2. Pre-render all 4 Topic-Cluster Pillar Guides (/panduan/:slug)
   for (const guide of SEO_TOPIC_GUIDES) {
     const meta = resolveRouteSeoMeta(guide.path, 'id');
-    const jsonLdObj = buildGuideJsonLd(guide, meta.canonicalUrl);
+    const jsonLdObj = buildRouteJsonLd(guide.path, 'id');
     const guideHtml = injectSemanticRootHtml(
       applyHeadMeta(rawTemplate, { ...meta, jsonLdObj }),
       buildGuideSemanticShell(guide)
@@ -334,14 +271,7 @@ function run() {
 
   // 3. Pre-render Public 24-Category & 27-Style Directory (/katalog-kategori)
   const catalogMeta = resolveRouteSeoMeta('/katalog-kategori', 'id');
-  const catalogJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: catalogMeta.title,
-    description: catalogMeta.description,
-    url: catalogMeta.canonicalUrl,
-    dateModified: SEO_LAST_UPDATED,
-  };
+  const catalogJsonLd = buildRouteJsonLd('/katalog-kategori', 'id');
   const catalogHtml = injectSemanticRootHtml(
     applyHeadMeta(rawTemplate, { ...catalogMeta, jsonLdObj: catalogJsonLd }),
     buildCatalogSemanticShell()
@@ -354,7 +284,7 @@ function run() {
       path: '/pricing',
       heading: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
       summary:
-        'Mulai gratis atau pilih paket Creator Pro & Studio Business untuk akses penuh kategori konten viral, kunci wajah IMAGE_A, render storyboard visual 8/9 panel, AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+        'Bandingkan paket dan kredit, masa aktif, storyboard, AI Image Tools, dan akses MCP. Biaya penyedia video mengikuti layanan yang digunakan.',
     },
     {
       path: '/help',
@@ -364,9 +294,9 @@ function run() {
     },
     {
       path: '/privacy',
-      heading: 'Kebijakan Privasi & Keamanan Data Enkripsi BYOK AES-256-GCM — Fixprom',
+      heading: 'Kebijakan Privasi & Pengaturan Data — Fixprom',
       summary:
-        'Komitmen perlindungan privasi dan keamanan data kreator Fixprom dengan isolasi Row-Level Security (RLS) dan enkripsi kunci API sisi klien.',
+        'Informasi tentang data akun dan kreator, kunci API, cookie, pilihan analitik dan layanan pihak ketiga.',
     },
   ];
 
@@ -378,7 +308,7 @@ function run() {
       <p>${escapeHtml(r.summary)}</p>
       <p><a href="/katalog-kategori">Lihat Kategori Viral</a> | <a href="/panduan/prompt-video-ai">Panduan Prompt Veo 3.1 &amp; Kling 3.0</a></p>
     </main>`;
-    const pageHtml = injectSemanticRootHtml(applyHeadMeta(rawTemplate, meta), shell);
+    const pageHtml = injectSemanticRootHtml(applyHeadMeta(rawTemplate, { ...meta, jsonLdObj: buildRouteJsonLd(r.path, 'id') }), shell);
     writeRouteHtml(r.path, pageHtml);
   }
 
@@ -402,6 +332,16 @@ function run() {
     const appHtml = applyHeadMeta(rawTemplate, appMeta);
     writeRouteHtml(appPath, appHtml);
   }
+
+  // A route that is not a real public or app page gets Vercel's actual 404 status,
+  // not a 200 homepage with the wrong canonical. Keep the private SPA entry available.
+  const privateFallback = applyHeadMeta(rawTemplate, {
+    title: 'Halaman Tidak Ditemukan — Fixprom', description: 'Halaman ini tidak tersedia. Kembali ke beranda Fixprom.',
+    canonicalUrl: SITE_ORIGIN + '/', robots: 'noindex, nofollow', isIndexable: false,
+  }).replace(/<link\s+rel="canonical"[^>]*>/i, '');
+  fs.writeFileSync(path.join(DIST_DIR, '404.html'), injectSemanticRootHtml(privateFallback,
+    '<main data-seo-prerender-shell="1" style="padding:40px;font-family:system-ui"><h1>Halaman Tidak Ditemukan</h1><p><a href="/">Kembali ke Fixprom</a></p></main>'), 'utf8');
+  fs.writeFileSync(path.join(DIST_DIR, 'app-shell.html'), privateFallback, 'utf8');
 
   console.log(
     `[prerender-seo] Pre-rendered ${1 + SEO_TOPIC_GUIDES.length + 1 + simplePublicRoutes.length} indexable SEO pages (+ ${nonIndexableAppRoutes.length} clean noindex app shells) into dist/!`

@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Homepage / Main Editorial Studio Landing Page -->
   <url>
     <loc>https://www.fixprom.com/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="https://www.fixprom.com/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.fixprom.com/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.fixprom.com/" />
+
+
+
   </url>
 
   <!-- 4 Flagship Pillar Guides -->
@@ -21,19 +20,19 @@
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/konsistensi-karakter-ai</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-time-travel-sejarah-ai</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.93</priority>
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-animasi-3d-stickman-pov</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.93</priority>
   </url>
@@ -41,13 +40,13 @@
   <!-- 14 High-Intent Long-Tail Viral Format & Category Guides -->
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-video-affiliate-tiktok-shopee</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.92</priority>
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-iklan-produk-komersial-ai</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.91</priority>
   </url>
@@ -65,7 +64,7 @@
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-cerita-horor-misteri-ai</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
@@ -101,7 +100,7 @@
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-visual-scenic-estetik-transisi-halus</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.88</priority>
   </url>
@@ -113,7 +112,7 @@
   </url>
   <url>
     <loc>https://www.fixprom.com/panduan/prompt-transformasi-before-after-renovasi-ai</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
@@ -127,7 +126,7 @@
   <!-- Public Directory: 31 Viral Content Categories & 26 Cinematic Visual Styles -->
   <url>
     <loc>https://www.fixprom.com/katalog-kategori</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.92</priority>
   </url>
@@ -135,7 +134,7 @@
   <!-- Public Pricing, Help Center & Privacy Policy -->
   <url>
     <loc>https://www.fixprom.com/pricing</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -147,7 +146,7 @@
   </url>
   <url>
     <loc>https://www.fixprom.com/privacy</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.50</priority>
   </url>

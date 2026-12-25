@@ -1,48 +1,96 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-fixprom-analytics-surface="public">
   <head>
-    <!-- Google tag (gtag.js / Google Tag Manager) -->
-    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-58QXPKJW"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
+    <meta charset="UTF-8" />
+    <!-- Fixprom public-site analytics: single Google Tag Manager container; opt-in only. -->
+    <script id="fixprom-analytics-bootstrap">
+      (function () {
+        var containerId = 'GTM-MXR8X94J';
+        var consentKey = 'fixprom_analytics_consent';
+        var loaded = false;
+        var publicSurface = document.documentElement.getAttribute('data-fixprom-analytics-surface') === 'public';
+        var production = location.protocol === 'https:' && ['fixprom.com', 'www.fixprom.com'].indexOf(location.hostname) !== -1;
+        var consent = null;
+        try { consent = localStorage.getItem(consentKey); } catch (_) {}
+        if (consent !== 'granted' && consent !== 'denied') consent = null;
+        function safeLocation() {
+          // Skip signed-in browsers: a tag container must not share a document with stored auth.
+          try {
+            for (var i = 0; i < localStorage.length; i++) {
+              var key = localStorage.key(i);
+              if (key && /^sb-.*-auth-token$/.test(key)) return false;
+            }
+          } catch (_) { return false; }
+          // Never load tags on OAuth callbacks, unknown query parameters, or legacy hash routes.
+          if (location.hash && !/^#[a-zA-Z0-9_-]+$/.test(location.hash)) return false;
+          var params = new URLSearchParams(location.search);
+          for (var entry of params) {
+            if (!/^utm_(source|medium|campaign|content|term|id)$/.test(entry[0]) || !/^[a-zA-Z0-9 _.-]{0,100}$/.test(entry[1])) return false;
+          }
+          return true;
+        }
+        function eligible() { return production && publicSurface && safeLocation(); }
+        function applyConsent(granted) {
+          if (!window.gtag) return;
+          window.gtag('consent', 'update', {
+            analytics_storage: granted ? 'granted' : 'denied',
+            ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+          });
+        }
+        function load() {
+          if (loaded || !eligible() || consent !== 'granted') return;
+          loaded = true;
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () { window.dataLayer.push(arguments); };
+          window.gtag('consent', 'default', {
+            analytics_storage: 'denied', ad_storage: 'denied',
+            ad_user_data: 'denied', ad_personalization: 'denied'
+          });
+          applyConsent(true);
+          window.gtag('set', { page_location: location.origin + location.pathname, allow_ad_personalization_signals: false });
+          window.gtag('js', new Date());
+          var tag = document.createElement('script');
+          tag.id = 'fixprom-google-tag-manager';
+          tag.async = true;
+          tag.src = 'https://www.googletagmanager.com/gtm.js?id=' + containerId;
+          document.head.appendChild(tag);
+        }
+        window.__fixpromAnalytics = {
+          eligible: eligible,
+          isLoaded: function () { return loaded; },
+          getConsent: function () { return consent; },
+          setPublic: function (value) {
+            publicSurface = value === true;
+            if (loaded && !eligible()) { applyConsent(false); return false; }
+            load();
+            if (loaded && eligible()) window.gtag('set', { page_location: location.origin + location.pathname });
+            return true;
+          },
+          setConsent: function (value) {
+            if (value !== 'granted' && value !== 'denied') return;
+            consent = value;
+            try { localStorage.setItem(consentKey, value); } catch (_) {}
+            if (value === 'denied' && loaded) { applyConsent(false); location.reload(); return; }
+            load();
+          }
+        };
+        // Only the pre-rendered public marketing HTML can initialize measurement before React.
+        load();
+      })();
     </script>
 
-    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon-2026.svg" />
     <link rel="icon" type="image/png" href="/fixprom-icon-2026.png" />
     <link rel="apple-touch-icon" href="/fixprom-icon-2026.png" />
-    <script>
-      (function() {
-        try {
-          var lang = localStorage.getItem('fixprom_lang') || 'id';
-          document.documentElement.lang = lang;
-          if (lang === 'en' && (window.location.pathname === '/' || !window.location.pathname)) {
-            document.title = 'Fixprom — Consistent Character AI Video Prompt Generator & 9-Panel Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)';
-            var metaDesc = document.querySelector('meta[name="description"]');
-            if (metaDesc) {
-              metaDesc.setAttribute(
-                'content',
-                'AI video prompt generator and 8/9-panel visual storyboard studio with automatic face & character consistency lock for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, and OpenAI Sora 2 across 31 viral TikTok, Reels & YouTube Shorts categories.'
-              );
-            }
-          }
-        } catch (e) {}
-      })();
-    </script>
 
     <!-- Google Search Console Verification -->
     <meta name="google-site-verification" content="kA61LpARR-p3rfKby8aKxaGEdkHMlr4YZDDSoli1fi8" />
 
     <!-- Primary SEO Meta Tags (Bahasa Indonesia Primary + Bilingual EN Support) -->
-    <title>Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Viral (Veo 3.1, Kling 3.0, Sora 2)</title>
-    <meta name="title" content="Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Viral (Veo 3.1, Kling 3.0, Sora 2)" />
-    <meta
-      name="description"
-      content="Generator prompt video AI Bahasa Indonesia dengan pengunci wajah &amp; konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi berbagai kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 27 gaya visual, dan MCP ChatGPT/Claude/Gemini."
-    />
+    <title>Fixprom — Generator Prompt Video AI &amp; Storyboard Indonesia</title>
+    <meta name="title" content="Fixprom — Generator Prompt Video AI &amp; Storyboard Indonesia" />
+    <meta name="description" content="Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia." />
     <meta
       name="keywords"
       content="generator prompt video ai, prompt google veo 3.1 bahasa indonesia, prompt google flow, prompt kling 3.0 konsisten karakter, prompt seedance 2.5, prompt sora 2, cara konsisten wajah di video ai, prompt ai time travel sejarah indonesia, prompt animasi 3d anak ai, prompt animasi stickman, prompt pov tiktok viral, storyboard video ai, fixprom, ai video prompt generator"
@@ -50,166 +98,30 @@
     <meta name="author" content="Fixprom Editorial Studio" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
-    <!-- Canonical & Language Alternates -->
+    <!-- Canonical URL (language toggle does not create an alternate URL) -->
     <link rel="canonical" href="https://www.fixprom.com/" />
-    <link rel="alternate" hreflang="id" href="https://www.fixprom.com/" />
-    <link rel="alternate" hreflang="en" href="https://www.fixprom.com/" />
-    <link rel="alternate" hreflang="x-default" href="https://www.fixprom.com/" />
 
     <!-- Open Graph / Facebook / WhatsApp / LinkedIn -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.fixprom.com/" />
-    <meta property="og:title" content="Fixprom — Generator Prompt Video AI Konsisten Karakter &amp; Storyboard Viral (Veo 3.1, Kling 3.0, Sora 2)" />
-    <meta
-      property="og:description"
-      content="Generator prompt video AI dengan pengunci konsistensi wajah karakter, berbagai kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 27 gaya visual, dan MCP ChatGPT/Claude/Gemini."
-    />
+    <meta property="og:title" content="Fixprom — Generator Prompt Video AI &amp; Storyboard Indonesia" />
+    <meta property="og:description" content="Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia." />
     <meta property="og:image" content="https://www.fixprom.com/fixprom-full.png?v=2026" />
     <meta property="og:site_name" content="Fixprom" />
     <meta property="og:locale" content="id_ID" />
-    <meta property="og:locale:alternate" content="en_US" />
 
     <!-- Twitter / X Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://www.fixprom.com/" />
-    <meta name="twitter:title" content="Fixprom — Generator Prompt Video AI Konsisten Karakter (Veo 3.1, Kling 3.0, Sora 2)" />
-    <meta
-      name="twitter:description"
-      content="Consistent Character AI Video Prompt Generator &amp; 8/9-Panel Storyboard Studio for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5 &amp; Sora 2 across 31 viral creator categories."
-    />
+    <meta name="twitter:title" content="Fixprom — Generator Prompt Video AI &amp; Storyboard Indonesia" />
+    <meta name="twitter:description" content="Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia." />
     <meta name="twitter:image" content="https://www.fixprom.com/fixprom-full.png?v=2026" />
 
     <!-- GEO / AI Engine Discovery Hints -->
     <link rel="help" href="https://www.fixprom.com/llms.txt" type="text/plain" title="LLM Context Documentation" />
 
     <!-- Schema.org Structured Data (JSON-LD) for SEO Rich Results & GEO AI Citations -->
-    <script type="application/ld+json" id="fixprom-jsonld">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "SoftwareApplication",
-            "@id": "https://www.fixprom.com/#webapp",
-            "name": "Fixprom",
-            "alternateName": "Fixprom Editorial Studio — Generator Prompt Video AI & Storyboard",
-            "url": "https://www.fixprom.com",
-            "applicationCategory": "MultimediaApplication",
-            "operatingSystem": "Web Browser (Windows, macOS, Android, iOS)",
-            "inLanguage": ["id-ID", "en-US"],
-            "dateModified": "2026-12-07",
-            "description": "Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis (IMAGE_A) serta storyboard visual 8/9 panel untuk Google Veo 3.1 (Google Flow), Kling 3.0 Omni, Seedance 2.5, OpenAI Sora 2, dan Runway Gen-4.5 di berbagai kategori konten viral TikTok, Reels, dan YouTube Shorts.",
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "IDR",
-              "availability": "https://schema.org/InStock"
-            },
-            "featureList": [
-              "Compiler Prompt Video AI Spesifik Model: Google Veo 3.1 (Flow), Kling 3.0 Omni, ByteDance Seedance 2.5, OpenAI Sora 2, Runway Gen-4.5, Wan 2.2, Luma Ray 3.2, dan MiniMax Hailuo 2.3",
-              "Kunci Konsistensi Wajah & Karakter (IMAGE_A / REF_CHARACTER_01) dengan Mode Kostum Utuh atau Kostum Adaptif Lintas Zaman",
-              "Kategori ide konten sesuai katalog aktif",
-              "Gaya Visual Sinematik Resmi dengan Pelindung Negative Prompt Anti-Distorsi",
-              "Render Langsung Gambar Storyboard Contact Sheet 8/9 Panel + Sinkronisasi Dialog Bahasa Indonesia (10s, 15s, 30s, 60s)",
-              "Remote MCP Server OAuth 2.1 Resmi untuk ChatGPT, Claude, dan Gemini"
-            ]
-          },
-          {
-            "@type": "Organization",
-            "@id": "https://www.fixprom.com/#organization",
-            "name": "Fixprom",
-            "url": "https://www.fixprom.com",
-            "logo": "https://www.fixprom.com/fixprom-icon-2026.png",
-            "email": "support@fixprom.com",
-            "contactPoint": {
-              "@type": "ContactPoint",
-              "email": "support@fixprom.com",
-              "contactType": "customer service",
-              "availableLanguage": ["Indonesian", "English"]
-            }
-          },
-          {
-            "@type": "HowTo",
-            "@id": "https://www.fixprom.com/#howto-storyboard",
-            "name": "Cara Membuat Prompt Video AI Konsisten Karakter & Storyboard di Fixprom",
-            "description": "Langkah praktis menghasilkan gambar storyboard 8/9 panel dan prompt JSON Image-to-Video untuk Google Veo 3.1, Kling 3.0, Seedance 2.5, atau Sora 2.",
-            "step": [
-              {
-                "@type": "HowToStep",
-                "position": 1,
-                "name": "Pilih satu dari berbagai Kategori Konten Viral",
-                "text": "Buka Content Idea Studio dan pilih kategori yang tersedia."
-              },
-              {
-                "@type": "HowToStep",
-                "position": 2,
-                "name": "Gunakan Gaya Visual Otomatis & Kunci Foto Wajah (Opsional)",
-                "text": "Sistem otomatis memilihkan gaya terbaik dari gaya sinematik yang tersedia. Unggah foto karakter IMAGE_A jika ingin mengunci identitas wajah 100% lintas adegan."
-              },
-              {
-                "@type": "HowToStep",
-                "position": 3,
-                "name": "Susun Storyboard Visual & Salin JSON Video AI",
-                "text": "Klik Susun Storyboard untuk mendapatkan lembar visual 8/9 panel, Image JSON, Video + Voiceover Bahasa Indonesia JSON, serta prompt mandiri per-panel siap tempel ke Google Flow / Veo 3.1 atau Kling 3.0."
-              }
-            ]
-          },
-          {
-            "@type": "FAQPage",
-            "@id": "https://www.fixprom.com/#faq",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Apa yang bisa kamu buat di Fixprom?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Kamu bisa mengembangkan ide menjadi naskah, gambar karakter, dan storyboard hingga sembilan panel. Setiap adegan punya instruksi yang bisa kamu salin ke generator video AI."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Bagaimana cara menjaga tampilan karakter?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Gunakan foto referensi yang jelas. Fixprom mengulang ciri wajah dan pakaian dalam instruksi setiap adegan. Hasilnya juga dipengaruhi model gambar atau video yang kamu pilih."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Apakah biaya membuat video sudah termasuk?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Kamu bisa menyalin prompt ke layanan seperti Veo, Kling, atau Sora. Jika menggunakan konektor video di Fixprom, kamu perlu kunci API milikmu sendiri. Penyedia video dapat mengenakan biaya terpisah."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Konten apa saja yang bisa dibuat?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Coba ulasan produk untuk TikTok, iklan singkat untuk Reels, atau cerita bersambung untuk Shorts. Di galeri, kamu bisa memilih kategori untuk melihat alat gambar yang tersedia."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Bisa buat dialog dalam bahasa Indonesia?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Bisa. Pilih bahasa Indonesia untuk dialog karakter atau narasi. Kamu bisa meninjau teksnya sebelum memakai prompt di layanan video."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Bagaimana cara memakai Fixprom di ChatGPT, Claude, atau Gemini?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Paket Creator Pro dan Studio Business menyediakan akses MCP. Tambahkan https://www.fixprom.com/api/mcp di aplikasi yang mendukung MCP, lalu hubungkan akun Fixprom. Ketersediaan konektor bergantung pada aplikasi dan paket yang kamu gunakan."
-                }
-              }
-            ]
-          }
-        ]
-      }
-    </script>
+    <script type="application/ld+json" id="fixprom-jsonld">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.fixprom.com/#organization","name":"Fixprom","url":"https://www.fixprom.com/","logo":"https://www.fixprom.com/fixprom-icon-2026.png","contactPoint":{"@type":"ContactPoint","email":"support@fixprom.com","contactType":"customer service","availableLanguage":["Indonesian","English"]}},{"@type":"WebSite","@id":"https://www.fixprom.com/#website","name":"Fixprom","url":"https://www.fixprom.com/","inLanguage":["id-ID","en-US"],"publisher":{"@id":"https://www.fixprom.com/#organization"}},{"@type":"WebPage","@id":"https://www.fixprom.com/#page","url":"https://www.fixprom.com/","name":"Fixprom — Generator Prompt Video AI \u0026 Storyboard Indonesia","description":"Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia.","inLanguage":"id-ID","isPartOf":{"@id":"https://www.fixprom.com/#website"},"publisher":{"@id":"https://www.fixprom.com/#organization"}},{"@type":"SoftwareApplication","@id":"https://www.fixprom.com/#webapp","name":"Fixprom","url":"https://www.fixprom.com/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","description":"Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia.","inLanguage":["id-ID","en-US"],"publisher":{"@id":"https://www.fixprom.com/#organization"},"featureList":["Ide konten dan naskah AI","Storyboard visual dan prompt gambar/video per panel","Dialog dan voiceover Bahasa Indonesia","Instruksi referensi karakter dan produk","Alur MCP untuk pelanggan Creator Pro dan Studio Business yang memenuhi syarat"]},{"@type":"FAQPage","@id":"https://www.fixprom.com/#faq","url":"https://www.fixprom.com/","inLanguage":"id-ID","mainEntity":[{"@type":"Question","name":"Apa yang bisa kamu buat di Fixprom?","acceptedAnswer":{"@type":"Answer","text":"Kamu bisa mengembangkan ide menjadi naskah, gambar karakter, dan storyboard hingga sembilan panel. Setiap adegan punya instruksi yang bisa kamu salin ke generator video AI."}},{"@type":"Question","name":"Bagaimana cara menjaga tampilan karakter?","acceptedAnswer":{"@type":"Answer","text":"Gunakan foto referensi yang jelas. Fixprom mengulang ciri wajah dan pakaian dalam instruksi setiap adegan. Hasilnya juga dipengaruhi model gambar atau video yang kamu pilih."}},{"@type":"Question","name":"Apakah biaya membuat video sudah termasuk?","acceptedAnswer":{"@type":"Answer","text":"Kamu bisa menyalin prompt ke layanan seperti Veo, Kling, atau Sora. Jika menggunakan konektor video di Fixprom, kamu perlu kunci API milikmu sendiri. Penyedia video dapat mengenakan biaya terpisah."}},{"@type":"Question","name":"Konten apa saja yang bisa dibuat?","acceptedAnswer":{"@type":"Answer","text":"Coba ulasan produk untuk TikTok, iklan singkat untuk Reels, atau cerita bersambung untuk Shorts. Di galeri, kamu bisa memilih kategori untuk melihat alat gambar yang tersedia."}},{"@type":"Question","name":"Bisa buat dialog dalam bahasa Indonesia?","acceptedAnswer":{"@type":"Answer","text":"Bisa. Pilih bahasa Indonesia untuk dialog karakter atau narasi. Kamu bisa meninjau teksnya sebelum memakai prompt di layanan video."}},{"@type":"Question","name":"Bagaimana cara memakai Fixprom di ChatGPT, Claude, atau Gemini?","acceptedAnswer":{"@type":"Answer","text":"Pelanggan Creator Pro dan Studio Business yang memenuhi syarat dapat memakai alur MCP tanpa kredit Fixprom, termasuk setelah masa aktif habis. Hubungkan https://www.fixprom.com/api/mcp di aplikasi yang mendukung MCP. Ide dan gambar memakai kemampuan akun aplikasi pengguna; ketersediaan konektor dan kuota mengikuti aplikasi tersebut."}}]}]}</script>
 
     <style>
       body {
@@ -255,9 +167,6 @@
     </script>
   </head>
   <body class="bg-[#FAF8F5] text-[#181715] antialiased selection:bg-amber-500/20 selection:text-amber-950">
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-58QXPKJW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

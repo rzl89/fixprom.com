@@ -57,9 +57,9 @@ export const LANDING_FAQ_ITEMS = [
   {
     id: 'faq-mcp-integration',
     questionId: 'Bagaimana cara memakai Fixprom di ChatGPT, Claude, atau Gemini?',
-    answerId: 'Paket Creator Pro dan Studio Business menyediakan akses MCP. Tambahkan https://www.fixprom.com/api/mcp di aplikasi yang mendukung MCP, lalu hubungkan akun Fixprom. Ketersediaan konektor bergantung pada aplikasi dan paket yang kamu gunakan.',
+    answerId: 'Pelanggan Creator Pro dan Studio Business yang memenuhi syarat dapat memakai alur MCP tanpa kredit Fixprom, termasuk setelah masa aktif habis. Hubungkan https://www.fixprom.com/api/mcp di aplikasi yang mendukung MCP. Ide dan gambar memakai kemampuan akun aplikasi pengguna; ketersediaan konektor dan kuota mengikuti aplikasi tersebut.',
     questionEn: 'How can I use Fixprom in ChatGPT, Claude or Gemini?',
-    answerEn: 'Creator Pro and Studio Business include MCP access. Add https://www.fixprom.com/api/mcp in an MCP-compatible app and connect your account. Availability depends on the app and plan.',
+    answerEn: 'Eligible current and former Creator Pro and Studio Business customers can use the MCP workflow without Fixprom credits. Connect https://www.fixprom.com/api/mcp in a compatible app. Ideas and images use the host app account capabilities and quotas.',
   },
 ];
 
@@ -67,26 +67,26 @@ export const SEO_ROUTE_META = {
   '/': {
     path: '/',
     titleId:
-      'Fixprom — Generator Prompt Video AI Konsisten Karakter & Storyboard Viral (Veo 3.1, Kling 3.0, Sora 2)',
+      'Fixprom — Generator Prompt Video AI & Storyboard Indonesia',
     titleEn:
-      'Fixprom — Consistent Character AI Video Prompt Generator & 9-Panel Storyboard Studio (Veo 3.1, Kling 3.0, Sora 2)',
+      'Fixprom — AI Video Prompt & Storyboard Studio',
     descriptionId:
-      'Generator prompt video AI Bahasa Indonesia dengan pengunci wajah & konsistensi karakter otomatis untuk Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, dan Sora 2. Dilengkapi kategori konten viral (Time Travel Sejarah, Animasi 3D Anak, Stickman, POV), 27 gaya visual, dan MCP ChatGPT/Claude/Gemini.',
+      'Ubah ide jadi naskah, storyboard visual dan prompt video AI. Buat konten affiliate, iklan produk, Time Travel dan lainnya dalam Bahasa Indonesia.',
     descriptionEn:
-      'AI video prompt generator and 8/9-panel visual storyboard studio with automatic face & character consistency lock for Google Veo 3.1 (Flow), Kling 3.0, Seedance 2.5, and OpenAI Sora 2 across viral TikTok, Reels & YouTube Shorts categories.',
+      'Turn an idea into a script, visual storyboard and AI video prompts for product ads, affiliate videos, historical travel vlogs and short-form content.',
     keywords:
       'generator prompt video ai, prompt google veo 3.1 bahasa indonesia, prompt google flow, prompt kling 3.0 konsisten karakter, prompt seedance 2.5, prompt sora 2, cara konsisten wajah di video ai, prompt ai time travel sejarah indonesia, prompt animasi 3d anak ai, prompt animasi stickman, prompt pov tiktok viral, storyboard video ai, fixprom',
   },
   '/katalog-kategori': {
     path: '/katalog-kategori',
     titleId:
-      'Kategori Ide Konten TikTok, Reels & Shorts Viral + 27 Gaya Visual Video AI — Fixprom',
+      'Katalog Ide Konten & Gaya Visual Video AI — Fixprom',
     titleEn:
-      'TikTok, Reels & Shorts Content Categories + 27 AI Video Visual Styles — Fixprom',
+      'AI Video Content Categories & Visual Styles — Fixprom',
     descriptionId:
-      'Katalog lengkap kategori ide konten video pendek viral dan 27 gaya visual sinematik di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
+      'Jelajahi kategori konten video pendek dan gaya visual di Fixprom: Time Travel Sejarah Nusantara, Animasi 3D Anak, Stickman Storytime, First-Person POV, Microdrama, Simulasi Sains 3D, hingga Iklan Affiliate.',
     descriptionEn:
-      'Explore all viral short-form video categories and 27 cinematic AI visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
+      'Explore short-form video categories and visual styles in Fixprom, from Historical Time-Travel Vlogs, 3D Pixar Kids Animation, and Stickman Comedy to First-Person POV and Product Ads.',
     keywords:
       'ide konten tiktok viral, ide konten youtube shorts, kategori konten reels viral, gaya visual video ai, storyboard ai 9 panel, prompt time travel sejarah, prompt animasi 3d anak, prompt stickman storytime',
   },
@@ -95,9 +95,9 @@ export const SEO_ROUTE_META = {
     titleId: 'Harga & Paket Kredit Generator Prompt Video AI & Storyboard Visual — Fixprom',
     titleEn: 'Pricing & AI Credit Plans — Fixprom AI Video Storyboard & Prompt Studio',
     descriptionId:
-      'Mulai gratis di Fixprom atau tingkatkan ke Creator Pro & Studio Business untuk akses penuh kategori viral, render gambar storyboard 8/9 panel, kunci wajah IMAGE_A, AI Visual Tools, dan konektor MCP ChatGPT/Claude/Gemini.',
+      'Bandingkan paket Fixprom untuk membuat ide, storyboard, prompt video AI dan AI Image Tools. Lihat kredit, masa aktif serta akses MCP.',
     descriptionEn:
-      'Start free on Fixprom or upgrade to Creator Pro & Studio Business for all viral categories, direct 8/9-panel visual storyboard rendering, IMAGE_A face lock, AI Visual Tools, and MCP integration.',
+      'Compare Fixprom plans for ideas, storyboards, AI video prompts and image tools, including credits, active periods and MCP access.',
     keywords:
       'harga fixprom, langganan generator prompt video ai, paket kreator video ai indonesia, studio storyboard ai pro',
   },
@@ -113,12 +113,12 @@ export const SEO_ROUTE_META = {
   },
   '/privacy': {
     path: '/privacy',
-    titleId: 'Kebijakan Privasi & Keamanan Data Enkripsi BYOK — Fixprom',
-    titleEn: 'Privacy Policy & BYOK Encryption Security — Fixprom',
+    titleId: 'Kebijakan Privasi & Pengaturan Data — Fixprom',
+    titleEn: 'Privacy Policy & Data Preferences — Fixprom',
     descriptionId:
-      'Kebijakan privasi resmi Fixprom: perlindungan data kreator dengan Row-Level Security (RLS) Supabase dan enkripsi kunci API sisi klien AES-256-GCM.',
+      'Baca kebijakan privasi Fixprom tentang akun, data kreator, kunci API, cookie, analitik opsional dan layanan pihak ketiga.',
     descriptionEn:
-      'Official Fixprom Privacy Policy covering creator data isolation with Supabase RLS and client-side AES-256-GCM BYOK encryption.',
+      'Read the Fixprom privacy policy on accounts, creator data, API keys, cookies, optional analytics and third-party services.',
     keywords: 'kebijakan privasi fixprom, keamanan data fixprom, byok aes-256-gcm',
   },
 };
@@ -248,11 +248,11 @@ export const PILLAR_SEO_GUIDES = [
     metaDescriptionId:
       'Solusi lengkap mengatasi wajah karakter berubah-ubah di video AI. Pelajari teknik Canonical Anchor Verbatim, Kunci Wajah IMAGE_A (Kostum Utuh vs Kostum Adaptif), dan alur Storyboard Grid 8/9 Panel di Fixprom.',
     metaDescriptionEn:
-      'Eliminate character face morphing in AI videos using Fixprom Canonical Verbatim Anchors, IMAGE_A Face Identity Lock (Full Outfit vs Adaptive Era Wardrobe), and 8/9-panel visual storyboard sheets.',
+      'Reduce character face drift in AI videos using Fixprom Canonical Verbatim Anchors, IMAGE_A Face Identity Lock (Full Outfit vs Adaptive Era Wardrobe), and 8/9-panel visual storyboard sheets.',
     keywords:
       'cara konsisten wajah di video ai, konsistensi karakter video ai, kunci wajah ai, karakter konsisten google veo, karakter konsisten kling ai, character consistency ai video, midjourney cref konsisten karakter',
     tldrId:
-      'Wajah karakter berubah antar-klip karena generator AI tidak memiliki memori antar-prompt bila deskripsi fisik ditulis berbeda walau satu kata. Untuk mencapai konsistensi 95–100%, gunakan kombinasi: (1) Foto Referensi IMAGE_A sebagai Ingredient REF_CHARACTER_01, (2) Kalimat Anchor Fisik 45–65 kata yang disalin 100% identik (verbatim) di setiap panel, serta (3) Render Grid Storyboard 8/9 Panel dalam satu kanvas sebelum diubah menjadi video.',
+      'Wajah karakter berubah antar-klip karena generator AI tidak memiliki memori antar-prompt bila deskripsi fisik ditulis berbeda walau satu kata. Untuk membantu menjaga konsistensi, gunakan kombinasi: (1) Foto Referensi IMAGE_A sebagai Ingredient REF_CHARACTER_01, (2) Kalimat Anchor Fisik 45–65 kata yang disalin 100% identik (verbatim) di setiap panel, serta (3) Render Grid Storyboard 8/9 Panel dalam satu kanvas sebelum diubah menjadi video.',
     tldrEn:
       'Characters morph between clips whenever physical descriptions vary by even a few words. Achieve consistent multi-scene identity by combining: (1) an IMAGE_A photo reference (REF_CHARACTER_01), (2) a 45–65 word Canonical Anchor copied verbatim into every panel, and (3) a single-canvas 8/9-panel storyboard contact sheet.',
     comparisonTitleId: '2 Mode Kunci Wajah Karakter (IMAGE_A) di Fixprom',
@@ -260,14 +260,14 @@ export const PILLAR_SEO_GUIDES = [
     comparisonRows: [
       {
         model: 'Wajah + Pakaian Utuh (face_and_outfit)',
-        strengthId: 'Mengunci 100% struktur wajah, gaya rambut/hijab, warna kulit, sekaligus pakaian asli dari foto',
-        strengthEn: 'Locks 100% facial identity, hairstyle/hijab, skin tone, and exact original outfit',
+        strengthId: 'Menjaga acuan struktur wajah, gaya rambut/hijab, warna kulit dan pakaian asli dari foto',
+        strengthEn: 'Preserves reference cues for face, hairstyle, skin tone and outfit',
         syntaxCue: 'Cocok untuk: Microdrama, Vlog Harian, Edukasi Presenter, Review & Iklan Produk',
       },
       {
         model: 'Wajah Saja • Kostum Adaptif (face_only_adaptive)',
-        strengthId: 'Mengunci 100% identitas wajah foto asli, namun pakaian otomatis menyesuaikan zaman/dunia cerita',
-        strengthEn: 'Locks 100% facial identity while dynamically adapting wardrobe to historical/fantasy eras',
+        strengthId: 'Menjaga acuan identitas wajah foto asli, sedangkan pakaian otomatis menyesuaikan zaman/dunia cerita',
+        strengthEn: 'Preserves facial reference cues while adapting wardrobe to the selected era',
         syntaxCue: 'Cocok untuk: Time Travel Sejarah (Majapahit/1945), Fantasi Mitologi & Masa Depan (--cw 0)',
       },
       {
@@ -334,11 +334,11 @@ export const PILLAR_SEO_GUIDES = [
     keywords:
       'prompt ai time travel sejarah indonesia, prompt vlog sejarah ai, cara membuat video time travel tiktok, prompt ai kerajaan majapahit, prompt pov sejarah nusantara, ide konten sejarah viral youtube shorts',
     tldrId:
-      'Rahasia video AI Time Travel yang menembus jutaan penonton di TikTok & Shorts bukanlah efek portal cahaya lambat, melainkan format Travel Vlogger Lintas Zaman: buka detik ke-0 langsung di tengah keramaian era sejarah (kamera selfie handheld 20–24mm atau First-Person POV), kunci wajah kreator dengan Kostum Adaptif Era, dan hadirkan dialog santai dua arah bersama warga/pedagang zaman tersebut.',
+      'Format Time Travel di Fixprom mengikuti vlogger perjalanan: buka dengan menyebut tahun atau era, jelajahi beberapa titik yang saling terhubung, lalu jelaskan kegiatan dan detail lingkungan dengan bahasa sehari-hari. Pilih Campuran Vlog + POV, Vlog Host atau POV Mata Host. Bedakan fakta sejarah dari rekonstruksi dan jangan mengubah hasil kejadian nyata.',
     tldrEn:
-      'Viral AI Time-Travel videos skip slow portal intros and drop viewers at second 0 straight into a historical era using a 20–24mm handheld selfie vlog or First-Person POV, adaptive period attire on a locked creator face, and lively two-way banter with period locals.',
-    comparisonTitleId: '2 Gaya Kamera Viral untuk Konten AI Time Travel',
-    comparisonTitleEn: 'Two Viral Camera Perspectives for AI Time-Travel Videos',
+      'Fixprom uses an era-first travel vlog: introduce the time and place, explore connected locations, and explain grounded observations as the visual story progresses. Choose mixed vlog and POV, an on-camera host or first-person POV. Label historical reconstructions and distinguish them from documented facts.',
+    comparisonTitleId: 'Pilihan Gaya Kamera untuk Konten AI Time Travel',
+    comparisonTitleEn: 'Camera Perspectives for AI Time-Travel Videos',
     comparisonRows: [
       {
         model: 'Mode VLOG Host On-Camera (Selfie Handheld)',
@@ -352,23 +352,35 @@ export const PILLAR_SEO_GUIDES = [
         strengthEn: 'True eye-level first-person view; period locals make direct eye contact with the lens while responding',
         syntaxCue: 'True first-person eye-level 20mm POV + Hands entering lower frame + Direct lens eye-contact',
       },
+      {
+        model: 'Campuran Vlog + POV',
+        strengthId: 'Menggabungkan wajah host dengan sudut mata saat memperlihatkan kegiatan dan lingkungan baru',
+        strengthEn: 'Alternates on-camera hosting with eye-level discovery shots',
+        syntaxCue: 'Handheld selfie + physically reachable eye-level POV; same route and era',
+      },
     ],
     sections: [
       {
-        headingId: '1. Riset 21 Lokasi Sejarah Agung Nusantara, Cerita Rakyat & Masa Depan',
-        headingEn: '1. Built-In Research Presets Across Nusantara History, Folklore & Future Cities',
+        headingId: '1. Lokasi Sejarah Indonesia, Peristiwa Dunia & Ilustrasi Masa Depan',
+        headingEn: '1. Historical Destinations, World Events & Illustrative Future Cities',
         bodyId:
-          'Di kategori Perjalanan Waktu & POV Sejarah Fixprom, Anda tidak perlu meriset detail arsitektur dari nol. Tersedia katalog lokasi terverifikasi mulai dari Ibu Kota Majapahit Trowulan 1350 M (kanal bata merah terakota, koin kepeng/gobog, prajurit Bhayangkara), Pembangunan Candi Borobudur 825 M, Pelabuhan Rempah Sunda Kelapa 1527, Kedatuan Sriwijaya Sungai Musi 850 M, Pagi Proklamasi Pegangsaan Timur 56 (17 Agustus 1945), Pesisir Anyer Menjelang Krakatau 1883, hingga Megapolitan Hijau Nusantara masa depan.',
+          'Di kategori Perjalanan Waktu & POV Sejarah Fixprom, Anda tidak perlu meriset detail arsitektur dari nol. Tersedia katalog lokasi dengan referensi sejarah dan petunjuk rekonstruksi, seperti Ibu Kota Majapahit Trowulan 1350 M (kanal bata merah terakota, koin kepeng/gobog, prajurit Bhayangkara), Pembangunan Candi Borobudur 825 M, Pelabuhan Rempah Sunda Kelapa 1527, Kedatuan Sriwijaya Sungai Musi 850 M, Pagi Proklamasi Pegangsaan Timur 56 (17 Agustus 1945), Pesisir Anyer Menjelang Krakatau 1883, hingga Megapolitan Hijau Nusantara masa depan.',
         bodyEn:
-          'Fixprom includes curated historical, folklore, and futuristic destination presets—from 1350 AD Trowulan Majapahit brick canals and 825 AD Borobudur stonework to 1527 Sunda Kelapa spice ships and August 17, 1945 Jakarta—automatically injecting accurate period props and negative-prompt anachronism guards.',
+          'Fixprom includes curated historical and illustrative futuristic destination presets—from 1350 AD Trowulan Majapahit brick canals and 825 AD Borobudur stonework to 1527 Sunda Kelapa spice ships and August 17, 1945 Jakarta—automatically injecting accurate period props and negative-prompt anachronism guards.',
       },
       {
         headingId: '2. Gaya Visual Terbaik: 25 — Hyper-Realistic Historical / IMAX 65mm',
         headingEn: '2. Recommended Style: 25 — Hyper-Realistic Historical / IMAX 65mm',
         bodyId:
-          'Saat Anda mengeklik kategori Time Travel di Fixprom, sistem otomatis memilihkan gaya visual 25 — Hyper-Realistic Historical / IMAX 65mm lengkap dengan pelindung negative prompt anti-benda-modern (tanpa kabel listrik, tanpa mobil modern, tanpa gedung kaca, dan tanpa teks poster palsu) sehingga atmosfer era kuno terasa 100% autentik.',
+          'Saat Anda mengeklik kategori Time Travel di Fixprom, sistem otomatis memilihkan gaya visual 25 — Hyper-Realistic Historical / IMAX 65mm lengkap dengan pelindung negative prompt anti-benda-modern (tanpa kabel listrik, tanpa mobil modern, tanpa gedung kaca, dan tanpa teks poster palsu) untuk membantu menjaga suasana era. Detail yang tidak terdokumentasi perlu diberi label rekonstruksi.',
         bodyEn:
           'Selecting Time Travel automatically activates Style 25 — Hyper-Realistic Historical / IMAX 65mm alongside strict anti-anachronism negative prompts (zero modern powerlines, cars, plastic props, or modern skyscrapers).',
+      },
+      {
+        headingId: '3. Narasi vlogger, bukan dialog pendek yang terputus',
+        headingEn: '3. Connected travel-vlogger narration',
+        bodyId: 'Pada panel awal, host menyampaikan era atau tahun. Bergerak mengikuti rute yang masuk akal dan jelaskan kegiatan, pakaian, arsitektur, benda atau alam yang baru terlihat. Untuk 30 detik dengan audio aktif, target sekitar 42–53 kata bila sesuai adegan. Cerita rakyat seperti Sangkuriang dan Malin Kundang tersedia dalam Fantasy & Mythology, bukan rekonstruksi sejarah.',
+        bodyEn: 'Introduce the era on the opening panel. Explore a plausible route and explain new activities, attire, architecture, objects or natural details. A voiced 30-second travel vlog targets about 42–53 words as scene timing allows. Folklore belongs in Fantasy & Mythology rather than historical reconstruction.',
       },
     ],
     samplePrompts: [
@@ -377,15 +389,15 @@ export const PILLAR_SEO_GUIDES = [
         badgeEn: 'Ready-to-Copy Sample • First-Person Historical POV (9:16)',
         titleId: 'POV Menukar Koin Kuno & Mencicipi Jajanan Pasar Majapahit 1350 M',
         titleEn: 'First-Person POV Trading Ancient Coins in 1350 AD Majapahit Market',
-        code: `High-definition 4K optical capture: True first-person eye-level POV (20mm wide lens from traveler's own eyes; traveler's right hand in woven lurik sleeve enters lower frame holding two perforated bronze gobog coins). Bustling 1350 AD Trowulan Majapahit royal market under carved teakwood stall roof, red-brick split gate Candi Bentar glowing in misty morning sunbeams. Friendly Javanese market vendor woman in traditional kemben batik looks directly into the camera lens with amused curiosity while handing over warm green klepon rice cakes on fresh banana leaf. Volumetric woodsmoke and spice dust, ARRI Alexa 65mm historical cinema realism. Off-camera First-Person Vlogger VO (Bahasa Indonesia): "Guys, cuma modal dua koin gobog perunggu ini kita udah dapet klepon hangat langsung di ibu kota Majapahit!" | Negative: third-person cameraman visible, selfie stick, modern plastic, powerlines, modern buildings, subtitles.`,
+        code: `High-definition 4K optical capture: True first-person eye-level POV (20mm wide lens from traveler's own eyes; traveler's right hand in woven lurik sleeve enters lower frame holding two perforated bronze gobog coins). Bustling 1350 AD Trowulan Majapahit royal market under carved teakwood stall roof, red-brick split gate Candi Bentar glowing in misty morning sunbeams. Friendly Javanese market vendor woman in traditional kemben batik looks directly into the camera lens with amused curiosity while handing over warm green klepon rice cakes on fresh banana leaf. Volumetric woodsmoke and spice dust, ARRI Alexa 65mm historical cinema realism. Off-camera First-Person Vlogger VO (Bahasa Indonesia): "Majapahit, sekitar tahun 1350. Lihat ramainya pasar ini!" | Negative: third-person cameraman visible, selfie stick, modern plastic, powerlines, modern buildings, subtitles.`,
       },
     ],
     faqs: [
       {
         qId: 'Bagaimana agar pakaian foto selfie modern saya otomatis berubah jadi pakaian zaman Majapahit?',
-        aId: 'Saat mengunggah foto wajah di Fixprom, pilih opsi "Wajah Saja (Kostum Adaptif)". Sistem akan mengunci 100% struktur wajah Anda tetapi menyesuaikan pakaian secara otomatis dengan busana era sejarah yang dipilih.',
+        aId: 'Saat mengunggah foto wajah di Fixprom, pilih opsi "Wajah Saja (Kostum Adaptif)". Sistem menggunakan wajah Anda sebagai acuan dan menyesuaikan pakaian dengan era sejarah yang dipilih. Konsistensi hasil tetap bergantung pada model gambar/video.',
         qEn: 'How do I keep my own face from a modern selfie while wearing authentic historical clothing?',
-        aEn: 'Select "Face Only (Adaptive Era Costume)" when attaching your photo in Fixprom; your facial identity stays 100% locked while attire adapts naturally to the chosen historical period.',
+        aEn: 'Select "Face Only (Adaptive Era Costume)" when attaching your photo in Fixprom; the prompts retain your facial reference while attire adapts to the chosen historical period. Results still depend on the model.',
       },
     ],
   },
@@ -466,9 +478,9 @@ export const PILLAR_SEO_GUIDES = [
     faqs: [
       {
         qId: 'Apakah karakter hewan animasi 3D di Fixprom aman dari klaim hak cipta YouTube?',
-        aId: '100% aman. Seluruh desain karakter dan negative prompt Fixprom memblokir IP kartun berhak cipta dan membangun karakter orisinal milik proyek Anda sendiri yang aman untuk monetisasi YouTube Partner Program & TikTok Creativity Program.',
+        aId: 'Gunakan karakter orisinal, hindari merek dan karakter berhak cipta, serta tinjau hasil. Negative prompt membantu mengarahkan desain, tetapi tidak menjamin bebas klaim atau kelayakan monetisasi.',
         qEn: 'Are 3D animated characters generated with Fixprom safe from copyright claims?',
-        aEn: 'Yes. Fixprom generates 100% original character bibles while actively blocking copyrighted cartoon IPs via negative prompts, making your videos safe for monetization.',
+        aEn: 'Use original characters and avoid protected brands or characters. Negative prompts can guide design, but copyright clearance and monetization are not guaranteed.',
       },
     ],
   },
@@ -527,7 +539,7 @@ export function resolveRouteSeoMeta(pathname = '/', lang = 'id') {
 
   // 1. Topic-Cluster Guide Pages (/panduan/:slug)
   if (normalized.startsWith('/panduan/')) {
-    const slug = normalized.replace('/panduan/', '').split('/')[0];
+    const slug = normalized.slice('/panduan/'.length);
     const guide = getSeoGuideBySlug(slug);
     if (guide) {
       return {
