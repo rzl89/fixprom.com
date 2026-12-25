@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useProjectStore,
-  MAX_HISTORY_PER_CATEGORY,
-  MAX_TOTAL_PROJECTS,
+  resolveProjectSaveLimit,
 } from '@/stores/project-store';
+import { useSubscriptionStore } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
 import { getCategoryById, CONTEXT_PRESETS, getLocalizedCategories } from '@/context-engine';
@@ -51,6 +51,10 @@ export const ProjectsPage: React.FC = () => {
     categoryOrder
   );
 
+  const subscriptionTier = useSubscriptionStore((s) => s.subscription?.tier);
+  const isAdminAuthenticated = useAdminStore((s) => Boolean(s.isAuthenticated));
+  const maxSavedProjects = resolveProjectSaveLimit(subscriptionTier, isAdminAuthenticated);
+  const maxSavedProjectsLabel = Number.isFinite(maxSavedProjects) ? String(maxSavedProjects) : '∞';
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
@@ -157,13 +161,13 @@ export const ProjectsPage: React.FC = () => {
               </span>
             </h2>
             <Badge variant="editorial">
-              {projects.length} / {MAX_TOTAL_PROJECTS} {t('Tersimpan', 'Saved')}
+              {projects.length} / {maxSavedProjectsLabel} {t('Tersimpan', 'Saved')}
             </Badge>
           </div>
           <p className="text-xs text-ink-secondary leading-relaxed max-w-3xl">
             {t(
-              `Riwayat storyboard dikelompokkan rapi per kategori (maks. ${MAX_HISTORY_PER_CATEGORY} terbaru per kategori). Untuk menjaga ruang penyimpanan tetap ringan dan cepat, riwayat menyimpan ringkasan proyek, naskah adegan, serta CODE BLOCK 1 & 2 JSON tanpa beban file gambar.`,
-              `Storyboards are grouped cleanly by category (up to ${MAX_HISTORY_PER_CATEGORY} recent items per category). History stores lightweight project summaries, scenes, and CODE BLOCK 1 & 2 JSON without heavy image payloads.`
+              `Setiap storyboard yang selesai dibuat otomatis tersimpan di sini sesuai batas paket Anda (Free: 1, Pro: 5, Studio: 15, Admin: tak terbatas). Jika penuh, proyek paling lama akan digantikan otomatis.`,
+              `Every completed storyboard is saved automatically according to your plan limit (Free: 1, Pro: 5, Studio: 15, Admin: unlimited). When full, the oldest project is replaced automatically.`
             )}
           </p>
         </div>
@@ -206,7 +210,7 @@ export const ProjectsPage: React.FC = () => {
                     : 'bg-paper hover:bg-paper-subtle text-ink border border-paper-line'
                 }`}
               >
-                {group.categoryName} ({group.items.length}/{MAX_HISTORY_PER_CATEGORY})
+                {group.categoryName} ({group.items.length})
               </button>
             ))}
           </div>
@@ -253,8 +257,7 @@ export const ProjectsPage: React.FC = () => {
                   <Badge variant="zinc">{group.categoryGroup}</Badge>
                 </div>
                 <span className="text-xs font-mono text-ink-muted tabular-nums">
-                  {group.items.length} / {MAX_HISTORY_PER_CATEGORY}{' '}
-                  {t('riwayat tersimpan', 'saved items')}
+                  {group.items.length} {t('riwayat tersimpan', 'saved items')}
                 </span>
               </div>
 

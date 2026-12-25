@@ -11,6 +11,8 @@ import type {
 } from '@/types';
 import { resolveContextProfile } from '@/context-engine';
 import { syncProjectToSupabase, deleteProjectFromSupabase } from '@/lib/supabase';
+import { useSubscriptionStore } from './subscription-store';
+import { useAdminStore } from './admin-store';
 
 interface ProjectState {
   projects: Project[];
@@ -40,8 +42,28 @@ interface ProjectState {
   resetProjectsOnSignOut: () => void;
 }
 
+export const FREE_MAX_PROJECTS = 1;
+export const PRO_MAX_PROJECTS = 5;
+export const STUDIO_MAX_PROJECTS = 15;
 export const MAX_HISTORY_PER_CATEGORY = 5;
-export const MAX_TOTAL_PROJECTS = 30;
+export const MAX_TOTAL_PROJECTS = STUDIO_MAX_PROJECTS;
+
+export function resolveProjectSaveLimit(tier?: string | null, isAdmin = false): number {
+  if (isAdmin) return Infinity;
+  if (tier === 'studio') return STUDIO_MAX_PROJECTS;
+  if (tier === 'pro') return PRO_MAX_PROJECTS;
+  return FREE_MAX_PROJECTS;
+}
+
+export function getCurrentProjectSaveLimit(): number {
+  try {
+    const isAdmin = Boolean(useAdminStore.getState?.()?.isAuthenticated);
+    const tier = useSubscriptionStore.getState?.()?.subscription?.tier;
+    return resolveProjectSaveLimit(tier, isAdmin);
+  } catch {
+    return FREE_MAX_PROJECTS;
+  }
+}
 
 const STORAGE_KEY = 'temporaforge_projects_v1';
 
@@ -102,12 +124,13 @@ export function stripProjectImagesForHistory(proj: Project): Project {
 /**
  * Enforces:
  *  1. Images are retained ONLY on `activeProjectId` (all other history items are 100% image-free).
- *  2. At most `MAX_HISTORY_PER_CATEGORY` (5) projects per `categoryId`.
- *  3. At most `MAX_TOTAL_PROJECTS` (30) projects total across all categories (newest first).
+ *  2. Total saved projects capped by active plan limit (`free: 1`, `pro: 5`, `studio: 15`, `admin: Infinity`),
+ *     evicting oldest projects automatically when full.
  */
 export function pruneAndSanitizeProjectHistory(
   projects: Project[],
-  activeProjectId: string | null
+  activeProjectId: string | null,
+  maxTotal: number = getCurrentProjectSaveLimit()
 ): { kept: Project[]; evictedIds: string[] } {
   const sorted = [...projects].sort((a, b) => {
     if (a.id === activeProjectId) return -1;
@@ -115,21 +138,17 @@ export function pruneAndSanitizeProjectHistory(
     return new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime();
   });
 
-  const perCategoryCount = new Map<string, number>();
   const kept: Project[] = [];
   const evictedIds: string[] = [];
 
   for (const rawProj of sorted) {
-    const catKey = rawProj.categoryId || 'uncategorized';
-    const currentCatCount = perCategoryCount.get(catKey) || 0;
     const isActive = rawProj.id === activeProjectId;
 
-    if (!isActive && (currentCatCount >= MAX_HISTORY_PER_CATEGORY || kept.length >= MAX_TOTAL_PROJECTS)) {
+    if (!isActive && Number.isFinite(maxTotal) && kept.length >= maxTotal) {
       evictedIds.push(rawProj.id);
       continue;
     }
 
-    perCategoryCount.set(catKey, currentCatCount + 1);
     kept.push(isActive ? rawProj : stripProjectImagesForHistory(rawProj));
   }
 

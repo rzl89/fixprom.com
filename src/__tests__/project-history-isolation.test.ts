@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  MAX_HISTORY_PER_CATEGORY,
-  MAX_TOTAL_PROJECTS,
+  FREE_MAX_PROJECTS,
+  PRO_MAX_PROJECTS,
+  STUDIO_MAX_PROJECTS,
+  resolveProjectSaveLimit,
   pruneAndSanitizeProjectHistory,
   stripProjectImagesForHistory,
   useProjectStore,
 } from '@/stores/project-store';
+import { useSubscriptionStore } from '@/stores/subscription-store';
 import { CONTEXT_PRESETS } from '@/context-engine';
 import type { Project } from '@/types';
 
@@ -15,6 +18,10 @@ const SAMPLE_PNG =
 describe('Per-Category Project History Isolation & Zero-Image Storage Guardrails', () => {
   beforeEach(() => {
     useProjectStore.setState({ projects: [], currentProject: null });
+    const prevSub = useSubscriptionStore.getState().subscription;
+    useSubscriptionStore.setState({
+      subscription: { ...prevSub, tier: 'pro', status: 'active' },
+    });
   });
 
   it('isolates each newly generated storyboard into a distinct project ID, prevents cross-category image bleed, and strips Base64 images from history while keeping summaries & JSON', () => {
@@ -104,16 +111,22 @@ describe('Per-Category Project History Isolation & Zero-Image Storage Guardrails
     expect(archivedP1?.masterStoryboardVideoPrompt).toBeDefined();
   });
 
-  it('caps history at max 5 projects per category and max 30 projects across all categories', () => {
-    const baseTime = Date.now();
-    const mockProjects: Project[] = [];
+  it('caps saved projects by plan tier (free: 1, pro: 5, studio: 15, admin: unlimited) and evicts oldest automatically', () => {
+    expect(resolveProjectSaveLimit('free', false)).toBe(FREE_MAX_PROJECTS);
+    expect(resolveProjectSaveLimit('free', false)).toBe(1);
+    expect(resolveProjectSaveLimit('pro', false)).toBe(PRO_MAX_PROJECTS);
+    expect(resolveProjectSaveLimit('pro', false)).toBe(5);
+    expect(resolveProjectSaveLimit('studio', false)).toBe(STUDIO_MAX_PROJECTS);
+    expect(resolveProjectSaveLimit('studio', false)).toBe(15);
+    expect(resolveProjectSaveLimit('pro', true)).toBe(Infinity);
+    expect(resolveProjectSaveLimit('free', true)).toBe(Infinity);
 
-    // 7 projects in 'time-travel' -> should keep newest 5 and evict oldest 2
-    for (let i = 0; i < 7; i++) {
-      mockProjects.push({
-        id: `tt_${i}`,
+    const baseTime = Date.now();
+    const makeProjects = (count: number): Project[] =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `p_${i}`,
         userId: 'u1',
-        name: `Time Travel #${i}`,
+        name: `Project #${i}`,
         categoryId: 'time-travel',
         contextProfile: CONTEXT_PRESETS.indonesia_natural,
         characters: [],
@@ -122,44 +135,32 @@ describe('Per-Category Project History Isolation & Zero-Image Storage Guardrails
         status: 'completed',
         createdAt: new Date(baseTime + i * 1000).toISOString(),
         updatedAt: new Date(baseTime + i * 1000).toISOString(),
-      });
-    }
+      }));
 
-    const { kept: keptCat, evictedIds: evictedCat } = pruneAndSanitizeProjectHistory(
-      mockProjects,
-      'tt_6'
-    );
-    expect(keptCat).toHaveLength(MAX_HISTORY_PER_CATEGORY);
-    expect(evictedCat).toHaveLength(2);
-    expect(evictedCat).toContain('tt_0');
-    expect(evictedCat).toContain('tt_1');
-    // Only active project 'tt_6' keeps its image; history items 'tt_5'..'tt_2' have images stripped
-    expect(keptCat.find((p) => p.id === 'tt_6')?.storyboardRenderedImage).toBe(SAMPLE_PNG);
-    expect(keptCat.find((p) => p.id === 'tt_5')?.storyboardRenderedImage).toBeUndefined();
+    // Free: 3 projects -> keep newest 1
+    const freeRes = pruneAndSanitizeProjectHistory(makeProjects(3), 'p_2', resolveProjectSaveLimit('free', false));
+    expect(freeRes.kept).toHaveLength(1);
+    expect(freeRes.evictedIds).toEqual(['p_1', 'p_0']);
 
-    // 36 projects across 12 distinct categories (3 each) -> should cap total at MAX_TOTAL_PROJECTS (30)
-    const manyCategories: Project[] = Array.from({ length: 36 }, (_, idx) => ({
-      id: `multi_${idx}`,
-      userId: 'u1',
-      name: `Project #${idx}`,
-      categoryId: `cat_${idx % 12}`,
-      contextProfile: CONTEXT_PRESETS.indonesia_natural,
-      characters: [],
-      scenes: [],
-      status: 'completed',
-      createdAt: new Date(baseTime + idx * 1000).toISOString(),
-      updatedAt: new Date(baseTime + idx * 1000).toISOString(),
-    }));
+    // Pro: 7 projects -> keep newest 5, evict oldest 2
+    const proRes = pruneAndSanitizeProjectHistory(makeProjects(7), 'p_6', resolveProjectSaveLimit('pro', false));
+    expect(proRes.kept).toHaveLength(5);
+    expect(proRes.evictedIds).toEqual(['p_1', 'p_0']);
+    expect(proRes.kept.find((p) => p.id === 'p_6')?.storyboardRenderedImage).toBe(SAMPLE_PNG);
+    expect(proRes.kept.find((p) => p.id === 'p_5')?.storyboardRenderedImage).toBeUndefined();
 
-    const { kept: keptTotal, evictedIds: evictedTotal } = pruneAndSanitizeProjectHistory(
-      manyCategories,
-      'multi_35'
-    );
-    expect(keptTotal).toHaveLength(MAX_TOTAL_PROJECTS);
-    expect(evictedTotal).toHaveLength(6);
+    // Studio: 18 projects -> keep newest 15, evict oldest 3
+    const studioRes = pruneAndSanitizeProjectHistory(makeProjects(18), 'p_17', resolveProjectSaveLimit('studio', false));
+    expect(studioRes.kept).toHaveLength(15);
+    expect(studioRes.evictedIds).toHaveLength(3);
+
+    // Admin: unlimited
+    const adminRes = pruneAndSanitizeProjectHistory(makeProjects(25), 'p_24', resolveProjectSaveLimit('pro', true));
+    expect(adminRes.kept).toHaveLength(25);
+    expect(adminRes.evictedIds).toHaveLength(0);
 
     // Direct helper check
-    const stripped = stripProjectImagesForHistory(mockProjects[0]);
+    const stripped = stripProjectImagesForHistory(makeProjects(1)[0]);
     expect(stripped.storyboardRenderedImage).toBeUndefined();
   });
 });
