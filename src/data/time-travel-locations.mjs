@@ -101,7 +101,7 @@ export const TIME_TRAVEL_LOCATIONS = [
     researchFactId:
       'Prasasti Batutulis menyebut Sri Baduga Maharaja dan Pakuan Pajajaran. Tradisi Sunda mengaitkan Sri Baduga dengan nama Prabu Siliwangi; jangan perlakukan kisah gaib atau detail istana yang direka sebagai catatan prasasti.',
     englishSettingAnchor:
-      'Dramatized late fifteenth- to early sixteenth-century Pakuan Pajajaran in the Bogor uplands of West Java, humid foothills, a timber market shelter at the edge of a court settlement, woven baskets and damp earthen paths',
+      'Dramatized late fifteenth- to early sixteenth-century Pakuan Pajajaran in the Bogor uplands of West Java: a broader court settlement connected by earthen paths, period-inspired timber and thatch structures, shaded market lanes, woven goods and pottery, residents in period-inspired cloth, humid green foothills and layered forest canopy. Exact settlement layout and activities are illustrative, not documented. Show the scale and life of the settlement; a market shelter is only one possible foreground detail',
     eraWardrobeHint:
       'Period-inspired Sundanese woven wrap and practical layered cloth for the cool, wet uplands',
   },
@@ -424,9 +424,9 @@ ${event}
 - Setting & Cultural Context: ${chosen.researchFactId}
 - ${provenanceRule}
 ${event}
-- Canonical English Setting Anchor (inject across worldBible.englishEnvironment & all panels): ${chosen.englishSettingAnchor}
+- Canonical English Setting Anchor (worldBible and consistent world geography, not the same view in every panel): ${chosen.englishSettingAnchor}
 - Traveler Wardrobe Integration Cue (when adaptive attire is active): ${chosen.eraWardrobeHint}
-- STRICT RULE: Stage ALL panels inside this iconic era/location while preserving 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, and a payoff that follows from the scene!
+- STRICT RULE: Stage ALL panels inside this iconic era/location. Use distinct, nearby portions of its architecture, natural environment, people or artifacts where appropriate, with the defining event visible and continuous; never treat this setting anchor as a fixed background photograph. Preserve 100% of the user's primary story brief${cleanUserBrief ? ` ("${cleanUserBrief}")` : ''}, chosen camera perspective, and a payoff that follows from the scene!
 === END SELECTED LOCATION ===`;
   }
 
@@ -460,6 +460,6 @@ Jika user tidak mengetik nama negara asing secara spesifik, WAJIB pilih lokasi b
   }
 
   return `=== TIME-TRAVEL LOCATION AUTHENTICITY RULE ===
-Ground every panel in the selected idea's exact place and era. Keep documented history, scientific reconstructions, and speculative futures distinct. Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Fictional conversations and encounters must not be presented as documented events. Ensure period-accurate props, architecture, weather, and local inhabitants—zero anachronistic modern clutter in the background.
+Ground every panel in the selected idea's exact place and era. Keep documented history, scientific reconstructions, and speculative futures distinct. Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Fictional conversations and encounters must not be presented as documented events. Ensure period-accurate props, architecture, landscape, wildlife, weather, garments and local inhabitants where plausible; do not force inhabitants, buildings or wildlife where they do not belong. Show distinct visual discoveries across the same coherent geography, zero anachronistic modern clutter.
 === END LOCATION AUTHENTICITY ===`;
 }
