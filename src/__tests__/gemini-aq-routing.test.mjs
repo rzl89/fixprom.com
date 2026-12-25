@@ -15,7 +15,7 @@ import { checkProvider } from '../lib/flowstoryboard/platform-key-sync.mjs';
 import { identifier } from '../lib/flowstoryboard/openai-meter.mjs';
 import { beats, panels } from './fixtures/drama-conversation.mjs';
 
-const { settings, charge } = vi.hoisted(() => ({ settings: { model: 'gpt-6.1-terra' }, charge: vi.fn() }));
+const { settings, charge, usage } = vi.hoisted(() => ({ settings: { model: 'gpt-6.1-terra' }, charge: vi.fn(), usage:{rows:new Map(),fail:false} }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
@@ -25,6 +25,19 @@ vi.mock('@supabase/supabase-js', () => ({
       return { data: { success: true, balance: 257 } };
     },
     from: (table) => ({
+      async insert(row) {
+        if (table !== 'openai_usage_calls' || usage.fail) return { error:{ code:'DB_UNAVAILABLE' } };
+        if (usage.rows.has(row.id)) return { error:{ code:'23505' } };
+        usage.rows.set(row.id,{...row});
+        return {error:null};
+      },
+      update(result) {
+        return {eq:async (column,id)=>{
+          const existing=usage.rows.get(id);
+          if (table!=='openai_usage_calls' || column!=='id' || !existing) return {error:{code:'MISSING_ATTEMPT'}};
+          usage.rows.set(id,{...existing,...result}); return {error:null};
+        }};
+      },
       select() { return this; }, eq() { return this; },
       in: async () => ({ data: [] }),
       maybeSingle: async () => ({
@@ -52,6 +65,8 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', aq);
 });
 afterEach(() => {
+  usage.rows.clear();
+  usage.fail=false;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   charge.mockClear();

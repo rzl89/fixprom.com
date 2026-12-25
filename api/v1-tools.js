@@ -317,7 +317,18 @@ function hasGatewayCredits(auth, standardCost) {
   return due === 0 || Number(auth.credits || 0) >= due;
 }
 
+function rejectUnrecordedUsage(res, meter) {
+  if (!meter.blocked) return false;
+  res.status(503).json({
+    success:false,error:'USAGE_METER_UNAVAILABLE',
+    message:'Pencatatan penggunaan AI belum tersedia. Tidak ada kredit yang dipotong.',
+    creditsCharged:0,
+  });
+  return true;
+}
+
 async function deductGatewayCredits(meter, userId, creditsCharged, actionName, reason) {
+  meter.assertRecorded();
   if (!userId || creditsCharged <= 0) return { ok: true, charged: 0 };
   const { data: deductRes, error: deductErr } = await supabase.rpc('deduct_user_credits', {
     deduct_amount: creditsCharged,
@@ -744,9 +755,11 @@ export default async function handler(req, res) {
       llmConfig,
     });
 
+    if (rejectUnrecordedUsage(res,meter)) return;
     const creditsCharged =
       vision.used && auth.user ? gatewayCreditCost(auth, 1) : 0;
     if (creditsCharged > 0) {
+      if (rejectUnrecordedUsage(res,meter)) return;
       const chargeRes = await deductGatewayCredits(meter,
         auth.user.id,
         creditsCharged,
@@ -867,6 +880,7 @@ export default async function handler(req, res) {
 
     const creditsCharged = auth.user ? gatewayCreditCost(auth, STORYBOARD_BUNDLE_CREDIT_COST) : 0;
     if (creditsCharged > 0) {
+      if (rejectUnrecordedUsage(res,meter)) return;
       const chargeRes = await deductGatewayCredits(meter,
         auth.user.id,
         creditsCharged,
@@ -1288,6 +1302,7 @@ Target Durasi: ${duration}`;
         auth.user ? gatewayCreditCost(auth, Math.min(safeCount, Math.max(1, finalIdeasArray.length))) : 0;
 
       if (creditsCharged > 0) {
+        if (rejectUnrecordedUsage(res,meter)) return;
         const chargeRes = await deductGatewayCredits(meter,
           auth.user.id,
           creditsCharged,
@@ -2344,8 +2359,10 @@ ${categoryId ? `Category ID: ${categoryId}` : ''}`;
         }
       }
 
+      if (rejectUnrecordedUsage(res,meter)) return;
       const creditsCharged = auth.user ? gatewayCreditCost(auth, storyboardCreditCost) : 0;
       if (creditsCharged > 0) {
+        if (rejectUnrecordedUsage(res,meter)) return;
         const chargeRes = await deductGatewayCredits(meter,
           auth.user.id,
           creditsCharged,

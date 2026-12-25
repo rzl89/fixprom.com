@@ -12,6 +12,8 @@ export const statuses: Record<string, string> = {
   incomplete: 'Tidak lengkap',
   network_error: 'Gangguan jaringan',
   timeout: 'Waktu habis',
+  pending: 'Belum terkonfirmasi',
+  blocked: 'Diblokir sebelum AI',
 };
 const labels: Record<string, string> = {
   generate_storyboard_bundle: 'Paket storyboard',
@@ -28,6 +30,9 @@ const labels: Record<string, string> = {
   regenerate_single_scene: 'Ulang adegan',
   regenerate_storyboard: 'Ulang storyboard',
   copy_ai_image_tool_prompt: 'Salin prompt gambar',
+  cron_refresh_trends: 'Trend Radar otomatis',
+  refresh_trend_radar_now: 'Trend Radar manual',
+  optimize_category_prompt_ai: 'Optimasi system prompt',
 };
 export const featureName = (v: string) => labels[v] || v?.replaceAll('_', ' ') || missing;
 export const day = (value: string | number) =>
@@ -43,7 +48,7 @@ type Entry = {
   id: string;
   created_at: string;
   action_id: string | null;
-  user_id: string;
+  user_id: string | null;
   category_id: string | null;
 };
 export type Credit = Entry & {
@@ -53,6 +58,7 @@ export type Credit = Entry & {
   model: string | null;
   gap?: number;
   currentGap?: number;
+  allocationReset?: number;
 };
 export type Rate = {
   model: string;
@@ -117,15 +123,17 @@ export const balanceIssue = (c: Credit) =>
   ]
     .filter(Boolean)
     .join(' · ');
+export const allocationNote = (c: Credit) => c.allocationReset != null ? 'Alokasi ulang paket: saldo sebelumnya ' + fmt(c.allocationReset) + ' digantikan oleh ' + fmt(c.balance_after) + ' (bukan penambahan).' : '';
 export const movement = (t: Credit) =>
-  t.amount < 0
+  t.action_type === 'subscription_grant' ? 'Alokasi paket' : t.amount < 0
     ? 'Pemakaian'
     : /refund|reversal|pengembalian/i.test(t.action_type)
       ? 'Pengembalian'
       : 'Kredit masuk';
 export function price(c: Call, rates: Rate[]): Call {
-  const rate = rates.find((r) => r.model === c.actual_model && r.effective <= day(c.created_at));
-  if (!rate || c.input_tokens == null || c.output_tokens == null || (c.images && rate.image_usd == null))
+  const rate = [...rates].filter((r) => r.model === c.actual_model && r.effective <= day(c.created_at))
+    .sort((a,b) => b.effective.localeCompare(a.effective))[0];
+  if (!rate || c.input_tokens == null || c.output_tokens == null || (c.phase === 'image' && c.images == null) || (c.images && rate.image_usd == null) || (c.total_tokens != null && c.total_tokens !== c.input_tokens + c.output_tokens))
     return c;
   const cached = c.cached_tokens;
   if (
@@ -141,19 +149,20 @@ export function price(c: Call, rates: Rate[]): Call {
     (c.images ?? 0) * (rate.image_usd ?? 0);
   return { ...c, rate, usd, idr: usd * rate.idr };
 }
-const byTime = (a: Entry, b: Entry) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+const byTime = (a: Entry, b: Entry) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id);
 export function buildRows(data: Data) {
   const users = new Map(data.users.map((u) => [u.id, u]));
   const rates = [...data.rates].sort((a, b) => b.effective.localeCompare(a.effective));
   const rows = new Map<string, Row>();
   function entry(e: Entry, feature: string) {
-    const key = e.user_id + '/' + (e.action_id || e.id);
+    const userId = e.user_id || 'system';
+    const key = userId + '/' + (e.action_id || e.id);
     let row = rows.get(key);
     if (!row) {
       row = {
         key,
-        userId: e.user_id,
-        user: users.get(e.user_id),
+        userId,
+        user: users.get(userId),
         created: e.created_at,
         feature: feature || missing,
         credits: [],
@@ -167,14 +176,20 @@ export function buildRows(data: Data) {
   for (const c of [...data.calls].sort(byTime)) entry(c, c.feature).calls.push(price(c, rates));
   const last = new Map<string, Credit>();
   for (const raw of [...data.credits].sort(byTime)) {
-    const c = { ...raw },
-      prev = last.get(c.user_id)?.balance_after;
-    if (prev != null && c.balance_after != null) c.gap = c.balance_after - prev - c.amount;
-    last.set(c.user_id, c);
+    const c = { ...raw }, userId = c.user_id || 'system',
+      prev = last.get(userId)?.balance_after;
+    if (prev != null && c.balance_after != null) {
+      // Historic subscription_grant rows recorded the full allowance, not a delta.
+      // Preserve the raw amount and explicitly show the reset; do not count it as a debit.
+      if (c.action_type === 'subscription_grant' && c.amount >= 0 && c.balance_after === c.amount && prev > 0)
+        c.allocationReset = prev;
+      else c.gap = c.balance_after - prev - c.amount;
+    }
+    last.set(userId, c);
     entry(c, c.action_type).credits.push(c);
   }
   for (const c of last.values()) {
-    const current = users.get(c.user_id)?.credits_balance;
+    const current = users.get(c.user_id || 'system')?.credits_balance;
     if (current != null && c.balance_after != null) c.currentGap = current - c.balance_after;
   }
   return [...rows.values()].sort((a, b) => b.created.localeCompare(a.created));
@@ -197,11 +212,11 @@ export function filtered(rows: Row[], f: typeof emptyFilter) {
   return rows
     .flatMap((r) => {
       if (query && !(r.userId + ' ' + (r.user?.email || '')).toLowerCase().includes(query)) return [];
-      if (f.feature && r.feature !== f.feature) return [];
-      const credits = r.credits.filter(inRange);
+      const credits = r.credits.filter((c) => inRange(c) && (!f.feature || r.feature === f.feature || c.action_type === f.feature));
       const calls = r.calls.filter(
         (c) =>
           inRange(c) &&
+          (!f.feature || c.feature === f.feature || r.feature === f.feature) &&
           (!f.provider || modelProvider(c.actual_model || c.requested_model, c.source) === f.provider) &&
           (!f.source || keyName(c) === f.source) &&
           (!f.model || models(c).includes(f.model)) &&
@@ -225,7 +240,7 @@ export function metrics(rows: Row[]) {
   const calls = rows.flatMap((r) => r.calls),
     tx = rows.flatMap((r) => r.credits);
   const used = tx.reduce((n, c) => n + Math.max(-c.amount, 0), 0);
-  const incoming = tx.reduce((n, c) => n + Math.max(c.amount, 0), 0);
+  const incoming = tx.reduce((n, c) => n + Math.max(c.amount - (c.allocationReset ?? 0), 0), 0);
   const refunds = tx.reduce((n, c) => n + (movement(c) === 'Pengembalian' ? c.amount : 0), 0);
   return {
     calls,
@@ -233,6 +248,14 @@ export function metrics(rows: Row[]) {
     used,
     incoming,
     refunds,
+    allocations: tx.filter(c => c.allocationReset != null).length,
+    allocationRemoved: tx.reduce((n,c)=>n + Math.max((c.allocationReset ?? 0) - c.amount,0),0),
+    successes: calls.filter(c=>c.status==='success').length,
+    pending: calls.filter(c=>c.status==='pending').length,
+    failed: calls.filter(c=>c.status!=='success' && c.status!=='pending' && c.status!=='blocked').length,
+    blocked: calls.filter(c=>c.status==='blocked').length,
+    missingSuccessfulUsage: calls.filter(c=>c.status==='success' && c.total_tokens==null).length,
+    unknownUsage: calls.filter(c=>c.total_tokens==null).length,
     issues: tx.filter(balanceIssue).length,
     tokens: sum(calls, (c) => c.total_tokens),
     cached: sum(calls, (c) => c.cached_tokens),
@@ -242,6 +265,11 @@ export function metrics(rows: Row[]) {
     priced: calls.filter((c) => c.usd != null).length,
   };
 }
+export type ReportView = 'api' | 'credits';
+export function reportView(rows: Row[], view: ReportView) {
+  return rows.filter(r => view === 'api' ? r.calls.length > 0 : r.credits.length > 0);
+}
+
 export function groups<T>(items: T[], by: (v: T) => string) {
   const result = new Map<string, T[]>();
   for (const v of items) {

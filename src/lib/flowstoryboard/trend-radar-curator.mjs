@@ -435,6 +435,7 @@ export async function curateWeeklyTrendsWithAi({
   existingItems = [],
   now = new Date(),
   preferredModel = 'gpt-6.1-terra',
+  fetchImpl = globalThis.fetch,
 } = {}) {
   const cleanKey = String(apiKey || '').trim();
   if (!cleanKey) {
@@ -502,7 +503,7 @@ Do NOT include markdown fences or commentary outside JSON.`;
       const gemModel = resolveLlmModelForKey(preferredModel, cleanKey);
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), 45_000);
-      const gemRes = await fetch(
+      const gemRes = await fetchImpl(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent`,
         {
           method: 'POST',
@@ -557,7 +558,7 @@ Do NOT include markdown fences or commentary outside JSON.`;
           ],
         };
 
-        const res = await fetch('https://api.openai.com/v1/responses', {
+        const res = await fetchImpl('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -584,7 +585,7 @@ Do NOT include markdown fences or commentary outside JSON.`;
         }
         lastErrorMsg = `Responses API (${attempt.model}) returned fewer than 3 valid items.`;
       } else {
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

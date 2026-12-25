@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import handler, { mintStoryboardBundleToken } from '../../api/generate.js';
 import { callOpenAIResponsesImageTool } from '../lib/flowstoryboard/responses-image-client.mjs';
 
-const { charge, steps } = vi.hoisted(() => ({ charge: vi.fn(), steps: vi.fn() }));
+const { charge, steps, usage } = vi.hoisted(() => ({ charge: vi.fn(), steps: vi.fn(), usage:{rows:new Map(),fail:false} }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
@@ -16,6 +16,19 @@ vi.mock('@supabase/supabase-js', () => ({
       return { data: { success: true, balance: 257 } };
     },
     from: (table) => ({
+      async insert(row) {
+        if (table !== 'openai_usage_calls' || usage.fail) return { error:{ code:'DB_UNAVAILABLE' } };
+        if (usage.rows.has(row.id)) return { error:{ code:'23505' } };
+        usage.rows.set(row.id,{...row});
+        return {error:null};
+      },
+      update(result) {
+        return {eq:async (column,id)=>{
+          const existing=usage.rows.get(id);
+          if (table!=='openai_usage_calls' || column!=='id' || !existing) return {error:{code:'MISSING_ATTEMPT'}};
+          usage.rows.set(id,{...existing,...result}); return {error:null};
+        }};
+      },
       select() {
         return this;
       },
@@ -83,7 +96,9 @@ describe('Storyboard render access and billing', () => {
     vi.stubGlobal('fetch', send);
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
+    usage.rows.clear();
+  usage.fail=false;
+  vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     send.mockReset();
     charge.mockClear();
@@ -98,6 +113,18 @@ describe('Storyboard render access and billing', () => {
     expect(charge).not.toHaveBeenCalled();
   });
 
+  it('blocks before provider dispatch and releases the bundle if the usage database is unavailable',async()=>{
+    usage.fail=true;
+    const action='8'.repeat(24);
+    const token=mintStoryboardBundleToken('test-user','r2-'+action);
+    const result=await render(token);
+    expect(result.statusCode).toBe(503);
+    expect(result.body).toMatchObject({success:false,error:'USAGE_METER_UNAVAILABLE',creditsCost:0});
+    expect(send).not.toHaveBeenCalled();
+    expect(charge).not.toHaveBeenCalled();
+    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
+  });
+
   it('settles a reserved ticket once after a transient rejection and refuses replay', async () => {
     const action = '1'.repeat(24);
     const token = mintStoryboardBundleToken('test-user', 'r2-' + action);
@@ -108,6 +135,7 @@ describe('Storyboard render access and billing', () => {
     expect((await render(token)).statusCode).toBe(409);
     expect(steps.mock.calls).toEqual([['start',action,'test-user'],['finish',action,'test-user']]);
     expect(send).toHaveBeenCalledTimes(2);
+    expect([...usage.rows.values()].map(r=>r.status)).toEqual(['failed','success']);
     expect(charge).not.toHaveBeenCalled();
   });
 
@@ -157,7 +185,24 @@ describe('Storyboard render access and billing', () => {
     expect(a.input[0].content).toHaveLength(3);
     expect(a.tools[0].action).toBe('edit');
     expect(b).toEqual({ ...a, tools: [{ ...a.tools[0], model: 'gpt-image-2.5-sunburst' }] });
-    expect(send.mock.calls[0][1].headers).toEqual(send.mock.calls[1][1].headers);
+    const firstHeaders=new Headers(send.mock.calls[0][1].headers);
+    const secondHeaders=new Headers(send.mock.calls[1][1].headers);
+    expect(firstHeaders.get('x-client-request-id')).toBeTruthy();
+    expect(secondHeaders.get('x-client-request-id')).not.toBe(firstHeaders.get('x-client-request-id'));
+    firstHeaders.delete('x-client-request-id'); secondHeaders.delete('x-client-request-id');
+    expect(firstHeaders).toEqual(secondHeaders);
+  });
+  it('preserves a legacy prepaid token when the meter blocks before dispatch',async()=>{
+    usage.fail=true;
+    const token=mintStoryboardBundleToken('test-user');
+    expect((await render(token)).body).toMatchObject({error:'USAGE_METER_UNAVAILABLE',creditsCost:0});
+    expect(send).not.toHaveBeenCalled();
+    usage.fail=false;
+    send.mockResolvedValueOnce(success());
+    expect((await render(token)).body).toMatchObject({success:true,creditsCost:0});
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((await render(token)).statusCode).toBe(409);
+    expect(charge).not.toHaveBeenCalled();
   });
   it('preserves the prepaid retry after all image models reject, then rejects replay without charging', async () => {
     const token = mintStoryboardBundleToken('test-user');

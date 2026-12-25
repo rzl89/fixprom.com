@@ -1,3 +1,4 @@
+import { createMeter } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { usageAdmin } from '../src/lib/flowstoryboard/usage-admin.mjs';
 /**
  * Serverless Admin Management API — Fixprom
@@ -1093,7 +1094,7 @@ export default async function handler(req, res) {
 
         const llmCfg = normalizeLlmConfig(llmRow?.value || {});
         const preferredModel = llmCfg.defaultModel;
-        const { provider, apiKey } = await resolveAdminTextLlmClient({ preferredModel });
+        const { provider, apiKey, source } = await resolveAdminTextLlmClient({ preferredModel });
         if (!apiKey) {
           return res.status(200).json({
             ok: false,
@@ -1113,6 +1114,7 @@ export default async function handler(req, res) {
           apiKey,
           existingItems: currentConfig.items,
           preferredModel,
+          fetchImpl: createMeter(supabase, adminAuth.userId, 'cron_refresh_trends').fetchFor(source,'text'),
         });
 
         const updatedConfig = normalizeTrendRadarConfig(
@@ -1897,7 +1899,7 @@ export default async function handler(req, res) {
             const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
             const llmCfg = normalizeLlmConfig(llmRow?.value || {});
             const preferredModel = llmCfg.defaultModel;
-            const { provider, apiKey } = await resolveAdminTextLlmClient({ preferredModel });
+            const { provider, apiKey, source } = await resolveAdminTextLlmClient({ preferredModel });
 
             if (!apiKey) {
               return res.status(400).json({
@@ -1924,6 +1926,7 @@ export default async function handler(req, res) {
                 ? payload.items
                 : baseConfig.items,
               preferredModel,
+              fetchImpl: createMeter(supabase, adminAuth.userId, 'refresh_trend_radar_now').fetchFor(source,'text'),
             });
 
             const updatedConfig = normalizeTrendRadarConfig(
@@ -1971,7 +1974,7 @@ export default async function handler(req, res) {
 
             const llmCfg = normalizeLlmConfig(llmRow?.value || {});
             const activeProvider = resolveLlmProviderFromModel(llmCfg.defaultModel);
-            const { provider, apiKey } = await resolveAdminTextLlmClient({
+            const { provider, apiKey, source } = await resolveAdminTextLlmClient({
               preferredModel: llmCfg.defaultModel,
             });
             if (!apiKey) {
@@ -2054,6 +2057,7 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
 
             let optimized = null;
             let lastErr = '';
+            const meteredFetch = createMeter(supabase,adminAuth.userId,'optimize_category_prompt_ai',categoryId).fetchFor(source,'text');
 
             for (const m of candidateModels) {
               try {
@@ -2069,6 +2073,7 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
                     temperature: 0.7,
                     responseMimeType: 'application/json',
                     maxOutputTokens: 4096,
+                    fetchImpl: meteredFetch,
                   });
                   rawJsonText = gRes?.text || '{}';
                 } else {
@@ -2079,7 +2084,7 @@ Kembalikan HANYA JSON valid dengan 5 key string berbahasa Indonesia yang tajam d
                     llmConfig: llmCfg,
                     apiSurface: 'chat',
                   });
-                  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+                  const r = await meteredFetch('https://api.openai.com/v1/chat/completions', {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',

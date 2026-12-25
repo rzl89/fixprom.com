@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import handler from '../../api/generate.js';
 
-const { charge, hold } = vi.hoisted(() => ({ charge: vi.fn(), hold: vi.fn() }));
+const { charge, hold, usage } = vi.hoisted(() => ({ charge: vi.fn(), hold: vi.fn(), usage:{rows:new Map(),fail:false} }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'test-user' } } }) },
@@ -15,6 +15,19 @@ vi.mock('@supabase/supabase-js', () => ({
       return { data: { success: true, balance: 257 } };
     },
     from: (table) => ({
+      async insert(row) {
+        if (table !== 'openai_usage_calls' || usage.fail) return { error:{ code:'DB_UNAVAILABLE' } };
+        if (usage.rows.has(row.id)) return { error:{ code:'23505' } };
+        usage.rows.set(row.id,{...row});
+        return {error:null};
+      },
+      update(result) {
+        return {eq:async (column,id)=>{
+          const existing=usage.rows.get(id);
+          if (table!=='openai_usage_calls' || column!=='id' || !existing) return {error:{code:'MISSING_ATTEMPT'}};
+          usage.rows.set(id,{...existing,...result}); return {error:null};
+        }};
+      },
       select() {
         return this;
       },
@@ -41,6 +54,8 @@ const idea = {
   conflict: 'Darman menghalangi Rani.',
 };
 afterEach(() => {
+  usage.rows.clear();
+  usage.fail=false;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   hold.mockReset();
