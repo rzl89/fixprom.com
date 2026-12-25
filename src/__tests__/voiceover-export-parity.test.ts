@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyVoiceoverModeToVideoJson, generateStoryboardVideoJson, validateStoryboardPackage } from '../lib/prompt-compiler';
 import { buildPanelTimelineSpec, synchronizeVideoJsonDuration } from '../lib/flowstoryboard/video-duration.mjs';
+// @ts-expect-error JavaScript server compiler has no standalone declarations.
 import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
+// @ts-expect-error JavaScript MCP route has no standalone declarations.
 import { executeTool } from '../../api/mcp.js';
 
 const watch = [
@@ -88,13 +90,13 @@ describe('category-specific voiceover survives final Web and MCP output',()=>{
     vid.audio_design.voiceover.lines=actual;
     const res=(await executeTool('flowstoryboard_validate',{category_id:categoryId,duration_preset:'30s',image_json:img,video_json:vid})).structuredContent;
     expect(res.canonical_video_json.audio_design.voiceover.lines).toEqual(actual);
-    expect(res.checks.find(c=>c.id==='video.voiceover.windows')?.status).toBe('pass');
+    expect(res.checks.find((c: { id: string; status: string })=>c.id==='video.voiceover.windows')?.status).toBe('pass');
     expect(res.canonical_video_json.audio_design.voiceover.total_word_limit).not.toContain('maximum 15 spoken');
     if (categoryId === 'time-travel') {
       vid.audio_design.voiceover.lines = actual.filter((_,i)=>i!==2 && i!==4);
       const sparse=(await executeTool('flowstoryboard_validate',{category_id:categoryId,duration_preset:'30s',image_json:img,video_json:vid})).structuredContent;
       expect(sparse.canonical_video_json.audio_design.voiceover.lines).toEqual(vid.audio_design.voiceover.lines);
-      expect(sparse.checks.find(c=>c.id==='video.voiceover.windows')?.status).toBe('pass');
+      expect(sparse.checks.find((c: { id: string; status: string })=>c.id==='video.voiceover.windows')?.status).toBe('pass');
     }
   });
 });

@@ -183,6 +183,8 @@ declare module '@/lib/flowstoryboard/video-duration.mjs' {
     commercialMaxWords: number;
     playbookWordBudgetLabel: string;
     sliceSummaryLabel: string;
+    commercialCopyProfile?: { panelWordCaps: number[]; maxWords: number; targetMin: number; activePanels: number[]; endBufferSeconds: number; label: string; coverage: string };
+    travelSpeechProfile?: { panelWordCaps: number[]; maxWords: number; targetMin: number; activePanels: number[]; endBufferSeconds: number; label: string; coverage: string };
     microdramaDialogueBudget?: { seconds: number; minWords: number; maxWords: number; ceiling: number };
   }
 

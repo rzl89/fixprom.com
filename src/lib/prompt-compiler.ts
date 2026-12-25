@@ -1134,6 +1134,7 @@ function compileVideo(
     isPlaybook ? 15 : 10
   );
   const timelineSpec = buildPanelTimelineSpec(durationSec, panelCount, project.categoryId);
+  const speechProfile = timelineSpec.commercialCopyProfile || timelineSpec.travelSpeechProfile;
   const targetEngine = project.targetModel || project.selectedIdea?.targetModel || 'universal-neutral';
   const projectDialogueMode =
     project.categoryId === 'microdrama'
@@ -1331,7 +1332,7 @@ function compileVideo(
           'Crisp Foley: footsteps, kinetic impacts, environment ambience — Dynamic mix: foreground Foley during speech pauses; duck background bed -8 dB beneath spoken VO.',
         voiceover: includeVo
           ? {
-              coverage_rule: (timelineSpec.commercialCopyProfile || timelineSpec.travelSpeechProfile) ? (timelineSpec.commercialCopyProfile || timelineSpec.travelSpeechProfile).coverage + ' ' + (timelineSpec.commercialCopyProfile || timelineSpec.travelSpeechProfile).label : `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
+              coverage_rule: speechProfile ? speechProfile.coverage + ' ' + speechProfile.label : `Natural conversational pacing (~2.0 words/sec, max ${timelineSpec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${timelineSpec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
               voice_match_rule:
                 project.categoryId === 'time-travel' && !isCharacterDialogue ? 'Natural Indonesian travel-vlogger voice; off-camera in POV, matched visible host only.' : isCharacterDialogue
                   ? 'Each dialogue line has separate speaker metadata. lines[].speaker identifies the character voice; lines[].line contains ONLY the spoken sentence. Never pronounce speaker names, arrows, colons, or labels. Match each character to a distinct stable voiceStyle from the Character Bible. Only the named speaker lip-syncs; visible listeners keep lips closed.'
@@ -1586,6 +1587,7 @@ export function applyVoiceoverModeToVideoJson(
     isPlaybook ? 15 : 10
   );
   const spec = buildPanelTimelineSpec(durationSec, activePanelTotal, project.categoryId);
+  const speechProfile = spec.commercialCopyProfile || spec.travelSpeechProfile;
   const projectCameraMode = project.cameraMode || project.selectedIdea?.cameraMode || 'auto';
 
   if (isPlaybook || spec.commercialCopyProfile || spec.travelSpeechProfile) {
@@ -1699,7 +1701,7 @@ export function applyVoiceoverModeToVideoJson(
       audio_design: {
         ...videoJson.audio_design,
         voiceover: {
-          coverage_rule: (spec.commercialCopyProfile || spec.travelSpeechProfile) ? (spec.commercialCopyProfile || spec.travelSpeechProfile).coverage + ' ' + (spec.commercialCopyProfile || spec.travelSpeechProfile).label : `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
+          coverage_rule: speechProfile ? speechProfile.coverage + ' ' + speechProfile.label : `Natural conversational pacing (~2.0 words/sec, max ${spec.maxSpokenPanels} spoken beats across ${durationSec}s; balanced -14 LUFS vocal loudness with -3 dBTP headroom — never 0 dBFS clipping; ambient SFX foregrounded in pauses & ducked -8 dB under speech; all VO finishes >= ${spec.endBufferSeconds.toFixed(1)}s before ${durationSec}.0s so final word never cuts off).`,
           voice_match_rule:
             (project.categoryId === 'time-travel' && !isCharacterDialogueMode ? 'Natural Indonesian travel-vlogger voice; off-camera in POV, matched visible host only.' : 'voice matches canonical character identity with crisp, unhurried articulation (~125-135 WPM); strictly obey the active speaker and silent listener on each panel.') +
             (isCharacterDialogueMode
