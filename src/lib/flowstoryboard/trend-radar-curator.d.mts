@@ -39,6 +39,7 @@ export function curateWeeklyTrendsWithAi(options: {
   existingItems?: TrendObservation[];
   now?: Date;
   preferredModel?: string;
+  fetchImpl?: typeof fetch;
 }): Promise<{
   ok: boolean;
   source: TrendRefreshSource;

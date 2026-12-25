@@ -906,6 +906,7 @@ export default async function handler(req, res) {
   const { action, payload } = req.body || {};
   const meter = createMeter(vaultSupabase, authData.user.id, action, payload?.categoryId || payload?.idea?.categoryId);
   async function reservation(step) {
+    if (step === 'hold' || step === 'finish') meter.assertRecorded();
     const { data, error } = await vaultSupabase.rpc('storyboard_reservation', {
       p_user: authData.user.id, p_action: meter.actionId, p_step: step, p_category: meter.category,
     });
@@ -1307,6 +1308,7 @@ export default async function handler(req, res) {
     }
 
     async function chargeAccountCredits(authCtx, requiredCredits, actionName, meta = {}) {
+      meter.assertRecorded();
       if (!authCtx || authCtx.isByok) {
         return { newBalance: authCtx?.currentBalance, chargedCredits: 0 };
       }
@@ -4146,13 +4148,14 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         if (result.ok && (!result.imageDataUrl || Buffer.byteLength(result.imageDataUrl) > 4_300_000)) {
           result = { ok:false, status:502, reason:'IMAGE_DELIVERY_FAILED', error:'Gambar kosong atau terlalu besar untuk dikirim.' };
         }
+        meter.assertRecorded();
         if (reserved && result.ok) {
           receipt = await reservation('finish');
           if (!receipt?.ok) return res.status(409).json({ success:false, error:'BUNDLE_SETTLEMENT_FAILED',
             message:'Paket tidak dapat diselesaikan. Periksa saldo sebelum mencoba lagi.' });
         }
       } finally {
-        if (reserved && !result?.ok) await reservation('release');
+        if (reserved && (!result?.ok || meter.blocked)) await reservation('release');
       }
 
       if (!result.ok) {

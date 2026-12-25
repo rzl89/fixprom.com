@@ -9,6 +9,8 @@ import {
   emptyFilter,
   price,
   day,
+  allocationNote,
+  reportView,
   type Call,
   type Data,
 } from '../lib/usage-report';
@@ -31,13 +33,15 @@ const api = {
 };
 function setup() {
   const insert = vi.fn().mockResolvedValue({ error: null });
-  const db = { from: () => ({ insert }) };
-  return { insert, meter: createMeter(db, 'user', 'develop_story', 'microdrama') };
+  const eq = vi.fn().mockResolvedValue({error:null});
+  const update = vi.fn((_row: Record<string, unknown>)=>({eq}));
+  const db = { from: () => ({ insert, update }) };
+  return { insert, update, eq, db, meter: createMeter(db, 'user', 'develop_story', 'microdrama') };
 }
 
 describe('OpenAI usage', () => {
   it('records retries and key fallback without exposing the request or changing its response', async () => {
-    const { meter, insert } = setup();
+    const { meter, insert, update, eq } = setup();
     vi.stubGlobal(
       'fetch',
       vi
@@ -53,26 +57,31 @@ describe('OpenAI usage', () => {
     expect(insert.mock.calls[0][0]).toMatchObject({
       action_id: meter.actionId,
       source: 'admin_image',
-      status: 'failed',
-      total_tokens: null,
+      status: 'pending',
     });
+    expect(update.mock.calls[0][0]).toMatchObject({status:'failed',total_tokens:null});
     expect(insert.mock.calls[1][0]).toMatchObject({
       action_id: meter.actionId,
       source: 'server_env_failover',
+      status: 'pending',
+      requested_model: 'gpt-requested',
+      requested_image_model: 'image-requested',
+    });
+    expect(update.mock.calls[1][0]).toMatchObject({
       status: 'success',
       total_tokens: 150,
       cached_tokens: 25,
       images: 1,
       request_id: 'req_123',
       actual_model: 'gpt-actual',
-      requested_model: 'gpt-requested',
       image_model: 'image-actual',
-      requested_image_model: 'image-requested',
     });
-    expect(JSON.stringify(insert.mock.calls)).not.toMatch(/test-secret|test-backup|sensitive-/);
+    expect(eq.mock.calls[0][1]).toBe(insert.mock.calls[0][0].id);
+    expect(eq.mock.calls[1][1]).toBe(insert.mock.calls[1][0].id);
+    expect(JSON.stringify([insert.mock.calls,update.mock.calls])).not.toMatch(/test-secret|test-backup|sensitive-/);
   });
   it('records admin Gemini text and image calls without exposing the API key', async () => {
-    const { meter, insert } = setup();
+    const { meter, insert, update, eq } = setup();
     const gemUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent';
     vi.stubGlobal(
       'fetch',
@@ -105,6 +114,9 @@ describe('OpenAI usage', () => {
       source: 'admin_gemini',
       phase: 'image',
       requested_model: 'gemini-helium',
+      status:'pending',
+    });
+    expect(update.mock.calls[0][0]).toMatchObject({
       actual_model: 'gemini-helium',
       image_model: 'gemini-helium',
       input_tokens: 200,
@@ -117,29 +129,54 @@ describe('OpenAI usage', () => {
     expect(JSON.stringify(insert.mock.calls)).not.toContain('AQ.test-secret-gemini-key');
   });
   it('excludes user keys and other providers', async () => {
-    const { meter, insert } = setup();
+    const { meter, insert, update, eq } = setup();
     vi.stubGlobal('fetch', vi.fn());
     await meter.fetchFor('client_custom', 'text')(url, init);
     await meter.fetchFor('server_env', 'text')('https://example.org/v1/responses', init);
     expect(insert).not.toHaveBeenCalled();
   });
   it('retains a network failure without inventing token counts', async () => {
-    const { meter, insert } = setup();
+    const { meter, insert, update, eq } = setup();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await expect(meter.fetchFor('admin_primary', 'review')(url, init)).rejects.toThrow('offline');
-    expect(insert.mock.calls[0][0]).toMatchObject({
-      status: 'network_error',
-      phase: 'review',
-      total_tokens: null,
-      http_status: null,
-    });
+    expect(insert.mock.calls[0][0]).toMatchObject({ status:'pending', phase:'review' });
+    expect(update.mock.calls[0][0]).toMatchObject({status:'network_error',total_tokens:null,http_status:null});
   });
-  it('does not fail generation if logging fails', async () => {
-    const { meter, insert } = setup();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(api)));
+  it('fails closed before provider dispatch if no durable attempt can be created', async () => {
+    const { meter, insert, update } = setup();
+    const provider = vi.fn().mockResolvedValue(Response.json(api));
+    vi.stubGlobal('fetch',provider);
     insert.mockRejectedValue(new Error('database'));
-    const r = await meter.fetchFor('server_env', 'text')(url, init);
+    await expect(meter.fetchFor('server_env','text')(url,init)).rejects.toMatchObject({code:'USAGE_METER_UNAVAILABLE',status:503});
+    expect(provider).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(meter.blocked).toBe(true);
+    expect(()=>meter.assertRecorded()).toThrow('Pencatatan');
+    await expect(meter.fetchFor('server_env','review')(url,init)).rejects.toMatchObject({code:'USAGE_METER_UNAVAILABLE'});
+    expect(provider).not.toHaveBeenCalled();
+    expect(insert.mock.calls[0][0].id).toBe(insert.mock.calls[1][0].id);
+  });
+  it('preserves a pending attempt if the result write fails, never retries the provider', async () => {
+    const { meter, insert, update, eq } = setup();
+    const provider = vi.fn().mockResolvedValue(Response.json(api));
+    vi.stubGlobal('fetch',provider);
+    eq.mockRejectedValue(new Error('database'));
+    const r=await meter.fetchFor('server_env','text')(url,init);
     expect(await r.json()).toEqual(api);
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(insert.mock.calls[0][0].status).toBe('pending');
+  });
+  it('records authenticated system jobs and retries only the same attempt ID', async () => {
+    const { db, insert, update } = setup();
+    const meter=createMeter(db,undefined,'cron_refresh_trends',undefined);
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json(api)));
+    insert.mockRejectedValueOnce(new Error('database'));
+    await meter.fetchFor('admin_gemini','text')(url,init);
+    expect(insert.mock.calls[0][0]).toMatchObject({user_id:null,feature:'cron_refresh_trends'});
+    expect(insert.mock.calls[1][0].id).toBe(insert.mock.calls[0][0].id);
+    expect(update.mock.calls[0][0]).toMatchObject({status:'success'});
   });
   it('does not add cached input twice or treat missing counts as zero', () => {
     expect(
@@ -269,4 +306,44 @@ describe('Master only', () => {
     expect(upsert).toHaveBeenCalledExactlyOnceWith(rate, { onConflict: 'model,effective' });
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
   });
+});
+
+describe('simplified admin report', () => {
+  it('separates API calls and credit transactions without hiding independent rows', () => {
+    const rows=buildRows({...data, credits:[tx,{...tx,id:'legacy',action_id:null}]});
+    expect(reportView(rows,'api')).toHaveLength(1);
+    expect(reportView(rows,'credits')).toHaveLength(2);
+    expect(metrics(reportView(rows,'api')).calls).toHaveLength(2);
+  });
+  it('recognizes historical subscription allocation as a reset rather than a net grant', () => {
+    const prior={...tx,id:'initial',created_at:'2026-12-09T00:00:00Z',amount:350,balance_after:350,action_type:'subscription_grant'};
+    const reset={...prior,id:'reset',created_at:'2026-12-16T00:00:00Z'};
+    const rows=buildRows({...data,calls:[],credits:[prior,reset],users:[{...data.users[0],credits_balance:350}]});
+    expect(metrics(rows)).toMatchObject({incoming:350,allocations:1,issues:0});
+    expect(allocationNote(rows.flatMap(r=>r.credits).find(c=>c.id==='reset')!)).toContain('saldo sebelumnya 350');
+    const changed=buildRows({...data,calls:[],credits:[prior,reset],users:[{...data.users[0],credits_balance:349}]});
+    expect(metrics(changed).issues).toBe(1);
+  });
+  it('counts pending and missing successful token reports separately, never treats missing as zero',()=>{
+    const rows=buildRows({...data,calls:[{...call,user_id:null,id:'system',status:'pending',total_tokens:null}],credits:[]});
+    expect(rows[0].userId).toBe('system');
+    expect(metrics(rows)).toMatchObject({pending:1,unknownUsage:1,missingSuccessfulUsage:0,tokens:null});
+  });
+});
+
+it('uses Gemini reported thought tokens and counts only actual image parts', ()=>{
+  expect(reportedUsage({
+    modelVersion:'gemini-test',
+    usageMetadata:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:30,totalTokenCount:150},
+    candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'image'}},{inlineData:{mimeType:'audio/wav',data:'not-image'}}]}}]
+  })).toMatchObject({input_tokens:100,output_tokens:50,total_tokens:150,images:1});
+});
+
+it('does not silently bypass accounting for a new or unrecognized platform key source',async()=>{
+  const {meter,insert}=setup();
+  const provider=vi.fn();
+  vi.stubGlobal('fetch',provider);
+  await expect(meter.fetchFor('new_admin_source','text')(url,init)).rejects.toMatchObject({code:'USAGE_METER_UNAVAILABLE'});
+  expect(provider).not.toHaveBeenCalled();
+  expect(insert).not.toHaveBeenCalled();
 });

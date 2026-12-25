@@ -377,3 +377,9 @@
     gap: 12px;
   }
 }
+
+.ur .ur-view { border-bottom: 1px solid #29292f; padding-bottom: 9px; gap: 8px; }
+.ur .ur-view button { min-width: 120px; font-size: 13px; }
+.ur .ur-coverage p { margin-top: 6px; }
+.ur .ur-insights > summary { cursor: pointer; font-weight: 650; }
+.ur .ur-insights > section { margin-top: 12px; }

@@ -22,6 +22,9 @@ import {
   sum,
   balanceIssue,
   movement,
+  allocationNote,
+  reportView,
+  type ReportView,
   dollars,
   rupiah,
 } from '@/lib/usage-report';
@@ -203,8 +206,8 @@ function Rates({
   );
 }
 
-function Chart({ rows }: { rows: Row[] }) {
-  const [mode, setMode] = useState('Kredit');
+function Chart({ rows, view }: { rows: Row[]; view: ReportView }) {
+  const [mode, setMode] = useState(view === 'api' ? 'Panggilan' : 'Kredit');
   const { tx, calls } = metrics(rows);
   const totals = new Map<string, number>();
   function add(t: string, n: number | null) {
@@ -219,7 +222,7 @@ function Chart({ rows }: { rows: Row[] }) {
       <div className="ur-line">
         <h3>Pemakaian harian</h3>
         <div className="ur-controls">
-          {['Kredit', 'Token', 'Panggilan'].map((x) => (
+          {(view === 'credits' ? ['Kredit'] : ['Token', 'Panggilan']).map((x) => (
             <button key={x} aria-pressed={x === mode} onClick={() => setMode(x)}>
               {x}
             </button>
@@ -374,7 +377,7 @@ function Action({ row }: { row: Row }) {
           <span>{time(row.created)} WIB</span>
         </div>
         <div>
-          <b>{row.user?.email || row.userId}</b>
+          <b>{row.user?.email || (row.userId==='system' ? 'Sistem / Admin' : row.userId)}</b>
           <span>
             {calls.length
               ? [...new Set(calls.map((c) => modelProvider(c.actual_model || c.requested_model, c.source)))].join(', ') +
@@ -419,6 +422,7 @@ function Action({ row }: { row: Row }) {
               {t.category_id && ' · ' + t.category_id}
               {t.model && ' · Model transaksi ' + t.model}
             </p>
+            {allocationNote(t) && <p>{allocationNote(t)}</p>}
             {balanceIssue(t) && <strong className="ur-gold">{balanceIssue(t)}</strong>}
           </div>
         ))}
@@ -447,7 +451,7 @@ function Action({ row }: { row: Row }) {
                 'Estimasi USD': dollars(c.usd),
                 'Estimasi rupiah': rupiah(c.idr),
                 'Tarif berlaku': c.rate?.effective,
-                'ID permintaan': c.request_id,
+                'ID permintaan / korelasi': c.request_id,
               }).map(([k, v]) => (
                 <div key={k}>
                   <dt>{k}</dt>
@@ -466,12 +470,13 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
   const [data, setData] = useState<Data>(),
     [error, setError] = useState(''),
     [revision, reload] = useState(0);
+  const [view, setView] = useState<ReportView>(initialUser ? 'credits' : 'api');
   const [filters, set] = useState({ ...emptyFilter, query: initialUser }),
     [range, setRange] = useState(0),
     [limit, setLimit] = useState(25);
   const [exportError, setExportError] = useState('');
   function update(patch: Partial<typeof filters>) {
-    set({ ...filters, ...patch });
+    set(current => ({ ...current, ...patch }));
     setLimit(25);
   }
   function refresh() {
@@ -491,7 +496,7 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
     return () => ctrl.abort();
   }, [revision]);
   const all = useMemo(() => (data ? buildRows(data) : []), [data]);
-  const rows = useMemo(() => filtered(all, filters), [all, filters]);
+  const rows = useMemo(() => reportView(filtered(all, filters), view), [all, filters, view]);
   if (!data)
     return (
       <div className="ur">
@@ -509,13 +514,11 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
     );
   const m = metrics(rows);
   const distinctModels = unique(data.calls.flatMap(models));
-  const distinctProviders = unique(
-    data.calls.map((c) => modelProvider(c.actual_model || c.requested_model, c.source))
-  );
+  const distinctProviders = unique(data.calls.map(c=>modelProvider(c.actual_model || c.requested_model,c.source)));
   const ratedModels = new Set(data.rates.map((r) => r.model));
   const unpricedModels = unique(
     data.calls
-      .map((c) => c.actual_model)
+      .map((c) => c.actual_model || c.requested_model)
       .filter((model): model is string => Boolean(model && !ratedModels.has(model)))
   );
   const hasAdvancedFilter = Boolean(filters.provider || filters.model || filters.source || filters.status);
@@ -548,8 +551,7 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
         <div>
           <h2>Laporan Pemakaian</h2>
           <p>
-            Kredit Fixprom dan seluruh pemakaian model AI admin/server · Waktu Indonesia Barat. Kunci BYOK
-            pengguna tidak dicatat di sini.
+            Pemakaian model AI dengan kunci admin/server dan mutasi kredit Fixprom dipisah. BYOK dan MCP host-only tidak menggunakan kuota admin. Semua waktu WIB.
           </p>
         </div>
         <div className="ur-controls">
@@ -565,6 +567,14 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
         </div>
       </header>
       {exportError && <p role="alert">{exportError}</p>}
+      <div className="ur-controls ur-view" aria-label="Jenis laporan">
+        {([['api','API Admin'], ['credits','Kredit Fixprom']] as const).map(([id,label]) => (
+          <button key={id} aria-pressed={view===id} onClick={()=>{
+            setView(id);
+            update({provider:'',model:'',source:'',status:'',feature:''});
+          }}>{label}</button>
+        ))}
+      </div>
       <section className="ur-box">
         <div className="ur-line">
           <div className="ur-controls">
@@ -624,7 +634,7 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
             </select>
           </label>
         </div>
-        <details className="ur-advanced" open={hasAdvancedFilter}>
+        {view === 'api' && <details className="ur-advanced" open={hasAdvancedFilter}>
           <summary>Filter lanjutan (Provider, Model, Sumber kunci, Status)</summary>
           <div className="ur-fields">
             {advancedSelects.map(([k, title, options, name]) => (
@@ -641,7 +651,7 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
               </label>
             ))}
           </div>
-        </details>
+        </details>}
         {hasAdvancedFilter && (
           <p>
             Hanya panggilan yang sesuai filter ditampilkan. Kredit mengikuti transaksi tindakan terkait dan
@@ -650,58 +660,42 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
         )}
       </section>
       <div className="ur-stats ur-stats-4">
-        {[
-          [
-            'Kredit terpakai',
-            fmt(m.used),
-            fmt(m.tx.length) +
-              ' transaksi · masuk ' +
-              fmt(m.incoming) +
-              (m.refunds > 0 ? ' (refund ' + fmt(m.refunds) + ')' : ''),
-          ],
-          [
-            'Total token AI',
-            m.calls.length === 0 ? '0' : fmt(m.tokens),
-            m.calls.length === 0
-              ? 'Belum ada panggilan'
-              : recordedTokenCalls + ' dari ' + m.calls.length + ' panggilan tercatat',
-          ],
-          [
-            'Panggilan API',
-            fmt(m.calls.length),
-            m.calls.length === 0
-              ? '0 gambar'
-              : fmt(m.images) +
-                ' gambar' +
-                (distinctProviders.length ? ' · ' + distinctProviders.join(', ') : ''),
-          ],
-          [
-            'Estimasi biaya',
-            m.calls.length === 0 ? '—' : dollars(m.usd),
-            m.calls.length === 0
-              ? 'Belum ada panggilan'
-              : m.priced === 0
-              ? 'Tarif belum diatur · 0/' + m.calls.length
-              : rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length,
-          ],
-        ].map(([k, v, t]) => (
+        {(view === 'api' ? [
+          ['Upaya panggilan AI', fmt(m.calls.length), fmt(m.successes) + ' berhasil · ' + fmt(m.failed) + ' gagal' + (m.pending ? ' · '+fmt(m.pending)+' belum konfirmasi' : '')],
+          ['Token tercatat', m.calls.length ? fmt(m.tokens) : '0', fmt(recordedTokenCalls) + ' dari ' + fmt(m.calls.length) + ' panggilan'],
+          ['Gambar tercatat', m.calls.length ? fmt(m.images) : '0', 'Hanya jumlah yang dilaporkan provider'],
+          ['Estimasi biaya', m.priced ? dollars(m.usd) : 'Belum tersedia', m.priced ? rupiah(m.idr) + ' · ' + m.priced + '/' + m.calls.length + ' terhitung' : 'Tarif atau data pemakaian belum lengkap'],
+        ] : [
+          ['Kredit dipakai', fmt(m.used), 'Total debit pemakaian'],
+          ['Kredit masuk bersih', fmt(m.incoming), 'Tidak menghitung ulang alokasi paket'],
+          ['Pengembalian', fmt(m.refunds), 'Refund kredit'],
+          ['Transaksi', fmt(m.tx.length), m.issues ? fmt(m.issues)+' selisih perlu diperiksa' : 'Tidak ada selisih terdeteksi'],
+        ]).map(([k,v,t]) => (
           <article className="ur-box" key={k}>
-            <span>{k}</span>
-            <strong>{v}</strong>
-            <span>{t}</span>
+            <span>{k}</span><strong>{v}</strong><span>{t}</span>
           </article>
         ))}
       </div>
-      {m.issues > 0 && (
-        <strong className="ur-gold">
-          Selisih saldo pada {m.issues} transaksi. Buka rincian yang bertanda ⚠.
-        </strong>
-      )}
+      {view === 'api' ? <section className="ur-box ur-coverage">
+        <h3>Status pencatatan</h3>
+        <p>{data.calls.length ? 'Data API tersedia sejak ' + day(data.calls.reduce((min,c)=>Math.min(min,Date.parse(c.created_at)),Infinity)) + ' WIB. ' : 'Belum ada panggilan pada filter ini. '}
+          {m.unknownUsage > 0 && fmt(m.unknownUsage)+' panggilan tanpa token yang dilaporkan provider. '}
+          {m.missingSuccessfulUsage>0 && fmt(m.missingSuccessfulUsage)+' panggilan berhasil belum memiliki token. '}
+          {m.pending>0 && fmt(m.pending)+' panggilan belum terkonfirmasi; periksa catatan provider. '}
+          {m.blocked>0 && fmt(m.blocked)+' panggilan diblokir sebelum AI. '}
+          {m.priced < m.calls.length && 'Biaya belum lengkap; nilai tercatat bukan total tagihan provider. '}
+          Biaya tool tambahan dan pajak tidak dihitung otomatis.
+        </p>
+      </section> : <>
+        {m.allocations > 0 && <p>{m.allocations} alokasi ulang paket historis; nilai alokasi bukan penambahan saldo.</p>}
+        {m.issues > 0 && <strong className="ur-gold">Selisih saldo pada {m.issues} transaksi. Buka rincian yang bertanda ⚠.</strong>}
+      </>}
       {rows.length > 0 && (
-        <>
-          <Chart rows={rows} />
+        <details className="ur-box ur-insights" key={view}>
+          <summary>Grafik dan ringkasan detail</summary>
+          <Chart rows={rows} view={view} />
           <Rankings rows={rows} choose={(query) => update({ query })} />
-        </>
+        </details>
       )}
       <section className="ur-box">
         <h3>Riwayat · {fmt(rows.length)} tindakan</h3>
@@ -743,12 +737,12 @@ export function UsageReport({ initialUser = '' }: { initialUser?: string }) {
           </div>
         )}
       </section>
-      <Rates
+      {view === 'api' && <Rates
         rates={data.rates}
         names={distinctModels}
         unpricedModels={unpricedModels}
         refresh={refresh}
-      />
+      />}
     </div>
   );
 }
