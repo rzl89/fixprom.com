@@ -9,11 +9,11 @@ const run = (id, args) =>
   intake({ id, subcategories: topics[id] }, args, FLOWSTORYBOARD_STYLES_REGISTRY, ['15s', '30s', '60s']);
 describe('Brief and review', () => {
   it.each(MCP_ALL_24_CATEGORIES.filter((c) => !['affiliate-marketing', 'product-story'].includes(c.id)))(
-    '$id combines references, summarizes video settings and waits for review',
+    '$id asks for the core idea and waits for a guided review',
     ({ id }) => {
       const first = run(id, {}).structuredContent;
       expect(first.stage).toBe('brief');
-      expect(first.questions.map((q) => q.id)).toEqual(id==='microdrama'?['genre','dramaStory','totalEpisodes','duration','culturalStylePreset','references']:id === 'time-travel' ? ['timeTravelLocationId','duration','cameraMode','references'] : ['topic', 'action', 'references']);
+      expect(first.questions.map((q) => q.id)).toEqual(id === 'microdrama' ? ['dramaStory'] : id === 'time-travel' ? ['timeTravelLocationId'] : ['topic']);
       const media = getCategoryMediaRule(id);
       const keys = first.referenceSlots.map((s) => s.id);
       expect(keys.includes('imageARef')).toBe(Boolean(media.supportsModelUpload));
@@ -24,7 +24,7 @@ describe('Brief and review', () => {
         const third = run(id, { answers }).structuredContent;
         expect(third.stage).toBe('review');
         expect(third.choices.map((x) => x.id)).toEqual(['generate', 'edit', 'back']);
-        expect(run(id, third.choices[2].next.arguments).structuredContent.stage).toBe('brief');
+        if (action !== 'ideas') expect(run(id, third.choices[2].next.arguments).structuredContent.stage).toBe('brief');
         const done = run(id, third.choices[0].next.arguments);
         expect(done.inputs).toMatchObject({
           categoryId: id,
@@ -115,3 +115,40 @@ it.each([8, 10, 15, 30, 45, 60])(
     }
   },
 );
+
+
+it('starts a complete explicit request without a review and defaults spoken copy to Indonesian', () => {
+  const args = { generateNow: true, answers: { topic: 'Sehari di Majapahit', action: 'storyboard' } };
+  expect(run('time-travel', args).inputs).toMatchObject({
+    voiceoverLanguage: 'ID', duration: '30s', cameraMode: 'auto', renderImage: false,
+  });
+  expect(run('stickman', args).inputs).toMatchObject({ voiceoverLanguage: 'NONE' });
+  expect(run('time-travel', { ...args, generateNow: false }).structuredContent.stage).toBe('review');
+  expect(run('time-travel', { ...args, confirmReview: 'stale' }).structuredContent.stage).toBe('review');
+});
+
+it('asks for the two required product inputs together and retains an explicit language override', () => {
+  const args = { generateNow: true, answers: { dialogLanguage: 'english', duration: '30s', action: 'storyboard' } };
+  const missing = run('product-story', args).structuredContent;
+  expect(missing.generateNow).toBe(true);
+  expect(missing.questions.map((q) => q.id)).toEqual(['productName', 'imageBRef']);
+  const result = run('product-story', {
+    generateNow: missing.generateNow,
+    answers: { ...missing.answers, productName: 'Sabun', imageBRef: 'Sabun pada kemasan karton' },
+  });
+  expect(result.inputs).toMatchObject({ dialogLanguage: 'english', duration: '30s', renderImage: false });
+  expect(result.product.instructions).toContain('Berikan prompt gambar storyboard dalam teks');
+});
+
+
+it('keeps generator settings out of the form and falls back to Universal for an unknown generator', () => {
+  for (const id of ['time-travel', 'affiliate-marketing', 'product-story']) {
+    const form = run(id, { configure: true, answers: { targetModel: 'unknown' } }).structuredContent;
+    expect(form.questions.every((q) => q.id !== 'targetModel')).toBe(true);
+    const answers = { topic: 'Majapahit', productName: 'Lensa', imageBRef: 'Lensa pada kardus' };
+    expect(run(id, { generateNow: true, answers: { ...answers, targetModel: 'unknown' } }).inputs.targetModel)
+      .toBe('universal-neutral');
+    expect(run(id, { generateNow: true, answers: { ...answers, targetModel: 'google-veo-3-1' } }).inputs.targetModel)
+      .toBe('google-veo-3-1');
+  }
+});

@@ -31,40 +31,59 @@ const catalog = [
 describe('Fixprom remote MCP chat flow', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it('does not advertise UI metadata or serve old widget HTML', async () => {
+  it('advertises the clickable intake without serving old widget HTML', async () => {
     const hello = await rpc('initialize');
     expect(hello.status).toBe(200);
-    expect(hello.body.result.capabilities).toEqual({ tools: {} });
-    expect(hello.body.result.instructions).toContain('Tampilkan hanya dua pilihan');
+    expect(hello.body.result.capabilities).toEqual({ tools: {}, resources: {} });
+    expect(hello.body.result.instructions).toContain('Tampilkan tiga pilihan awal');
     const list = (await rpc('tools/list')).body.result.tools;
     expect(list).toHaveLength(17);
     expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
     expect(hello.body.result.instructions).toContain('Di Gemini gunakan hanya akun Gemini pengguna');
     expect(hello.body.result.instructions).toContain('Jangan tambahkan catatan biaya');
-    expect(list.every((tool) => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
-    expect((await rpc('resources/list')).body.result.resources).toEqual([]);
+    const [resource] = (await rpc('resources/list')).body.result.resources;
+    expect(list.find(tool => tool.name === 'start_flowstoryboard')._meta.ui.resourceUri).toBe(resource.uri);
+    const widget = (await rpc('resources/read', { uri: resource.uri })).body.result.contents[0];
+    expect(widget.mimeType).toBe('text/html;profile=mcp-app');
+    expect(widget.text).toContain("button.addEventListener('click'");
+    expect(() => new Function(widget.text.split('<script>')[1].split('</script>')[0])).not.toThrow();
     const old = await rpc('resources/read', { uri: 'ui://widget/flowstoryboard-quick-studio.html' });
     expect(old.status).toBe(404);
     expect(old.body.result).toBeUndefined();
   });
 
-  it('starts with exactly two paths and counts only currently active viral categories', async () => {
+  it('starts with three paths and opens one form for the selected mode or viral category', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: catalog })));
-    const show = async (args) => (await rpc('tools/call', { name: 'start_flowstoryboard', arguments: args })).body.result;
-    const home = await show({});
+    const call = async (name, args) => (await rpc('tools/call', { name, arguments: args })).body.result;
+    const follow = (choice) => call(choice.next.tool, choice.next.arguments);
+    const home = await call('start_flowstoryboard', {});
     expect(home.structuredContent.choices.map((choice) => choice.label)).toEqual([
-      'Produk Affiliate & Iklan', '2 Kategori Ide Konten Viral',
+      'Affiliate Vlog UGC', 'Iklan Cinematic Professional', 'Kategori Ide Konten Viral',
     ]);
-    expect(home.content[0].text).not.toContain('Perjalanan Waktu');
-    const commercial = await show(home.structuredContent.choices[0].next.arguments);
-    expect(commercial.structuredContent.choices.map((choice) => [choice.label, choice.next.tool])).toEqual([
-      ['Iklan Cinematic Professional', 'start_product_ad'], ['Affiliate Vlog UGC', 'start_flowstoryboard'],
+    const [affiliate, ads, viral] = home.structuredContent.choices;
+    for (const choice of [affiliate, ads]) {
+      const { structuredContent: form } = await follow(choice);
+      expect(form.form).toBe(true);
+      expect(form.questions.map(q => q.id)).toEqual([
+        'aspectRatio','visualStyleId','duration','dialogueMode','action','productName','imageBRef',
+      ]);
+      expect(form.questions.find(q => q.id === 'dialogueMode').options.map(o => o.id)).toContain('none');
+      const submitted = await call(form.nextTool, {
+        categoryId: form.categoryId,
+        answers: { ...form.answers, productName: 'Tumbler', duration: '30s', aspectRatio: '16:9', dialogueMode: 'none' },
+      });
+      expect(submitted.structuredContent.questions.map(q => q.id)).toEqual(['imageBRef']);
+      expect(submitted.structuredContent.answers).toMatchObject({
+        duration: '30s', aspectRatio: '16:9', dialogueMode: 'none', dialogLanguage: 'indonesian', targetModel: 'universal-neutral',
+      });
+    }
+    const categories = await follow(viral);
+    expect(categories.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
+    const picked = await follow(categories.structuredContent.choices[0]);
+    expect(picked.structuredContent.form).toBe(true);
+    expect(picked.structuredContent.questions.map(q => q.id)).toEqual([
+      'timeTravelLocationId','duration','aspectRatio','visualStyleId','cameraMode','dialogueMode','action',
     ]);
-    const viral = await show(home.structuredContent.choices[1].next.arguments);
-    expect(viral.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
-    const picked = await show(viral.structuredContent.choices[0].next.arguments);
-    expect(picked.structuredContent.stage).toBe('brief');
-    expect(picked.structuredContent.questions.map(q=>q.id)).toEqual(['timeTravelLocationId','duration','cameraMode','references']);
     expect(picked.structuredContent.answers.action).toBe('render');
     expect(picked.content[0].text).toContain('Detik terakhir Titanic');
   });
@@ -102,8 +121,11 @@ describe('Fixprom remote MCP chat flow', () => {
     for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
       const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
       expect(JSON.stringify(step)).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
-      expect(step.structuredContent.stage).toBe('video');
-      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['aspectRatio','visualStyleId','duration','dialogLanguage','dialogueMode','targetModel']);
+      expect(step.structuredContent.stage).toBe('product');
+      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['imageBRef']);
+      expect(step.structuredContent.answers).toMatchObject({
+        productName: 'Sabun', aspectRatio: '9:16', duration: '15s', dialogLanguage: 'indonesian',
+      });
     }
   });
 
@@ -168,11 +190,10 @@ describe('Production plan in chat', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
     const ask = async (args) => (await rpc('tools/call',{name:'start_flowstoryboard',
       arguments:{categoryId,...args}})).body.result.structuredContent;
-    const settings = await ask({});
-    const answers = Object.fromEntries(settings.questions.map(q=>[q.id,q.options[0].id]));
-    expect(answers.visualStyleId).toBe(categoryId==='product-story'?'cinematic':'pov');
-    const details = await ask({answers});
-    expect(details.questions.filter(q=>q.required).map(q=>q.id)).toEqual(['productName','imageBRef']);
+    const details = await ask({});
+    const answers = { ...details.answers };
+    expect(answers.visualStyleId).toBe('auto');
+    expect(details.questions.map(q=>q.id)).toEqual(['productName','imageBRef']);
     Object.assign(answers,{productName:'Lensa',imageBRef:'skip'});
     expect((await ask({answers})).stage).toBe('product');
     answers.imageBRef='Lensa hitam';
