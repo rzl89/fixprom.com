@@ -314,6 +314,19 @@ export const BYOK_DYNAMIC_CAPABILITIES = Object.freeze({
   renderful: Object.freeze(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale']),
 });
 
+// Keep retired specs for historical jobs and removal of saved credentials only.
+export const CONNECTABLE_BYOK_PROVIDERS = Object.freeze(
+  BYOK_PROVIDERS.filter(spec => BYOK_DYNAMIC_CAPABILITIES[spec.id]?.length)
+    .sort((a, b) => BYOK_DYNAMIC_CAPABILITIES[b.id].length - BYOK_DYNAMIC_CAPABILITIES[a.id].length)
+);
+
+export function supportsByokScene(modelId) {
+  return CONNECTABLE_BYOK_PROVIDERS.some(spec =>
+    spec.modelId === modelId && spec.id !== 'openrouter' &&
+    BYOK_DYNAMIC_CAPABILITIES[spec.id].includes('text-to-video')
+  );
+}
+
 const BYOK_COMPATIBILITY_MODELS = Object.freeze({
   google_veo: Object.freeze([{ id: 'veo-3.1-generate-preview', name: 'Google Veo 3.1' }]),
   kling: Object.freeze([{ id: 'kling-v2-1-master', name: 'Kling Master' }]),

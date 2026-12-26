@@ -4,7 +4,7 @@ import { useByokStore } from '@/stores/byok-store';
 import { useSubscriptionStore, isPaidTier } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
-import { BYOK_PROVIDERS, getByokProviderSpec, type ByokProviderSpec } from '@/lib/byok-providers.mjs';
+import { BYOK_DYNAMIC_CAPABILITIES, BYOK_SERVICE_LABELS, CONNECTABLE_BYOK_PROVIDERS, getByokProviderSpec, type ByokProviderSpec } from '@/lib/byok-providers.mjs';
 import {
   BentoTile,
   Button,
@@ -107,7 +107,7 @@ export const ByokPage: React.FC = () => {
           </div>
 
           <div className="p-4 rounded-xl bg-paper border border-paper-line text-left space-y-2.5 max-h-56 overflow-y-auto">
-            {BYOK_PROVIDERS.map((spec) => (
+            {CONNECTABLE_BYOK_PROVIDERS.map((spec) => (
               <div key={spec.id} className="flex items-center justify-between text-xs gap-2">
                 <span className="text-ink font-medium truncate">{spec.name}</span>
                 <span className="text-xs font-mono text-ink-muted bg-white px-2 py-0.5 rounded border border-paper-line shrink-0">
@@ -136,9 +136,13 @@ export const ByokPage: React.FC = () => {
     );
   }
 
+  const archived = credentials.filter(c =>
+    c.status !== 'unconfigured' && c.providerId && !BYOK_DYNAMIC_CAPABILITIES[c.providerId]?.length
+  );
+
   const handleOpenConnect = (providerIdOrName: string) => {
     const spec = getByokProviderSpec(providerIdOrName);
-    if (!spec) return;
+    if (!spec || !CONNECTABLE_BYOK_PROVIDERS.includes(spec)) return;
     setActiveSpec(spec);
     setFieldValues({});
     setConnectModalOpen(true);
@@ -253,10 +257,10 @@ export const ByokPage: React.FC = () => {
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-ink">
-                BYOK (Bring Your Own Key) Gambar &amp; Video Connectors
+                BYOK untuk teks, gambar, dan video
               </h2>
               <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
-                Integrasikan akun API pribadi Anda ke konektor gambar dan video resmi. Renderful dapat dipakai untuk membuat gambar sekaligus mengubah gambar menjadi video.
+                Gunakan OpenRouter untuk teks dan analisis gambar di Web Studio. Untuk membuat gambar atau video, pilih penyedia sesuai layanan yang tersedia.
               </p>
             </div>
           </div>
@@ -312,14 +316,19 @@ export const ByokPage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-sm font-bold text-ink">
-            Katalog Konektor BYOK ({BYOK_PROVIDERS.length} Penyedia Resmi)
+            Katalog Konektor BYOK ({CONNECTABLE_BYOK_PROVIDERS.length} Penyedia)
           </h3>
           <Button
             variant="ghost"
             size="sm"
             icon={<Trash2 className="w-3.5 h-3.5 text-red-600" />}
             onClick={async () => {
-              await purgeAllServerCredentials();
+              if (!window.confirm('Hapus semua kunci dari Fixprom, termasuk kunci lama? Kunci di akun penyedia tetap berlaku.')) return;
+              const result = await purgeAllServerCredentials();
+              if (!result.ok) {
+                showToast({ type: 'error', title: 'Gagal menghapus kunci', message: 'Muat ulang status dan coba lagi.' });
+                return;
+              }
               showToast({
                 type: 'info',
                 title: 'Seluruh Kunci Dihapus',
@@ -332,7 +341,7 @@ export const ByokPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {BYOK_PROVIDERS.map((spec) => {
+          {CONNECTABLE_BYOK_PROVIDERS.map((spec) => {
             const cred = credentials.find(
               (c) => c.providerId === spec.id || c.id === spec.credId
             );
@@ -359,6 +368,10 @@ export const ByokPage: React.FC = () => {
                     </Badge>
                   </div>
 
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    {spec.id === 'openrouter' && 'Teks dan analisis gambar · '}
+                    {BYOK_DYNAMIC_CAPABILITIES[spec.id].map(service => BYOK_SERVICE_LABELS[service]).join(' · ')}
+                  </p>
                   <div className="p-3 rounded-lg bg-paper border border-paper-line space-y-1 text-xs">
                     <div className="flex items-center justify-between text-xs text-ink-muted">
                       <span>Kunci API:</span>
@@ -421,6 +434,19 @@ export const ByokPage: React.FC = () => {
           })}
         </div>
       </div>
+
+      {archived.length > 0 && (
+        <section className="space-y-3 rounded-xl border border-paper-line bg-white p-5">
+          <h3 className="font-display text-sm font-bold text-ink">Kunci lama</h3>
+          <p className="text-xs text-ink-secondary">Konektor ini sudah tidak tersedia untuk render. Menghapus kunci dari Fixprom tidak mencabutnya di akun penyedia.</p>
+          {archived.map(c => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{c.provider} · {c.maskedKey}</span>
+              <Button variant="danger" size="sm" onClick={() => void handleRevoke(c.providerId!, c.provider)}>Hapus dari Fixprom</Button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Video Generation Jobs Queue Section */}
       <div className="space-y-3 pt-4">
