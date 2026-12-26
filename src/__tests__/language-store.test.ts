@@ -22,7 +22,7 @@ describe('useLanguageStore — Language Switching & Translation Logic', () => {
 
     expect(useLanguageStore.getState().language).toBe('en');
     expect(t('Halo Dunia', 'Hello World')).toBe('Hello World');
-    expect(t('Trend Radar Studio', 'Trend Radar Studio')).toBe('Trend Radar Studio');
+    expect(t('Content Idea Studio', 'Content Idea Studio')).toBe('Content Idea Studio');
   });
 
   it('switches to id and returns indonesian strings via t helper', () => {

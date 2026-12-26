@@ -259,7 +259,7 @@ export function shouldRedirectAuthenticatedLanding(params: {
 
 /**
  * Determines the initial view step inside `Content Idea Studio`:
- *  - `'configure_params'` when deep-linked from Trend Radar (`routeState.categoryId`) or Proyek Saya (`?view=result`)
+ *  - `'configure_params'` when deep-linked to a category (`routeState.categoryId`) or Proyek Saya (`?view=result`)
  *  - `'select_category'` by default so the user picks one of 24 categories and immediately enters Parameter Configuration
  */
 export function resolveInitialStudioStep(params: {

@@ -25,9 +25,6 @@
   - Parameter hanya disesuaikan jika vendor resmi memverifikasinya. Fitur yang belum diverifikasi ditandai `unknown`.
 - **Quality Control (QC) Engine**:
   - Memeriksa kesesuaian jumlah adegan, penomoran urut, kelengkapan field, konsistensi waktu (deteksi kontradiksi siang vs malam), serta kelayakan dialog.
-- **Trend Radar**:
-  - Menampilkan observasi tren terverifikasi dari TikTok Creative Center, YouTube Culture & Trends, dan Meta Creator Report.
-  - Bebas angka fiktif atau klaim viralitas halusinasi LLM.
 - **BYOK (Bring Your Own Key) & Zero Video Markup**:
   - Fixprom adalah Prompt Studio, bukan penjual kredit video.
   - Desain keamanan Envelope Encryption (AES-256-GCM + Cloud KMS).
@@ -124,7 +121,6 @@ contentfinder/
 │   ├── pages/
 │   │   ├── idea-studio-page.tsx   # Studio Eksplorasi 19 Kategori Ide
 │   │   ├── prompt-desk-page.tsx   # Production Desk & Editor Adegan
-│   │   ├── trend-radar-page.tsx   # Radar Tren Terverifikasi
 │   │   ├── byok-page.tsx          # Konektor Video BYOK & Antrean Job
 │   │   ├── projects-page.tsx      # Manajemen Proyek
 │   │   └── settings-page.tsx      # Pengaturan Konteks & 9 Golden Rules

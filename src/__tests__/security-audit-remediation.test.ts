@@ -210,17 +210,17 @@ describe('Security Audit Remediation Suite (Run-1 — Priorities 1 to 4)', () =>
       expect(good.method).toBe('pin');
     });
 
-    it('blocks unauthenticated public triggers of cron_refresh_trends with HTTP 401', async () => {
+    it('retires cron_refresh_trends even with a valid cron token', async () => {
       process.env.CRON_SECRET = 'cron_secret_32_bytes_minimum_value!';
       const req = {
         method: 'GET',
-        headers: {},
+        headers: { authorization: 'Bearer ' + process.env.CRON_SECRET },
         query: { action: 'cron_refresh_trends' },
       };
       const res = createMockRes();
       await adminHandler(req, res);
-      expect(res.statusCode).toBe(401);
-      expect(res.body?.error).toBe('UNAUTHORIZED_CRON');
+      expect(res.statusCode).toBe(410);
+      expect(res.body?.error).toBe('FEATURE_RETIRED');
     });
 
     it('removes hardcoded Turnstile secret, fails closed on missing secret or device RPC failure, and binds Turnstile proof tokens', async () => {

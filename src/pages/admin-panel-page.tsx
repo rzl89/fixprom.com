@@ -84,13 +84,11 @@ import {
   MessageCircle,
   Sparkles,
   Image as ImageIcon,
-  TrendingUp,
   Menu,
   X,
 } from 'lucide-react';
 import { CategoryPromptEditor } from '@/components/admin/CategoryPromptEditor';
 import { AiModelGalleryEditor } from '@/components/admin/AiModelGalleryEditor';
-import { TrendRadarAdminEditor } from '@/components/admin/TrendRadarAdminEditor';
 import { PlatformLlmKeyManager } from '@/components/admin/PlatformLlmKeyManager';
 import { AiImageToolsManager } from '@/components/admin/AiImageToolsManager';
 import { CategoryOrderManager } from '@/components/admin/CategoryOrderManager';
@@ -158,7 +156,7 @@ export const AdminPanelPage: React.FC = () => {
   const [loginError, setLoginError] = useState('');
   const usageAccess = useUsageAccess(isAuthenticated, authUser?.id);
   const [usageUser, setUsageUser] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'trends' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [availableImageModels, setAvailableImageModels] = useState<
     Array<{ id: string; label: string; provider: string }>
   >([]);
@@ -1396,7 +1394,6 @@ export const AdminPanelPage: React.FC = () => {
     | 'models'
     | 'aiImageTools'
     | 'prompts'
-    | 'trends'
     | 'categories'
     | 'payment'
     | 'support'
@@ -1459,12 +1456,6 @@ export const AdminPanelPage: React.FC = () => {
           id: 'prompts' as const,
           label: 'System Prompt 24 Kategori',
           icon: <Sparkles className="w-4 h-4 shrink-0" />,
-        },
-        {
-          id: 'trends' as const,
-          label: 'Trend Radar',
-          icon: <TrendingUp className="w-4 h-4 shrink-0" />,
-          badge: settings.trendRadarConfig?.autoRefreshEnabled !== false ? 'Mingguan' : 'Manual',
         },
         {
           id: 'categories' as const,
@@ -2314,8 +2305,6 @@ export const AdminPanelPage: React.FC = () => {
         {/* ══ TAB: 24 System Prompt Kategori ════════════════ */}
         {activeTab === 'prompts' && <CategoryPromptEditor />}
 
-        {/* ══ TAB: Trend Radar & Auto-Update Mingguan ════════════════════════ */}
-        {activeTab === 'trends' && <TrendRadarAdminEditor />}
 
         {/* ══ TAB: Manajemen Kategori (Hide / Maintenance per Target) ═════ */}
         {activeTab === 'categories' && (() => {

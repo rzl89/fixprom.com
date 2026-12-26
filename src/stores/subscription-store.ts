@@ -227,7 +227,7 @@ export const PRICING_PLANS = {
       '1 Brand Style Profile Tersimpan di Packshot Studio',
       'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
       'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',
-      'Trend Radar Studio & opsi Top-Up Kredit kapan saja',
+      'Top-Up Kredit kapan saja',
     ],
   },
   studio: {

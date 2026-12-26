@@ -54,7 +54,7 @@ export function webTrend(config, id) {
     );
   if (!match) return { directiveBlock: '', matchedTrends: [] };
   return {
-    directiveBlock: 'Trend Radar · ' + profile.trend,
+    directiveBlock: 'Inspirasi format · ' + profile.trend,
     matchedTrends: [{ title: profile.trend, platform: 'multi_platform' }],
   };
 }
