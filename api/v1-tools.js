@@ -359,6 +359,8 @@ export async function authenticateUser(authHeader, req, options = {}) {
   const rawCustomKey =
     typeof req?.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
   const hasCustomKey = rawCustomKey.length > 20;
+  if(rawCustomKey.startsWith('sk-or-'))return {ok:false,status:400,error:'OPENROUTER_USE_WEB_BYOK'};
+  if(rawCustomKey && !hasCustomKey && !isGeminiApiKey(rawCustomKey))return {ok:false,status:400,error:'INVALID_CUSTOM_API_KEY'};
 
   // Retired MCP clients must stop before account lookup, billing or provider selection.
   if (verifyInternalMcpHeaders(req)) {
@@ -480,6 +482,7 @@ export async function authenticateUser(authHeader, req, options = {}) {
         (!userProfile.subscription_expires_at || new Date(userProfile.subscription_expires_at) > new Date());
       const hasCredits = (userProfile.credits_balance || 0) > 0;
       const isByok = Boolean(isPro && hasCustomKey);
+      if(hasCustomKey&&!isByok)return {ok:false,status:403,error:'CREATOR_PRO_REQUIRED',message:'BYOK khusus pelanggan Pro/Studio aktif. Tidak ada fallback ke API admin.'};
 
       // External Developer API Keys (`fxp_`) and OAuth 2.1 tokens strictly require active Creator Pro / Studio Business
       if ((authSource === 'api_key' || authSource === 'oauth_jwt') && !isPro) {
@@ -627,6 +630,7 @@ export default async function handler(req, res) {
   const action = req.query.action || req.body?.action || (req.url || '').split('/').pop()?.split('?')[0];
   const authHeader = req.headers.authorization || req.headers['x-fixprom-key'] || req.headers['x-api-key'];
   const customApiKey = req.body?.customApiKey;
+  if(String(customApiKey||'').trim().startsWith('sk-or-')) return res.status(400).json({error:'OPENROUTER_USE_WEB_BYOK',message:'Gunakan OpenRouter melalui Web Studio BYOK Connect.'});
 
   // ── 1. Tool: List Categories ──────────────────────────────────────────────
   if (action === 'categories' || action === 'list_categories') {

@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -47,6 +48,7 @@ function downloadDataUrlFile(dataUrl: string, filename: string) {
 export const CharacterTurnaroundWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const openRouterActive=useOpenRouterEnabled();
   const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
   const { returnContext, completeToolToStudio } = useStudioBridgeStore();
   const aiModelGalleryOverrides = useAdminStore((s) => s.settings.aiModelGalleryOverrides);
@@ -85,7 +87,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
   const selectedGalleryModel =
     galleryModels.find((m) => m.id === galleryModelId) || galleryModels[0] || AI_MODEL_GALLERY[0];
 
-  const generateCost = calculateActionCredits(
+  const generateCost = openRouterActive ? 0 : calculateActionCredits(
     quality === 'high' ? 'character_turnaround_high' : 'character_turnaround_medium',
     0
   ).totalCost;
@@ -177,7 +179,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
   };
 
   const handleGenerateTurnaround = async () => {
-    if (!hasSufficientCredits(generateCost)) {
+    if (!openRouterActive && !hasSufficientCredits(generateCost)) {
       showToast({
         type: 'warning',
         title: 'Kredit Tidak Mencukupi',
@@ -217,7 +219,7 @@ export const CharacterTurnaroundWorkspace: React.FC = () => {
         return;
       }
 
-      const res = await fetch('/api/generate', {
+      const res = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

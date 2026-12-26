@@ -1,3 +1,4 @@
+import {useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import { TravelCameraPicker, travelCameras } from '@/components/studio/TravelCameraPicker';
 import { parseDramaBeat } from '@/lib/flowstoryboard/drama-dialogue.mjs';
 import { DramaPicker } from '@/components/studio/DramaPicker';
@@ -455,6 +456,7 @@ export const IdeaStudioPage: React.FC = () => {
 };
 
 const StudioSession: React.FC = () => {
+  const openRouterActive=useOpenRouterEnabled();
   const navigate = useGuardedNavigate();
   const location = useLocation();
   const { showToast } = useToast();
@@ -963,7 +965,7 @@ const StudioSession: React.FC = () => {
     activeReferenceBundleMode && !isTravel && !isMicrodramaCategory && mediaRule.supportsProductUpload
       ? uploadedProductImage?.dataUrl
       : undefined;
-  const affiliateBundleCost = resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
+  const affiliateBundleCost = openRouterActive ? 0 : resolveStoryboardCreditMode({isPaid, isReferenceBundleEnabled: true, canAccessVisualBundle: true}).creditCost;
   const affiliateReady = Boolean(productBrandName.trim() && additionalTheme.trim() && activeProductImgDataUrl);
   const activeModelImgDataUrl = isTravel
     ? uploadedModelImage?.dataUrl
@@ -1023,7 +1025,7 @@ const StudioSession: React.FC = () => {
           : {}),
       }
     : undefined;
-  const activeStoryboardCost = storyboardCreditMode.creditCost;
+  const activeStoryboardCost = openRouterActive ? 0 : storyboardCreditMode.creditCost;
   const activeAspectRatio =
     platform === 'multi_platform'
       ? '16:9'
@@ -1141,7 +1143,7 @@ const StudioSession: React.FC = () => {
   );
 
   const handleRegenerateTimeTravelLocations = async () => {
-    if (!hasSufficientCredits(1)) {
+    if (!openRouterActive && !hasSufficientCredits(1)) {
       showToast({
         type: 'warning',
         title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
@@ -1172,7 +1174,7 @@ const StudioSession: React.FC = () => {
       ) {
         setSelectedTimeTravelLocationId('');
       }
-      await deductCredits(1, 'generate_time_travel_locations');
+      if(!openRouterActive) await deductCredits(1, 'generate_time_travel_locations');
       showToast({
         type: 'success',
         title: `${freshLocations.length} Lokasi Time Travel Baru Siap! (-1 Kredit AI)`,
@@ -1490,7 +1492,7 @@ const StudioSession: React.FC = () => {
     const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
     // Check Credits
-    if (!hasSufficientCredits(storyboardCost)) {
+    if (!openRouterActive && !hasSufficientCredits(storyboardCost)) {
       showToast({
         type: 'warning',
         title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
@@ -1925,7 +1927,7 @@ const StudioSession: React.FC = () => {
     });
     const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
 
-    if (!hasSufficientCredits(storyboardCost)) {
+    if (!openRouterActive && !hasSufficientCredits(storyboardCost)) {
       showToast({
         type: 'warning',
         title: t('Saldo Kredit Tidak Mencukupi', 'Insufficient Credits'),
@@ -4228,7 +4230,7 @@ const StudioSession: React.FC = () => {
                   disabled={isEnhancingIdea || isGenerating}
                   onClick={async () => {
                     const enhanceCost = 1;
-                    if (!hasSufficientCredits(enhanceCost)) {
+                    if (!openRouterActive && !hasSufficientCredits(enhanceCost)) {
                       showToast({
                         type: 'warning',
                         title: t('Kredit Tidak Cukup', 'Insufficient Credits'),
@@ -4304,7 +4306,7 @@ const StudioSession: React.FC = () => {
                         }
                         setEnhanceVariations([...nextSeedList, newEntry]);
                         setAdditionalTheme(result.enhancedText);
-                        await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
+                        if(!openRouterActive) await deductCredits(enhanceCost, 'enhance_idea', { wordCount: rawWords });
                         showToast({
                           type: 'success',
                           title: `Variasi #${nextNumber} Berhasil Dikembangkan (-1 Kredit AI)`,

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { verifyOpenRouterKey, publicOpenRouterCatalog, generateOpenRouterImage, submitOpenRouterVideo, pollOpenRouterVideo, signOpenRouterJob, verifyOpenRouterJob } from './openrouter-byok.mjs';
 import {
   BYOK_PROVIDERS,
   BYOK_DYNAMIC_CAPABILITIES,
@@ -219,7 +220,7 @@ async function safeFetchAllowlisted(providerId, url, init = {}, fetchImpl = glob
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 14_000);
   try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
+    return await fetchImpl(url, { ...init, redirect: 'error', signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -253,6 +254,11 @@ export async function verifyByokProviderHandshake(
   if (!spec) return { ok: false, status: 400, message: 'Provider tidak dikenal.' };
 
   try {
+    if (spec.id === 'openrouter') {
+      await verifyOpenRouterKey(creds.apiKey, fetchImpl);
+      return {ok:true,verifiedEndpoint:'https://openrouter.ai/api/v1/key'};
+    }
+    if (['pika','tencent_hunyuan'].includes(spec.id)) return {ok:false,status:410,message:'Konektor video lama tidak tersedia. Pilih provider kompatibel atau OpenRouter.'};
     if (spec.id === 'renderful') {
       const verified = await verifyRenderfulKey(creds.apiKey, fetchImpl);
       if (!verified.ok) {
@@ -262,13 +268,13 @@ export async function verifyByokProviderHandshake(
     }
 
     if (spec.id === 'google_veo') {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview';
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models';
       const res = await safeFetchAllowlisted(spec.id, url, {
         method: 'GET',
         headers: { 'x-goog-api-key': creds.apiKey },
       }, fetchImpl);
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'Gemini API Key ditolak oleh Google AI Studio (HTTP ' + res.status + ').' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'Gemini API Key ditolak oleh Google AI Studio (HTTP ' + res.status + ').' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -281,10 +287,10 @@ export async function verifyByokProviderHandshake(
         headers: { Authorization: `Bearer ${jwt}` },
       }, fetchImpl);
       const body = await res.json().catch(() => ({}));
-      if (res.status === 401 || res.status === 403 || body?.code === 1000 || body?.code === 1001 || body?.code === 1002) {
+      if (!res.ok || body?.code !== 0) {
         return {
           ok: false,
-          status: 401,
+          status: res.status===401||res.status===403?401:res.status===429?429:502,
           message: body?.message || 'Access Key / Secret Key Kling AI tidak valid (JWT ditolak).',
         };
       }
@@ -300,8 +306,8 @@ export async function verifyByokProviderHandshake(
           'X-Runway-Version': '2024-11-06',
         },
       }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'Runway API Key tidak valid atau belum memiliki akses organisasi.' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'Runway API Key tidak valid atau belum memiliki akses organisasi.' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -312,8 +318,8 @@ export async function verifyByokProviderHandshake(
         method: 'GET',
         headers: { Authorization: `Bearer ${creds.apiKey}` },
       }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'BytePlus ModelArk API Key ditolak (HTTP ' + res.status + ').' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'BytePlus ModelArk API Key ditolak (HTTP ' + res.status + ').' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -324,8 +330,8 @@ export async function verifyByokProviderHandshake(
         method: 'GET',
         headers: { Authorization: `Bearer ${creds.apiKey}`, Accept: 'application/json' },
       }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'Luma Dream Machine API Key tidak valid.' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'Luma Dream Machine API Key tidak valid.' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -336,8 +342,8 @@ export async function verifyByokProviderHandshake(
         method: 'GET',
         headers: { Authorization: `Bearer ${creds.apiKey}` },
       }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'Alibaba DashScope API Key ditolak. Pastikan menggunakan key Model Studio (Intl/Singapore).' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'Alibaba DashScope API Key ditolak. Pastikan menggunakan key Model Studio (Intl/Singapore).' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -350,10 +356,10 @@ export async function verifyByokProviderHandshake(
       }, fetchImpl);
       const body = await res.json().catch(() => ({}));
       const errCode = body?.base_resp?.status_code;
-      if (res.status === 401 || res.status === 403 || errCode === 1004 || errCode === 2049) {
+      if (!res.ok || errCode !== 0) {
         return {
           ok: false,
-          status: 401,
+          status: res.status===401||res.status===403?401:res.status===429?429:502,
           message: body?.base_resp?.status_msg || 'MiniMax API Key (api.minimax.io) tidak valid.',
         };
       }
@@ -366,8 +372,8 @@ export async function verifyByokProviderHandshake(
         method: 'GET',
         headers: { Authorization: `Bearer ${creds.apiKey}` },
       }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'OpenAI API Key tidak valid atau telah dicabut.' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'OpenAI API Key tidak valid atau telah dicabut.' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -381,14 +387,14 @@ export async function verifyByokProviderHandshake(
         ? { Authorization: `Key ${creds.apiKey}` }
         : { 'X-API-Key': creds.apiKey };
       const res = await safeFetchAllowlisted(spec.id, url, { method: 'GET', headers }, fetchImpl);
-      if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 401, message: 'Kredensial Pika / fal.ai ditolak (HTTP ' + res.status + ').' };
+      if (!res.ok) {
+        return { ok: false, status: res.status===401||res.status===403?401:res.status===429?429:502, message: 'Kredensial Pika / fal.ai ditolak (HTTP ' + res.status + ').' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
 
     if (spec.id === 'pixverse') {
-      const url = 'https://app-api.pixverse.ai/openapi/v2/video/result/0';
+      const url = 'https://app-api.pixverse.ai/openapi/v2/account/balance';
       const res = await safeFetchAllowlisted(spec.id, url, {
         method: 'GET',
         headers: {
@@ -397,8 +403,8 @@ export async function verifyByokProviderHandshake(
         },
       }, fetchImpl);
       const body = await res.json().catch(() => ({}));
-      if (res.status === 401 || res.status === 403 || body?.ErrCode === 10002 || body?.ErrCode === 40001) {
-        return { ok: false, status: 401, message: body?.ErrMsg || 'PixVerse OpenAPI Key tidak valid.' };
+      if (!res.ok || body?.ErrCode !== 0) {
+        return { ok: false, status: res.ok ? 502 : res.status, message: 'Validasi PixVerse tidak berhasil.' };
       }
       return { ok: true, verifiedEndpoint: url };
     }
@@ -426,19 +432,19 @@ export async function verifyByokProviderHandshake(
       if (errCode.startsWith('AuthFailure')) {
         return {
           ok: false,
-          status: 401,
+          status: res.status===401||res.status===403?401:res.status===429?429:502,
           message: body?.Response?.Error?.Message || 'SecretId / SecretKey Tencent Cloud tidak valid (TC3-HMAC AuthFailure).',
         };
       }
       return { ok: true, verifiedEndpoint: url };
     }
 
-    return { ok: true, verifiedEndpoint: spec.allowedOrigins[0] };
+    return { ok: false, status: 502, message: 'Verifikasi provider tidak tersedia.' };
   } catch (err) {
     return {
       ok: false,
-      status: 502,
-      message: `Gagal menghubungi endpoint resmi ${spec.name}: ${err.message || 'Timeout jaringan'}`,
+      status: Number(err?.status) || 502,
+      message: 'Gagal memverifikasi kredensial di endpoint resmi provider.',
     };
   }
 }
@@ -451,7 +457,7 @@ export async function dispatchByokVideoJob({
   creds,
   prompt,
   aspectRatio = '9:16',
-  durationSec = 8,
+  durationSec = 5,
   imageUrl = '',
   imageId = '',
   modelId = '',
@@ -461,7 +467,16 @@ export async function dispatchByokVideoJob({
   if (!spec) throw new Error('Provider BYOK tidak ditemukan.');
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) throw new Error('Prompt video tidak boleh kosong.');
-  const normRatio = ['16:9', '9:16', '1:1'].includes(aspectRatio) ? aspectRatio : '9:16';
+  if (!['16:9','9:16','1:1'].includes(aspectRatio)) throw credentialError('Rasio video tidak didukung.',400,'INVALID_ASPECT_RATIO');
+  const normRatio=aspectRatio, seconds=Number(durationSec);
+  if(!Number.isInteger(seconds)||seconds<1||seconds>60)throw credentialError('Durasi tidak valid.',400,'INVALID_VIDEO_DURATION');
+  const hasReference=Boolean(String(imageUrl||'').trim()||String(imageId||'').trim());
+  const videoService=hasReference?'image-to-video':'text-to-video';
+  if(!BYOK_DYNAMIC_CAPABILITIES[spec.id]?.includes(videoService) || spec.id==='openrouter')throw credentialError('Layanan belum tersedia di konektor ini, tanpa fallback.',400,'UNSUPPORTED_PROVIDER_SERVICE');
+  if(imageUrl){let u;try{u=new URL(imageUrl)}catch{throw credentialError('URL referensi tidak valid.')}if(u.protocol!=='https:'||u.username||u.password)throw credentialError('URL referensi harus HTTPS.');}
+  if(imageId&&spec.id!=='pixverse')throw credentialError('ID gambar tidak kompatibel.');
+  const selectedModel=String(modelId&&modelId!==spec.modelId?modelId:spec.id==='wan'&&hasReference?'wan2.2-i2v-plus':spec.defaultRemoteModel||'').trim();
+  if(spec.id!=='renderful'&&!getByokCompatibilityModels(spec.id,videoService).some(m=>m.id===selectedModel))throw credentialError('Model tidak kompatibel.',400,'MODEL_NOT_IN_PROVIDER_CATALOG');
 
   if (spec.id === 'renderful') {
     const cleanImageUrl = String(imageUrl || '').trim();
@@ -511,6 +526,7 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'kling') {
+    if (![5,10].includes(seconds)) throw credentialError('Kling hanya menerima 5 atau 10 detik pada konektor ini.');
     const jwt = signKlingJwt(creds.accessKey, creds.secretKey);
     const url = 'https://api.klingai.com/v1/videos/text2video';
     const res = await safeFetchAllowlisted(
@@ -526,7 +542,7 @@ export async function dispatchByokVideoJob({
           model_name: modelId || spec.defaultRemoteModel,
           prompt: cleanPrompt,
           aspect_ratio: normRatio,
-          duration: durationSec >= 10 ? '10' : '5',
+          duration: String(seconds),
         }),
       },
       fetchImpl
@@ -540,35 +556,17 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'runway') {
-    const url = 'https://api.dev.runwayml.com/v1/text_to_video';
-    const runwayRatio = normRatio === '9:16' ? '720:1280' : normRatio === '1:1' ? '960:960' : '1280:720';
-    const res = await safeFetchAllowlisted(
-      spec.id,
-      url,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${creds.apiKey}`,
-          'X-Runway-Version': '2024-11-06',
-        },
-        body: JSON.stringify({
-          model: modelId || spec.defaultRemoteModel,
-          promptText: cleanPrompt.slice(0, 1000),
-          ratio: runwayRatio,
-          duration: durationSec >= 10 ? 10 : 5,
-        }),
-      },
-      fetchImpl
-    );
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.id) {
-      throw new Error(data?.error || data?.message || `Runway API menolak request (HTTP ${res.status}).`);
-    }
-    return { providerJobId: String(data.id), status: 'submitted' };
+    if ((!hasReference && normRatio==='1:1') || (selectedModel==='gen4.5'&&(seconds<2||seconds>10)) || (selectedModel==='gen4_turbo'&&![5,10].includes(seconds))) throw credentialError('Durasi atau rasio Runway tidak didukung.',400,'INVALID_VIDEO_DURATION');
+    if(cleanPrompt.length>1000)throw credentialError('Prompt Runway maksimal 1.000 karakter.',400,'PROMPT_TOO_LONG');
+    const url='https://api.dev.runwayml.com/v1/'+(hasReference?'image_to_video':'text_to_video');
+    const runwayRatio=normRatio==='9:16'?'720:1280':normRatio==='1:1'?'960:960':'1280:720';
+    const res=await safeFetchAllowlisted(spec.id,url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+creds.apiKey,'X-Runway-Version':'2024-11-06'},body:JSON.stringify({model:selectedModel,promptText:cleanPrompt,ratio:runwayRatio,duration:seconds,...(hasReference?{promptImage:imageUrl}:{})})},fetchImpl);
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data?.id)throw credentialError('Runway menolak permintaan (HTTP '+res.status+').',res.ok?502:res.status,'BYOK_UPSTREAM_ERROR');
+    return {providerJobId:String(data.id),status:'submitted'};
   }
-
   if (spec.id === 'seedance') {
+    if(seconds<2||seconds>12)throw credentialError('Seedance 1.0 Pro menerima 2–12 detik.');
     const url = 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks';
     const res = await safeFetchAllowlisted(
       spec.id,
@@ -580,8 +578,8 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: modelId || creds.endpointId || spec.defaultRemoteModel,
-          content: [{ type: 'text', text: `${cleanPrompt} --ratio ${normRatio}` }],
+          model: selectedModel,
+          content:[{type:'text',text:cleanPrompt},...(hasReference?[{type:'image_url',image_url:{url:imageUrl},role:'first_frame'}]:[])],ratio:normRatio,duration:seconds,resolution:'720p',
         }),
       },
       fetchImpl
@@ -594,7 +592,8 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'luma') {
-    const url = 'https://api.lumalabs.ai/dream-machine/v1/generations';
+    if(![5,10].includes(seconds))throw credentialError('Ray2 menerima 5 atau 10 detik.');
+    const url = 'https://api.lumalabs.ai/dream-machine/v1/generations/video';
     const res = await safeFetchAllowlisted(
       spec.id,
       url,
@@ -606,9 +605,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: modelId || spec.defaultRemoteModel,
-          prompt: cleanPrompt,
-          aspect_ratio: normRatio,
+          model:selectedModel,prompt:cleanPrompt,aspect_ratio:normRatio,duration:seconds+'s',resolution:'720p',...(hasReference?{keyframes:{frame0:{type:'image',url:imageUrl}}}:{}),
         }),
       },
       fetchImpl
@@ -622,7 +619,8 @@ export async function dispatchByokVideoJob({
 
   if (spec.id === 'wan') {
     const url = 'https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
-    const size = normRatio === '9:16' ? '720*1280' : normRatio === '1:1' ? '960*960' : '1280*720';
+    if(seconds!==5||cleanPrompt.length>800)throw credentialError('Wan 2.2 menerima 5 detik dan prompt maksimal 800 karakter.');
+    const size=normRatio==='9:16'?'480*832':normRatio==='1:1'?'624*624':'832*480';
     const res = await safeFetchAllowlisted(
       spec.id,
       url,
@@ -634,9 +632,7 @@ export async function dispatchByokVideoJob({
           'X-DashScope-Async': 'enable',
         },
         body: JSON.stringify({
-          model: modelId || spec.defaultRemoteModel,
-          input: { prompt: cleanPrompt },
-          parameters: { size, duration: 5, prompt_extend: true },
+          model:selectedModel,input:{prompt:cleanPrompt,...(hasReference?{img_url:imageUrl}:{})},parameters:{...(hasReference?{resolution:'480P'}:{size}),duration:5,prompt_extend:false},
         }),
       },
       fetchImpl
@@ -650,6 +646,7 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'minimax') {
+    if(![6,10].includes(seconds))throw credentialError('Hailuo menerima 6 atau 10 detik.');
     const url = 'https://api.minimax.io/v1/video_generation';
     const res = await safeFetchAllowlisted(
       spec.id,
@@ -661,10 +658,7 @@ export async function dispatchByokVideoJob({
           Authorization: `Bearer ${creds.apiKey}`,
         },
         body: JSON.stringify({
-          model: modelId || spec.defaultRemoteModel,
-          prompt: cleanPrompt,
-          duration: 6,
-          resolution: '1080P',
+          model:selectedModel,prompt:cleanPrompt,duration:seconds,resolution:seconds===6?'1080P':'768P',...(hasReference?{first_frame_image:imageUrl}:{}),
         }),
       },
       fetchImpl
@@ -732,56 +726,18 @@ export async function dispatchByokVideoJob({
   }
 
   if (spec.id === 'pixverse') {
-    const sourceImageId = String(imageId || '').trim();
-    const imageToVideo = Boolean(sourceImageId);
-    if (imageToVideo && (!/^\d+$/.test(sourceImageId) || !Number.isSafeInteger(Number(sourceImageId)))) {
-      throw new Error('ID gambar PixVerse tidak valid. Unggah ulang gambar sumber.');
-    }
-    const url = imageToVideo
-      ? 'https://app-api.pixverse.ai/openapi/v2/video/img/generate'
-      : 'https://app-api.pixverse.ai/openapi/v2/video/text/generate';
-    const sendPixverse = async (quality) => {
-      const payload = {
-        model: modelId || spec.defaultRemoteModel,
-        prompt: cleanPrompt,
-        ...(imageToVideo ? { img_id: Number(sourceImageId) } : { aspect_ratio: normRatio }),
-        duration: 5,
-        quality,
-      };
-      const res = await safeFetchAllowlisted(spec.id, url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'API-KEY': creds.apiKey,
-          'Ai-trace-id': crypto.randomUUID(),
-        },
-        body: JSON.stringify(payload),
-      }, fetchImpl);
-      const data = await res.json().catch(() => ({}));
-      return { res, data };
-    };
-
-    let { res, data } = await sendPixverse('1080p');
-    const errTextFirst = String(data?.ErrMsg || '');
-    if (
-      (!res.ok || (data?.ErrCode !== undefined && data.ErrCode !== 0)) &&
-      /1080|quality|resolution|tier|plan|unsupported/i.test(errTextFirst)
-    ) {
-      ({ res, data } = await sendPixverse('720p'));
-    }
-
-    const videoId = data?.Resp?.video_id;
-    const errCode = data?.ErrCode;
-    if (!res.ok || (errCode !== undefined && errCode !== 0) || !videoId) {
-      const msg = data?.ErrMsg || `PixVerse API menolak request (HTTP ${res.status}${errCode !== undefined ? `, ErrCode ${errCode}` : ''}).`;
-      const modelHint = /model|version|not found|invalid/i.test(String(msg))
-        ? ` Coba pilih model lain (mis. v5.5 / v4.5) yang didukung oleh API key PixVerse Anda.`
-        : '';
-      throw new Error(`${msg}${modelHint}`);
-    }
-    return { providerJobId: String(videoId), status: 'submitted' };
+    const sourceImageId=String(imageId||'').trim();
+    if(sourceImageId&&imageUrl)throw credentialError('Pilih satu sumber gambar PixVerse.');
+    if(sourceImageId&&(!/^\d+$/.test(sourceImageId)||!Number.isSafeInteger(Number(sourceImageId))))throw credentialError('ID gambar tidak valid.');
+    const ok=selectedModel==='v7'?seconds>=3&&seconds<=60:['v6-max','c1','v6'].includes(selectedModel)?seconds>=1&&seconds<=15:['v5.5','v5.6'].includes(selectedModel)?[5,8,10].includes(seconds):[5,8].includes(seconds);
+    if(!ok)throw credentialError('Durasi PixVerse tidak didukung.',400,'INVALID_VIDEO_DURATION');
+    const url='https://app-api.pixverse.ai/openapi/v2/video/'+(hasReference?'img':'text')+'/generate';
+    const payload={model:selectedModel,prompt:cleanPrompt,...(sourceImageId?{img_id:Number(sourceImageId)}:imageUrl?{img_url:imageUrl}:{aspect_ratio:normRatio}),duration:seconds,quality:'720p'};
+    const res=await safeFetchAllowlisted(spec.id,url,{method:'POST',headers:{'Content-Type':'application/json','API-KEY':creds.apiKey,'Ai-trace-id':crypto.randomUUID()},body:JSON.stringify(payload)},fetchImpl);
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||data?.ErrCode!==0||!data?.Resp?.video_id)throw credentialError('PixVerse menolak permintaan (HTTP '+res.status+').',res.ok?502:res.status,'BYOK_UPSTREAM_ERROR');
+    return {providerJobId:String(data.Resp.video_id),status:'submitted'};
   }
-
   if (spec.id === 'tencent_hunyuan') {
     const url = 'https://hunyuan.tencentcloudapi.com/';
     const payloadJson = JSON.stringify({ Prompt: cleanPrompt });
@@ -809,7 +765,7 @@ export async function dispatchByokVideoJob({
 /**
  * Polls an asynchronous video generation job at the official upstream vendor endpoint.
  */
-export async function pollByokVideoJob({
+async function pollByokVideoJobUnchecked({
   providerId,
   creds,
   providerJobId,
@@ -831,6 +787,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { 'x-goog-api-key': creds.apiKey },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.error) return { status: 'failed', error: data.error.message };
     if (data?.done) {
@@ -850,6 +807,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${jwt}` },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     const st = data?.data?.task_status;
     if (st === 'succeed') {
@@ -870,6 +828,7 @@ export async function pollByokVideoJob({
         'X-Runway-Version': '2024-11-06',
       },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.status === 'SUCCEEDED') return { status: 'succeeded', outputUrl: data?.output?.[0] };
     if (data?.status === 'FAILED' || data?.status === 'CANCELLED') {
@@ -884,9 +843,10 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${creds.apiKey}` },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.status === 'succeeded') return { status: 'succeeded', outputUrl: data?.content?.video_url };
-    if (data?.status === 'failed' || data?.status === 'cancelled') {
+    if (data?.status === 'failed' || data?.status === 'cancelled' || data?.status === 'expired') {
       return { status: 'failed', error: data?.error?.message || 'Seedance task failed.' };
     }
     return { status: 'processing' };
@@ -898,6 +858,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${creds.apiKey}`, Accept: 'application/json' },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.state === 'completed') return { status: 'succeeded', outputUrl: data?.assets?.video };
     if (data?.state === 'failed') return { status: 'failed', error: data?.failure_reason || 'Luma task failed.' };
@@ -910,6 +871,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${creds.apiKey}` },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     const st = data?.output?.task_status;
     if (st === 'SUCCEEDED') return { status: 'succeeded', outputUrl: data?.output?.video_url };
@@ -923,6 +885,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${creds.apiKey}` },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.status === 'Success') {
       const fileId = data?.file_id;
@@ -948,6 +911,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { Authorization: `Bearer ${creds.apiKey}` },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.status === 'completed') {
       return {
@@ -968,6 +932,7 @@ export async function pollByokVideoJob({
       ? { Authorization: `Key ${creds.apiKey}` }
       : { 'X-API-Key': creds.apiKey };
     const res = await safeFetchAllowlisted(spec.id, url, { method: 'GET', headers }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     if (data?.status === 'COMPLETED' || data?.status === 'finished') {
       return { status: 'succeeded', outputUrl: data?.response_url || data?.video?.url };
@@ -984,6 +949,7 @@ export async function pollByokVideoJob({
       method: 'GET',
       headers: { 'API-KEY': creds.apiKey, 'Ai-trace-id': crypto.randomUUID() },
     }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     const st = data?.Resp?.status;
     if (st === 1) return { status: 'succeeded', outputUrl: data?.Resp?.url };
@@ -1004,6 +970,7 @@ export async function pollByokVideoJob({
       payloadJson,
     });
     const res = await safeFetchAllowlisted(spec.id, url, { method: 'POST', headers, body: payloadJson }, fetchImpl);
+    if(!res.ok)throw credentialError('Provider menolak pemeriksaan status (HTTP '+res.status+').',res.status,'BYOK_POLL_FAILED');
     const data = await res.json().catch(() => ({}));
     const st = data?.Response?.Status;
     if (st === 'DONE') return { status: 'succeeded', outputUrl: data?.Response?.ResultVideoUrl };
@@ -1014,6 +981,14 @@ export async function pollByokVideoJob({
   return { status: 'processing' };
 }
 
+export async function pollByokVideoJob(args){
+ const spec=getByokProviderSpec(args.providerId);
+ if(!spec||!BYOK_DYNAMIC_CAPABILITIES[spec.id]?.includes('text-to-video')) return {status:'failed',error:'Konektor video tidak tersedia.'};
+ const result=await pollByokVideoJobUnchecked(args);
+ if(result.status!=='succeeded')return result;
+ try{const u=new URL(String(result.outputUrl||''));if(u.protocol==='https:'&&!u.username&&!u.password)return result;}catch{}
+ return {status:'failed',error:'Provider selesai tanpa URL video HTTPS yang dapat digunakan.'};
+}
 export async function handleByokRequest(req, res, { adminSupabase, sessionUser, isPro }) {
   const kms = resolveVaultMasterKey();
   const byokAction = String(req.query?.byokAction || req.body?.byokAction || 'status');
@@ -1084,6 +1059,10 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     });
   }
 
+  if(!['remove_credential','purge_all'].includes(byokAction)){
+    const {data:cfg,error:cfgError}=await adminSupabase.from('system_settings').select('value').eq('key','byok_config').maybeSingle();
+    if(cfgError||cfg?.value?.byokEnabled===false)return res.status(503).json({success:false,error:'BYOK_UNAVAILABLE',message:'BYOK sedang tidak tersedia. Tidak ada fallback.'});
+  }
   // Resolve encrypted credentials from the signed-in user's own Vault row only.
   const loadUserProviderCredential = async (providerId) => {
     const spec = getByokProviderSpec(providerId);
@@ -1118,6 +1097,14 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     return { apiKey, rowId };
   };
 
+  if(byokAction==='openrouter_catalog'){
+    try {
+      const {credentials}=await loadUserProviderCredential('openrouter');
+      const service=String(req.body?.service||'');
+      if(!['text','text-to-image','image-to-image'].includes(service))throw credentialError('Jenis model tidak valid.');
+      return res.status(200).json({success:true,models:await publicOpenRouterCatalog(credentials.apiKey,service)});
+    }catch(error){return res.status(Number(error?.status)||502).json({success:false,error:error?.code||'OPENROUTER_CATALOG_FAILED',message:'Katalog OpenRouter tidak dapat dimuat.'});}
+  }
   // Shared dynamic studio actions. Renderful uses its live API catalog; native video
   // integrations use provider-specific compatibility catalogs until their list APIs exist.
   const dynamicActions = new Set(['dynamic_models', 'dynamic_submit', 'dynamic_task', 'dynamic_upload_input']);
@@ -1132,13 +1119,11 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
 
       if (byokAction === 'dynamic_models') {
         if (!capabilities.includes(service)) throw credentialError('Layanan ini tidak didukung oleh provider yang dipilih.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
-        const models = spec.id === 'renderful'
-          ? await listRenderfulModels(credentials.apiKey, service)
-          : getByokCompatibilityModels(spec.id, service);
+        const models = spec.id === 'renderful' ? await listRenderfulModels(credentials.apiKey, service) : spec.id === 'openrouter' ? await publicOpenRouterCatalog(credentials.apiKey, service) : getByokCompatibilityModels(spec.id, service);
         await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
         return res.status(200).json({
           success: true, providerId: spec.id, service, models,
-          catalogSource: spec.id === 'renderful' ? 'provider_api' : 'compatibility',
+          catalogSource: ['renderful','openrouter'].includes(spec.id) ? 'provider_api' : 'compatibility',
         });
       }
 
@@ -1152,6 +1137,17 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         if (prompt.length > 8000) throw credentialError('Prompt melebihi 8.000 karakter.', 400, 'PROMPT_TOO_LONG');
 
         let created;
+        if (spec.id==='openrouter'){
+          const needsImage=service==='image-to-image'||service==='image-to-video';
+          if(needsImage&&!mediaUrl)throw credentialError('Gambar sumber diperlukan.');
+          if(!needsImage&&mediaUrl)throw credentialError('Pilih layanan dengan referensi gambar.');
+          if(service.endsWith('-image')){
+            const image=await generateOpenRouterImage({key:credentials.apiKey,model,prompt,refs:mediaUrl?[mediaUrl]:[],aspectRatio:req.body?.aspectRatio,quality:req.body?.quality});
+            return res.status(200).json({success:true,task:{id:crypto.randomUUID(),status:'completed',outputs:[image.imageDataUrl],type:service,model}});
+          }
+          const job=await submitOpenRouterVideo({key:credentials.apiKey,model,prompt,imageUrl:mediaUrl,duration:req.body?.durationSec,aspectRatio:req.body?.aspectRatio,resolution:req.body?.resolution});
+          return res.status(200).json({success:true,task:{id:signOpenRouterJob(job,sessionUser.id,kms.keyBuffer),status:'submitted',type:service,model}});
+        }
         if (spec.id === 'renderful') {
           const promptRequired = service === 'text-to-image' || service === 'text-to-video' || service === 'image-to-video';
           if (promptRequired && !prompt) throw credentialError('Prompt wajib diisi untuk layanan ini.', 400, 'PROMPT_REQUIRED');
@@ -1166,12 +1162,13 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
           }
           created = await createRenderfulGeneration(credentials.apiKey, payload);
         } else {
-          const pixverseImageToVideo = spec.id === 'pixverse' && service === 'image-to-video';
-          if (service !== 'text-to-video' && !pixverseImageToVideo) {
+          const imageToVideo = service === 'image-to-video';
+          if (service !== 'text-to-video' && !imageToVideo) {
             throw credentialError('Adapter generasi untuk layanan ini belum tersedia.', 400, 'UNSUPPORTED_PROVIDER_SERVICE');
           }
           const imageId = String(req.body?.mediaId || '').trim();
-          if (pixverseImageToVideo && !imageId) throw credentialError('Upload gambar PixVerse diperlukan sebelum image-to-video.', 400, 'MEDIA_REQUIRED');
+          if(imageToVideo&&!imageId&&!mediaUrl)throw credentialError('Gambar sumber diperlukan.',400,'MEDIA_REQUIRED');
+          if(!imageToVideo&&(imageId||mediaUrl))throw credentialError('Pilih image-to-video untuk gambar sumber.');
           const compatibilityModels = getByokCompatibilityModels(spec.id, service);
           if (!compatibilityModels.some((item) => item.id === model)) throw credentialError('Model tidak termasuk katalog kompatibilitas provider ini.', 400, 'MODEL_NOT_IN_PROVIDER_CATALOG');
           const dispatched = await dispatchByokVideoJob({
@@ -1180,8 +1177,9 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
             prompt,
             modelId: model,
             ...(imageId ? { imageId } : {}),
+            ...(mediaUrl ? { imageUrl:mediaUrl } : {}),
             aspectRatio: String(req.body?.aspectRatio || '9:16'),
-            durationSec: Number(req.body?.durationSec) || 8,
+            durationSec: req.body?.durationSec == null ? (spec.id==='minimax'?6:5) : Number(req.body.durationSec),
           });
           created = { id: dispatched.providerJobId, status: dispatched.status };
         }
@@ -1192,6 +1190,11 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       if (byokAction === 'dynamic_task') {
         const taskId = String(req.body?.taskId || '').trim();
         if (!taskId) throw credentialError('ID tugas tidak ditemukan.', 400, 'TASK_ID_REQUIRED');
+        if(spec.id==='openrouter'){
+          const url=verifyOpenRouterJob(taskId,sessionUser.id,kms.keyBuffer);
+          const result=await pollOpenRouterVideo(credentials.apiKey,url);
+          return res.status(200).json({success:true,task:{id:taskId,status:result.status==='succeeded'?'completed':result.status,outputs:result.outputUrl?[result.outputUrl]:[],error:result.error||null}});
+        }
         if (spec.id === 'renderful') {
           const task = await getRenderfulGeneration(credentials.apiKey, taskId);
           return res.status(200).json({ success: true, task });
@@ -1241,12 +1244,13 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
           await adminSupabase.from('provider_credentials').update({ last_used_at: new Date().toISOString() }).eq('id', rowId);
           return res.status(200).json({ success: true, imgId: String(imgId), mediaKind: 'image' });
         }
-        if (spec.id !== 'renderful') throw credentialError('Upload input dinamis belum didukung oleh provider ini.', 400, 'UPLOAD_NOT_SUPPORTED');
+        if (!['renderful','runway','seedance','luma','wan','minimax','openrouter'].includes(spec.id)) throw credentialError('Upload input dinamis belum didukung oleh provider ini.', 400, 'UPLOAD_NOT_SUPPORTED');
         const imageMatch = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
         const videoMatch = /^data:video\/(mp4|webm|quicktime);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
         const match = imageMatch || videoMatch;
         if (!match) throw credentialError('File sumber harus gambar PNG/JPG/WEBP atau video MP4/WEBM/MOV yang valid.', 400, 'INVALID_UPLOAD');
         const isVideo = Boolean(videoMatch);
+        if(spec.id!=='renderful'&&isVideo)throw credentialError('Konektor ini membutuhkan gambar.');
         const bytes = Buffer.from(match[2], 'base64');
         if (bytes.length === 0 || bytes.length > (isVideo ? 40 : 8) * 1024 * 1024) throw credentialError(isVideo ? 'Ukuran video sumber maksimal 40 MB.' : 'Ukuran gambar referensi maksimal 8 MB.', 413, 'UPLOAD_TOO_LARGE');
         const ext = match[1] === 'jpeg' ? 'jpg' : match[1] === 'quicktime' ? 'mov' : match[1];
@@ -1451,7 +1455,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       aspectRatio = '9:16',
       durationSec = 8,
       imageUrl = '',
-      modelId: requestedRemoteModel = '',
+      remoteModelId: requestedRemoteModel = '',
     } = req.body || {};
 
     const spec = getByokProviderSpec(providerId || modelId);
@@ -1462,6 +1466,10 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       });
     }
 
+    if(spec.id==='openrouter') return res.status(400).json({success:false,message:'Gunakan BYOK Studio untuk memilih parameter model OpenRouter.'});
+    if(!UUID_RE.test(String(projectId))) return res.status(400).json({success:false,message:'Simpan proyek sebelum mengirim pekerjaan video.'});
+    const {data:ownedProject,error:projectError}=await adminSupabase.from('projects').select('id').eq('id',projectId).eq('user_id',sessionUser.id).maybeSingle();
+    if(projectError||!ownedProject)return res.status(404).json({success:false,message:'Proyek tidak ditemukan pada akun Anda.'});
     const { data: credRow } = await adminSupabase
       .from('provider_credentials')
       .select('*')
@@ -1478,6 +1486,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     }
 
     let decryptedCreds = null;
+    let persistedJobId = '';
     try {
       decryptedCreds = decryptEnvelopePayload(credRow);
       const verification = readCredentialVerification(credRow);
@@ -1490,6 +1499,11 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       }
       delete decryptedCreds[VERIFICATION_STATUS_KEY];
       delete decryptedCreds[VERIFICATION_MESSAGE_KEY];
+      const {data:pending,error:pendingError}=await adminSupabase.from('video_generation_jobs').insert({
+        user_id:sessionUser.id,project_id:projectId,scene_number:Number(sceneNumber)||1,model_id:spec.modelId,status:'queued'
+      }).select('id').maybeSingle();
+      if(pendingError||!pending?.id)return res.status(503).json({success:false,message:'Pekerjaan tidak dapat dicatat. Provider belum dipanggil.'});
+      persistedJobId=pending.id;
       const dispatched = await dispatchByokVideoJob({
         providerId: spec.id,
         creds: decryptedCreds,
@@ -1497,7 +1511,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         aspectRatio,
         durationSec,
         imageUrl,
-        modelId: requestedRemoteModel,
+        modelId: requestedRemoteModel || (modelId !== spec.modelId ? modelId : ''),
       });
 
       await adminSupabase
@@ -1505,23 +1519,8 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         .update({ last_used_at: new Date().toISOString() })
         .eq('id', credRow.id);
 
-      let persistedJobId = `ephemeral_${Date.now()}`;
-      if (UUID_RE.test(String(projectId))) {
-        const { data: inserted } = await adminSupabase
-          .from('video_generation_jobs')
-          .insert({
-            user_id: sessionUser.id,
-            project_id: projectId,
-            scene_number: Number(sceneNumber) || 1,
-            model_id: spec.modelId,
-            status: 'submitted',
-            provider_job_id: dispatched.providerJobId,
-          })
-          .select('id')
-          .maybeSingle();
-        if (inserted?.id) persistedJobId = inserted.id;
-      }
-
+      const {error:saveError}=await adminSupabase.from('video_generation_jobs').update({status:'submitted',provider_job_id:dispatched.providerJobId,updated_at:new Date().toISOString()}).eq('id',persistedJobId).eq('user_id',sessionUser.id);
+      if(saveError)return res.status(503).json({success:false,error:'VIDEO_JOB_RECORD_UNCONFIRMED',message:'Provider menerima pekerjaan, tetapi catatan belum dapat diperbarui. Jangan ulangi sebelum memeriksa dashboard provider.'});
       return res.status(200).json({
         success: true,
         job: {
@@ -1537,10 +1536,11 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
         },
       });
     } catch (err) {
-      return res.status(502).json({
+      if(persistedJobId) await adminSupabase.from('video_generation_jobs').update({status:'failed',error_message:'Dispatch tidak terkonfirmasi; periksa provider sebelum mengulang.'}).eq('id',persistedJobId).eq('user_id',sessionUser.id);
+      return res.status(Number(err?.status)||502).json({
         success: false,
         error: 'UPSTREAM_DISPATCH_ERROR',
-        message: err.message || 'Gagal mengirim job video ke provider.',
+        message: err?.code ? err.message : 'Provider gagal menerima pekerjaan video. Periksa dashboard provider sebelum mengulang.',
       });
     } finally {
       decryptedCreds = null;
@@ -1555,6 +1555,9 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       return res.status(400).json({ success: false, message: 'Parameter job tidak lengkap.' });
     }
 
+    if(!UUID_RE.test(String(jobId)))return res.status(400).json({success:false,message:'ID pekerjaan tersimpan diperlukan.'});
+    const {data:ownedJob,error:jobError}=await adminSupabase.from('video_generation_jobs').select('id,model_id,provider_job_id').eq('id',jobId).eq('user_id',sessionUser.id).maybeSingle();
+    if(jobError||!ownedJob||ownedJob.provider_job_id!==providerJobId||ownedJob.model_id!==spec.modelId)return res.status(404).json({success:false,message:'Pekerjaan tidak ditemukan pada akun Anda.'});
     const { data: credRow } = await adminSupabase
       .from('provider_credentials')
       .select('*')

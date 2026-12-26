@@ -4,7 +4,7 @@ import { useByokStore } from '@/stores/byok-store';
 import { useToast } from '@/components/ui/toast';
 import { BYOK_DYNAMIC_CAPABILITIES, BYOK_SERVICE_LABELS } from '@/lib/byok-providers.mjs';
 
-type RemoteModel = { id: string; name?: string; provider?: string; type?: string };
+type RemoteModel = { id: string; name?: string; provider?: string; type?: string; durations?: number[] | null; ratios?: string[] | null; resolutions?: string[] | null };
 const MEDIA_SERVICES = new Set(['image-to-image', 'image-to-video', 'upscale']);
 const PROMPT_REQUIRED_SERVICES = new Set(['text-to-image', 'text-to-video', 'image-to-video']);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -76,6 +76,9 @@ export const UnifiedByokStudio: React.FC = () => {
   const [selectedService, setSelectedService] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [models, setModels] = useState<RemoteModel[]>([]);
+  const [duration,setDuration]=useState('');
+  const [ratio,setRatio]=useState('');
+  const [resolution,setResolution]=useState('');
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -94,7 +97,10 @@ export const UnifiedByokStudio: React.FC = () => {
   const effectiveService = capabilities.includes(selectedService) ? selectedService : '';
   const effectiveModel = models.some((item) => item.id === selectedModel) ? selectedModel : '';
   const needsMedia = MEDIA_SERVICES.has(effectiveService);
-  const needsPrompt = PROMPT_REQUIRED_SERVICES.has(effectiveService);
+  const needsPrompt = PROMPT_REQUIRED_SERVICES.has(effectiveService) || (effectiveProviderId==='openrouter'&&effectiveService==='image-to-image');
+  const routerVideo=effectiveProviderId==='openrouter'&&effectiveService.endsWith('-video');
+  const currentModel=models.find(m=>m.id===effectiveModel);
+  const validVideo=!routerVideo||Boolean(currentModel?.durations?.includes(Number(duration))&&currentModel?.ratios?.includes(ratio)&&currentModel?.resolutions?.includes(resolution));
   const acceptsVideo = effectiveService === 'upscale';
   const maxImageBytes = effectiveProviderId === 'pixverse' ? MAX_PIXVERSE_IMAGE_BYTES : MAX_IMAGE_BYTES;
 
@@ -128,7 +134,7 @@ export const UnifiedByokStudio: React.FC = () => {
   const waitForTask = async (taskId: string, providerId: string): Promise<{ status: string; outputs: string[] }> => {
     for (let attempt = 0; attempt < 120; attempt += 1) {
       if (cancelledRef.current) throw new Error('Proses dibatalkan.');
-      await sleep(attempt === 0 ? 1500 : 2500);
+      await sleep(providerId==='openrouter'?10000:attempt === 0 ? 1500 : 2500);
       const polled = await renderfulInvoke({ byokAction: 'dynamic_task', providerId, taskId });
       if (!polled.ok) throw new Error(polled.message || 'Gagal memeriksa status tugas provider.');
       const task = polled.data?.task;
@@ -140,7 +146,7 @@ export const UnifiedByokStudio: React.FC = () => {
   };
 
   const run = async () => {
-    if (busy || !effectiveProviderId || !effectiveService || !effectiveModel) {
+    if (busy || !effectiveProviderId || !effectiveService || !effectiveModel || !validVideo) {
       if (!busy) showToast({ type: 'warning', title: 'Pilihan Belum Lengkap', message: 'Pilih penyedia, layanan, dan model yang tersedia.' });
       return;
     }
@@ -168,6 +174,7 @@ export const UnifiedByokStudio: React.FC = () => {
         service: effectiveService,
         model: effectiveModel,
         prompt: prompt.trim(),
+        ...(routerVideo?{durationSec:Number(duration),aspectRatio:ratio,resolution}:{}),
         ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
         ...(mediaId ? { mediaId, mediaKind } : {}),
       });
@@ -175,7 +182,7 @@ export const UnifiedByokStudio: React.FC = () => {
       const taskId = String(submitted.data?.task?.id || '');
       if (!taskId) throw new Error('ID tugas provider tidak ditemukan.');
       setStatusText('Tugas dikirim. Menunggu provider...');
-      const result = await waitForTask(taskId, effectiveProviderId);
+      const result = submitted.data?.task?.status==='completed'?{status:'completed',outputs:submitted.data.task.outputs||[]}:await waitForTask(taskId, effectiveProviderId);
       if (!result.outputs.length) throw new Error('Provider selesai tetapi tidak mengembalikan URL hasil.');
       setOutputs(result.outputs); setStatusText('Selesai.');
       showToast({ type: 'success', title: 'Proses Selesai', message: 'Hasil dibuat memakai kuota API key provider pilihan Anda.' });
@@ -186,7 +193,7 @@ export const UnifiedByokStudio: React.FC = () => {
     } finally { setBusy(false); }
   };
 
-  const canRun = Boolean(effectiveProviderId && effectiveService && effectiveModel && !modelsLoading && !modelsError && (!needsPrompt || prompt.trim()) && (!needsMedia || mediaFile));
+  const canRun = Boolean(validVideo && effectiveProviderId && effectiveService && effectiveModel && !modelsLoading && !modelsError && (!needsPrompt || prompt.trim()) && (!needsMedia || mediaFile));
 
   return (
     <section className="rounded-2xl border border-paper-line bg-white p-5 sm:p-6 space-y-4">
@@ -227,7 +234,7 @@ export const UnifiedByokStudio: React.FC = () => {
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-ink">3. Model</span>
               <div className="flex gap-2">
-                <select value={effectiveModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={busy || modelsLoading || !models.length} aria-label="Pilih model BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
+                <select value={effectiveModel} onChange={(event) => {setSelectedModel(event.target.value);setDuration('');setRatio('');setResolution('');}} disabled={busy || modelsLoading || !models.length} aria-label="Pilih model BYOK" className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent disabled:opacity-50 sm:text-sm">
                   <option value="">{modelsLoading ? 'Memuat katalog...' : models.length ? 'Pilih model...' : 'Katalog belum tersedia'}</option>
                   {models.map((item) => <option key={item.id} value={item.id}>{item.name || item.id}{item.provider ? ` · ${item.provider}` : ''}</option>)}
                 </select>
@@ -236,6 +243,14 @@ export const UnifiedByokStudio: React.FC = () => {
             </label>
           </div>
 
+          {routerVideo && effectiveModel && <div className="space-y-2">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm">Durasi<select aria-label="Durasi video" className="block w-full border rounded-md p-2" value={duration} onChange={e=>setDuration(e.target.value)} disabled={busy}><option value="">Pilih</option>{(currentModel?.durations||[]).map(v=><option key={v} value={v}>{v} detik</option>)}</select></label>
+              <label className="text-sm">Rasio<select aria-label="Rasio video" className="block w-full border rounded-md p-2" value={ratio} onChange={e=>setRatio(e.target.value)} disabled={busy}><option value="">Pilih</option>{(currentModel?.ratios||[]).map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+              <label className="text-sm">Resolusi<select aria-label="Resolusi video" className="block w-full border rounded-md p-2" value={resolution} onChange={e=>setResolution(e.target.value)} disabled={busy}><option value="">Pilih</option>{(currentModel?.resolutions||[]).map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+            </div>
+            <p className="text-xs text-ink-secondary">Render memakai saldo OpenRouter. Periksa tarif model sebelum mengirim pekerjaan. Tidak ada render otomatis ulang.</p>
+          </div>}
           {availableProviders.some((credential) => credential.status !== 'active') && (
             <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
               Beberapa API key yang tersimpan belum berhasil diverifikasi. Provider tersebut tetap tercantum, tetapi tidak dapat dipilih untuk generasi sampai kredensial diperbaiki.
@@ -292,7 +307,7 @@ export const UnifiedByokStudio: React.FC = () => {
                 {!busy && !error && outputs.length === 0 && <><ImageIcon className="h-7 w-7 text-ink-muted" /><p className="max-w-xs text-center text-xs leading-relaxed text-ink-secondary">Hasil akan tampil di sini. Biaya pemakaian ditagihkan langsung ke akun API key {readyProviders.find((item) => item.providerId === effectiveProviderId)?.provider || 'yang Anda pilih'}.</p></>}
                 {!busy && outputs.map((url) => {
                   const videoOutput = /\.(mp4|webm|mov)(\?|$)/i.test(url) || effectiveService === 'text-to-video' || effectiveService === 'image-to-video';
-                  return <div key={url} className="w-full space-y-2">{videoOutput ? <video src={url} controls playsInline className="max-h-96 w-full rounded-lg border border-paper-line bg-black" /> : <img src={url} alt="Hasil generate BYOK" className="max-h-96 w-full rounded-lg border border-paper-line bg-white object-contain" />}<a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh hasil</a></div>;
+                  return <div key={url} className="w-full space-y-2">{videoOutput ? <video src={url} controls playsInline className="max-h-96 w-full rounded-lg border border-paper-line bg-black" /> : <img src={url} alt="Hasil generate BYOK" className="max-h-96 w-full rounded-lg border border-paper-line bg-white object-contain" />}<a href={url} {...(url.startsWith('data:image/')?{download:'fixprom-image'}:{target:'_blank',rel:'noopener noreferrer'})} className="inline-flex min-h-9 items-center rounded-lg border border-paper-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-cinema-accent">Buka / unduh hasil</a></div>;
                 })}
               </div>
             </div>

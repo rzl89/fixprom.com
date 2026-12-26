@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter} from '@/lib/openrouter-selection';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -256,7 +257,7 @@ export const ImageToPromptPage: React.FC = () => {
           data: { session },
         } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        const res = await fetch('/api/generate', {
+        const res = await fetchWithOpenRouter('/api/generate', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -405,7 +406,7 @@ export const ImageToPromptPage: React.FC = () => {
         );
       }
 
-      const response = await fetch('/api/generate', {
+      const response = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -53,6 +54,7 @@ export const ToolsPage: React.FC = () => {
   const location = useLocation();
   const { showToast } = useToast();
   const { t } = useLanguageStore();
+  const openRouterActive=useOpenRouterEnabled();
   const {
     subscription,
     hasSufficientCredits,
@@ -123,7 +125,7 @@ export const ToolsPage: React.FC = () => {
   );
 
   const creditCalc = calculateActionCredits('fashion_3qv_medium', 0);
-  const creditCost = creditCalc.totalCost || STUDIO_3QV_CREDIT_COST;
+  const creditCost = openRouterActive ? 0 : creditCalc.totalCost || STUDIO_3QV_CREDIT_COST;
 
   const activeCategoryMeta =
     STUDIO_3QV_PRODUCT_CATEGORIES.find((c) => c.id === productCategory3qv) || STUDIO_3QV_PRODUCT_CATEGORIES[0];
@@ -252,7 +254,7 @@ export const ToolsPage: React.FC = () => {
       });
       return;
     }
-    if (!hasSufficientCredits(creditCost)) {
+    if (!openRouterActive && !hasSufficientCredits(creditCost)) {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Cukup',
@@ -294,7 +296,7 @@ export const ToolsPage: React.FC = () => {
         }
       }
 
-      const res = await fetch('/api/generate', {
+      const res = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

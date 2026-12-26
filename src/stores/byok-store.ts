@@ -245,7 +245,7 @@ export const useByokStore = create<ByokState>((set, get) => ({
           aspectRatio,
           durationSec,
           ...(imageUrl ? { imageUrl } : {}),
-          ...(remoteModelId ? { modelId: remoteModelId } : {}),
+          ...(remoteModelId ? { remoteModelId } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
