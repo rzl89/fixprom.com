@@ -45,7 +45,7 @@ export function productFields(categoryId) {
       auto: 'Otomatis AI',
       character_dialogue: 'Dialog langsung',
       narration: 'Voiceover',
-      none: 'Musik & SFX saja',
+      none: 'Tanpa voiceover (musik & SFX)',
     }),
     field('targetModel', 'Format prompt', {
       'google-veo-3-1': 'Google Flow',
@@ -57,7 +57,7 @@ export function productFields(categoryId) {
   ];
 }
 
-export function productPlan(categoryId, a) {
+export function productPlan(categoryId, a, { renderImage = true } = {}) {
   const settings = Object.fromEntries(
     productFields(categoryId).map(({ id, label, options }) => [
       label,
@@ -108,13 +108,16 @@ export function productPlan(categoryId, a) {
     !silent && (affiliate ? 'Prioritaskan narasi manfaat di sebagian besar jendela suara yang tersedia, gunakan kata sesuai bukti.' : 'Beri ruang khusus detail desain, manfaat utama dan ajakan yang berkelas; jangan memenuhi semua detik dengan suara.'),
     FRAME_RULE,
     'Pengaturan dan jadwal berikut mengikat, mengesampingkan saran kreatif yang bertentangan. Variasikan aksi tiap panel. Periksa kesinambungan dan total waktu.',
-    'A. Buat gambar storyboard dengan fitur gambar bawaan. Ikuti jumlah panel persis, bagi beberapa lembar jika perlu, setiap panel sesuai rasio. Jangan tampilkan Image JSON.',
-    'Jika fitur tidak tersedia, gagal atau dibatasi, jelaskan hanya kendala yang diketahui dan berikan prompt gambar pengganti yang aman. Tetap lanjutkan B dan C. Jangan mengakali penolakan keamanan.',
+    renderImage
+      ? 'A. Buat gambar storyboard dengan fitur gambar bawaan. Ikuti jumlah panel persis, bagi beberapa lembar jika perlu, setiap panel sesuai rasio. Jangan tampilkan Image JSON.'
+      : 'A. Berikan prompt gambar storyboard dalam teks sesuai jumlah panel dan rasio.',
+    renderImage &&
+      'Jika fitur tidak tersedia, gagal atau dibatasi, jelaskan hanya kendala yang diketahui dan berikan prompt gambar pengganti yang aman. Tetap lanjutkan B dan C. Jangan mengakali penolakan keamanan.',
     'B. Video JSON valid sesuai jadwal. Lengkapi tiap shot dengan waktu, aksi, kamera, kondisi awal dan akhir, audio dan naskah final. C. Blok prompt Image-to-Video siap salin per segmen untuk target pilihan, termasuk semua aksi berurutan, frame awal, frame akhir, suara dan batasan visual.',
     silent
       ? 'Tanpa ucapan, dialog atau narasi di semua segmen.'
       : 'Sesuaikan kalimat dengan durasi dan bahasa. Hitung angka, singkatan dan satuan sesuai pengucapan dalam max_spoken_words per segmen. Sisakan jeda, ringkas bila perlu, jangan potong kalimat atau ulangi narasi. Dialog langsung harus sinkron dengan bibir.',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
   return { instructions, mode: productModes[categoryId], settings, duration, panelCount, segments };
 }
 

@@ -7,6 +7,7 @@ import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupSh
 import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
+import { buildIntakeWidgetResource, intakeWidgetResource, intakeWidgetToolMeta } from '../src/lib/flowstoryboard/mcp-intake-widget.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 import {
   buildTemplateVariationDirective,
@@ -83,7 +84,6 @@ import {
 import { FLOWSTORYBOARD_STYLES_REGISTRY } from '../src/lib/flowstoryboard/visual-styles-registry.mjs';
 import {
   visibleMcpGroups,
-  MCP_TARGET_VIDEO_MODELS,
 } from '../src/lib/flowstoryboard/mcp-quick-pick-catalog.mjs';
 
 import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults.mjs';
@@ -188,7 +188,8 @@ const TOOLS = [
         voiceover_language: {
           type: 'string',
           enum: LANGS,
-          description: 'Bahasa voiceover (ID, EN, JV, SU, MIX, atau NONE untuk tanpa voiceover)',
+          default: 'ID',
+          description: 'Gunakan ID secara otomatis, atau bahasa dan mode suara yang dipilih pengguna.',
         },
         category_id: {
           type: 'string',
@@ -205,7 +206,7 @@ const TOOLS = [
           description: 'Apakah pengguna melampirkan dialog khusus',
         },
       },
-      required: ['style_code', 'voiceover_language'],
+      required: ['style_code'],
     },
   },
   // 4. Tool Hitung Timeline & Voiceover
@@ -319,7 +320,8 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    description: 'Mulai mode Iklan Cinematic Professional. '+guide,
+    _meta: intakeWidgetToolMeta,
+    description: 'Mulai Iklan Cinematic Professional. Gunakan data dan lampiran yang sudah diberikan.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -365,7 +367,8 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Guided Intake)
   {
     name: 'start_flowstoryboard',
-    description: 'Mulai dari dua jalur lewat chat: Produk Affiliate & Iklan, atau kategori ide konten viral. Setelah user memilih jalur, tampilkan hanya kategori yang relevan. Jika kategori sudah disebut, mulai pengisian. '+guide,
+    _meta: intakeWidgetToolMeta,
+    description: 'Mulai dari Affiliate Vlog UGC, Iklan Cinematic Professional, atau konten viral. Teruskan kategori dan data yang sudah disebut pengguna.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -401,6 +404,7 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
+    _meta: intakeWidgetToolMeta,
     description: 'Mulai melalui start_flowstoryboard. Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna.',
     inputSchema: {
       type: 'object',
@@ -474,8 +478,8 @@ const TOOLS = [
         },
         targetModel: {
           type: 'string',
-          enum: MCP_TARGET_VIDEO_MODELS.map((m) => m.id),
-          description: 'Target engine AI video untuk sintaks prompt video (12 model terbaru termasuk google-veo-3-1, kling-3-0, runway-gen4-5, seedance-2-5, luma-ray3-2, wan-2-2, openai-sora-2, dll.).',
+          default: 'universal-neutral',
+          description: 'Isi hanya jika pengguna sudah menyebut generator video. Gunakan Universal sebagai format standar.',
         },
         includeVoiceover: {
           type: 'boolean',
@@ -494,6 +498,7 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
+    _meta: intakeWidgetToolMeta,
     description: 'Mulai melalui start_flowstoryboard. Siapkan arahan Fixprom untuk 1–5 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
     inputSchema: {
       type: 'object',
@@ -665,7 +670,7 @@ async function authenticateMcpRequest(authHeader, req) {
 const workflow = {
   ...spec.sections,
   overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Produk memakai gambar dahulu, Video JSON dan prompt per segmen. Kategori viral memakai JSON dahulu. '+hostGuide),
-  intake_step1_questions: 'Tampilkan hanya dua pilihan awal dari start_flowstoryboard lalu kategori aktif. '+guide,
+  intake_step1_questions: 'Tampilkan menu awal dari start_flowstoryboard, lalu kategori viral jika pengguna memilih jalur viral. '+guide,
   intake_step2_path_inputs: guide,
   path_a_ads: 'Gunakan start_product_ad untuk iklan produk dan start_flowstoryboard untuk Affiliate. '+guide,
   path_b_cinematic: guide,
@@ -730,7 +735,7 @@ export async function executeTool(toolName, args) {
   if (toolName === 'flowstoryboard_build_negative_prompts') {
     const r = composeNegativePrompts({
       styleCode: args.style_code,
-      voiceoverLanguage: args.voiceover_language,
+      voiceoverLanguage: args.voiceover_language || 'ID',
       userDialogueSupplied: Boolean(args.user_dialogue_supplied),
       categoryId: args.category_id || '',
       includeVoiceover: args.include_voiceover !== false,
@@ -934,8 +939,6 @@ export async function executeTool(toolName, args) {
       console.error('[FlowStoryboard] category preload failed:', error?.message || error);
     }
     if (!categories.length) return { isError: true, content: [{ type: 'text', text: 'Katalog kategori belum tersedia. Coba lagi nanti.' }] };
-    if (args?.categoryId && !categories.some(c => c.id === args.categoryId))
-      return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     const categoryId = args?.categoryId || (args?.productCategory ? 'product-story' : '');
     const commercialIds = new Set(['affiliate-marketing', 'product-story']);
     const commercial = categories.filter(({ id }) => commercialIds.has(id));
@@ -943,18 +946,35 @@ export async function executeTool(toolName, args) {
     const group = String(args?.groupId || '').toLowerCase();
     const entryPoint = args?.entryPoint || (group ? (group === 'commercial_ad' || group === 'a' ? 'commercial' : 'viral') : '');
     const select = (id, label, next) => ({ id, label, next });
-    const start = (arguments_) => ({ tool: 'start_flowstoryboard', arguments: { ...arguments_, ...(args.answers && {answers:args.answers}) } });
+    const carried = {
+      ...(args.answers && { answers: args.answers }),
+      ...(args.generateNow === true && { generateNow: true }),
+    };
+    const start = (arguments_) => ({
+      tool: 'start_flowstoryboard',
+      arguments: { ...arguments_, ...carried },
+    });
     const menu = (stage, question, choices, extra = {}) => ({
-      content: [{ type: 'text', text: [question, '', ...choices.map(({ label }, i) => `${i + 1}. ${label}`)].join('\n') }],
+      content: [{ type: 'text', text: [question, '', ...choices.map(({ label }) => `• ${label}`)].join('\n') }],
       structuredContent: {
         view: 'chat_category_picker', stage, question, choices, awaitingCategorySelection: true, smartDefaults: null, ...extra,
       },
     });
 
+    const categoryChoice = (id, name) => select(
+      id,
+      productModes[id] || name || id,
+      id === 'product-story'
+        ? { tool: 'start_product_ad', arguments: { ...carried, configure: !carried.generateNow } }
+        : start({ categoryId: id, configure: !carried.generateNow }),
+    );
+
     if (!categoryId && !entryPoint) {
       return menu('entry', 'Mau mulai dari mana?', [
-        select('commercial', 'Produk Affiliate & Iklan', start({ entryPoint: 'commercial' })),
-        select('viral', `${viral.length} Kategori Ide Konten Viral`, start({ entryPoint: 'viral' })),
+        ...['affiliate-marketing', 'product-story']
+          .filter((id) => commercial.some((category) => category.id === id))
+          .map((id) => categoryChoice(id)),
+        select('viral', 'Kategori Ide Konten Viral', start({ entryPoint: 'viral' })),
       ], { viralCategoryCount: viral.length });
     }
 
@@ -962,11 +982,7 @@ export async function executeTool(toolName, args) {
       const isCommercial = entryPoint === 'commercial';
       const focused = !isCommercial && group ? visibleMcpGroups(viral).find((g) => g.id === group || g.code.toLowerCase() === group) : null;
       const visible = isCommercial ? commercial : focused ? viral.filter((c) => focused.categoryIds.includes(c.id)) : viral;
-      const choices = visible.map(({ id, name }) => select(
-        id,
-        productModes[id] || name || id,
-        id === 'product-story' ? { tool: 'start_product_ad', arguments: args.answers ? {answers:args.answers} : {} } : start({ entryPoint, categoryId: id }),
-      ));
+      const choices = visible.map(({ id, name }) => categoryChoice(id, name));
       if (!choices.length) {
         return { isError: true, content: [{ type: 'text', text: 'Belum ada kategori aktif di pilihan ini. Pilih jalur yang lain.' }] };
       }
@@ -978,10 +994,11 @@ export async function executeTool(toolName, args) {
       );
     }
 
-    if (!categories.some((c) => c.id === categoryId)) {
+    const category = categories.find((c) => c.id === categoryId);
+    if (!category) {
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     }
-    const step = intake(categories.find(c => c.id === categoryId), args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS));
+    const step = intake(category, args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS));
     if (step.product) {
       const { instructions, ...plan } = step.product;
       const directives = await hostCreativeGuidance(adminSupabase, step.inputs, 'storyboard');
@@ -1583,6 +1600,7 @@ export default async function handler(req, res) {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: {
           tools: {},
+          resources: {},
         },
         serverInfo: {
           name: 'Fixprom - FlowStoryboard Pro',
@@ -1593,12 +1611,12 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.15 (OAuth / MCP Entitlement Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
-  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan hanya dua pilihan dari hasilnya: Produk Affiliate & Iklan, atau sejumlah Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan pilihan bawaan aplikasi jika tersedia; jika tidak, tampilkan daftar teks bernomor. Jangan pakai widget atau minta pengguna mengetik ulang perintah.
-  2. Di cabang komersial, tampilkan Affiliate Vlog UGC dan Iklan Cinematic Professional yang aktif. Di cabang viral, jangan cantumkan dua kategori komersial. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
+  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan tiga pilihan awal yang tersedia: Affiliate Vlog UGC, Iklan Cinematic Professional, dan Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan tombol dari aplikasi MCP atau fitur pilihan bawaan host bila tersedia. Di chat tanpa tombol, terima nama pilihan atau maksud pengguna dalam bahasa biasa tanpa meminta nomor atau pengulangan perintah.
+  2. Jika pengguna memilih Affiliate atau Iklan, buka formulir pengaturannya langsung. Untuk jalur viral, tampilkan kategori aktif lalu buka formulir kategori terpilih. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
-  4. Sesudah ide dibuat, minta pengguna memilih ide. Bawa parameter lama ke start_flowstoryboard dengan mode own, topic ide terpilih, lalu minta pilihan storyboard atau render dan konfirmasi ulang. Khusus Time Travel dan Microdrama langsung ringkas dengan action render kecuali ada permintaan lain.
+  4. Sesudah ide dibuat, tawarkan pilihan ide. Bawa parameter lama ke start_flowstoryboard dengan mode own dan topic ide terpilih. Gunakan hasil standar kecuali pengguna meminta format tertentu. Minta konfirmasi hanya bila maksud pembuatan belum jelas.
 - Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
-- TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Offer Campuran Vlog + POV (auto, default), Vlog Host Handheld (vlog_host) and POV Mata Host (first_person_pov). In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
+- TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Use Campuran Vlog + POV (auto) by default. Honor Vlog Host Handheld (vlog_host) or POV Mata Host (first_person_pov) when requested. In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
@@ -1625,11 +1643,16 @@ export default async function handler(req, res) {
   }
 
   if (method === 'resources/list' || method === 'resources/templates/list') {
-    const result = method === 'resources/list' ? { resources: [] } : { resourceTemplates: [] };
+    const result = method === 'resources/list' ? { resources: [intakeWidgetResource] } : { resourceTemplates: [] };
     return res.status(200).json({ jsonrpc: '2.0', id, result });
   }
 
   if (method === 'resources/read') {
+    if (params?.uri === intakeWidgetResource.uri) {
+      return res.status(200).json({
+        jsonrpc: '2.0', id, result: { contents: [buildIntakeWidgetResource()] },
+      });
+    }
     return res.status(404).json({
       jsonrpc: '2.0',
       id,
@@ -1647,6 +1670,7 @@ export default async function handler(req, res) {
       const toolResult = direct
         ? await executeTool('start_flowstoryboard', {
             categoryId: input.categoryId || input.category,
+            generateNow: true,
             answers: {
               ...Object.fromEntries(Object.entries(mcpHostInputs(input)).filter(([,v])=>typeof v==='string')),
               ...Object.fromEntries(Object.entries(input.creativeBrief?.values || {}).map(([k,v])=>['brief.'+k,v])),
