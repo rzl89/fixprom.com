@@ -30,6 +30,8 @@ export interface ByokProviderSpec {
 }
 
 export const BYOK_PROVIDERS: ByokProviderSpec[];
+export const CONNECTABLE_BYOK_PROVIDERS: readonly ByokProviderSpec[];
+export function supportsByokScene(modelId: string): boolean;
 export const ALLOWED_PROVIDER_ORIGINS_MAP: Record<string, string[]>;
 export const BYOK_DYNAMIC_CAPABILITIES: Readonly<Record<string, readonly string[]>>;
 export const BYOK_SERVICE_LABELS: Readonly<Record<string, string>>;

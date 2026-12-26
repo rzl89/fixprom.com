@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { verifyOpenRouterKey, publicOpenRouterCatalog, generateOpenRouterImage, submitOpenRouterVideo, pollOpenRouterVideo, signOpenRouterJob, verifyOpenRouterJob } from './openrouter-byok.mjs';
 import {
   BYOK_PROVIDERS,
+  CONNECTABLE_BYOK_PROVIDERS,
   BYOK_DYNAMIC_CAPABILITIES,
   getByokCompatibilityModels,
   getByokProviderSpec,
@@ -1008,7 +1009,7 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       .limit(20);
 
     const savedMap = new Map((rows || []).map((r) => [r.provider, r]));
-    const providers = BYOK_PROVIDERS.map((spec) => {
+    const providers = BYOK_PROVIDERS.filter(spec => CONNECTABLE_BYOK_PROVIDERS.includes(spec) || savedMap.has(spec.id)).map((spec) => {
       const row = savedMap.get(spec.id);
       return {
         id: spec.credId,
@@ -1364,6 +1365,9 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
   if (byokAction === 'save_credential') {
     const { providerId, credentials } = req.body || {};
     const spec = getByokProviderSpec(providerId);
+    if (spec && !CONNECTABLE_BYOK_PROVIDERS.includes(spec)) {
+      return res.status(410).json({ success: false, error: 'CONNECTOR_RETIRED', message: 'Konektor ini tidak menerima kunci baru.' });
+    }
     const fieldCheck = validateProviderFields(spec, credentials);
     if (!fieldCheck.ok) {
       return res.status(400).json({ success: false, message: fieldCheck.message });
@@ -1425,22 +1429,24 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
     const spec = getByokProviderSpec(req.body?.providerId || '');
     if (!spec) return res.status(400).json({ success: false, message: 'Provider tidak dikenal.' });
 
-    await adminSupabase
+    const { error } = await adminSupabase
       .from('provider_credentials')
       .delete()
       .eq('user_id', sessionUser.id)
       .eq('provider', spec.id);
 
+    if (error) return res.status(500).json({ success: false, error: 'VAULT_DELETE_FAILED' });
     return res.status(200).json({ success: true, providerId: spec.id });
   }
 
   // 4. Purge All User Credentials
   if (byokAction === 'purge_all') {
-    await adminSupabase
+    const { error } = await adminSupabase
       .from('provider_credentials')
       .delete()
       .eq('user_id', sessionUser.id);
 
+    if (error) return res.status(500).json({ success: false, error: 'VAULT_DELETE_FAILED' });
     return res.status(200).json({ success: true });
   }
 
@@ -1466,6 +1472,9 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       });
     }
 
+    if (!CONNECTABLE_BYOK_PROVIDERS.includes(spec)) {
+      return res.status(410).json({ success: false, error: 'CONNECTOR_RETIRED', message: 'Konektor video ini sudah tidak tersedia.' });
+    }
     if(spec.id==='openrouter') return res.status(400).json({success:false,message:'Gunakan BYOK Studio untuk memilih parameter model OpenRouter.'});
     if(!UUID_RE.test(String(projectId))) return res.status(400).json({success:false,message:'Simpan proyek sebelum mengirim pekerjaan video.'});
     const {data:ownedProject,error:projectError}=await adminSupabase.from('projects').select('id').eq('id',projectId).eq('user_id',sessionUser.id).maybeSingle();

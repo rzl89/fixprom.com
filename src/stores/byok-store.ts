@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { BYOK_PROVIDERS, getByokProviderSpec } from '@/lib/byok-providers.mjs';
+import { CONNECTABLE_BYOK_PROVIDERS, getByokProviderSpec } from '@/lib/byok-providers.mjs';
 import type { ProviderCredential, VideoGenerationJob, VideoJobStatus } from '@/types';
 
 interface ByokState {
@@ -68,7 +68,7 @@ function scrubLegacyBrowserSecrets() {
 
 scrubLegacyBrowserSecrets();
 
-export const DEFAULT_BYOK_CREDENTIALS: ProviderCredential[] = BYOK_PROVIDERS.map((spec) => ({
+export const DEFAULT_BYOK_CREDENTIALS: ProviderCredential[] = CONNECTABLE_BYOK_PROVIDERS.map((spec) => ({
   id: spec.credId,
   providerId: spec.id,
   modelId: spec.modelId,
@@ -188,8 +188,8 @@ export const useByokStore = create<ByokState>((set, get) => ({
         byokAction: 'remove_credential',
         providerId: spec.id,
       }),
-    });
-    if (!res.ok) return { ok: false, message: 'Gagal mencabut kredensial dari Vault.' };
+    }).catch(() => null);
+    if (!res?.ok) return { ok: false, message: 'Gagal mencabut kredensial dari Vault.' };
 
     set({
       credentials: get().credentials.map((c) =>
@@ -204,13 +204,13 @@ export const useByokStore = create<ByokState>((set, get) => ({
   purgeAllServerCredentials: async () => {
     scrubLegacyBrowserSecrets();
     const headers = await getUserBearerHeader();
-    if (headers) {
-      await fetch('/api/byok', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ scope: 'byok', byokAction: 'purge_all' }),
-      }).catch(() => {});
-    }
+    if (!headers) return { ok: false };
+    const response = await fetch('/api/byok', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ scope: 'byok', byokAction: 'purge_all' }),
+    }).catch(() => null);
+    if (!response?.ok) return { ok: false };
     set({ credentials: DEFAULT_BYOK_CREDENTIALS });
     return { ok: true };
   },

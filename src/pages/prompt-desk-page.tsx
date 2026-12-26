@@ -4,6 +4,7 @@ import { useProjectStore } from '@/stores/project-store';
 import { useSubscriptionStore, isPaidTier, canAccessVisualTools, defaultCreditsForTier } from '@/stores/subscription-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { supportsByokScene } from '@/lib/byok-providers.mjs';
 import { useByokStore } from '@/stores/byok-store';
 import { useStudioBridgeStore } from '@/stores/studio-bridge-store';
 import { getCategoryToolRecommendations } from '@/lib/category-tool-recommendations';
@@ -2839,7 +2840,7 @@ export const PromptDeskPage: React.FC = () => {
                         <span>Prompt Video (Salin ke {activeModel.displayName})</span>
                       </label>
                       <div className="flex items-center gap-1.5">
-                        {byokEnabled && isPaidTier(subscription.tier) && activeModel.modelId !== 'universal-neutral' && (
+                        {byokEnabled && isPaidTier(subscription.tier) && supportsByokScene(activeModel.modelId) && (
                           <Button
                             variant="secondary"
                             size="sm"
