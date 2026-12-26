@@ -8,6 +8,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
 import { ProtectedRoute } from '@/components/auth/protected-route';
@@ -200,6 +201,7 @@ export function App() {
   return (
     <ToastProvider>
       <Router>
+        <SpeedInsights />
         <LegacyHashBridge />
         <DynamicSeoHead />
         <RouteScrollReset />
