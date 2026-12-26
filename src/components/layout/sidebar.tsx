@@ -104,7 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/byok',
           label: t('BYOK Video Connect', 'BYOK Video Connect'),
           icon: <KeyRound className="w-4 h-4" />,
-          badge: isPaidTier(subscription.tier) ? '11' : 'PRO',
+          badge: isPaidTier(subscription.tier) ? 'BYOK' : 'PRO',
         },
         {
           to: '/developer-tools',

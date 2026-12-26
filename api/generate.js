@@ -1,3 +1,4 @@
+import { isOpenRouterKey, makeOpenRouterFetch } from '../src/lib/openrouter-byok.mjs';
 import { contextualizeWitnessStyle, validateWitnessStateChain } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
@@ -847,19 +848,24 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'FOLKLORE_MOVED_TO_FANTASY', message: fantasyOnlyMessage });
   }
 
-  const rawCustomApiKey =
-    typeof req.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
+  let rawCustomApiKey = typeof req.body?.customApiKey === 'string' ? req.body.customApiKey.trim() : '';
+  const routerSelected=req.body?.byokProvider==='openrouter';
+  if(req.body?.byokProvider && !routerSelected)return res.status(400).json({error:'INVALID_BYOK_PROVIDER'});
+  if(rawCustomApiKey && (!routerSelected && isOpenRouterKey(rawCustomApiKey)))return res.status(400).json({error:'OPENROUTER_VAULT_REQUIRED',message:'Hubungkan OpenRouter melalui BYOK Connect.'});
+  if(!routerSelected && rawCustomApiKey && rawCustomApiKey.length<=20)return res.status(400).json({error:'INVALID_CUSTOM_API_KEY'});
+  let routerFetch = null;
+  let routerTextModel = '';
   if (isGeminiApiKey(rawCustomApiKey) && !isValidGeminiApiKeyFormat(rawCustomApiKey)) {
     return res.status(400).json({ error: 'INVALID_GEMINI_API_KEY_FORMAT', message: 'Format API key Gemini tidak valid. Gunakan key AQ. atau AIza yang lengkap.' });
   }
   const { action, payload } = req.body || {};
-  const hasProvidedCustomKey = rawCustomApiKey.length > 20;
+  const hasProvidedCustomKey = rawCustomApiKey.length > 20 || routerSelected;
   const isImageTool = action === 'nano_banana_generate';
   const useRenderful = isImageTool && payload?.imageProvider === 'renderful';
   if (isImageTool && (
     (payload?.imageProvider !== undefined && !['renderful', 'platform'].includes(payload.imageProvider)) ||
     (!useRenderful && payload?.imageModel !== undefined) ||
-    (rawCustomApiKey && (!hasProvidedCustomKey || payload?.imageProvider !== undefined))
+    (rawCustomApiKey && (!hasProvidedCustomKey || payload?.imageProvider !== undefined)) || (routerSelected && useRenderful)
   )) {
     return res.status(400).json({ success: false, error: 'INVALID_IMAGE_PROVIDER', message: 'Pilih satu mesin gambar yang valid.' });
   }
@@ -890,16 +896,33 @@ export default async function handler(req, res) {
       return null;
     }
   }
+  if(routerSelected){
+    const {data:byokConfig,error:byokConfigError}=await vaultSupabase.from('system_settings').select('value').eq('key','byok_config').maybeSingle();
+    if(byokConfigError||byokConfig?.value?.byokEnabled===false)return res.status(503).json({error:'BYOK_UNAVAILABLE',message:'BYOK sedang tidak tersedia; tidak ada fallback ke API Fixprom.'});
+    if(rawCustomApiKey)return res.status(400).json({error:'MULTIPLE_BYOK_KEYS'});
+    const {data:row,error}=await vaultSupabase.from('provider_credentials').select('*').eq('user_id',authData.user.id).eq('provider','openrouter').maybeSingle();
+    if(error||!row)return res.status(403).json({error:'OPENROUTER_KEY_NOT_CONNECTED',message:'Hubungkan API key OpenRouter di BYOK Connect.'});
+    try{
+      const {decryptEnvelopePayload,readCredentialVerification}=await import('../src/lib/byok-server-engine.mjs');
+      if(readCredentialVerification(row).status!=='active')throw new Error('unverified');
+      rawCustomApiKey=String(decryptEnvelopePayload(row)?.apiKey||'').trim();
+      if(!isOpenRouterKey(rawCustomApiKey))throw new Error('invalid');
+      routerTextModel=String(req.body?.byokTextModel||'').trim();
+      const imageModel=String(req.body?.byokImageModel||'').trim();
+      if(!routerTextModel||!imageModel)return res.status(400).json({error:'OPENROUTER_MODELS_REQUIRED',message:'Pilih model teks dan gambar OpenRouter di BYOK Connect.'});
+      routerFetch=makeOpenRouterFetch({key:rawCustomApiKey,textModel:routerTextModel,imageModel});
+    }catch{return res.status(403).json({error:'OPENROUTER_KEY_NOT_VERIFIED',message:'Verifikasi ulang API key OpenRouter.'});}
+  }
   let requestLlmConfig = await fetchLlmConfig(vaultSupabase);
   if (hasProvidedCustomKey) {
-    requestLlmConfig = { ...requestLlmConfig, defaultModel: resolveLlmModelForKey(requestLlmConfig?.defaultModel, rawCustomApiKey) };
+    requestLlmConfig = { ...requestLlmConfig, defaultModel: routerSelected ? routerTextModel : resolveLlmModelForKey(requestLlmConfig?.defaultModel, rawCustomApiKey) };
   }
   const configuredProvider = resolveLlmProviderFromModel(requestLlmConfig?.defaultModel);
   const useGeminiPlatform = hasProvidedCustomKey
     ? isGeminiApiKey(rawCustomApiKey)
     : configuredProvider === 'gemini';
 
-  const platformKeyCtx = useRenderful ? { apiKey: '', source: 'renderful' } : useGeminiPlatform
+  const platformKeyCtx = hasProvidedCustomKey ? {apiKey:'',source:'client_custom'} : useRenderful ? { apiKey: '', source: 'renderful' } : useGeminiPlatform
     ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
     : await resolvePlatformOpenAIKey({
       supabaseClient: vaultSupabase,
@@ -950,7 +973,7 @@ export default async function handler(req, res) {
         : Array.isArray(messages) &&
         messages.some((m) => Array.isArray(m?.content) && m.content.some((p) => p?.type === 'image_url'));
 
-    const activeModel = resolveLlmModelForKey(llmConfig.defaultModel, apiKey);
+    const activeModel = routerSelected ? routerTextModel : resolveLlmModelForKey(llmConfig.defaultModel, apiKey);
     const primarySampling = buildLlmSamplingParams({
       model: activeModel,
       temperature,
@@ -999,7 +1022,7 @@ export default async function handler(req, res) {
       const timer = setTimeout(() => ctrl.abort(), sliceMs);
       try {
         clientRequestId = crypto.randomUUID();
-        const meteredFetch = meter.fetchFor(apiKeySource, options.phase || 'text');
+        const meteredFetch = routerFetch || meter.fetchFor(apiKeySource, options.phase || 'text');
         return await meteredFetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -1028,7 +1051,7 @@ export default async function handler(req, res) {
     };
 
     try {
-      if (resolveLlmProviderForKey(activeModel, apiKey) === 'gemini') {
+      if (!routerSelected && resolveLlmProviderForKey(activeModel, apiKey) === 'gemini') {
         const gemTemp = Number.isFinite(Number(primarySampling?.temperature))
           ? primarySampling.temperature
           : hasImageParts
@@ -1185,12 +1208,12 @@ export default async function handler(req, res) {
       logCachedTokens = normalizedUsage.cached_tokens;
       return {
         content: completion.choices?.[0]?.message?.content,
-        modelUsed: activeModel,
+        modelUsed: routerSelected ? (completion.model || routerTextModel) : activeModel,
         usage: normalizedUsage,
       };
     } finally {
       const elapsedMs = Date.now() - callStartedAt;
-      const logLine = `[openai] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} failoverToEnv=${failoverToEnv} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
+      const logLine = `[${routerSelected?'openrouter':'openai'}] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} failoverToEnv=${failoverToEnv} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
       if (logStatus === 200) {
         console.log(logLine);
       } else {
@@ -1262,16 +1285,8 @@ export default async function handler(req, res) {
         return null;
       }
       if (hasProvidedCustomKey && !isByok) {
-        // Free trial accounts cannot inject customApiKey to bypass Fixprom credit & category gates
-        apiKey = platformKeyCtx.apiKey || '';
-        apiKeySource = platformKeyCtx.source;
-        if (!apiKey || apiKey.trim().length < 5) {
-          res.status(403).json({
-            error: 'PRO_REQUIRED_FOR_BYOK',
-            message: 'Fitur BYOK Custom API Key khusus untuk pelanggan Creator Pro & Studio Business.',
-          });
-          return null;
-        }
+        res.status(403).json({error:'PRO_REQUIRED_FOR_BYOK',message:'BYOK hanya untuk pelanggan Pro/Studio aktif. Tidak ada fallback ke API Fixprom.'});
+        return null;
       }
 
       if (requireProOnly && !isPro && !isAdmin) {
@@ -1386,7 +1401,7 @@ export default async function handler(req, res) {
       }
       const activeSlot =
         ctx.source === 'admin_gemini' ? 'gemini' : ctx.source === 'admin_image' ? 'image' : 'primary';
-      let result = await run(ctx.apiKey, meter.fetchFor(ctx.source, purpose));
+      let result = await run(ctx.apiKey, routerFetch || meter.fetchFor(ctx.source, purpose));
       if (result?.ok && String(ctx.source).startsWith('admin_')) {
         markPlatformKeyUsage({ supabaseClient: vaultSupabase, slot: activeSlot, status: 200 });
       } else if (
@@ -4139,6 +4154,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         bundleRenderToken = '',
       } = payload || {};
 
+      if(routerSelected && bundleRenderToken)return res.status(409).json({error:'BYOK_BUNDLE_MISMATCH',message:'Paket render Fixprom tidak dapat dipakai dengan OpenRouter.'});
       const renderCamera = cameraMode === 'auto' ? imagePromptJson?.camera_mode || 'auto' : cameraMode;
       const mismatch = renderIssue(categoryId,imagePromptJson,scenes,renderCamera,imagePromptJson?.speech_enabled);
       if (mismatch) return refuseMismatch(res,mismatch);

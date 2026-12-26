@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter} from '@/lib/openrouter-selection';
 import { compileBrief } from './creative-brief.mjs';
 import type {
   ContentIdea,
@@ -151,7 +152,7 @@ export async function generateContentIdeas(
     if (session?.access_token) {
       authHeaders.Authorization = `Bearer ${session.access_token}`;
     }
-    const res = await fetch('/api/generate', {
+    const res = await fetchWithOpenRouter('/api/generate', {
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
@@ -608,7 +609,7 @@ export async function developStoryFromIdea(
     const resolvedSubcatName = options?.subcatName || idea?.subcatName || resolvedSubcatObj?.name || '';
     const resolvedSubcatDesc =
       options?.subcatDescription || idea?.subcatDescription || resolvedSubcatObj?.description || '';
-    const res = await fetch('/api/generate', {
+    const res = await fetchWithOpenRouter('/api/generate', {
       method: 'POST',
       headers: storyAuthHeaders,
       body: JSON.stringify({
@@ -1520,7 +1521,7 @@ export async function enhanceUserIdea(params: EnhanceIdeaParams): Promise<Enhanc
       authHeaders.Authorization = `Bearer ${session.access_token}`;
     }
 
-    const res = await fetch('/api/generate', {
+    const res = await fetchWithOpenRouter('/api/generate', {
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({
@@ -1600,7 +1601,7 @@ export async function generateTimeTravelLocations(params: {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
 
-  const res = await fetch('/api/generate', {
+  const res = await fetchWithOpenRouter('/api/generate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -1676,7 +1677,7 @@ export async function renderStoryboardImageForProject(params: {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
 
-  const res = await fetch('/api/generate', {
+  const res = await fetchWithOpenRouter('/api/generate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -1793,7 +1794,7 @@ export async function preRenderModelExpressionWithAiTool(params: {
     .filter(Boolean)
     .join(' ');
 
-  const res = await fetch('/api/generate', {
+  const res = await fetchWithOpenRouter('/api/generate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -1826,6 +1827,6 @@ export async function preRenderModelExpressionWithAiTool(params: {
     imageDataUrl: data.imageDataUrl,
     toolId: matchedTool.id,
     toolTitle: matchedTool.title,
-    creditsCost: Number(data.creditsCost) || 15,
+    creditsCost: Number(data.creditsCost ?? 15),
   };
 }

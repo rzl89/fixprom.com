@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -75,6 +76,7 @@ function loadSavedStyleProfiles(): PackshotStyleProfile[] {
 export const PackshotStudioWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const openRouterActive=useOpenRouterEnabled();
   const { subscription, hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
   const { returnContext, completeToolToStudio } = useStudioBridgeStore();
   const isStudioTier = subscription.tier === 'studio';
@@ -151,11 +153,11 @@ export const PackshotStudioWorkspace: React.FC = () => {
   const effectiveOutputSize = resolvePackshotOutputSize(effectiveAspectRatio);
   const activeStyleProfile = useStyleProfile ? profileDraft : null;
 
-  const creditCost = calculateActionCredits(
+  const creditCost = openRouterActive ? 0 : calculateActionCredits(
     quality === 'high' ? 'packshot_high' : 'packshot_medium',
     0
   ).totalCost || PACKSHOT_CREDIT_COSTS[quality];
-  const qaCreditCost = calculateActionCredits('packshot_qa', 0).totalCost || PACKSHOT_CREDIT_COSTS.qa;
+  const qaCreditCost = openRouterActive ? 0 : calculateActionCredits('packshot_qa', 0).totalCost || PACKSHOT_CREDIT_COSTS.qa;
 
   const overrides = useMemo(
     () => ({
@@ -358,7 +360,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
       });
       return;
     }
-    if (!hasSufficientCredits(creditCost)) {
+    if (!openRouterActive && !hasSufficientCredits(creditCost)) {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Cukup',
@@ -376,7 +378,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
       }
 
       const activeHint = typeof overrideFixHint === 'string' ? overrideFixHint : fixHint;
-      const res = await fetch('/api/generate', {
+      const res = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -434,7 +436,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
 
   const handleRunVisionQa = async () => {
     if (!resultImageUrl || refImages.length === 0) return;
-    if (!hasSufficientCredits(qaCreditCost)) {
+    if (!openRouterActive && !hasSufficientCredits(qaCreditCost)) {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Cukup',
@@ -452,7 +454,7 @@ export const PackshotStudioWorkspace: React.FC = () => {
       }
 
       const compactPackshot = await compressDataUrlForMaxDim(resultImageUrl, 1024, 0.88);
-      const res = await fetch('/api/generate', {
+      const res = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

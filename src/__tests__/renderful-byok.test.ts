@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BYOK_DYNAMIC_CAPABILITIES, getByokCompatibilityModels, getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
-import { dispatchByokVideoJob } from '../lib/byok-server-engine.mjs';
+import { dispatchByokVideoJob, pollByokVideoJob } from '../lib/byok-server-engine.mjs';
 import {
   verifyRenderfulKey,
   listRenderfulModels,
@@ -84,14 +84,14 @@ describe('Renderful BYOK provider contract', () => {
 
 
 describe('Unified dynamic BYOK catalogs', () => {
-  it('exposes each registered native video provider only for its implemented text-to-video flow', () => {
-    for (const providerId of ['google_veo', 'kling', 'runway', 'seedance', 'luma', 'wan', 'minimax', 'openai', 'pika', 'tencent_hunyuan']) {
-      expect(BYOK_DYNAMIC_CAPABILITIES[providerId]).toEqual(['text-to-video']);
-      expect(getByokCompatibilityModels(providerId, 'text-to-video').length).toBeGreaterThan(0);
-      expect(getByokCompatibilityModels(providerId, 'image-to-video')).toEqual([]);
+  it('exposes current implemented capabilities and blocks retired routes', () => {
+    for(const id of ['google_veo','openai','pika','tencent_hunyuan']){
+      expect(BYOK_DYNAMIC_CAPABILITIES[id]).toEqual([]);
+      expect(getByokCompatibilityModels(id,'text-to-video')).toEqual([]);
     }
-    expect(BYOK_DYNAMIC_CAPABILITIES.pixverse).toEqual(['text-to-video', 'image-to-video']);
-    expect(getByokCompatibilityModels('pixverse', 'image-to-video').length).toBeGreaterThan(0);
+    expect(getByokCompatibilityModels('runway','text-to-video').map(x=>x.id)).toEqual(['gen4.5']);
+    for(const id of ['runway','seedance','luma','wan','minimax','pixverse'])expect(BYOK_DYNAMIC_CAPABILITIES[id]).toContain('image-to-video');
+    expect(BYOK_DYNAMIC_CAPABILITIES.openrouter).toContain('image-to-video');
   });
 
   it('uses the PixVerse compatibility catalog for its documented text-to-video model ids', () => {
@@ -128,7 +128,33 @@ describe('PixVerse image-to-video adapter', () => {
       prompt: 'A slow camera push toward the product.',
       img_id: 123456789,
       duration: 5,
-      quality: '1080p',
+      quality: '720p',
     });
   });
+});
+
+describe('Provider request safeguards',()=>{
+ it('Runway I2V uses exact reference and duration',async()=>{
+  const fetchMock=vi.fn().mockResolvedValue(jsonResponse(200,{id:'job123'}));
+  await dispatchByokVideoJob({providerId:'runway',creds:{apiKey:'test-user-key'},prompt:'Camera rotates.',modelId:'gen4_turbo',imageUrl:'https://cdn.example.test/image.png',aspectRatio:'9:16',durationSec:5,fetchImpl:fetchMock});
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0][0]).toBe('https://api.dev.runwayml.com/v1/image_to_video');
+  expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({promptImage:'https://cdn.example.test/image.png',duration:5});
+ });
+ it('does not dispatch retired models or invalid references',async()=>{
+  const fetchMock=vi.fn();const base={creds:{apiKey:'test-only'},prompt:'x',durationSec:5,fetchImpl:fetchMock};
+  for(const params of [{providerId:'openai'},{providerId:'google_veo'},{providerId:'pika'},{providerId:'runway',modelId:'gen4_turbo'},{providerId:'runway',modelId:'gen4.5',aspectRatio:'1:1'},{providerId:'runway',durationSec:15},{providerId:'kling',imageUrl:'https://cdn.example.test/image.jpg'}])await expect(dispatchByokVideoJob({...base,...params})).rejects.toBeTruthy();
+  expect(fetchMock).not.toHaveBeenCalled();
+ });
+ it('does not retry rejected PixVerse requests',async()=>{
+  const fetchMock=vi.fn().mockResolvedValue(jsonResponse(400,{ErrCode:40017,ErrMsg:'quality unsupported'}));
+  await expect(dispatchByokVideoJob({providerId:'pixverse',creds:{apiKey:'test-only'},prompt:'scene',modelId:'v7',durationSec:5,fetchImpl:fetchMock})).rejects.toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+ });
+ it('poll rejects upstream failure and empty successful output',async()=>{
+  const a={providerId:'runway',creds:{apiKey:'test-only'},providerJobId:'job123'};
+  await expect(pollByokVideoJob({...a,fetchImpl:vi.fn().mockResolvedValue(jsonResponse(429,{}))})).rejects.toBeTruthy();
+  await expect(pollByokVideoJob({...a,fetchImpl:vi.fn().mockResolvedValue(jsonResponse(200,{status:'SUCCEEDED',output:[]}))})).resolves.toMatchObject({status:'failed'});
+ });
 });

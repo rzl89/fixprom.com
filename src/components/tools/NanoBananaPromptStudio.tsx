@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -205,6 +206,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const location = useLocation();
   const { showToast } = useToast();
   const { language: lang, t } = useLanguageStore();
+  const openRouterActive=useOpenRouterEnabled();
   const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
   const { returnContext, completeToolToStudio } = useStudioBridgeStore();
 
@@ -292,7 +294,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
     || selectedTool?.variants?.[0]
     || null;
   const selectedSource = activeVariant?.source || selectedTool?.source;
-  const creditCost = creditCostFor(quality);
+  const creditCost = openRouterActive ? 0 : creditCostFor(quality);
   const imageEngine = selectedTool ? (toolImageEngines[selectedTool.id] || globalImageEngine) : globalImageEngine;
 
   const usesOwnKey = imageEngine === 'renderful';
@@ -519,7 +521,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
       showToast({ type: 'warning', title: t('Pilih model Renderful', 'Choose a Renderful model'), message: byokModelsError || 'Pilih model dari katalog lalu coba lagi.' });
       return;
     }
-    if (imageEngine === 'platform' && !hasSufficientCredits(creditCost)) {
+    if (!openRouterActive && imageEngine === 'platform' && !hasSufficientCredits(creditCost)) {
       showToast({
         type: 'warning',
         title: t('Saldo kredit tidak mencukupi', 'Not enough credits'),
@@ -551,7 +553,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
         .filter((slot) => uploaded[slot.id])
         .map((slot) => ({ slotId: slot.id, dataUrl: uploaded[slot.id].dataUrl }));
 
-      const response = await fetch('/api/generate', {
+      const response = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1234,14 +1236,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     >
                       <option value="medium">
                         {t(
-                          `Standard · ${creditCostFor('medium')} Kredit`,
-                          `Standard · ${creditCostFor('medium')} credits`
+                          `Standard · ${(openRouterActive?0:creditCostFor('medium'))} Kredit`,
+                          `Standard · ${(openRouterActive?0:creditCostFor('medium'))} credits`
                         )}
                       </option>
                       <option value="high">
                         {t(
-                          `Ultra HD · ${creditCostFor('high')} Kredit`,
-                          `Ultra HD · ${creditCostFor('high')} credits`
+                          `Ultra HD · ${(openRouterActive?0:creditCostFor('high'))} Kredit`,
+                          `Ultra HD · ${(openRouterActive?0:creditCostFor('high'))} credits`
                         )}
                       </option>
                     </select>

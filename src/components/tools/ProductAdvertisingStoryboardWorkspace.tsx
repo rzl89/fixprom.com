@@ -1,3 +1,4 @@
+import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -179,6 +180,7 @@ async function prepareUpload(file: File): Promise<ProductImage> {
 export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const openRouterActive=useOpenRouterEnabled();
   const { hasSufficientCredits, syncCreditsBalance } = useSubscriptionStore();
   const [productA, setProductA] = useState<ProductImage | null>(null);
   const [productB, setProductB] = useState<ProductImage | null>(null);
@@ -187,10 +189,11 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [result, setResult] = useState<ProductAdResult | null>(null);
 
-  const creditCost = useMemo(
+  const baseCreditCost = useMemo(
     () => calculateActionCredits('storyboard_render_medium', 0).totalCost,
     []
   );
+  const creditCost=openRouterActive?0:baseCreditCost;
 
   useRegisterActiveRenderTask(
     'product-ad-storyboard-render',
@@ -224,7 +227,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
       });
       return;
     }
-    if (!hasSufficientCredits(creditCost)) {
+    if (!openRouterActive && !hasSufficientCredits(creditCost)) {
       showToast({
         type: 'warning',
         title: 'Saldo kredit tidak cukup',
@@ -241,7 +244,7 @@ export const ProductAdvertisingStoryboardWorkspace: React.FC = () => {
       if (!session?.access_token) {
         throw new Error('Sesi login tidak ditemukan. Silakan login ulang.');
       }
-      const response = await fetch('/api/generate', {
+      const response = await fetchWithOpenRouter('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

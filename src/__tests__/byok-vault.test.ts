@@ -16,7 +16,6 @@ import {
   encryptEnvelopePayload,
   decryptEnvelopePayload,
   dispatchByokVideoJob,
-  pollByokVideoJob,
 } from '@/lib/byok-server-engine.mjs';
 
 describe('BYOK Security, Envelope Encryption Vault & Dec 2026 Vendor Compliance', () => {
@@ -87,7 +86,7 @@ describe('BYOK Security, Envelope Encryption Vault & Dec 2026 Vendor Compliance'
   });
 
   it('maintains strict Dec 2026 official allowlist origins across all 11 video providers and blocks SSRF', () => {
-    expect(BYOK_PROVIDERS).toHaveLength(12);
+    expect(BYOK_PROVIDERS).toHaveLength(13);
     expect(ALLOWED_PROVIDER_ORIGINS.openai).toContain('https://api.openai.com/v1/');
     expect(ALLOWED_PROVIDER_ORIGINS.google_veo).toContain('https://generativelanguage.googleapis.com/');
     expect(ALLOWED_PROVIDER_ORIGINS.runway).toContain('https://api.dev.runwayml.com/v1/');
@@ -124,104 +123,24 @@ describe('BYOK Security, Envelope Encryption Vault & Dec 2026 Vendor Compliance'
     expect(tcHeaders['X-TC-Version']).toBe('2023-09-01');
   });
 
-  it('sends required Dec 2026 vendor headers on async dispatch & polling (Veo LRO, Runway Version, DashScope Async, PixVerse Trace-ID, Sora 2)', async () => {
-    const calls: Array<{ url: string; headers: Record<string, string>; body: any }> = [];
-    const mockFetch = async (url: string, init: any = {}) => {
-      calls.push({
-        url,
-        headers: init.headers || {},
-        body: init.body ? JSON.parse(init.body) : null,
-      });
-      if (url.includes(':predictLongRunning')) {
-        return new Response(JSON.stringify({ name: 'operations/veo-op-123' }), { status: 200 });
-      }
-      if (url.includes('operations/veo-op-123')) {
-        return new Response(
-          JSON.stringify({
-            done: true,
-            response: {
-              generateVideoResponse: {
-                generatedSamples: [{ video: { uri: 'https://generativelanguage.googleapis.com/v1beta/files/vid1' } }],
-              },
-            },
-          }),
-          { status: 200 }
-        );
-      }
-      if (url.includes('runwayml.com/v1/text_to_video')) {
-        return new Response(JSON.stringify({ id: 'rw-task-99' }), { status: 200 });
-      }
-      if (url.includes('dashscope-intl.aliyuncs.com')) {
-        return new Response(JSON.stringify({ output: { task_id: 'wan-task-77' } }), { status: 200 });
-      }
-      if (url.includes('pixverse.ai/openapi/v2/video/text/generate')) {
-        return new Response(JSON.stringify({ Resp: { video_id: 554433 } }), { status: 200 });
-      }
-      if (url.includes('api.openai.com/v1/videos')) {
-        return new Response(JSON.stringify({ id: 'vid_sora2_abc' }), { status: 200 });
-      }
-      return new Response('{}', { status: 200 });
+  it('sends user key and official headers without calling retired providers', async () => {
+    const calls:Array<{url:string;headers:Record<string,string>;body:any}>=[];
+    const mockFetch=async(url:string,init:any={})=>{
+      calls.push({url,headers:init.headers,body:JSON.parse(init.body)});
+      if(url.includes('runwayml.com'))return Response.json({id:'rw-task-99'});
+      if(url.includes('dashscope'))return Response.json({output:{task_id:'wan-task-77'}});
+      if(url.includes('pixverse'))return Response.json({ErrCode:0,Resp:{video_id:554433}});
+      throw new Error('Unexpected network call');
     };
-
-    // 1. Google Veo 3.1 LRO
-    const veoJob = await dispatchByokVideoJob({
-      providerId: 'google_veo',
-      creds: { apiKey: 'AIzaTestKey' },
-      prompt: 'Drone shot over Bali rice terraces',
-      aspectRatio: '16:9',
-      fetchImpl: mockFetch as any,
-    });
-    expect(veoJob.providerJobId).toBe('operations/veo-op-123');
-    expect(calls[0].headers['x-goog-api-key']).toBe('AIzaTestKey');
-
-    const veoPoll = await pollByokVideoJob({
-      providerId: 'google_veo',
-      creds: { apiKey: 'AIzaTestKey' },
-      providerJobId: 'operations/veo-op-123',
-      fetchImpl: mockFetch as any,
-    });
-    expect(veoPoll.status).toBe('succeeded');
-    expect(veoPoll.outputUrl).toContain('/files/vid1');
-
-    // 2. Runway X-Runway-Version header
-    const rwJob = await dispatchByokVideoJob({
-      providerId: 'runway',
-      creds: { apiKey: 'key_rw_123' },
-      prompt: 'Cinematic coffee pour',
-      fetchImpl: mockFetch as any,
-    });
-    expect(rwJob.providerJobId).toBe('rw-task-99');
-    expect(calls[2].headers['X-Runway-Version']).toBe('2024-11-06');
-
-    // 3. Alibaba Wan X-DashScope-Async header
-    const wanJob = await dispatchByokVideoJob({
-      providerId: 'wan',
-      creds: { apiKey: 'sk-dashscope-123' },
-      prompt: 'Lantern festival night',
-      fetchImpl: mockFetch as any,
-    });
-    expect(wanJob.providerJobId).toBe('wan-task-77');
-    expect(calls[3].headers['X-DashScope-Async']).toBe('enable');
-
-    // 4. PixVerse API-KEY + Ai-trace-id
-    const pvJob = await dispatchByokVideoJob({
-      providerId: 'pixverse',
-      creds: { apiKey: 'pv-live-123' },
-      prompt: 'Neon street rain',
-      fetchImpl: mockFetch as any,
-    });
-    expect(pvJob.providerJobId).toBe('554433');
-    expect(calls[4].headers['API-KEY']).toBe('pv-live-123');
-    expect(calls[4].headers['Ai-trace-id']).toBeTruthy();
-
-    // 5. OpenAI Sora 2 /v1/videos
-    const soraJob = await dispatchByokVideoJob({
-      providerId: 'openai',
-      creds: { apiKey: 'sk-proj-openai' },
-      prompt: 'Golden retriever running on beach',
-      fetchImpl: mockFetch as any,
-    });
-    expect(soraJob.providerJobId).toBe('vid_sora2_abc');
-    expect(calls[5].body.model).toBe('sora-2');
+    const base={creds:{apiKey:'fake-user-key'},prompt:'Test scene',durationSec:5,fetchImpl:mockFetch as any};
+    for(const providerId of ['openai','google_veo','pika','tencent_hunyuan'])await expect(dispatchByokVideoJob({...base,providerId})).rejects.toBeTruthy();
+    expect(calls).toHaveLength(0);
+    await dispatchByokVideoJob({...base,providerId:'runway'});
+    await dispatchByokVideoJob({...base,providerId:'wan'});
+    await dispatchByokVideoJob({...base,providerId:'pixverse'});
+    expect(calls[0].headers['X-Runway-Version']).toBe('2024-11-06');
+    expect(calls[1].headers['X-DashScope-Async']).toBe('enable');
+    expect(calls[2].headers['API-KEY']).toBe('fake-user-key');
+    expect(calls[2].headers['Ai-trace-id']).toBeTruthy();
   });
 });

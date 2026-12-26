@@ -7,7 +7,7 @@ export const BYOK_PROVIDERS = [
     id: 'google_veo',
     credId: 'cred-veo',
     modelId: 'google-veo-3-1',
-    name: 'Google Veo 3.1 (Gemini API)',
+    name: 'Google Gemini (Veo API retired)',
     vendor: 'Google DeepMind',
     authType: 'single_key',
     fields: [
@@ -18,8 +18,8 @@ export const BYOK_PROVIDERS = [
         secret: true,
       },
     ],
-    headerSummary: 'x-goog-api-key + :predictLongRunning (v1beta)',
-    docsUrl: 'https://ai.google.dev/gemini-api/docs/video',
+    headerSummary: 'x-goog-api-key; Veo API retired',
+    docsUrl: 'https://aistudio.google.com/docs/deprecations#veo-deprecated-models',
     allowedOrigins: [
       'https://generativelanguage.googleapis.com/',
       'https://us-central1-aiplatform.googleapis.com/',
@@ -31,7 +31,7 @@ export const BYOK_PROVIDERS = [
     id: 'kling',
     credId: 'cred-kling',
     modelId: 'kling-3-0',
-    name: 'Kling 3.0 Omni (Kuaishou Open Platform)',
+    name: 'Kling (legacy Text-to-Video)',
     vendor: 'Kuaishou Technology',
     authType: 'ak_sk_jwt',
     fields: [
@@ -71,13 +71,13 @@ export const BYOK_PROVIDERS = [
     headerSummary: 'Authorization: Bearer + X-Runway-Version: 2024-11-06',
     docsUrl: 'https://docs.dev.runwayml.com/',
     allowedOrigins: ['https://api.dev.runwayml.com/v1/'],
-    defaultRemoteModel: 'gen4_turbo',
+    defaultRemoteModel: 'gen4.5',
   },
   {
     id: 'seedance',
     credId: 'cred-seedance',
     modelId: 'seedance-2-5',
-    name: 'ByteDance Seedance 2.5 (BytePlus ModelArk)',
+    name: 'ByteDance Seedance 1.0 Pro (BytePlus ModelArk)',
     vendor: 'ByteDance / BytePlus',
     authType: 'bearer_with_endpoint',
     fields: [
@@ -107,7 +107,7 @@ export const BYOK_PROVIDERS = [
     id: 'luma',
     credId: 'cred-luma',
     modelId: 'luma-ray3-2',
-    name: 'Luma Ray 3.2 / Ray 2 (Dream Machine)',
+    name: 'Luma Ray 2 (Dream Machine legacy)',
     vendor: 'Luma AI',
     authType: 'single_key',
     fields: [
@@ -119,7 +119,7 @@ export const BYOK_PROVIDERS = [
       },
     ],
     headerSummary: 'Authorization: Bearer → /dream-machine/v1/generations',
-    docsUrl: 'https://docs.lumalabs.ai/docs/welcome',
+    docsUrl: 'https://docs.lumalabs.ai/docs/video-generation',
     allowedOrigins: ['https://api.lumalabs.ai/dream-machine/v1/'],
     defaultRemoteModel: 'ray-2',
   },
@@ -127,7 +127,7 @@ export const BYOK_PROVIDERS = [
     id: 'wan',
     credId: 'cred-wan',
     modelId: 'wan-2-2',
-    name: 'Alibaba Wan 2.2 / 2.6 (DashScope Studio)',
+    name: 'Alibaba Wan 2.2 (DashScope legacy)',
     vendor: 'Alibaba Cloud',
     authType: 'dashscope_async',
     fields: [
@@ -150,7 +150,7 @@ export const BYOK_PROVIDERS = [
     id: 'minimax',
     credId: 'cred-minimax',
     modelId: 'minimax-hailuo-2-3',
-    name: 'MiniMax Hailuo 2.3 (Global API)',
+    name: 'MiniMax Hailuo (Global API legacy)',
     vendor: 'MiniMax AI',
     authType: 'single_key',
     fields: [
@@ -170,7 +170,7 @@ export const BYOK_PROVIDERS = [
     id: 'openai',
     credId: 'cred-sora',
     modelId: 'openai-sora-2',
-    name: 'OpenAI Sora 2 (Official Video API)',
+    name: 'OpenAI (Sora API retired)',
     vendor: 'OpenAI',
     authType: 'single_key',
     fields: [
@@ -181,8 +181,8 @@ export const BYOK_PROVIDERS = [
         secret: true,
       },
     ],
-    headerSummary: 'Authorization: Bearer → POST /v1/videos (model: sora-2)',
-    docsUrl: 'https://platform.openai.com/docs/guides/video-generation',
+    headerSummary: 'Authorization: Bearer; Videos API retired',
+    docsUrl: 'https://developers.openai.com/api/docs/deprecations',
     allowedOrigins: ['https://api.openai.com/v1/'],
     defaultRemoteModel: 'sora-2',
   },
@@ -190,7 +190,7 @@ export const BYOK_PROVIDERS = [
     id: 'pika',
     credId: 'cred-pika',
     modelId: 'pika-2-2',
-    name: 'Pika 2.2 (Pika API Club / fal.ai)',
+    name: 'Pika (legacy video API unavailable)',
     vendor: 'Pika Labs',
     authType: 'pika_or_fal',
     fields: [
@@ -202,7 +202,7 @@ export const BYOK_PROVIDERS = [
       },
     ],
     headerSummary: 'X-API-Key (api.dev.pika.art) atau Key (queue.fal.run)',
-    docsUrl: 'https://fal.ai/models/fal-ai/pika/v2.2/text-to-video/api',
+    docsUrl: 'https://fal.ai/changelog',
     allowedOrigins: [
       'https://api.dev.pika.art/v1/',
       'https://queue.fal.run/fal-ai/pika/',
@@ -213,7 +213,7 @@ export const BYOK_PROVIDERS = [
     id: 'pixverse',
     credId: 'cred-pixverse',
     modelId: 'pixverse-v4',
-    name: 'PixVerse V4.5 Pro (OpenAPI v2)',
+    name: 'PixVerse (OpenAPI v2)',
     vendor: 'PixVerse AI',
     authType: 'pixverse_headers',
     fields: [
@@ -233,7 +233,7 @@ export const BYOK_PROVIDERS = [
     id: 'tencent_hunyuan',
     credId: 'cred-hunyuan',
     modelId: 'hunyuan-turbo',
-    name: 'Tencent Hunyuan Video Turbo (TC3-HMAC)',
+    name: 'Tencent Hunyuan (TokenHub migration required)',
     vendor: 'Tencent Cloud',
     authType: 'tc3_hmac',
     fields: [
@@ -251,12 +251,22 @@ export const BYOK_PROVIDERS = [
       },
     ],
     headerSummary: 'TC3-HMAC-SHA256 Signed + X-TC-Action / X-TC-Version',
-    docsUrl: 'https://www.tencentcloud.com/document/product/1284',
+    docsUrl: 'https://indonesia.tencentcloud.com/ind/document/product/1300/83716',
     allowedOrigins: [
       'https://hunyuan.tencentcloudapi.com/',
       'https://vclm.tencentcloudapi.com/',
     ],
     defaultRemoteModel: 'hunyuan-video',
+  },
+  {
+    id: 'openrouter', credId: 'cred-openrouter', modelId: 'openrouter',
+    name: 'OpenRouter — Teks, Gambar & Video', vendor: 'OpenRouter',
+    authType: 'single_key',
+    fields: [{key:'apiKey',label:'OpenRouter API Key',placeholder:'sk-or-v1-...',secret:true}],
+    headerSummary: 'Authorization: Bearer → openrouter.ai/api/v1',
+    docsUrl: 'https://openrouter.ai/docs/quickstart',
+    allowedOrigins: ['https://openrouter.ai/api/v1/'],
+    defaultRemoteModel: '',
   },
   {
     id: 'renderful',
@@ -289,27 +299,28 @@ export const ALLOWED_PROVIDER_ORIGINS_MAP = Object.fromEntries(
  * Capabilities are declared per provider; no model is hardcoded as a default.
  */
 export const BYOK_DYNAMIC_CAPABILITIES = Object.freeze({
-  google_veo: Object.freeze(['text-to-video']),
+  google_veo: Object.freeze([]),
   kling: Object.freeze(['text-to-video']),
-  runway: Object.freeze(['text-to-video']),
-  seedance: Object.freeze(['text-to-video']),
-  luma: Object.freeze(['text-to-video']),
-  wan: Object.freeze(['text-to-video']),
-  minimax: Object.freeze(['text-to-video']),
-  openai: Object.freeze(['text-to-video']),
-  pika: Object.freeze(['text-to-video']),
+  runway: Object.freeze(['text-to-video','image-to-video']),
+  seedance: Object.freeze(['text-to-video','image-to-video']),
+  luma: Object.freeze(['text-to-video','image-to-video']),
+  wan: Object.freeze(['text-to-video','image-to-video']),
+  minimax: Object.freeze(['text-to-video','image-to-video']),
+  openai: Object.freeze([]),
+  pika: Object.freeze([]),
   pixverse: Object.freeze(['text-to-video', 'image-to-video']),
-  tencent_hunyuan: Object.freeze(['text-to-video']),
+  tencent_hunyuan: Object.freeze([]),
+  openrouter: Object.freeze(['text-to-image','image-to-image','text-to-video','image-to-video']),
   renderful: Object.freeze(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'upscale']),
 });
 
 const BYOK_COMPATIBILITY_MODELS = Object.freeze({
   google_veo: Object.freeze([{ id: 'veo-3.1-generate-preview', name: 'Google Veo 3.1' }]),
   kling: Object.freeze([{ id: 'kling-v2-1-master', name: 'Kling Master' }]),
-  runway: Object.freeze([{ id: 'gen4_turbo', name: 'Runway Gen-4 Turbo' }]),
+  runway: Object.freeze([{ id: 'gen4.5', name: 'Runway Gen-4.5' }, { id: 'gen4_turbo', name: 'Runway Gen-4 Turbo (image-to-video)' }]),
   seedance: Object.freeze([{ id: 'seedance-1-0-pro-250528', name: 'Seedance Pro' }]),
   luma: Object.freeze([{ id: 'ray-2', name: 'Luma Ray 2' }]),
-  wan: Object.freeze([{ id: 'wan2.2-t2v-plus', name: 'Wan 2.2 T2V Plus' }]),
+  wan: Object.freeze([{ id: 'wan2.2-t2v-plus', name: 'Wan 2.2 T2V Plus' }, { id: 'wan2.2-i2v-plus', name: 'Wan 2.2 I2V Plus' }]),
   minimax: Object.freeze([{ id: 'MiniMax-Hailuo-02', name: 'MiniMax Hailuo 02' }]),
   openai: Object.freeze([{ id: 'sora-2', name: 'OpenAI Sora 2' }]),
   pika: Object.freeze([{ id: 'fal-ai/pika/v2.2/text-to-video', name: 'Pika 2.2 Text-to-Video' }]),
@@ -332,9 +343,9 @@ const BYOK_COMPATIBILITY_MODELS = Object.freeze({
 export function getByokCompatibilityModels(providerId, service) {
   const spec = getByokProviderSpec(providerId);
   if (!spec || !BYOK_DYNAMIC_CAPABILITIES[spec.id]?.includes(String(service || ''))) return [];
-  if (spec.id === 'renderful') return [];
+  if (['renderful','openrouter'].includes(spec.id)) return [];
   const configured = BYOK_COMPATIBILITY_MODELS[spec.id];
-  if (configured) return configured.map((model) => ({ ...model }));
+  if (configured) return configured.filter(model => !(spec.id === 'runway' && service === 'text-to-video' && model.id === 'gen4_turbo') && !(spec.id === 'wan' && !model.id.includes(service === 'image-to-video' ? '-i2v-' : '-t2v-'))).map(model => ({ ...model }));
   return spec.defaultRemoteModel
     ? [{ id: spec.defaultRemoteModel, name: spec.name }]
     : [];
@@ -371,5 +382,9 @@ export function getByokProviderSpec(idOrModelOrName = '') {
 export function isUrlAllowlistedForProvider(providerId, targetUrl) {
   const spec = getByokProviderSpec(providerId);
   if (!spec || typeof targetUrl !== 'string') return false;
-  return spec.allowedOrigins.some((origin) => targetUrl.startsWith(origin));
+  try {
+    const u = new URL(targetUrl);
+    if (u.protocol !== 'https:' || u.username || u.password || u.hash) return false;
+    return spec.allowedOrigins.some(origin => {const a=new URL(origin); return u.origin===a.origin && u.pathname.startsWith(a.pathname);});
+  } catch { return false; }
 }

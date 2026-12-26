@@ -33,6 +33,7 @@ async function renderfulRequest(apiKey, path, { method = 'GET', body, fetchImpl,
       method,
       headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      redirect: 'error',
       signal: controller.signal,
     });
   } catch (error) {

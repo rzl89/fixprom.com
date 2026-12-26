@@ -13,6 +13,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
+import { OpenRouterSettings } from '@/components/byok/OpenRouterSettings';
 import { RenderfulStudio } from '@/components/byok/RenderfulStudio';
 import {
   KeyRound,
@@ -99,8 +100,8 @@ export const ByokPage: React.FC = () => {
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed pt-1">
               {t(
-                'Hubungkan kunci API pribadi Anda ke 11 model AI Video populer (Google Veo 3.1, Kling 3.0, Runway Gen-4.5, Seedance 2.5, Luma Ray 3.2, Wan 2.2, Hailuo 2.3, OpenAI Sora 2, Pika 2.2, PixVerse V4.5, dan Hunyuan Video) tanpa biaya kredit tambahan dari Fixprom.',
-                'Connect your personal API keys to 11 leading AI video models with zero Fixprom credit surcharge.'
+                'Hubungkan API key pribadi ke penyedia kompatibel termasuk OpenRouter tanpa biaya kredit tambahan Fixprom. Model lama yang dihentikan tidak tersedia untuk render.',
+                'Connect personal API keys to compatible providers including OpenRouter, without Fixprom credit surcharges.'
               )}
             </p>
           </div>
@@ -304,6 +305,7 @@ export const ByokPage: React.FC = () => {
         </div>
       )}
 
+      <OpenRouterSettings />
       <RenderfulStudio />
 
       {/* Video Provider Connectors Grid */}
