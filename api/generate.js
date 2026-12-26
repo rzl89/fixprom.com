@@ -110,6 +110,8 @@ import {
 } from '../src/lib/flowstoryboard/product-ad-models.mjs';
 import {
   NANO_BANANA_CREDIT_COSTS,
+  getNanoBananaTool,
+  validateNanoBananaInput,
   generateNanoBananaImage,
 } from '../src/lib/flowstoryboard/nano-banana-engine.mjs';
 import { promptOverrideFromRow } from '../src/lib/nano-banana/prompt-overrides.mjs';
@@ -850,7 +852,20 @@ export default async function handler(req, res) {
   if (isGeminiApiKey(rawCustomApiKey) && !isValidGeminiApiKeyFormat(rawCustomApiKey)) {
     return res.status(400).json({ error: 'INVALID_GEMINI_API_KEY_FORMAT', message: 'Format API key Gemini tidak valid. Gunakan key AQ. atau AIza yang lengkap.' });
   }
+  const { action, payload } = req.body || {};
   const hasProvidedCustomKey = rawCustomApiKey.length > 20;
+  const isImageTool = action === 'nano_banana_generate';
+  const useRenderful = isImageTool && payload?.imageProvider === 'renderful';
+  if (isImageTool && (
+    (payload?.imageProvider !== undefined && !['renderful', 'platform'].includes(payload.imageProvider)) ||
+    (!useRenderful && payload?.imageModel !== undefined) ||
+    (rawCustomApiKey && (!hasProvidedCustomKey || payload?.imageProvider !== undefined))
+  )) {
+    return res.status(400).json({ success: false, error: 'INVALID_IMAGE_PROVIDER', message: 'Pilih satu mesin gambar yang valid.' });
+  }
+  if (action === 'packshot_studio_generate' && payload?.imageProvider && payload.imageProvider !== 'platform') {
+    return res.status(400).json({ success: false, error: 'UNSUPPORTED_IMAGE_PROVIDER' });
+  }
   const vaultSupabase = createClient(
     SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
@@ -884,7 +899,7 @@ export default async function handler(req, res) {
     ? isGeminiApiKey(rawCustomApiKey)
     : configuredProvider === 'gemini';
 
-  const platformKeyCtx = useGeminiPlatform
+  const platformKeyCtx = useRenderful ? { apiKey: '', source: 'renderful' } : useGeminiPlatform
     ? await resolvePlatformGeminiKey({ supabaseClient: vaultSupabase })
     : await resolvePlatformOpenAIKey({
       supabaseClient: vaultSupabase,
@@ -893,7 +908,7 @@ export default async function handler(req, res) {
   let apiKey = hasProvidedCustomKey ? rawCustomApiKey : platformKeyCtx.apiKey;
   let apiKeySource = hasProvidedCustomKey ? 'client_custom' : platformKeyCtx.source;
 
-  if (!apiKey || apiKey.trim().length < 5) {
+  if (!useRenderful && (!apiKey || apiKey.trim().length < 5)) {
     return res.status(500).json({
       error: useGeminiPlatform ? 'GEMINI_API_KEY_MISSING' : 'OPENAI_API_KEY_MISSING',
       message: useGeminiPlatform
@@ -903,7 +918,6 @@ export default async function handler(req, res) {
   }
 
   // Model default: strictly follows Admin Panel llm_config.defaultModel (supports Gemini Free & OpenAI).
-  const { action, payload } = req.body || {};
   const meter = createMeter(vaultSupabase, authData.user.id, action, payload?.categoryId || payload?.idea?.categoryId);
   async function reservation(step) {
     if (step === 'hold' || step === 'finish') meter.assertRecorded();
@@ -1243,6 +1257,10 @@ export default async function handler(req, res) {
       // BYOK key waiver is honored ONLY for active Creator Pro / Studio Business / Admin
       const isByok = Boolean(hasProvidedCustomKey && (isPro || isAdmin));
       isUsingUserByokKey = isByok;
+      if (isImageTool && hasProvidedCustomKey && !isByok) {
+        res.status(403).json({ error: 'PRO_REQUIRED_FOR_BYOK' });
+        return null;
+      }
       if (hasProvidedCustomKey && !isByok) {
         // Free trial accounts cannot inject customApiKey to bypass Fixprom credit & category gates
         apiKey = platformKeyCtx.apiKey || '';
@@ -3551,48 +3569,6 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, 'product-packshot-studio-v3', res))) return;
 
       const llmConfig = await getRequestLlmConfig();
-      const requestedImageProvider = String(payload?.imageProvider || 'platform').trim();
-      if (requestedImageProvider === 'renderful') {
-        const renderfulModel = String(payload?.imageModel || '').trim();
-        const { data: planProfile } = await vaultSupabase.from('profiles').select('plan_tier,subscription_expires_at').eq('id', authData.user.id).maybeSingle();
-        const plan = String(planProfile?.plan_tier || '').toLowerCase();
-        const paidActive = (plan === 'pro' || plan === 'studio' || plan === 'admin') && (!planProfile?.subscription_expires_at || new Date(planProfile.subscription_expires_at).getTime() > Date.now());
-        if (!paidActive && !authCtx.isAdmin) return res.status(403).json({ success: false, error: 'BYOK_IMAGE_PRO_ONLY', message: 'Render gambar dengan API key Renderful khusus Creator Pro, Studio Business, atau Admin.' });
-        if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(renderfulModel)) return res.status(400).json({ success: false, error: 'RENDERFUL_MODEL_REQUIRED', message: 'Pilih model Renderful dari katalog terlebih dahulu.' });
-        const { data: credRow } = await vaultSupabase.from('provider_credentials').select('*').eq('user_id', authData.user.id).eq('provider', 'renderful').maybeSingle();
-        if (!credRow) return res.status(403).json({ success: false, error: 'RENDERFUL_KEY_NOT_CONNECTED', message: 'API key Renderful belum dihubungkan. Permintaan dihentikan tanpa memakai key platform.' });
-        let renderfulKey = '';
-        try {
-          const { decryptEnvelopePayload } = await import('../src/lib/byok-server-engine.mjs');
-          renderfulKey = String(decryptEnvelopePayload(credRow)?.apiKey || '').trim();
-        } catch { renderfulKey = ''; }
-        if (!renderfulKey) return res.status(400).json({ success: false, error: 'RENDERFUL_KEY_UNREADABLE', message: 'API key Renderful tidak dapat dibaca dari vault.' });
-        const referenceUrls = [];
-        try {
-          for (let index = 0; index < (Array.isArray(referenceImages) ? referenceImages.length : 0); index += 1) {
-            const raw = String(referenceImages[index]?.dataUrl || '');
-            const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
-            if (!match) throw new Error('Format gambar referensi tidak didukung Renderful.');
-            const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-            const bucket = 'renderful-temp-inputs';
-            const storagePath = `${authData.user.id}/${Date.now()}-${index}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
-            try { await vaultSupabase.storage.createBucket(bucket, { public: false }); } catch { /* exists */ }
-            const { error: uploadErr } = await vaultSupabase.storage.from(bucket).upload(storagePath, Buffer.from(match[2], 'base64'), { contentType: `image/${match[1]}`, upsert: false });
-            if (uploadErr) throw new Error('Gagal mengunggah gambar referensi sementara.');
-            const { data: signed, error: signErr } = await vaultSupabase.storage.from(bucket).createSignedUrl(storagePath, 1800);
-            if (signErr || !signed?.signedUrl) throw new Error('Gagal membuat URL sementara gambar referensi.');
-            referenceUrls.push(signed.signedUrl);
-          }
-        } catch (error) {
-          return res.status(502).json({ success: false, error: 'RENDERFUL_REFERENCE_UPLOAD_FAILED', message: error?.message || 'Gagal menyiapkan gambar referensi untuk Renderful.' });
-        }
-        const result = await generateNanoBananaImage({
-          toolId, variantId, userBrief, referenceImages, quality: resolvedQuality, aspectRatio,
-          fetchImpl: globalThis.fetch, renderfulByok: { apiKey: renderfulKey, model: renderfulModel, referenceUrls },
-        });
-        if (!result.ok) return res.status(result.status || 502).json({ success: false, error: result.reason || 'RENDERFUL_GENERATION_FAILED', message: result.error || 'Renderful gagal menghasilkan gambar.', creditsCharged: 0 });
-        return res.status(200).json({ success: true, imageDataUrl: result.imageDataUrl, promptUsed: result.promptUsed, quality: result.quality, aspectRatio: result.aspectRatio, size: result.size, creditsCost: 0, newBalance: authCtx.currentBalance, toolId: result.toolId, providerId: 'renderful', model: renderfulModel, taskId: result.taskId });
-      }
       const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generatePackshotImage({
           referenceImages,
@@ -3879,15 +3855,69 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
 
       const resolvedQuality = quality === 'high' ? 'high' : 'medium';
       const requiredCredits = NANO_BANANA_CREDIT_COSTS[resolvedQuality];
-      const authCtx = await requireCreatorProCredits(
-        requiredCredits,
-        `AI Image Tools — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
-      );
+      const authCtx = useRenderful
+        ? await requireAccountCredits(0, 'Renderful', true)
+        : await requireCreatorProCredits(
+            requiredCredits,
+            `AI Image Tools — ${String(toolId).slice(0, 80)} (${resolvedQuality})`
+          );
       if (!authCtx) return;
       if (!(await ensureActiveAiImageTool(authCtx.authedSupabase, toolId, res))) return;
 
-      const llmConfig = await getRequestLlmConfig();
       const promptOverride = await getAiImagePromptOverride(toolId);
+      if (useRenderful) {
+        const model = String(payload.imageModel || '').trim();
+        if (!/^[a-zA-Z0-9._:/-]{2,120}$/.test(model)) {
+          return res.status(400).json({ success: false, error: 'RENDERFUL_MODEL_REQUIRED', message: 'Pilih model Renderful dari katalog terlebih dahulu.' });
+        }
+        const input = validateNanoBananaInput({ tool: getNanoBananaTool(toolId), userBrief, referenceImages });
+        if (!input.ok) return res.status(input.status).json({ success: false, error: input.reason, message: input.error });
+        const { data: row, error } = await vaultSupabase.from('provider_credentials').select('*')
+          .eq('user_id', authData.user.id).eq('provider', 'renderful').maybeSingle();
+        if (error || !row) return res.status(403).json({ success: false, error: 'RENDERFUL_KEY_NOT_CONNECTED', message: 'Hubungkan ulang API key Renderful Anda.' });
+        const { decryptEnvelopePayload, readCredentialVerification } = await import('../src/lib/byok-server-engine.mjs');
+        if (readCredentialVerification(row).status !== 'active') {
+          return res.status(403).json({ success: false, error: 'RENDERFUL_NOT_VERIFIED', message: 'Verifikasi API key Renderful terlebih dahulu.' });
+        }
+        const key = String(decryptEnvelopePayload(row)?.apiKey || '').trim();
+        if (!key) return res.status(400).json({ success: false, error: 'RENDERFUL_KEY_UNREADABLE' });
+
+        const bucket = 'renderful-temp-inputs';
+        const paths = [];
+        const referenceUrls = [];
+        try {
+          if (input.referenceImages.length) await vaultSupabase.storage.createBucket(bucket, { public: false });
+          const storage = vaultSupabase.storage.from(bucket);
+          for (const { dataUrl } of input.referenceImages) {
+            const [header, bytes] = dataUrl.split(',');
+            const contentType = header.slice(5).split(';')[0];
+            const path = `${authData.user.id}/${crypto.randomUUID()}.${contentType.split('/')[1]}`;
+            const upload = await storage.upload(path, Buffer.from(bytes, 'base64'), { contentType });
+            if (upload.error) throw upload.error;
+            paths.push(path);
+            const signed = await storage.createSignedUrl(path, 1800);
+            if (!signed.data?.signedUrl) throw new Error('Signing failed');
+            referenceUrls.push(signed.data.signedUrl);
+          }
+          const result = await generateNanoBananaImage({
+            toolId, variantId, userBrief, referenceImages, quality: resolvedQuality, aspectRatio, promptOverride,
+            renderfulByok: { apiKey: key, model, referenceUrls },
+          });
+          if (!result.ok) return res.status(result.status || 502).json({ success: false, error: result.reason, message: result.error, creditsCharged: 0 });
+          return res.status(200).json({ ...result, success: true, creditsCost: 0, providerId: 'renderful' });
+        } catch {
+          return res.status(502).json({ success: false, error: 'RENDERFUL_GENERATION_FAILED', message: 'Renderful gagal memproses gambar.', creditsCharged: 0 });
+        } finally {
+          if (paths.length) {
+            try {
+              const cleanup = await vaultSupabase.storage.from(bucket).remove(paths);
+              if (cleanup.error) throw cleanup.error;
+            } catch { console.warn('Renderful temporary image cleanup failed'); }
+          }
+        }
+      }
+
+      const llmConfig = await getRequestLlmConfig();
       const result = await runToolWithKeyFailover('image', (key, fetchImpl) =>
         generateNanoBananaImage({
           toolId,

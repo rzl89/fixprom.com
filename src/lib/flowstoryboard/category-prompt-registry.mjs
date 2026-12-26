@@ -253,6 +253,11 @@ export function buildLiveTrendDirectiveForCategory(
   categoryId = '',
   trendApproach = 'balanced'
 ) {
+  // Archived weekly observations must not be presented as current guidance.
+  const refreshedAt = Date.parse(trendRadarConfig?.lastAutoRefreshedAt);
+  if (Number.isFinite(refreshedAt) && Date.now() - refreshedAt > 7 * 86400000) {
+    return { directiveBlock: '', matchedTrends: [] };
+  }
   const items = Array.isArray(trendRadarConfig?.items) ? trendRadarConfig.items : [];
   if (items.length === 0) return { directiveBlock: '', matchedTrends: [] };
 

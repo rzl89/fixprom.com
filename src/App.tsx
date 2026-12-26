@@ -49,9 +49,6 @@ const ActivationConfirmPage = lazy(() =>
 const IdeaStudioPage = lazy(() =>
   import('@/pages/idea-studio-page').then((m) => ({ default: m.IdeaStudioPage }))
 );
-const TrendRadarPage = lazy(() =>
-  import('@/pages/trend-radar-page').then((m) => ({ default: m.TrendRadarPage }))
-);
 const ByokPage = lazy(() =>
   import('@/pages/byok-page').then((m) => ({ default: m.ByokPage }))
 );
@@ -254,7 +251,6 @@ export function App() {
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
             <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />
-            <Route path="trends" element={<TrendRadarPage />} />
             <Route path="byok" element={<ByokPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />

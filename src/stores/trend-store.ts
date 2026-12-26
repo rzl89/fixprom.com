@@ -1,33 +1,22 @@
 import { create } from 'zustand';
-import type { TrendObservation, TrendRadarConfig, Platform } from '@/types';
+import type { TrendObservation, TrendRadarConfig } from '@/types';
 import {
   normalizeTrendRadarConfig,
-  isTrendRadarDueForWeeklyRefresh,
 } from '@/lib/flowstoryboard/trend-radar-curator.mjs';
 
 interface TrendState {
   config: TrendRadarConfig;
   trends: TrendObservation[];
-  selectedPlatform: Platform | 'all';
-  selectedStatus: string | 'all';
-  searchQuery: string;
   isLiveFeedAvailable: boolean;
 
-  setPlatform: (p: Platform | 'all') => void;
-  setStatus: (s: string | 'all') => void;
-  setSearchQuery: (q: string) => void;
-  getFilteredTrends: () => TrendObservation[];
   applyTrendRadarConfig: (raw: Partial<TrendRadarConfig> | null | undefined) => TrendRadarConfig;
-  triggerBackgroundAutoRefreshIfDue: () => Promise<void>;
 }
 
 const TREND_CACHE_STORAGE_KEY = 'fixprom_trend_radar_cache_v1';
-let hasTriggeredSessionAutoRefresh = false;
 
 /**
  * Verified Trend Observations Dataset (Baseline Seed — December 2026)
  * Fully bilingual (ID & EN) segmented by platform (TikTok, YouTube Shorts, Instagram Reels, Multi-Platform).
- * Live updates are stored in Supabase `system_settings` (`trend_radar_config`) and refreshed weekly.
  */
 export const VERIFIED_TREND_OBSERVATIONS: TrendObservation[] = [
   // --- TIKTOK TRENDS ---
@@ -315,17 +304,10 @@ function saveCachedTrendRadarConfig(config: TrendRadarConfig): void {
 
 const initialTrendConfig = loadCachedTrendRadarConfig();
 
-export const useTrendStore = create<TrendState>((set, get) => ({
+export const useTrendStore = create<TrendState>((set) => ({
   config: initialTrendConfig,
   trends: initialTrendConfig.items,
-  selectedPlatform: 'all',
-  selectedStatus: 'all',
-  searchQuery: '',
   isLiveFeedAvailable: initialTrendConfig.lastRefreshSource !== 'default',
-
-  setPlatform: (p) => set({ selectedPlatform: p }),
-  setStatus: (s) => set({ selectedStatus: s }),
-  setSearchQuery: (q) => set({ searchQuery: q }),
 
   applyTrendRadarConfig: (raw) => {
     const normalized = normalizeTrendRadarConfig(raw || {}, VERIFIED_TREND_OBSERVATIONS);
@@ -336,32 +318,5 @@ export const useTrendStore = create<TrendState>((set, get) => ({
       isLiveFeedAvailable: normalized.lastRefreshSource !== 'default' || Boolean(normalized.lastAutoRefreshedAt || normalized.lastManualSavedAt),
     });
     return normalized;
-  },
-
-  triggerBackgroundAutoRefreshIfDue: async () => {
-    // Scheduled weekly Trend Radar refresh is now strictly restricted to authorized
-    // Vercel Cron (`CRON_SECRET`) or authenticated Admin Panel actions (`refresh_trend_radar_now`)
-    // so public visitor browsers never invoke unauthenticated OpenAI web_search calls.
-    void hasTriggeredSessionAutoRefresh;
-    hasTriggeredSessionAutoRefresh = true;
-  },
-
-  getFilteredTrends: () => {
-    const { trends, selectedPlatform, selectedStatus, searchQuery } = get();
-    return trends.filter((t) => {
-      const matchPlatform = selectedPlatform === 'all' || t.platform === selectedPlatform;
-      const matchStatus = selectedStatus === 'all' || t.status === selectedStatus;
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return matchPlatform && matchStatus;
-
-      const matchSearch =
-        t.title.toLowerCase().includes(q) ||
-        (t.titleEn && t.titleEn.toLowerCase().includes(q)) ||
-        t.description.toLowerCase().includes(q) ||
-        (t.descriptionEn && t.descriptionEn.toLowerCase().includes(q)) ||
-        t.categoryRelevance.some((cat) => cat.toLowerCase().includes(q));
-
-      return matchPlatform && matchStatus && matchSearch;
-    });
   },
 }));

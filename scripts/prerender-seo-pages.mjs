@@ -321,7 +321,6 @@ function run() {
     '/studio',
     '/tools',
     '/tools/image-to-prompt',
-    '/trends',
     '/byok',
     '/projects',
     '/settings',

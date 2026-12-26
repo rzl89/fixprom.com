@@ -37,8 +37,6 @@ import {
   TREND_RADAR_SETTINGS_KEY,
   SEED_EVERGREEN_TRENDS,
   normalizeTrendRadarConfig,
-  isTrendRadarDueForWeeklyRefresh,
-  curateWeeklyTrendsWithAi,
 } from '../src/lib/flowstoryboard/trend-radar-curator.mjs';
 import {
   PLATFORM_LLM_SLOTS,
@@ -635,7 +633,6 @@ const PIN_LOCKOUT_MS = 10 * 60 * 1000;
 const pinAttemptTracker = new Map();
 
 let cachedDbPinHash = { value: null, fetchedAt: 0 };
-let cronRefreshInFlight = false;
 
 export function hashAdminPin(pin) {
   return createHash('sha256')
@@ -646,7 +643,6 @@ export function hashAdminPin(pin) {
 export function resetAdminAuthRateLimitForTests() {
   pinAttemptTracker.clear();
   cachedDbPinHash = { value: null, fetchedAt: 0 };
-  cronRefreshInFlight = false;
 }
 
 function getTrustedClientIp(req) {
@@ -1024,127 +1020,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'cron_refresh_trends') {
-      const isCron = isAuthorizedVercelCron(req);
-      const adminAuth = isCron ? { ok: false } : await verifyAdminRequest(req);
-      const isAdmin = adminAuth.ok;
-
-      if (!isCron && !isAdmin) {
-        return res.status(401).json({
-          ok: false,
-          skipped: true,
-          error: 'UNAUTHORIZED_CRON',
-          reason: 'unauthorized',
-          message: 'Akses cron refresh hanya diizinkan untuk Vercel Cron resmi atau Admin.',
-        });
-      }
-
-      if (cronRefreshInFlight) {
-        return res.status(200).json({
-          ok: true,
-          skipped: true,
-          reason: 'refresh_already_in_flight',
-        });
-      }
-
-      cronRefreshInFlight = true;
-      try {
-        const { data: settingsRows } = await supabase
-          .from('system_settings')
-          .select('key, value')
-          .in('key', [TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
-
-        const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
-        const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
-
-        const currentConfig = normalizeTrendRadarConfig(
-          trendRow?.value || {},
-          SEED_EVERGREEN_TRENDS
-        );
-
-        if (currentConfig.autoRefreshEnabled === false && !isAdmin) {
-          return res.status(200).json({
-            ok: true,
-            skipped: true,
-            reason: 'auto_refresh_disabled',
-            config: currentConfig,
-          });
-        }
-
-        const isDue = isTrendRadarDueForWeeklyRefresh(currentConfig);
-        if (!isAdmin && !isDue) {
-          return res.status(200).json({
-            ok: true,
-            skipped: true,
-            reason: 'not_due_yet',
-            config: currentConfig,
-          });
-        }
-
-        const lastAttemptMs = currentConfig.lastRefreshAttemptAt
-          ? Date.parse(currentConfig.lastRefreshAttemptAt)
-          : 0;
-        if (!isAdmin && lastAttemptMs > 0 && Date.now() - lastAttemptMs < 5 * 60 * 1000) {
-          return res.status(200).json({
-            ok: true,
-            skipped: true,
-            reason: 'recent_attempt_cooldown',
-            config: currentConfig,
-          });
-        }
-
-        const llmCfg = normalizeLlmConfig(llmRow?.value || {});
-        const preferredModel = llmCfg.defaultModel;
-        const { provider, apiKey, source } = await resolveAdminTextLlmClient({ preferredModel });
-        if (!apiKey) {
-          return res.status(200).json({
-            ok: false,
-            skipped: true,
-            reason: provider === 'gemini' ? 'missing_gemini_api_key' : 'missing_openai_api_key',
-            config: currentConfig,
-          });
-        }
-
-        const nowIso = new Date().toISOString();
-        await upsertSetting(TREND_RADAR_SETTINGS_KEY, {
-          ...currentConfig,
-          lastRefreshAttemptAt: nowIso,
-        });
-
-        const aiResult = await curateWeeklyTrendsWithAi({
-          apiKey,
-          existingItems: currentConfig.items,
-          preferredModel,
-          fetchImpl: createMeter(supabase, adminAuth.userId, 'cron_refresh_trends').fetchFor(source,'text'),
-        });
-
-        const updatedConfig = normalizeTrendRadarConfig(
-          {
-            ...currentConfig,
-            items: aiResult.items,
-            lastAutoRefreshedAt: aiResult.refreshedAt,
-            lastRefreshAttemptAt: aiResult.refreshedAt,
-            lastRefreshSource: aiResult.source,
-            weekLabelId: aiResult.weekLabelId,
-            weekLabelEn: aiResult.weekLabelEn,
-          },
-          SEED_EVERGREEN_TRENDS
-        );
-
-        await upsertSetting(TREND_RADAR_SETTINGS_KEY, updatedConfig);
-
-        return res.status(200).json({
-          ok: true,
-          skipped: false,
-          source: aiResult.source,
-          addedOrUpdatedCount: aiResult.addedOrUpdatedCount,
-          config: updatedConfig,
-        });
-      } catch (err) {
-        console.error('[admin-users API] cron_refresh_trends error:', err);
-        return res.status(500).json({ ok: false, error: err.message });
-      } finally {
-        cronRefreshInFlight = false;
-      }
+      return res.status(410).json({ ok: false, error: 'FEATURE_RETIRED' });
     }
 
     const adminAuth = await verifyAdminRequest(req);
@@ -1737,8 +1613,6 @@ export default async function handler(req, res) {
         'save_support_config',
         'save_llm_config',
         'save_ai_model_gallery_overrides',
-        'save_trend_radar_config',
-        'refresh_trend_radar_now',
         'optimize_category_prompt_ai',
       ];
 
@@ -1874,82 +1748,6 @@ export default async function handler(req, res) {
             await upsertSetting(AI_MODEL_GALLERY_SETTINGS_KEY, normalized);
             clearGalleryModelsCache();
             break;
-          }
-          case 'save_trend_radar_config': {
-            const nowIso = new Date().toISOString();
-            const isReset = Boolean(payload?.resetToDefault);
-            const normalized = normalizeTrendRadarConfig(
-              {
-                ...(payload || {}),
-                lastManualSavedAt: isReset ? null : nowIso,
-                lastRefreshSource: isReset ? 'default' : (payload?.lastRefreshSource || 'admin_manual'),
-              },
-              SEED_EVERGREEN_TRENDS
-            );
-            await upsertSetting(TREND_RADAR_SETTINGS_KEY, normalized);
-            return res.status(200).json({ ok: true, success: true, config: normalized });
-          }
-          case 'refresh_trend_radar_now': {
-            const { data: settingsRows } = await supabase
-              .from('system_settings')
-              .select('key, value')
-              .in('key', [TREND_RADAR_SETTINGS_KEY, LLM_CONFIG_SETTINGS_KEY]);
-
-            const trendRow = (settingsRows || []).find((r) => r.key === TREND_RADAR_SETTINGS_KEY);
-            const llmRow = (settingsRows || []).find((r) => r.key === LLM_CONFIG_SETTINGS_KEY);
-            const llmCfg = normalizeLlmConfig(llmRow?.value || {});
-            const preferredModel = llmCfg.defaultModel;
-            const { provider, apiKey, source } = await resolveAdminTextLlmClient({ preferredModel });
-
-            if (!apiKey) {
-              return res.status(400).json({
-                ok: false,
-                success: false,
-                error:
-                  provider === 'gemini'
-                    ? 'Kunci Google Gemini belum dikonfigurasi (Panel Admin › Kunci API LLM & Email › Slot Gemini atau env GEMINI_API_KEY).'
-                    : 'Kunci OpenAI belum dikonfigurasi (Panel Admin › Kunci API LLM & Email atau env OPENAI_API_KEY).',
-              });
-            }
-
-            const baseConfig = normalizeTrendRadarConfig(
-              {
-                ...(trendRow?.value || {}),
-                ...(payload || {}),
-              },
-              SEED_EVERGREEN_TRENDS
-            );
-
-            const aiResult = await curateWeeklyTrendsWithAi({
-              apiKey,
-              existingItems: Array.isArray(payload?.items) && payload.items.length > 0
-                ? payload.items
-                : baseConfig.items,
-              preferredModel,
-              fetchImpl: createMeter(supabase, adminAuth.userId, 'refresh_trend_radar_now').fetchFor(source,'text'),
-            });
-
-            const updatedConfig = normalizeTrendRadarConfig(
-              {
-                ...baseConfig,
-                items: aiResult.items,
-                lastAutoRefreshedAt: aiResult.refreshedAt,
-                lastRefreshAttemptAt: aiResult.refreshedAt,
-                lastRefreshSource: aiResult.source,
-                weekLabelId: aiResult.weekLabelId,
-                weekLabelEn: aiResult.weekLabelEn,
-              },
-              SEED_EVERGREEN_TRENDS
-            );
-
-            await upsertSetting(TREND_RADAR_SETTINGS_KEY, updatedConfig);
-            return res.status(200).json({
-              ok: true,
-              success: true,
-              source: aiResult.source,
-              addedOrUpdatedCount: aiResult.addedOrUpdatedCount,
-              config: updatedConfig,
-            });
           }
           case 'optimize_category_prompt_ai': {
             const categoryId = String(payload?.categoryId || '').trim();

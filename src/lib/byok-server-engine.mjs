@@ -18,7 +18,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const VERIFICATION_STATUS_KEY = '__fixpromVerificationStatus';
 const VERIFICATION_MESSAGE_KEY = '__fixpromVerificationMessage';
 
-function readCredentialVerification(row) {
+export function readCredentialVerification(row) {
   try {
     const decrypted = decryptEnvelopePayload(row);
     const savedStatus = String(decrypted?.[VERIFICATION_STATUS_KEY] || '');

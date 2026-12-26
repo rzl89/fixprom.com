@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import type { SupportConfig, SupportFaqItem, ContactMessage, TrendRadarConfig, TrendRefreshSource } from '@/types';
+import type { SupportConfig, SupportFaqItem, ContactMessage, TrendRadarConfig } from '@/types';
 import { CATEGORY_PROMPT_SETTINGS_KEY } from '@/lib/flowstoryboard/category-prompt-registry.mjs';
 import type { CategoryPromptOverrides } from '@/types';
 import {
@@ -16,11 +16,9 @@ import {
 } from '@/lib/flowstoryboard/product-ad-models.mjs';
 import {
   TREND_RADAR_SETTINGS_KEY,
-  normalizeTrendRadarConfig,
 } from '@/lib/flowstoryboard/trend-radar-curator.mjs';
 import {
   useTrendStore,
-  VERIFIED_TREND_OBSERVATIONS,
   DEFAULT_TREND_RADAR_CONFIG,
 } from '@/stores/trend-store';
 
@@ -332,22 +330,7 @@ interface AdminState {
   saveAiModelGalleryOverrides: (overrides: GalleryModelOverrides) => Promise<{ ok: boolean; error?: string }>;
   resetAiModelGalleryOverrides: () => Promise<{ ok: boolean; error?: string }>;
 
-  // Trend Radar Cloud Sync & Weekly AI Auto-Refresh
   fetchTrendRadarConfig: () => Promise<TrendRadarConfig>;
-  saveTrendRadarConfig: (
-    config: Partial<TrendRadarConfig> & { resetToDefault?: boolean }
-  ) => Promise<{ ok: boolean; error?: string; config?: TrendRadarConfig }>;
-  refreshTrendRadarNow: (
-    currentConfig?: Partial<TrendRadarConfig>
-  ) => Promise<{
-    ok: boolean;
-    error?: string;
-    source?: TrendRefreshSource;
-    addedOrUpdatedCount?: number;
-    config?: TrendRadarConfig;
-  }>;
-  resetTrendRadarToDefault: () => Promise<{ ok: boolean; error?: string; config?: TrendRadarConfig }>;
-
   // Help & Support Config
   contactMessages: ContactMessage[];
   fetchSupportConfig: () => Promise<SupportConfig>;
@@ -1550,7 +1533,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             if (Object.keys(partial).length > 0) {
               get().updateSettings(partial);
             }
-            void useTrendStore.getState().triggerBackgroundAutoRefreshIfDue();
             return;
           }
         }
@@ -1703,91 +1685,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           .getState()
           .applyTrendRadarConfig(data.value as Partial<TrendRadarConfig>);
         get().updateSettings({ trendRadarConfig: synced });
-        void useTrendStore.getState().triggerBackgroundAutoRefreshIfDue();
         return synced;
       }
     } catch (e) {
       console.warn('Failed to fetch trend_radar_config from Supabase', e);
     }
     return useTrendStore.getState().config;
-  },
-
-  saveTrendRadarConfig: async (config) => {
-    const current = useTrendStore.getState().config;
-    const isReset = Boolean(config.resetToDefault);
-    const mergedRaw: Partial<TrendRadarConfig> = isReset
-      ? {
-        autoRefreshEnabled: config.autoRefreshEnabled ?? true,
-        refreshIntervalDays: config.refreshIntervalDays ?? 7,
-        lastAutoRefreshedAt: null,
-        lastManualSavedAt: null,
-        lastRefreshSource: 'default',
-        items: VERIFIED_TREND_OBSERVATIONS,
-      }
-      : {
-        ...current,
-        ...config,
-        lastManualSavedAt: new Date().toISOString(),
-        lastRefreshSource: config.lastRefreshSource || 'admin_manual',
-      };
-
-    const normalized = useTrendStore.getState().applyTrendRadarConfig(mergedRaw);
-    get().updateSettings({ trendRadarConfig: normalized });
-
-    const res = await adminApiPost('save_trend_radar_config', {
-      ...normalized,
-      resetToDefault: isReset,
-    });
-    if (!res.ok) {
-      console.warn('Failed to persist trend_radar_config:', res.error);
-      return { ok: false, error: res.error || 'Gagal menyimpan Trend Radar ke Supabase' };
-    }
-
-    const authoritative = res.config
-      ? useTrendStore.getState().applyTrendRadarConfig(res.config as Partial<TrendRadarConfig>)
-      : normalized;
-    get().updateSettings({ trendRadarConfig: authoritative });
-    notifyAdminSync(TREND_RADAR_SETTINGS_KEY);
-    return { ok: true, config: authoritative };
-  },
-
-  refreshTrendRadarNow: async (currentConfig) => {
-    const activeConfig = currentConfig
-      ? normalizeTrendRadarConfig(
-        { ...useTrendStore.getState().config, ...currentConfig },
-        VERIFIED_TREND_OBSERVATIONS
-      )
-      : useTrendStore.getState().config;
-
-    const res = await adminApiPost('refresh_trend_radar_now', activeConfig);
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: res.error || 'Gagal memperbarui Trend Radar via AI Web Search.',
-      };
-    }
-
-    const updated = useTrendStore
-      .getState()
-      .applyTrendRadarConfig((res.config || activeConfig) as Partial<TrendRadarConfig>);
-    get().updateSettings({ trendRadarConfig: updated });
-    notifyAdminSync(TREND_RADAR_SETTINGS_KEY);
-
-    return {
-      ok: true,
-      source: res.source as TrendRefreshSource | undefined,
-      addedOrUpdatedCount: Number(res.addedOrUpdatedCount) || 0,
-      config: updated,
-    };
-  },
-
-  resetTrendRadarToDefault: async () => {
-    return get().saveTrendRadarConfig({
-      resetToDefault: true,
-      autoRefreshEnabled: true,
-      refreshIntervalDays: 7,
-      items: VERIFIED_TREND_OBSERVATIONS,
-    });
   },
 
   // ─── Help & Support Config ───────────────────────────────────────────────────

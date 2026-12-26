@@ -35,12 +35,6 @@
       "maxDuration": 120
     }
   },
-  "crons": [
-    {
-      "path": "/api/admin-users?action=cron_refresh_trends",
-      "schedule": "0 1 * * 1"
-    }
-  ],
   "redirects": [
     {
       "source": "/kategori",
@@ -203,7 +197,7 @@
       ]
     },
     {
-      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|trends|byok|projects|settings|developer-tools|admin|mstr-ype9-91ek)",
+      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|byok|projects|settings|developer-tools|admin|mstr-ype9-91ek)",
       "headers": [
         {
           "key": "X-Robots-Tag",

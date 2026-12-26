@@ -5,7 +5,6 @@ import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
 import {
   Lightbulb,
   FolderKanban,
-  TrendingUp,
   KeyRound,
   Settings,
   ShieldCheck,
@@ -90,12 +89,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           label: t('Image-to-Prompt', 'Image-to-Prompt'),
           icon: <ScanEye className="w-4 h-4" />,
           badge: canAccessVisualTools(subscription) ? t('Baru', 'New') : 'PRO',
-        },
-        {
-          to: '/trends',
-          label: t('Trend Radar', 'Trend Radar'),
-          icon: <TrendingUp className="w-4 h-4" />,
-          badge: 'Live',
         },
       ],
     },
