@@ -294,13 +294,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const selectedSource = activeVariant?.source || selectedTool?.source;
   const creditCost = creditCostFor(quality);
   const imageEngine = selectedTool ? (toolImageEngines[selectedTool.id] || globalImageEngine) : globalImageEngine;
-  const effectiveImageEngine = imageEngine === 'renderful' && renderfulConnected ? 'renderful' : 'platform';
+
+  const usesOwnKey = imageEngine === 'renderful';
   const byokService = selectedTool && selectedTool.inputMode !== 'text_only' && (selectedTool.inputMode === 'image_required' || selectedTool.inputSlots.some((slot) => Boolean(uploaded[slot.id]))) ? 'image-to-image' : 'text-to-image';
   useEffect(() => {
     let cancelled = false;
     void queueMicrotask(async () => {
       if (cancelled) return;
-      if (!selectedTool || effectiveImageEngine !== 'renderful') { setByokModels([]); setByokModelsError(''); setByokModel(''); return; }
+      if (!selectedTool || !renderfulConnected || imageEngine !== 'renderful') { setByokModelsLoading(false); setByokModels([]); setByokModelsError(''); setByokModel(''); return; }
       setByokModelsLoading(true); setByokModelsError(''); setByokModels([]); setByokModel('');
       try {
         const response = await renderfulInvoke({ byokAction: 'renderful_models', type: byokService });
@@ -312,7 +313,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
       finally { if (!cancelled) setByokModelsLoading(false); }
     });
     return () => { cancelled = true; };
-  }, [selectedTool, effectiveImageEngine, byokService, renderfulInvoke, byokRetryTick]);
+  }, [selectedTool, renderfulConnected, imageEngine, byokService, renderfulInvoke, byokRetryTick]);
   const selectedByokModel = byokModels.some((item) => item.id === byokModel) ? byokModel : byokModels.length === 1 ? byokModels[0].id : '';
   const selectedExternalPrompt = useMemo(
     () => selectedTool
@@ -514,11 +515,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
       });
       return;
     }
-    if (effectiveImageEngine === 'renderful' && !selectedByokModel) {
+    if (usesOwnKey && (!renderfulConnected || byokModelsLoading || !selectedByokModel)) {
       showToast({ type: 'warning', title: t('Pilih model Renderful', 'Choose a Renderful model'), message: byokModelsError || 'Pilih model dari katalog lalu coba lagi.' });
       return;
     }
-    if (effectiveImageEngine === 'platform' && !hasSufficientCredits(creditCost)) {
+    if (imageEngine === 'platform' && !hasSufficientCredits(creditCost)) {
       showToast({
         type: 'warning',
         title: t('Saldo kredit tidak mencukupi', 'Not enough credits'),
@@ -565,7 +566,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
             referenceImages,
             quality,
             aspectRatio,
-            ...(effectiveImageEngine === 'renderful' ? { imageProvider: 'renderful', imageModel: selectedByokModel } : {}),
+            imageProvider: imageEngine,
+            ...(usesOwnKey ? { imageModel: selectedByokModel } : {}),
           },
         }),
       });
@@ -581,16 +583,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
       setResultImage(data.imageDataUrl);
       setResultPrompt(data.promptUsed || '');
-      if (effectiveImageEngine === 'platform' && typeof data.newBalance === 'number') {
+      if (imageEngine === 'platform' && typeof data.newBalance === 'number') {
         syncCreditsBalance(data.newBalance, 'nano_banana_' + quality, data.creditsCost ?? creditCost);
       }
-      const usedCredits = effectiveImageEngine === 'renderful' ? 0 : (data.creditsCost ?? creditCost);
+      const usedCredits = imageEngine === 'renderful' ? 0 : (data.creditsCost ?? creditCost);
       showToast({
         type: 'success',
         title: t('Gambar AI Berhasil Dibuat!', 'Image generated!'),
         message: t(
-          effectiveImageEngine === 'renderful' ? `${selectedDisplay.title} siap diunduh memakai key Renderful Anda (0 kredit Fixprom).` : `${selectedDisplay.title} siap diunduh (-${usedCredits} Kredit).`,
-          effectiveImageEngine === 'renderful' ? `Your ${selectedDisplay.title} image is ready using your Renderful key (0 Fixprom credits).` : `Your ${selectedDisplay.title} image is ready (-${usedCredits} credits).`
+          imageEngine === 'renderful' ? `${selectedDisplay.title} siap diunduh memakai key Renderful Anda.` : `${selectedDisplay.title} siap diunduh (-${usedCredits} Kredit).`,
+          imageEngine === 'renderful' ? `Your ${selectedDisplay.title} image is ready using your Renderful key.` : `Your ${selectedDisplay.title} image is ready (-${usedCredits} credits).`
         ),
       });
     } catch (error) {
@@ -672,7 +674,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
         <label className="block flex-1">
           <span className="mb-1 block text-xs font-semibold text-ink">{perTool ? t('Pengaturan mesin untuk tool ini', 'Engine override for this tool') : t('Pilih mesin render gambar', 'Choose image render engine')}</span>
           <select
-            value={perTool ? (toolImageEngines[selectedTool?.id || ''] || 'inherit') : (renderfulConnected ? globalImageEngine : 'platform')}
+            disabled={isGenerating}
+            value={perTool ? (toolImageEngines[selectedTool?.id || ''] || 'inherit') : globalImageEngine}
             onChange={(event) => {
               const value = event.target.value;
               if (perTool && selectedTool) {
@@ -688,11 +691,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
             className="min-h-11 w-full cursor-pointer rounded-xl border border-paper-line bg-paper px-3 py-2 text-base text-ink outline-none focus:border-cinema-accent sm:text-sm"
           >
             {perTool && <option value="inherit">Ikuti default global</option>}
-            <option value="platform">Kredit Fixprom ({creditCost} kredit)</option>
-            {renderfulConnected && <option value="renderful">Renderful (API key saya, 0 kredit Fixprom)</option>}
+            <option value="platform">Fixprom</option>
+            <option value="renderful">Renderful (API key saya)</option>
           </select>
         </label>
-        {effectiveImageEngine === 'renderful' && selectedTool && (
+        {usesOwnKey && renderfulConnected && selectedTool && (
           <label className="block flex-1">
             <span className="mb-1 block text-xs font-semibold text-ink">Model Renderful · {byokService === 'image-to-image' ? 'Image to Image' : 'Text to Image'}</span>
             <div className="flex gap-2">
@@ -702,12 +705,14 @@ export const NanoBananaPromptStudio: React.FC = () => {
               </select>
               <button type="button" onClick={() => setByokRetryTick((value) => value + 1)} disabled={byokModelsLoading} aria-label="Muat ulang katalog model Renderful" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-paper-line bg-paper text-ink-secondary hover:text-ink disabled:opacity-50"><RefreshCw className={'h-3.5 w-3.5 ' + (byokModelsLoading ? 'animate-spin' : '')} /></button>
             </div>
-            {byokModelsError && <span role="alert" className="mt-1 block text-[11px] text-red-700">{byokModelsError} Tidak ada fallback otomatis ke kredit Fixprom.</span>}
+            {byokModelsError && <span role="alert" className="mt-1 block text-[11px] text-red-700">{byokModelsError}</span>}
           </label>
         )}
       </div>
-      {effectiveImageEngine === 'renderful' ? (
-        <p className="text-[11px] leading-relaxed text-ink-secondary">Render memakai API key Renderful milik Anda, tanpa potongan kredit Fixprom. Jika gagal, proses berhenti dan Anda dapat mengganti pilihan ke Kredit Fixprom untuk mencoba ulang.</p>
+      {imageEngine === 'renderful' ? (
+        <p className="text-[11px] leading-relaxed text-ink-secondary">{renderfulConnected
+          ? t('Biaya mengikuti tarif model di akun Renderful Anda.', 'Your Renderful account is billed at the model’s rate.')
+          : t('Hubungkan dan verifikasi API key Renderful di halaman BYOK untuk melanjutkan.', 'Connect and verify your Renderful API key in BYOK to continue.')}</p>
       ) : (
         <p className="text-[11px] leading-relaxed text-ink-secondary">Render memakai kredit Fixprom. {renderfulConnected ? 'Anda dapat memilih Renderful untuk memakai API key sendiri.' : 'Hubungkan API key provider gambar di halaman BYOK untuk memakai kuota sendiri.'}</p>
       )}
@@ -716,7 +721,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
 
   return (
     <section className="space-y-5">
-      {renderImageEngineSelector(false)}
+      {!selectedTool && renderImageEngineSelector(false)}
       {!selectedTool ? (
         <>
           <div className="space-y-4">
@@ -894,11 +899,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 border-t border-paper-line bg-[#fbf7f2] px-4 py-2.5">
                       <span className="text-xs font-medium text-ink-secondary">{lang === 'id' ? catMeta.labelId : catMeta.labelEn}</span>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-cinema-accent">
-                        {t('Buka studio', 'Open studio')} <ChevronRight className="h-3.5 w-3.5" />
+                        {usesOwnKey ? t('Hanya Fixprom', 'Fixprom only') : t('Buka studio', 'Open studio')} <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
                     </button>
-                    <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                    {(toolImageEngines[item.id] || globalImageEngine) === 'platform' && (<div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
                       <button
                         type="button"
                         onClick={() => void handleCopyCatalogItem(item)}
@@ -906,7 +911,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       >
                         <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
                       </button>
-                    </div>
+                    </div>)}
                   </div>
                 );
               }
@@ -967,7 +972,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     </span>
                   </div>
                   </button>
-                  <div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
+                  {(toolImageEngines[tool.id] || globalImageEngine) === 'platform' && (<div className="border-t border-paper-line bg-[#fbf7f2] p-2.5">
                     <button
                       type="button"
                       onClick={() => void handleCopyCatalogItem(item)}
@@ -975,7 +980,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     >
                       <Copy className="h-3.5 w-3.5" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
                     </button>
-                  </div>
+                  </div>)}
                 </div>
               );
             })}
@@ -1200,7 +1205,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className={usesOwnKey ? "grid grid-cols-1" : "grid grid-cols-1 sm:grid-cols-3 gap-3"}>
                   <label className="space-y-1.5">
                     <span className="block text-xs font-semibold text-ink">
                       {t('Rasio Output', 'Output ratio')}
@@ -1217,6 +1222,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       <option value="9:16">9:16 Vertical (Reels/TikTok)</option>
                     </select>
                   </label>
+                  {!usesOwnKey && (<>
                   <label className="space-y-1.5">
                     <span className="block text-xs font-semibold text-ink">
                       {t('Kualitas Render', 'Generation quality')}
@@ -1248,11 +1254,12 @@ export const NanoBananaPromptStudio: React.FC = () => {
                       {creditCost} {t('Kredit', 'credits')}
                     </strong>
                   </div>
+                  </>)}
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-paper-line pt-4">
                   <div className="text-xs text-ink-muted">
-                    {selectedTool.inputMode === 'image_required'
+                    {usesOwnKey ? t('Gambar dan instruksi dikirim ke Renderful.', 'Images and instructions are sent to Renderful.') : selectedTool.inputMode === 'image_required'
                       ? t(
                           'Foto referensi diproses secara privat hanya untuk sesi pembuatan gambar ini.',
                           'Reference images are processed privately for this generation only.'
@@ -1262,16 +1269,16 @@ export const NanoBananaPromptStudio: React.FC = () => {
                           'Ready to render in your selected ratio and quality.'
                         )}
                   </div>
-                  <button
+                  {!usesOwnKey && (<button
                     type="button"
                     onClick={() => void handleCopyPrompt()}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-paper-line bg-white px-4 py-3 text-sm font-semibold text-ink transition-colors hover:border-cinema-accent hover:text-cinema-accent cursor-pointer"
                   >
                     <Copy className="h-4 w-4" /> {t('Copy Prompt · 1 Kredit pertama kali', 'Copy Prompt · 1 credit first time')}
-                  </button>
+                  </button>)}
                   <button
                     type="button"
-                    disabled={isGenerating}
+                    disabled={isGenerating || (usesOwnKey && (!renderfulConnected || byokModelsLoading || !selectedByokModel))}
                     onClick={() => void handleGenerate()}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors hover:bg-[#292826] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   >
@@ -1282,7 +1289,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
                     ) : (
                       <>
                         <Sparkles className="h-4 w-4" />{' '}
-                        {t(
+                        {usesOwnKey ? t('Generate dengan Renderful', 'Generate with Renderful') : t(
                           `Generate Gambar · ${creditCost} Kredit`,
                           `Generate image · ${creditCost} credits`
                         )}
