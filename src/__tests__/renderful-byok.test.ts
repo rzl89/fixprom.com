@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BYOK_DYNAMIC_CAPABILITIES, getByokCompatibilityModels, getByokProviderSpec, isUrlAllowlistedForProvider } from '../lib/byok-providers.mjs';
-import { dispatchByokVideoJob, pollByokVideoJob } from '../lib/byok-server-engine.mjs';
+import { dispatchByokVideoJob, pollByokVideoJob, verifyByokProviderHandshake } from '../lib/byok-server-engine.mjs';
 import {
   verifyRenderfulKey,
   listRenderfulModels,
@@ -156,5 +156,23 @@ describe('Provider request safeguards',()=>{
   const a={providerId:'runway',creds:{apiKey:'test-only'},providerJobId:'job123'};
   await expect(pollByokVideoJob({...a,fetchImpl:vi.fn().mockResolvedValue(jsonResponse(429,{}))})).rejects.toBeTruthy();
   await expect(pollByokVideoJob({...a,fetchImpl:vi.fn().mockResolvedValue(jsonResponse(200,{status:'SUCCEEDED',output:[]}))})).resolves.toMatchObject({status:'failed'});
+ });
+});
+
+describe('Additional native I2V and handshake contracts',()=>{
+ const url='https://cdn.example.test/first.png';
+ it.each([
+   ['seedance',5,'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks',{id:'seedance-job'}],
+   ['luma',5,'https://api.lumalabs.ai/dream-machine/v1/generations/video',{id:'luma-job'}],
+   ['wan',5,'https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis',{output:{task_id:'wan-job'}}],
+   ['minimax',6,'https://api.minimax.io/v1/video_generation',{task_id:'minimax-job'}],
+ ])('keeps reference for %s',async(providerId,durationSec,endpoint,response)=>{
+   const fake=vi.fn().mockResolvedValue(jsonResponse(200,response));
+   await dispatchByokVideoJob({providerId:String(providerId),creds:{apiKey:'fake-user-key'},prompt:'Scene test',imageUrl:url,durationSec:Number(durationSec),fetchImpl:fake});
+   expect(fake).toHaveBeenCalledTimes(1);expect(fake.mock.calls[0][0]).toBe(endpoint);expect(fake.mock.calls[0][1].body).toContain(url);
+ });
+ it('does not label 503 gateway failure as a verified credential',async()=>{
+   const fake=vi.fn().mockResolvedValue(jsonResponse(503,{}));
+   for(const id of ['google_veo','runway','seedance','luma','wan','openai','pixverse','minimax'])expect((await verifyByokProviderHandshake(id,{apiKey:'fake-user-key'},fake)).ok).toBe(false);
  });
 });

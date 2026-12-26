@@ -852,7 +852,7 @@ export default async function handler(req, res) {
   const routerSelected=req.body?.byokProvider==='openrouter';
   if(req.body?.byokProvider && !routerSelected)return res.status(400).json({error:'INVALID_BYOK_PROVIDER'});
   if(rawCustomApiKey && (!routerSelected && isOpenRouterKey(rawCustomApiKey)))return res.status(400).json({error:'OPENROUTER_VAULT_REQUIRED',message:'Hubungkan OpenRouter melalui BYOK Connect.'});
-  if(!routerSelected && rawCustomApiKey && rawCustomApiKey.length<=20)return res.status(400).json({error:'INVALID_CUSTOM_API_KEY'});
+  if(!routerSelected && rawCustomApiKey && !isGeminiApiKey(rawCustomApiKey) && rawCustomApiKey.length<=20)return res.status(400).json({error:'INVALID_CUSTOM_API_KEY'});
   let routerFetch = null;
   let routerTextModel = '';
   if (isGeminiApiKey(rawCustomApiKey) && !isValidGeminiApiKeyFormat(rawCustomApiKey)) {
@@ -1213,7 +1213,7 @@ export default async function handler(req, res) {
       };
     } finally {
       const elapsedMs = Date.now() - callStartedAt;
-      const logLine = `[${routerSelected?'openrouter':'openai'}] action=${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} failoverToEnv=${failoverToEnv} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
+      const logLine = `${routerSelected?'[openrouter] action=':'[openai] action='}${action || 'unknown'} status=${logStatus} ms=${elapsedMs} model=${activeModel} keySource=${keySource} keyFp=${keyFp} cacheKey=${options.promptCacheKey ? 'yes' : 'no'} retriedWithoutCacheKey=${retriedWithoutCacheKey} failoverToEnv=${failoverToEnv} promptTokens=${logPromptTokens} cachedTokens=${logCachedTokens}`;
       if (logStatus === 200) {
         console.log(logLine);
       } else {
