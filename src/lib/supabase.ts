@@ -61,7 +61,7 @@ export function getSupabaseConfig() {
  * Saves or updates a project in Supabase database.
  * Requires an authenticated user — skips silently for guests.
  */
-export async function syncProjectToSupabase(project: Project): Promise<{ success: boolean; error?: string }> {
+export async function syncProjectToSupabase(project: Project, snapshot?: Project): Promise<{ success: boolean; error?: string }> {
   if (!isSupabaseConfigured()) {
     return { success: false, error: 'SUPABASE_UNCONFIGURED' };
   }
@@ -74,6 +74,8 @@ export async function syncProjectToSupabase(project: Project): Promise<{ success
       // Guest user: project lives in localStorage only, no DB write needed
       return { success: false, error: 'NOT_AUTHENTICATED' };
     }
+
+    if (project.userId !== userId) return { success: false, error: 'ACCOUNT_CHANGED' };
 
     // Ensure project id is a valid UUID (Postgres uuid column rejects string slugs)
     const dbId = UUID_REGEX.test(project.id) ? project.id : crypto.randomUUID();
@@ -111,6 +113,10 @@ export async function syncProjectToSupabase(project: Project): Promise<{ success
         updated_at: lightweightProject.updatedAt,
         // Store lightweight summary + scenes + JSON prompts in metadata jsonb column (zero Base64 images)
         data: lightweightProject,
+        ...(snapshot ? { storyboard_snapshot: {
+          ...snapshot, id: dbId, userId, pendingAutoStoryboardRender: false,
+          pendingStoryboardBundleToken: undefined,
+        } } : {}),
       },
       { onConflict: 'id' }
     );
@@ -127,24 +133,38 @@ export async function syncProjectToSupabase(project: Project): Promise<{ success
 }
 
 /**
- * Loads all projects from Supabase database.
+ * Resolve archive access from the signed-in account, independently of panel login.
  */
-export async function fetchProjectsFromSupabase(): Promise<Project[]> {
-  if (!isSupabaseConfigured()) return [];
+export async function canArchiveStoryboards(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('can_archive_storyboards');
+  if (error) throw error;
+  return data === true;
+}
 
-  try {
-    const { data, error } = await supabase
-      .from('projects')
-      .select('data')
-      .order('updated_at', { ascending: false });
-
-    if (error || !data) return [];
-
-    return data.map((row) => row.data as Project).filter(Boolean);
-  } catch (err) {
-    console.error('Failed to fetch from Supabase:', err);
-    return [];
+export async function fetchProjectsFromSupabase(owner: string, limit = Infinity): Promise<Project[]> {
+  const projects: Project[] = [];
+  const size = Math.min(50, limit);
+  for (let start = 0; ; start += size) {
+    const { data, error } = await supabase.from('projects')
+      .select('id,data,updated_at').eq('user_id', owner)
+      .order('updated_at', { ascending: false }).order('id')
+      .range(start, start + size - 1);
+    if (error) throw error;
+    for (const row of data || []) {
+      if (row.data?.categoryId && Array.isArray(row.data.scenes)) {
+        projects.push({ ...row.data, id: row.id, userId: owner, updatedAt: row.updated_at });
+      }
+    }
+    if (!data || data.length < size || start + size >= limit) return projects;
   }
+}
+
+export async function readStoryboard(owner: string, id: string): Promise<Project> {
+  const { data, error } = await supabase.from('projects')
+    .select('data,storyboard_snapshot').eq('user_id', owner).eq('id', id).single();
+  const saved = data?.storyboard_snapshot ?? data?.data;
+  if (error || !saved) throw new Error('Proyek tidak dapat dimuat.');
+  return { ...saved, id, userId: owner, pendingAutoStoryboardRender: false, pendingStoryboardBundleToken: undefined };
 }
 
 /**

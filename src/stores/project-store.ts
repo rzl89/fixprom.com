@@ -10,7 +10,7 @@ import type {
   ContextProfile,
 } from '@/types';
 import { resolveContextProfile } from '@/context-engine';
-import { syncProjectToSupabase, deleteProjectFromSupabase } from '@/lib/supabase';
+import { canArchiveStoryboards, fetchProjectsFromSupabase, readStoryboard, syncProjectToSupabase, deleteProjectFromSupabase } from '@/lib/supabase';
 import { useSubscriptionStore } from './subscription-store';
 import { useAdminStore } from './admin-store';
 
@@ -18,6 +18,16 @@ interface ProjectState {
   projects: Project[];
   currentProject: Project | null;
   isLoading: boolean;
+
+  ownerId: string | null;
+  archiveEnabled: boolean | null;
+  historyError: boolean;
+  failedSaves: string[];
+  bindOwner: (id: string) => Promise<void>;
+  refreshHistory: () => Promise<void>;
+  openSavedProject: (project: Project) => Promise<boolean>;
+  retrySave: (id: string) => void;
+  completeRegeneration: (source: Project, changes: Partial<Project>) => string;
 
   // Actions
   createProject: (
@@ -57,7 +67,8 @@ export function resolveProjectSaveLimit(tier?: string | null, isAdmin = false): 
 
 export function getCurrentProjectSaveLimit(): number {
   try {
-    const isAdmin = Boolean(useAdminStore.getState?.()?.isAuthenticated);
+    const { ownerId, archiveEnabled } = useProjectStore.getState();
+    const isAdmin = ownerId ? archiveEnabled !== false : Boolean(useAdminStore.getState?.()?.isAuthenticated);
     const tier = useSubscriptionStore.getState?.()?.subscription?.tier;
     return resolveProjectSaveLimit(tier, isAdmin);
   } catch {
@@ -171,8 +182,7 @@ function loadProjectsFromStorage(): Project[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const activeId = parsed[0]?.id ?? null;
-    return pruneAndSanitizeProjectHistory(parsed, activeId).kept;
+    return parsed;
   } catch (e) {
     console.error('Failed to parse projects from storage', e);
     return [];
@@ -180,18 +190,17 @@ function loadProjectsFromStorage(): Project[] {
 }
 
 function persistProjects(projects: Project[], activeProjectId: string | null) {
-  const { kept, evictedIds } = pruneAndSanitizeProjectHistory(projects, activeProjectId);
-  for (const id of evictedIds) {
-    void deleteProjectFromSupabase(id);
-  }
+  const { kept } = pruneAndSanitizeProjectHistory(projects, activeProjectId);
+  // Cache eviction must never delete cloud history during account or plan hydration.
+  const cache = kept.slice(0, STUDIO_MAX_PROJECTS);
   if (!hasWorkingLocalStorage()) return kept;
   try {
     // Store history lightweight in localStorage; if active project carries a large PNG that exceeds quota,
     // fall back to stripping data URLs in localStorage while keeping the active PNG live in memory state.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
   } catch {
     try {
-      const allStripped = kept.map((p) => stripProjectImagesForHistory(p));
+      const allStripped = cache.map((p) => stripProjectImagesForHistory(p));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(allStripped));
     } catch (innerErr) {
       console.error('Failed to save projects to storage', innerErr);
@@ -200,11 +209,120 @@ function persistProjects(projects: Project[], activeProjectId: string | null) {
   return kept;
 }
 
-const initialProjects = loadProjectsFromStorage();
+export async function waitForStoryboardSave(id: string) {
+  while (writing.has(id)) await writing.get(id);
+  return !unsaved.has(id);
+}
+
+
+const writing = new Map<string, Promise<void>>();
+const unsaved = new Map<string, Project>();
+let access: Promise<void> | undefined;
+let historyVersion = 0;
+
+function enqueueSave(project: Project) {
+  const { ownerId } = useProjectStore.getState();
+  if (!ownerId || ownerId !== project.userId) return;
+  const id = project.id;
+  unsaved.set(id, project);
+  // A slow draft write must finish before the completed storyboard is written.
+  const task = (writing.get(id) ?? Promise.resolve()).then(async () => {
+    await access;
+    const state = useProjectStore.getState();
+    if (state.ownerId !== ownerId || unsaved.get(id) !== project) return;
+    const full = state.archiveEnabled && project.scenes?.length > 0;
+    const result = await syncProjectToSupabase(stripProjectImagesForHistory(project), full ? project : undefined)
+      .catch(() => ({ success: false }));
+    if (unsaved.get(id) !== project) return;
+    if (result.success && state.archiveEnabled !== null) unsaved.delete(id);
+    useProjectStore.setState(s => ({
+      failedSaves: [...s.failedSaves.filter(key => key !== id), ...(unsaved.has(id) ? [id] : [])],
+    }));
+  }).finally(() => {
+    if (writing.get(id) === task) writing.delete(id);
+  });
+  writing.set(id, task);
+}
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
-  projects: initialProjects,
-  currentProject: initialProjects.length > 0 ? initialProjects[0] : null,
+  ownerId: null,
+  archiveEnabled: null,
+  historyError: false,
+  failedSaves: [],
+  bindOwner: async ownerId => {
+    if (get().ownerId === ownerId && (get().archiveEnabled !== null || !get().historyError)) return access;
+    if (get().ownerId !== ownerId) {
+      historyVersion++;
+      unsaved.clear();
+      const projects = loadProjectsFromStorage().filter(p => p.userId === ownerId);
+      set({ ownerId, projects, currentProject: projects[0] ?? null, archiveEnabled: null, failedSaves: [], historyError: false, isLoading: false });
+    }
+    access = canArchiveStoryboards().then(archiveEnabled => {
+      if (get().ownerId !== ownerId) return;
+      set({ archiveEnabled, historyError: false });
+    }).catch(() => {
+      if (get().ownerId === ownerId) set({ historyError: true });
+    });
+    await access;
+  },
+  refreshHistory: async () => {
+    const owner = get().ownerId;
+    if (!owner) return;
+    await get().bindOwner(owner);
+    if (get().ownerId !== owner || get().archiveEnabled === null) return;
+    const limit = getCurrentProjectSaveLimit();
+    const version = ++historyVersion;
+    set({ isLoading: true, historyError: false });
+    try {
+      const cloud = await fetchProjectsFromSupabase(owner, limit);
+      if (version !== historyVersion || get().ownerId !== owner) return;
+      const all = new Map(cloud.map(p => [p.id, stripProjectImagesForHistory(p)]));
+      for (const local of get().projects) {
+        if (local.userId !== owner) continue;
+        const remote = all.get(local.id);
+        if (unsaved.has(local.id) || !remote || Date.parse(local.updatedAt) >= Date.parse(remote.updatedAt)) {
+          all.set(local.id, local);
+        }
+      }
+      const projects = pruneAndSanitizeProjectHistory(Array.from(all.values()), get().currentProject?.id ?? null, limit).kept;
+      set({ projects, isLoading: false });
+    } catch {
+      if (version === historyVersion) set({ historyError: true, isLoading: false });
+    }
+  },
+  openSavedProject: async project => {
+    const { ownerId, archiveEnabled } = get();
+    if (ownerId && project.userId !== ownerId) return false;
+    let restored = unsaved.get(project.id);
+    if (ownerId && archiveEnabled && !restored) {
+      restored = await readStoryboard(ownerId, project.id);
+    }
+    if (get().ownerId !== ownerId || !get().projects.some(p => p.id === project.id)) return false;
+    get().setCurrentProject(restored ?? project);
+    return true;
+  },
+  retrySave: id => {
+    const project = unsaved.get(id);
+    if (project) void get().bindOwner(project.userId).then(() => enqueueSave(project));
+  },
+  completeRegeneration: (source, changes) => {
+    if (get().currentProject?.id !== source.id) throw new Error('Proyek aktif sudah berubah.');
+    if (get().archiveEnabled === false || !get().ownerId) {
+      get().updateCurrentProject(changes);
+      return source.id;
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const next = { ...source, ...changes, id, createdAt: now, updatedAt: now };
+    next.characters = (next.characters ?? []).map(c => ({ ...c, projectId: id }));
+    if (next.worldBible) next.worldBible = { ...next.worldBible, projectId: id };
+    next.scenes = (next.scenes ?? []).map(scene => ({ ...scene, projectId: id }));
+    get().setCurrentProject(next);
+    enqueueSave(next);
+    return next.id;
+  },
+  projects: [],
+  currentProject: null,
   isLoading: false,
 
   createProject: (name, categoryId, preset = 'indonesia_natural', overrides) => {
@@ -215,7 +333,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         : `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newProject: Project = {
       id: newId,
-      userId: 'user_local_owner',
+      userId: get().ownerId ?? 'user_local_owner',
       name: name.trim() || 'Untitled Content Project',
       categoryId,
       contextProfile: resolvedProfile,
@@ -229,8 +347,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const rawList = [newProject, ...get().projects];
     const keptProjects = persistProjects(rawList, newProject.id);
 
-    // Sync lightweight metadata/summary to Supabase in background (zero heavy image bloat)
-    void syncProjectToSupabase(stripProjectImagesForHistory(newProject));
+    enqueueSave(newProject);
 
     set({
       projects: keptProjects,
@@ -249,7 +366,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // Moving away from a previous active project strips its cached Base64 image so History stays 100% image-free
     const nextActiveId = project.id;
     const rawList = get().projects.some((p) => p.id === nextActiveId)
-      ? get().projects
+      ? get().projects.map(p => p.id === nextActiveId ? project : p)
       : [project, ...get().projects];
     const keptProjects = persistProjects(rawList, nextActiveId);
     const syncedTarget = keptProjects.find((p) => p.id === nextActiveId) || project;
@@ -282,8 +399,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       : [updated, ...get().projects];
     const keptProjects = persistProjects(rawList, updated.id);
 
-    // Sync summary/JSON without heavy Base64 images to Supabase in background
-    void syncProjectToSupabase(stripProjectImagesForHistory(updated));
+    enqueueSave(updated);
 
     set({
       currentProject: updated,
@@ -298,7 +414,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const keptProjects = persistProjects(remaining, nextCurrent?.id ?? null);
 
     // Delete from Supabase in background
-    void deleteProjectFromSupabase(id);
+    historyVersion++;
+    unsaved.delete(id);
+    set({ isLoading: false, failedSaves: get().failedSaves.filter(key => key !== id) });
+    void (writing.get(id) ?? Promise.resolve()).then(() => deleteProjectFromSupabase(id));
 
     set({
       projects: keptProjects,
@@ -394,6 +513,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   resetProjectsOnSignOut: () => {
+    historyVersion++;
+    unsaved.clear();
+    access = undefined;
+    set({ ownerId: null, archiveEnabled: null, failedSaves: [], historyError: false });
     if (hasWorkingLocalStorage()) {
       for (const key of [
         STORAGE_KEY,
