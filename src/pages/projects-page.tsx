@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useProjectStore,
@@ -35,8 +35,10 @@ export const ProjectsPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
-  const { projects, currentProject, createProject, setCurrentProject, deleteProject } =
-    useProjectStore();
+  const { projects, currentProject, createProject, openSavedProject, deleteProject, ownerId,
+    archiveEnabled, isLoading, failedSaves, historyError, refreshHistory, retrySave } = useProjectStore();
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => { if (ownerId) void refreshHistory(); }, [ownerId, refreshHistory]);
   const categoryVisibility = useAdminStore((s) => s.settings.categoryVisibility || {});
   const categoryHighlights = useAdminStore((s) => s.settings.categoryHighlights || {});
   const categoryOrder = useAdminStore((s) => s.settings.categoryOrder || []);
@@ -53,8 +55,8 @@ export const ProjectsPage: React.FC = () => {
 
   const subscriptionTier = useSubscriptionStore((s) => s.subscription?.tier);
   const isAdminAuthenticated = useAdminStore((s) => Boolean(s.isAuthenticated));
-  const maxSavedProjects = resolveProjectSaveLimit(subscriptionTier, isAdminAuthenticated);
-  const maxSavedProjectsLabel = Number.isFinite(maxSavedProjects) ? String(maxSavedProjects) : '∞';
+  const maxSavedProjects = resolveProjectSaveLimit(subscriptionTier, ownerId ? archiveEnabled === true : isAdminAuthenticated);
+  const maxSavedProjectsLabel = ownerId && archiveEnabled === null ? '…' : Number.isFinite(maxSavedProjects) ? String(maxSavedProjects) : '∞';
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
@@ -116,12 +118,21 @@ export const ProjectsPage: React.FC = () => {
     navigate('/studio');
   };
 
-  const handleOpenProject = (proj: Project) => {
-    setCurrentProject(proj);
+  const handleOpenProject = async (proj: Project) => {
+    if (opening) return;
+    setOpening(proj.id);
+    try {
+      if (!await openSavedProject(proj)) return;
+    } catch {
+      showToast({ type: 'error', title: 'Proyek tidak dapat dimuat', message: 'Periksa koneksi lalu buka kembali proyek.' });
+      return;
+    } finally {
+      setOpening(null);
+    }
     showToast({
       type: 'info',
       title: 'Storyboard Dibuka di Studio',
-      message: `Memuat ringkasan & prompt JSON untuk "${proj.name}".`,
+      message: `Memuat proyek "${proj.name}".`,
     });
     navigate('/studio?view=result');
   };
@@ -222,8 +233,12 @@ export const ProjectsPage: React.FC = () => {
         </div>
       )}
 
+      {isLoading && <p role="status">Memuat riwayat proyek…</p>}
+      {historyError && <div role="alert" className="text-sm">
+        Riwayat cloud belum dapat dimuat. <button className="underline" onClick={() => void refreshHistory()}>Coba lagi</button>
+      </div>}
       {/* Projects Grouped per Category */}
-      {projects.length === 0 ? (
+      {projects.length === 0 && !isLoading && !historyError ? (
         <BentoTile className="p-12 text-center space-y-3">
           <FolderKanban className="w-10 h-10 text-ink-muted mx-auto" />
           <h3 className="font-display text-base font-bold text-ink">
@@ -290,19 +305,22 @@ export const ProjectsPage: React.FC = () => {
                       }`}
                     >
                       <div className="space-y-3">
+                        {failedSaves.includes(proj.id) && <div role="alert" className="text-xs text-red-700">
+                          Belum tersimpan lengkap di cloud. <button className="underline" onClick={() => retrySave(proj.id)}>Simpan ulang</button>
+                        </div>}
                         <div className="flex items-center justify-between gap-2">
                           <Badge
                             variant={
                               isCurrent
                                 ? 'amber'
-                                : sceneCount > 0
+                                : proj.status === 'completed'
                                 ? 'emerald'
                                 : 'zinc'
                             }
                           >
                             {isCurrent
                               ? t('Aktif di Studio', 'Active in Studio')
-                              : sceneCount > 0
+                              : proj.status === 'completed'
                               ? t('Selesai Dirender', 'Completed')
                               : 'Draft'}
                           </Badge>
@@ -374,11 +392,13 @@ export const ProjectsPage: React.FC = () => {
                           variant={isCurrent ? 'ink' : 'secondary'}
                           size="sm"
                           icon={<ExternalLink className="w-3.5 h-3.5" />}
-                          onClick={() => handleOpenProject(proj)}
+                          disabled={Boolean(opening) || Boolean(ownerId && archiveEnabled === null)}
+                          loading={opening === proj.id}
+                          onClick={() => void handleOpenProject(proj)}
                         >
                           {isCurrent
                             ? t('Lihat di Studio', 'View in Studio')
-                            : t('Buka Naskah & JSON', 'Open Script & JSON')}
+                            : t('Buka Proyek', 'Open Project')}
                         </Button>
                       </div>
                     </BentoTile>
