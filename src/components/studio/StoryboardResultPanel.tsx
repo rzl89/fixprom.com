@@ -1,7 +1,5 @@
-import { MusePrompts } from './MusePrompts';
-import { buildMusePrompts, type MuseMode } from '@/lib/muse-prompts';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore, waitForStoryboardSave } from '@/stores/project-store';
 import { useSubscriptionStore, canAccessVisualTools } from '@/stores/subscription-store';
@@ -38,10 +36,8 @@ import {
   renderStoryboardImageForProject,
 } from '@/lib/ai-generator';
 import {
-  buildCharacterTurnaroundSheetPrompts,
   buildContinuousClipSegmentsPack,
   buildEpisodeStoryboardSnapshot,
-  buildIndividualSceneVideoPromptsBatch,
   buildPreviousEpisodeBridgeContext,
   isEpisodicCategorySupported,
   isPrimaryMicrodramaCategory,
@@ -53,7 +49,6 @@ import {
   KEYFRAME_MORPH_MAX_SECONDS,
   buildKeyframeInterpolationSpec,
 } from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
-import { formatScript } from '@/lib/flowstoryboard/screenplay.mjs';
 import {
   downloadDataUrl,
   splitKeyframeSheetImage,
@@ -149,10 +144,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     useSubscriptionStore();
   const canRenderVisuals = canAccessVisualTools(subscription);
 
-  const [museMode, setMuseMode] = useState<MuseMode>('text');
-  const [selectedTab, setActiveTab] = useState<
-    'script' | 'muse' | 'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
-  >('image_json');
+  const [activeTab, setActiveTab] = useState<'image_json' | 'video_json'>('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
@@ -213,8 +205,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const scenes = currentProject.scenes;
   const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';
   const isTimeTravelProject = currentProject.categoryId === 'time-travel';
-  const activeTab = selectedTab === 'script' && currentProject.categoryId !== 'microdrama' ? 'image_json' : selectedTab;
-  const effectiveResultTab = isAffiliateCategory && activeTab !== 'muse' ? 'video_json' : activeTab;
+  const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;
   const activeCategory =
     getCategoryById(currentProject.categoryId, language) ||
     getCategoryById(currentProject.categoryId);
@@ -278,15 +269,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.contextProfile?.visualStyle ||
     'cinematic_realistic') as VisualStyle;
   const includeVo = shouldIncludeVoiceoverInVideo(currentProject);
-  const museTab = (
-    <button type="button" onClick={() => setActiveTab('muse')}
-      aria-pressed={effectiveResultTab === 'muse'}
-      className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-        effectiveResultTab === 'muse' ? 'bg-ink text-paper' : 'text-ink-secondary hover:text-ink'
-      }`}>
-      Muse.ai Prompt
-    </button>
-  );
 
   const activeEpisodeNumber = Math.max(
     1,
@@ -322,19 +304,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       )
     : null;
   const activeEpisodeRole = resolveEpisodeNarrativeRole(activeEpisodeNumber, totalSeriesEpisodes);
-  const scriptText = hasActiveMicrodramaScenes ? formatScript({
-    title: activeSeriesBible?.episodesOutline?.[activeEpisodeNumber - 1]?.title ||
-      currentProject.selectedIdea?.title || currentProject.name || 'Microdrama',
-    episode: activeEpisodeNumber, total: totalSeriesEpisodes, seconds: expectedDurationSec,
-    characters: currentProject.characters || [], scenes: currentProject.scenes,
-  }) : '';
-  const downloadScript = () => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([scriptText], { type: 'text/plain;charset=utf-8' }));
-    link.download = 'Naskah-Episode-' + activeEpisodeNumber + '.txt';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
 
   const activeLosslessKey =
     currentProject.id && isMultiEpisodeSeries
@@ -622,7 +591,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   };
 
   const handleDownloadMarkdown = () => {
-    const md = (scriptText ? scriptText + '\n\n---\n\n' : '') + exportProductionSheetMarkdown(currentProject);
+    const md = exportProductionSheetMarkdown(currentProject);
     const slug = (currentProject.name || 'fixprom_storyboard')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
@@ -1388,30 +1357,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.categoryId
   );
   const activeStyleMeta = getVisualStyleById(activeVisualStyle);
-  const characterSheetPack = isPlaybook
-    ? buildCharacterTurnaroundSheetPrompts({
-        characters: currentProject.characters || [],
-        categoryId: currentProject.categoryId,
-        culturalStylePreset: activeCulturalPreset,
-        visualStyleLabel: activeStyleMeta.name,
-        hasModelImg: Boolean(activeModelRefImg),
-        hasCoStarImg: Boolean(activeCoStarRefImg),
-      })
-    : { items: [], copyAllText: '' };
-  const individualClipsPack = isPlaybook
-    ? buildIndividualSceneVideoPromptsBatch({
-        scenes,
-        characters: currentProject.characters || [],
-        worldBible: currentProject.worldBible || null,
-        aspectRatio: masterImageJson.aspect_ratio || '9:16',
-        totalSeconds: expectedDurationSec,
-        categoryId: currentProject.categoryId,
-        culturalStylePreset: activeCulturalPreset,
-        visualStyleKeywords: activeStyleMeta.promptKeywords,
-        targetModel: currentProject.targetModel || 'universal-neutral',
-        includeVoiceover: includeVo,
-      })
-    : { clipDurationSeconds: 6, items: [], copyAllBatchText: '' };
 
   const continuousClipsPack = buildContinuousClipSegmentsPack({
     affiliateFormat: currentProject.selectedIdea?.affiliateFormat,
@@ -1936,11 +1881,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('video_json')}
-                  className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${effectiveResultTab === 'video_json' ? 'bg-ink text-paper' : 'text-ink-secondary'}`}
+                  className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-ink text-paper shadow-2xs cursor-pointer"
                 >
                   Prompt Image-to-Video &amp; Voiceover
                 </button>
-                {museTab}
               </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-wrap p-1 rounded-xl bg-paper border border-paper-line">
@@ -1966,67 +1910,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 >
                   2. Prompt Video + VO JSON (CODE BLOCK 2)
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('panels_id')}
-                  className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    effectiveResultTab === 'panels_id'
-                      ? 'bg-ink text-paper shadow-2xs'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  3. Ringkasan {panelCount} Panel (ID)
-                </button>
-                {hasActiveMicrodramaScenes && (
-                  <button type="button" aria-pressed={effectiveResultTab === 'script'}
-                    onClick={() => setActiveTab('script')}
-                    className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${effectiveResultTab === 'script' ? 'bg-ink text-paper' : 'text-ink-secondary hover:text-ink'}`}>
-                    Naskah Dialog
-                  </button>
-                )}
-                {museTab}
-                {isPlaybook && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('char_sheets_clips')}
-                    className={`flex-1 min-w-38 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      effectiveResultTab === 'char_sheets_clips'
-                        ? 'bg-cinema-accent text-white shadow-2xs'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
-                  >
-                    4. Character Sheets &amp; Klip
-                  </button>
-                )}
               </div>
             )}
-
-            {scriptText && effectiveResultTab === 'script' && (
-              <section className="rounded-xl border border-paper-line bg-white p-4 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-line pb-4">
-                  <h4 className="font-semibold">Naskah Dialog</h4>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="ink" onClick={() => copyWithFeedback('micro_script', scriptText, 'Naskah Dialog')}>
-                      {copiedKey === 'micro_script' ? 'Tersalin' : 'Salin naskah'}
-                    </Button>
-                    <Button size="sm" variant="ink" onClick={downloadScript}>Unduh TXT</Button>
-                  </div>
-                </div>
-                <article className="mx-auto max-w-2xl py-6 leading-relaxed text-sm text-ink">
-                  {scriptText.split('\n').map((line,i) =>
-                    /^ADEGAN |^TOKOH$/.test(line) || !i
-                      ? <h5 key={i} className="mt-4 font-bold text-base">{line}</h5>
-                      : <p key={i} className={!line ? 'h-3' : line.startsWith('“') ? 'pl-4 text-base' :
-                        /^[A-Z ]+($| \()/.test(line) ? 'font-semibold' : 'text-ink-secondary'}>{line}</p>)}
-                </article>
-              </section>
-            )}
-
-            <React.Activity mode={effectiveResultTab === 'muse' ? 'visible' : 'hidden'}>
-              <MusePrompts key={currentProject.id} mode={museMode} onMode={setMuseMode}
-                pack={buildMusePrompts(currentProject, masterImageJson, masterVideoJson, includeVo, museMode)}
-                copy={copyWithFeedback} copied={copiedKey} />
-            </React.Activity>
 
             {!isAffiliateCategory && effectiveResultTab === 'image_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
@@ -2466,229 +2351,6 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
                   {JSON.stringify(masterVideoJson, null, 2)}
                 </pre>
-              </div>
-            )}
-
-            {!isAffiliateCategory && effectiveResultTab === 'panels_id' && (
-              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-2.5 max-h-135 overflow-y-auto">
-                {scenes.map((scene, idx) => {
-                  const slotTime = timelineSpec.slots[idx] || scene.timeHint || '';
-                  const voEntry =
-                    masterVideoJson.audio_design?.voiceover?.lines?.find(
-                      (l) => l.time === slotTime
-                    );
-                  const voLine = voEntry?.line || '';
-                  const voSpeaker = voEntry?.speaker || '';
-                  return (
-                    <div
-                      key={scene.id || idx}
-                      className="p-3 rounded-lg bg-white border border-paper-line space-y-1.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <span className="px-1.5 py-0.5 rounded bg-paper border border-paper-line font-mono text-[11px] font-bold text-cinema-accent">
-                            Panel {idx + 1}
-                          </span>
-                          <span className="font-bold text-ink">{scene.beatTitle}</span>
-                          {slotTime && (
-                            <span className="font-mono text-[11px] text-ink-muted">{slotTime}</span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyWithFeedback(
-                                `sc_img_${idx}`,
-                                scene.imagePrompt,
-                                `Prompt Gambar Panel ${idx + 1}`
-                              )
-                            }
-                            className="px-2 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-medium text-ink cursor-pointer"
-                          >
-                            {copiedKey === `sc_img_${idx}` ? '✓ Gambar' : 'Copy Gambar'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyWithFeedback(
-                                `sc_vid_${idx}`,
-                                scene.videoPrompt,
-                                `Prompt Video Panel ${idx + 1}`
-                              )
-                            }
-                            className="px-2 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-medium text-ink cursor-pointer"
-                          >
-                            {copiedKey === `sc_vid_${idx}` ? '✓ Video' : 'Copy Video'}
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-ink-secondary leading-relaxed">{scene.summary}</p>
-                      {includeVo && voLine && (
-                        <p className="text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 px-2.5 py-1 rounded-md font-medium">
-                          <Film className="w-3 h-3 inline mr-1.5 text-emerald-700" />
-                          {currentProject.categoryId === 'microdrama' ? `Dialog ${voSpeaker ? `— ${voSpeaker}: ` : ''}` : 'VO: '} &ldquo;{voLine}&rdquo;
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {!isAffiliateCategory && isPlaybook && effectiveResultTab === 'char_sheets_clips' && (
-              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-4 max-h-140 overflow-y-auto">
-                {/* Part A: Character Turnaround & Multi-Expression Design Sheet Prompts */}
-                <div className="space-y-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-bold text-ink">
-                        A. Character Design Sheet Prompts (Turnaround + 4 Ekspresi · 0 Kredit)
-                      </h4>
-                    </div>
-                    {characterSheetPack.items.length > 0 && (
-                      <Button
-                        variant="ink"
-                        size="sm"
-                        icon={
-                          copiedKey === 'char_sheets_all' ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-300" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5 text-paper" />
-                          )
-                        }
-                        onClick={() =>
-                          copyWithFeedback(
-                            'char_sheets_all',
-                            characterSheetPack.copyAllText,
-                            'Semua Prompt Character Design Sheet'
-                          )
-                        }
-                      >
-                        {copiedKey === 'char_sheets_all'
-                          ? 'Semua Sheet Tersalin!'
-                          : `Salin Semua (${characterSheetPack.items.length} Tokoh)`}
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    {characterSheetPack.items.map((sheet) => (
-                      <div
-                        key={`char_sheet_${sheet.index}`}
-                        className="p-3 rounded-lg bg-white border border-paper-line space-y-1.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded bg-[#fbf7f2] border border-cinema-accent/30 font-mono text-[11px] font-bold text-cinema-accent">
-                              {sheet.slotLabel}
-                            </span>
-                            <span className="font-bold text-ink">{sheet.characterName}</span>
-                            <span className="text-[11px] text-ink-secondary">({sheet.role})</span>
-                            {sheet.hasPhotoLock && (
-                              <Badge variant="emerald">Wajah Upload Terkunci</Badge>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyWithFeedback(
-                                `char_sheet_${sheet.index}`,
-                                sheet.promptText,
-                                `Character Sheet — ${sheet.characterName}`
-                              )
-                            }
-                            className="px-2.5 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-semibold text-ink cursor-pointer"
-                          >
-                            {copiedKey === `char_sheet_${sheet.index}`
-                              ? '✓ Sheet Tersalin'
-                              : 'Salin Character Sheet'}
-                          </button>
-                        </div>
-                        <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
-                          {sheet.promptText}
-                        </pre>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Part B: Individual Per-Scene 6-8s Video Prompts with Speaker → Listener & Anti-Wrong-LipSync */}
-                <div className="space-y-2.5 pt-3 border-t border-paper-line">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-bold text-ink">
-                        B. Prompt Video Individual Per-Scene (~{individualClipsPack.clipDurationSeconds}d/Klip · Pembicara → Lawan Bicara)
-                      </h4>
-                    </div>
-                    <Button
-                      variant="ink"
-                      size="sm"
-                      icon={
-                        copiedKey === 'clips_batch_all' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-300" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5 text-paper" />
-                        )
-                      }
-                      onClick={() =>
-                        copyWithFeedback(
-                          'clips_batch_all',
-                          individualClipsPack.copyAllBatchText,
-                          `Batch ${individualClipsPack.items.length} Scene Video Prompts`
-                        )
-                      }
-                    >
-                      {copiedKey === 'clips_batch_all'
-                        ? 'Batch Klip Tersalin!'
-                        : `Salin Semua ${individualClipsPack.items.length} Klip`}
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {individualClipsPack.items.map((clip) => (
-                      <div
-                        key={`clip_prompt_${clip.sceneNumber}`}
-                        className="p-3 rounded-lg bg-white border border-paper-line space-y-1.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded bg-ink text-paper font-mono text-[11px] font-bold">
-                              {clip.headerLabel}
-                            </span>
-                            <span className="font-semibold text-ink">{clip.beatTitle}</span>
-                            <span className="font-mono text-[11px] text-ink-muted">
-                              ~{clip.durationHintSeconds}s · Visible: {clip.visibleCharacters.join(', ') || 'Lead'}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyWithFeedback(
-                                `clip_prompt_${clip.sceneNumber}`,
-                                clip.promptText,
-                                clip.headerLabel
-                              )
-                            }
-                            className="px-2.5 py-1 rounded bg-paper hover:bg-paper-subtle border border-paper-line text-[11px] font-semibold text-ink cursor-pointer"
-                          >
-                            {copiedKey === `clip_prompt_${clip.sceneNumber}`
-                              ? '✓ Klip Tersalin'
-                              : `Copy Scene ${clip.sceneNumber}`}
-                          </button>
-                        </div>
-                        {clip.speakerAttribution && (
-                          <div className="px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium text-[11px]">
-                            Dialog &amp; Lip-Sync Aktif: {clip.speakerAttribution}
-                          </div>
-                        )}
-                        <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
-                          {clip.promptText}
-                        </pre>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
             )}
           </div>
