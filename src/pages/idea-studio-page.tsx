@@ -48,7 +48,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
 import { QuarksMotionCanvas } from '@/components/visual/QuarksMotionCanvas';
-import { useProjectStore } from '@/stores/project-store';
+import { useProjectStore, waitForStoryboardSave } from '@/stores/project-store';
 import {
   useSubscriptionStore,
   calculateActionCredits,
@@ -1855,6 +1855,10 @@ const StudioSession: React.FC = () => {
       setIdeas([]);
 
       if (!imageRenderWarning) incrementStoryboardCount();
+      const savedId = useProjectStore.getState().currentProject?.id;
+      if (savedId && !await waitForStoryboardSave(savedId)) {
+        showToast({ type: 'warning', title: 'Storyboard belum tersimpan lengkap di cloud', message: 'Buka Proyek Saya dan pilih Simpan ulang sebelum menutup halaman.' });
+      }
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
@@ -2218,6 +2222,10 @@ const StudioSession: React.FC = () => {
       setIdeas([]);
 
       if (!imageRenderWarning) incrementStoryboardCount();
+      const savedId = useProjectStore.getState().currentProject?.id;
+      if (savedId && !await waitForStoryboardSave(savedId)) {
+        showToast({ type: 'warning', title: 'Storyboard belum tersimpan lengkap di cloud', message: 'Buka Proyek Saya dan pilih Simpan ulang sebelum menutup halaman.' });
+      }
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
@@ -4935,6 +4943,7 @@ const StudioSession: React.FC = () => {
         )}
         {showStoryboardResultPanel && (
           <StoryboardResultPanel
+            onRegenerated={setActiveSessionStoryboardId}
             isVisualBundleEnabled={activeReferenceBundleMode}
             onStartNewTopic={() =>
               resetTopicInSameCategory({

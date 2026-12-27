@@ -1,7 +1,7 @@
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProjectStore } from '@/stores/project-store';
+import { useProjectStore, waitForStoryboardSave } from '@/stores/project-store';
 import { useSubscriptionStore, canAccessVisualTools } from '@/stores/subscription-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useRegisterActiveRenderTask } from '@/stores/navigation-guard-store';
@@ -130,12 +130,14 @@ interface StoryboardResultPanelProps {
   isVisualBundleEnabled?: boolean;
   onStartNewTopic?: () => void;
   onEditParameters?: () => void;
+  onRegenerated?: (id: string) => void;
 }
 
 export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   isVisualBundleEnabled,
   onStartNewTopic,
   onEditParameters,
+  onRegenerated,
 }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -689,6 +691,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         : undefined;
       useProjectStore.getState().updateCurrentProject({
         pendingStoryboardBundleToken: undefined,
+        status: 'completed',
         storyboardRenderedImage: compactImg,
         storyboardRenderedAt: renderedNow,
         storyboardRenderedModel: rendered.modelUsed,
@@ -847,6 +850,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       );
 
       let retryBundle: string | undefined;
+      let regeneratedPng: string | undefined;
       let compactRenderedImg: string | undefined;
       let renderedAtIso: string | undefined;
       let renderedModelName: string | undefined;
@@ -878,11 +882,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 : undefined,
             bundleRenderToken: developed.bundleRenderToken,
           });
-          setSessionStoryboardLosslessPng(
-            currentProject.id,
-            rendered.imageDataUrl,
-            activeEpisodeNumber
-          );
+          regeneratedPng = rendered.imageDataUrl;
           compactRenderedImg = await compressDataUrlForMaxDim(rendered.imageDataUrl, 1408, 0.88).catch(() => rendered.imageDataUrl);
           renderedAtIso = new Date().toISOString();
           renderedModelName = rendered.modelUsed;
@@ -920,7 +920,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             })
           : undefined;
 
-      useProjectStore.getState().updateCurrentProject({
+      const regeneratedId = useProjectStore.getState().completeRegeneration(currentProject, {
         characters: developed.characters,
         worldBible: developed.worldBible,
         scenes: developed.scenes,
@@ -946,6 +946,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           : {}),
       });
 
+      if (regeneratedPng) setSessionStoryboardLosslessPng(regeneratedId, regeneratedPng, activeEpisodeNumber);
+      onRegenerated?.(regeneratedId);
+      if (!await waitForStoryboardSave(regeneratedId)) {
+        showToast({ type: 'warning', title: 'Penyimpanan cloud gagal', message: 'Pilih Simpan ulang di Proyek Saya sebelum menutup halaman.' });
+      }
       if (effectiveBundleMode && !compactRenderedImg) {
         showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
         return;
@@ -1320,6 +1325,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         },
       });
 
+      if (!await waitForStoryboardSave(currentProject.id)) {
+        showToast({ type: 'warning', title: 'Penyimpanan cloud gagal', message: 'Pilih Simpan ulang di Proyek Saya sebelum menutup halaman.' });
+      }
       if (effectiveBundleMode && !compactRenderedImg) {
         showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
         return;

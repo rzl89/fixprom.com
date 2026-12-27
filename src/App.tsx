@@ -12,6 +12,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
 import { ProtectedRoute } from '@/components/auth/protected-route';
 import { useAuthStore, HAD_OAUTH_CALLBACK_ON_BOOT } from '@/stores/auth-store';
+import { useProjectStore } from '@/stores/project-store';
 import { useAdminStore } from '@/stores/admin-store';
 
 // Lightweight core public/auth pages (kept eager for instant first interaction)
@@ -177,7 +178,10 @@ function StudioEntry() {
 }
 
 export function App() {
-  const { initialize, initialized } = useAuthStore();
+  const { initialize, initialized, user } = useAuthStore();
+  useEffect(() => {
+    if (user?.id) void useProjectStore.getState().bindOwner(user.id);
+  }, [user?.id]);
 
   // Initialize Supabase auth session & Admin realtime sync on app mount
   useEffect(() => {
