@@ -1,4 +1,4 @@
-import { dramas, dramaStyles, seasons, runtimes, storyText } from './drama-catalog.mjs';
+import { findDrama, dramas, dramaStyles, seasons, runtimes, storyText } from './drama-catalog.mjs';
 import { drawCard } from './surprise.mjs';
 import { travelEvents, travelDurations, travelLabel, isMovedTimeTravelLocation, fantasyOnlyMessage } from './time-travel-events.mjs';
 import { commercialCopyEvidence } from './commercial-copy.mjs';
@@ -115,7 +115,7 @@ export function intake(category, args, styles, durations) {
       a.topic ||= 'skip';
     }
     if (a.dramaStory === 'surprise') a.dramaStory = drawCard(catalog.length ? catalog : dramas, '')?.card.id;
-    const card = dramas.find((c) => c.id === a.dramaStory);
+    const card = findDrama(a.dramaStory);
     if (card) {
       a.topic = storyText(card);
       a.genre = card.genre;

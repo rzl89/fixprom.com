@@ -831,6 +831,7 @@ export async function developStoryFromIdea(
             : typeof pkg.imagePromptJson?.panels?.[idx]?.action === 'string'
             ? { englishAction: pkg.imagePromptJson.panels[idx].action }
             : {}),
+          fightState: s.fightState,
           englishEquipment: s.englishEquipment,
           englishSetting: s.englishSetting,
           englishKeyObject: s.englishKeyObject,
@@ -1695,6 +1696,11 @@ export async function renderStoryboardImageForProject(params: {
           sceneNumber: s.sceneNumber,
           beatTitle: s.beatTitle,
           englishAction: s.englishAction || s.action || s.characterActions,
+          englishEquipment: s.englishEquipment,
+          fightState: s.fightState,
+          englishSetting: s.englishSetting,
+          englishKeyObject: s.englishKeyObject,
+          lighting: s.lighting,
           reaction: s.reaction,
           emotion: s.emotion,
           dialogue: s.dialogue,

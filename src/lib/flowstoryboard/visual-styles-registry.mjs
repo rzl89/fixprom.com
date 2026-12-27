@@ -1,5 +1,5 @@
 /**
- * Fixprom — Authoritative 27 Visual Styles Registry (Short Drama Studio edition)
+ * Fixprom — Authoritative 50 Visual Styles Registry (Short Drama Studio edition)
  *
  * Single source of truth shared across:
  * 1. Web Idea Studio & Prompt Production Desk (`src/lib/visual-styles-catalog.ts`)
@@ -10,7 +10,7 @@
  * GPT Image / Midjourney v7 / Flux 1.1 Pro + Veo 3.1 / Sora 2 / Kling 3.0 / Runway Gen-4.5 / Seedance 2.5.
  */
 
-export const VISUAL_STYLES_REGISTRY = [
+const originalStyles = [
   {
     code: '01',
     id: 'cinematic_realistic',
@@ -26,7 +26,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'cartoon look, 2D comic outlines, anime illustration, uncanny plastic CGI skin, oversaturated neon filter, flat sitcom lighting',
     mcpNegativePrompt:
       'no cartoon look, no illustration look, no plastic or over-smoothed skin, no CGI look, no oversaturated colors',
-    sampleImageUrl: '/previews/styles/01_ultra-photorealistic-cinematic.png',
+    sampleImageUrl: '/previews/studio/style-01.webp',
   },
   {
     code: '02',
@@ -43,7 +43,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '3D CGI render, photorealistic live-action human skin, glossy plastic shading, harsh cyberpunk neon, western comic halftone',
     mcpNegativePrompt:
       'no photorealism, no 3D render look, no glossy plastic shading, no neon lighting, no harsh digital gradients, no western comic style',
-    sampleImageUrl: '/previews/styles/02_studio-ghibli-anime.png',
+    sampleImageUrl: '/previews/studio/style-02.webp',
   },
   {
     code: '03',
@@ -60,7 +60,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '2D comic strip outlines, flat 2D vector illustration, black ink line art, live-action photorealism, uncanny realistic pores',
     mcpNegativePrompt:
       'no photorealism, no flat 2D look, no uncanny realistic skin, no anime shading, no gritty textures',
-    sampleImageUrl: '/previews/styles/03_3d-cartoon-animation.png',
+    sampleImageUrl: '/previews/studio/style-03.webp',
   },
   {
     code: '04',
@@ -77,7 +77,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'photorealism, 3D CGI rendering, soft airbrushed gradients, heavy film grain, muddy realistic textures',
     mcpNegativePrompt:
       'no 3D rendering, no photorealism, no soft gradient shading, no realistic textures, no inconsistent outline thickness',
-    sampleImageUrl: '/previews/styles/04_2d-cartoon.png',
+    sampleImageUrl: '/previews/studio/style-04.webp',
   },
   {
     code: '05',
@@ -94,7 +94,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'photorealism, 3D CGI plastic render, western flat cartoon, off-model proportions, washed-out muddy colors',
     mcpNegativePrompt:
       'no retro 80s anime, no western cartoon, no 3D CGI, no dull colors, no monochrome, no rough sketches',
-    sampleImageUrl: '/previews/styles/05_modern-anime-shonen-style.png',
+    sampleImageUrl: '/previews/studio/style-05.webp',
   },
   {
     code: '06',
@@ -111,7 +111,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'smooth digital 3D CGI, glossy anime cel shading, live-action human photography, flat 2D vector illustration',
     mcpNegativePrompt:
       'no smooth CGI, no live-action actors, no flat 2D, no vector art, no digital airbrush',
-    sampleImageUrl: '/previews/styles/06_stop-motion-claymation.png',
+    sampleImageUrl: '/previews/studio/style-06.webp',
   },
   {
     code: '07',
@@ -128,7 +128,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '2D cartoon sketch, messy outlines, cluttered dirty room background, harsh amateur direct flash, warped product geometry',
     mcpNegativePrompt:
       'no amateur photography, no harsh direct flash, no dirty background, no cartoon elements, no washed-out colors',
-    sampleImageUrl: '/previews/styles/07_glossy-3d-product-commercial.png',
+    sampleImageUrl: '/previews/studio/style-07.webp',
   },
   {
     code: '08',
@@ -145,7 +145,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'clinical modern 8K digital sharpness, sterile 3D CGI render, neon cyberpunk glow, flat vector cartoon',
     mcpNegativePrompt:
       'no digital sharp look, no modern CGI, no high-gloss studio lighting, no oversaturated digital colors',
-    sampleImageUrl: '/previews/styles/08_vintage-retro-35mm-film.png',
+    sampleImageUrl: '/previews/studio/style-08.webp',
   },
   {
     code: '09',
@@ -162,7 +162,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'flat midday sunlight, washed-out muted beige tones, plain 2D sketch, corporate office lighting',
     mcpNegativePrompt:
       'no dull muted colors, no flat daylight look, no documentary realism, no washed-out neon, no unlit scenes',
-    sampleImageUrl: '/previews/styles/09_neon-stylized-music-video-look.png',
+    sampleImageUrl: '/previews/studio/style-09.webp',
   },
   {
     code: '10',
@@ -179,7 +179,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '3D cartoon CGI, fantasy bioluminescent glow, heavy glamour beauty filter, anime cel shading, artificial studio neon',
     mcpNegativePrompt:
       'no stylized color grading, no glamour lighting, no staged posing, no fantasy or neon elements, no overly polished look',
-    sampleImageUrl: '/previews/styles/10_documentary-realism.png',
+    sampleImageUrl: '/previews/studio/style-10.webp',
   },
   {
     code: '11',
@@ -196,7 +196,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'photorealism, photorealistic human anatomy, complex 3D CGI shading, cluttered photographic background, realistic skin',
     mcpNegativePrompt:
       'no photorealism, no 3D render, no complex anatomical humans, no cluttered photographic background',
-    sampleImageUrl: '/previews/styles/11_stickman-minimalist-animation.png',
+    sampleImageUrl: '/previews/studio/style-11.webp',
   },
   {
     code: '12',
@@ -213,7 +213,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '2D comic art, flat 2D illustration, heavy black ink outlines, comic book borders, hand-drawn sketch, flat cel shading, live-action photo, real human photorealism',
     mcpNegativePrompt:
       'no 2D comic art, no flat 2D illustration, no heavy black ink outlines, no live-action photo, no real human photorealism',
-    sampleImageUrl: '/previews/styles/12_stylized-pixar-3d-character.png',
+    sampleImageUrl: '/previews/studio/style-12.webp',
   },
   {
     code: '13',
@@ -230,7 +230,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'mundane modern office cubicles, flat fluorescent lighting, dry 2D comic outlines, amateur smartphone selfie',
     mcpNegativePrompt:
       'no mundane office lighting, no flat documentary realism, no dry comic outlines',
-    sampleImageUrl: '/previews/styles/13_surreal-fantasy-ethereal.png',
+    sampleImageUrl: '/previews/studio/style-13.webp',
   },
   {
     code: '14',
@@ -247,7 +247,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'direct talking-head selfie close-up, chaotic neon clutter, slapstick cartoon exaggeration, harsh flash',
     mcpNegativePrompt:
       'no hyper-detailed facial close-ups, no cluttered neon backgrounds, no slapstick cartoon look',
-    sampleImageUrl: '/previews/styles/14_minimalist-faceless-aesthetic.png',
+    sampleImageUrl: '/previews/studio/style-14.webp',
   },
   {
     code: '15',
@@ -264,7 +264,7 @@ export const VISUAL_STYLES_REGISTRY = [
       '3D CGI cartoon, over-lit Hollywood movie trailer grading, airbrushed plastic beauty skin, stiff tripod mannequin pose',
     mcpNegativePrompt:
       'no studio softbox lighting, no airbrushed skin, no CGI look, no cartoon look',
-    sampleImageUrl: '/previews/styles/15_ugc-smartphone-handheld.png',
+    sampleImageUrl: '/previews/studio/style-15.webp',
   },
   {
     code: '16',
@@ -281,7 +281,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'plain unstylized photorealism, smooth corporate 3D mascot, washed-out flat lighting',
     mcpNegativePrompt:
       'no photorealism, no smooth gradients without halftone, no generic corporate 3D',
-    sampleImageUrl: '/previews/styles/16_spiderverse-25d-halftone.png',
+    sampleImageUrl: '/previews/studio/style-16.webp',
   },
   {
     code: '17',
@@ -298,7 +298,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'clinical 8K modern HDR sharpness, clean 3D CGI studio render, flat vector illustration',
     mcpNegativePrompt:
       'no modern 4K razor sharpness, no HDR tone mapping, no clean studio CGI',
-    sampleImageUrl: '/previews/styles/17_y2k-minidv-camcorder.png',
+    sampleImageUrl: '/previews/studio/style-17.webp',
   },
   {
     code: '18',
@@ -315,7 +315,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'bright pastel children cartoon, flat 2D hand-drawn sketch, cluttered messy bedroom daylight',
     mcpNegativePrompt:
       'no bright daylight, no cluttered pastel background, no hand-drawn sketch look',
-    sampleImageUrl: '/previews/styles/18_dark-moody-editorial-3d.png',
+    sampleImageUrl: '/previews/studio/style-18.webp',
   },
   {
     code: '19',
@@ -332,7 +332,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'flat 2D comic outlines, ground-level wide selfie distortion, dark gritty horror grain',
     mcpNegativePrompt:
       'no wide flat horizon, no gritty harsh shadows, no dark horror lighting',
-    sampleImageUrl: '/previews/styles/19_cozy-isometric-diorama.png',
+    sampleImageUrl: '/previews/studio/style-19.webp',
   },
   {
     code: '20',
@@ -349,7 +349,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'smooth metallic 3D CGI shaders, live-action human skin photography, harsh cyberpunk neon',
     mcpNegativePrompt:
       'no glossy metallic reflections, no photorealistic human skin, no smooth plastic CGI',
-    sampleImageUrl: '/previews/styles/20_paper-cutout-felt-craft.png',
+    sampleImageUrl: '/previews/studio/style-20.webp',
   },
   {
     code: '21',
@@ -366,7 +366,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, tiny cluttered text, shaky handheld camera, jarring static lecture slides',
     mcpNegativePrompt:
       'no photorealistic human skin, no messy cluttered backgrounds, no gibberish chart labels, no film grain, no handheld camera shake',
-    sampleImageUrl: '/previews/styles/21_motion-graphic-explainer.png',
+    sampleImageUrl: '/previews/studio/style-21.webp',
   },
   {
     code: '22',
@@ -383,7 +383,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'bright pastel cheerful cartoon, flat daytime sitcom lighting, comedic doodle stickers, cheap gore',
     mcpNegativePrompt:
       'no bright pastel colors, no cheerful cartoon look, no flat daylight studio lighting, no comedic doodles',
-    sampleImageUrl: '/previews/styles/22_dark-atmospheric-noir.png',
+    sampleImageUrl: '/previews/studio/style-22.webp',
   },
   // ── NEW DECEMBER 2026 VIRAL VISUAL STYLES (23–26) ──────────────────────────
   {
@@ -401,7 +401,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'artificial plastic CGI food, 2D cartoon illustration, blurry out-of-focus subject, dull grey flat lighting, cluttered dirty background',
     mcpNegativePrompt:
       'no artificial plastic CGI look, no cartoon look, no blurry subject, no dull grey flat lighting',
-    sampleImageUrl: '/previews/styles/23_macro-asmr-culinary.jpg',
+    sampleImageUrl: '/previews/studio/style-23.webp',
   },
   {
     code: '24',
@@ -418,7 +418,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'garish neon cyberpunk colors, cluttered discount-banner aesthetics, 2D cartoon outlines, harsh direct flash, plastic CGI skin',
     mcpNegativePrompt:
       'no garish neon colors, no cluttered background, no cartoon look, no harsh direct flash, no plastic CGI look',
-    sampleImageUrl: '/previews/styles/24_quiet-luxury-editorial.jpg',
+    sampleImageUrl: '/previews/studio/style-24.webp',
   },
   {
     code: '25',
@@ -435,7 +435,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'anachronistic modern plastic props, 2D cartoon or anime cel shading, cheap TV green-screen look, cramped flat framing',
     mcpNegativePrompt:
       'no cartoon look, no anime shading, no cheap green-screen look, no anachronistic modern props',
-    sampleImageUrl: '/previews/styles/25_imax-epic-historical.jpg',
+    sampleImageUrl: '/previews/studio/style-25.webp',
   },
   {
     code: '26',
@@ -452,7 +452,7 @@ export const VISUAL_STYLES_REGISTRY = [
       'photorealistic live-action pores, 3D plasticine clay, western caricature cartoon, speech bubbles or Korean/Latin text inside frame',
     mcpNegativePrompt:
       'no photorealism, no 3D CGI render, no western caricature cartoon, no speech bubbles or text overlays',
-    sampleImageUrl: '/previews/styles/26_korean-webtoon-manhwa.jpg',
+    sampleImageUrl: '/previews/studio/style-26.webp',
   },
   // ── SHORT DRAMA STUDIO VISUAL STYLE (27) — microdrama / mini-drama only ────
   {
@@ -470,9 +470,42 @@ export const VISUAL_STYLES_REGISTRY = [
       'vlog selfie framing, first-person POV, documentary interview look, sitcom flat lighting, cartoon or anime cel shading, plastic oversmoothed CGI skin, oversaturated neon filter, captions, subtitles, title cards, speech bubbles, name labels, on-screen text, distorted hands, extra fingers, inconsistent faces or wardrobe, graphic violence, nudity',
     mcpNegativePrompt:
       'no vlog selfie framing, no first-person POV, no cartoon or anime look, no sitcom flat lighting, no oversaturated neon, no plastic CGI skin, no text overlays, no captions or subtitles, no speech bubbles or name labels, no extra fingers, no inconsistent faces or wardrobe, no graphic violence, no nudity',
-    sampleImageUrl: '/previews/styles/27_vertical-microdrama-realism.svg',
+    sampleImageUrl: '/previews/studio/style-27.webp',
   },
 ];
+
+// Editorial selection, 27 December 2026. Keep codes stable for saved projects.
+const additions = [
+  ["indonesia_cinema", "Drama Indonesia Modern", "Cinematic", "Cahaya jendela tropis, warna batik hangat dan ekspresi dekat.", "Contemporary Indonesian location drama, filtered courtyard daylight, warm teak reflections, textured fabrics, restrained intimate framing", "washed out skin, changing fabric motifs"],
+  ["kdrama_soft", "Korean Soft Drama", "Cinematic", "Warna pastel, latar lembut dan sorot mata yang jelas.", "Soft Korean romance, blooming backlight with crisp irises, pastel separation, gentle focus shifts between partners", "milky faces, blown highlights, focus hunting"],
+  ["chinese_vertical", "Chinese Palace & Power", "Cinematic", "Merah tua dan emas dengan bingkai berlapis untuk konflik status.", "Chinese short drama, deep lacquer reds and muted gold accents, controlled reflections, layered entrances and close reactions", "clipped reds, duplicated jewelry, false mirror doubles"],
+  ["kinetic_fight", "Kinetic Martial Arts", "Cinematic", "Gerak utuh, tumpuan kaki jelas dan arah serangan terbaca.", "Martial arts cinema, full-body lateral coverage, clean silhouettes, readable guard, anticipation, contact and recovery, camera follows weight transfer", "fused opponents, sliding feet, missed contact reactions"],
+  ["urban_boxing", "Gritty Urban Action", "Cinematic", "Tekstur kasar, bayangan pekat dan kamera mengikuti gerak tubuh.", "Gritty urban fight film, cool concrete tones, side light on sweat, restrained shoulder camera, natural deceleration", "rubber limbs, skating strides, chaotic shake"],
+  ["wuxia_ink", "Wuxia Fantasy Cinema", "Cinematic", "Lapisan kabut giok, kain mengalir dan gerakan melayang terarah.", "Wuxia cinema, jade mist layers, sweeping cloth trails, graceful suspended arcs with defined takeoff and landing", "floating accessories detached from wearer, intersecting blades"],
+  ["atmospheric_horror", "Atmospheric Horror", "Cinematic", "Ruang kosong, kabut tipis dan siluet di ujung cahaya.", "Low-key atmospheric horror, receding doorways, negative space, cool haze, one motivated light source, patient framing", "crushed blacks, random jump flashes, accidental duplicate silhouettes"],
+  ["epic_myth", "Mythic Realism", "Cinematic", "Skala monumental dengan tekstur batu dan kabut berlapis.", "Epic mythological realism, monumental weathered surfaces, tiny scale cues and consistent volumetric shafts", "scale drift, unmotivated glow, toy surfaces"],
+  ["restoration_macro", "Restoration Macro", "Cinematic", "Detail karat, kontak alat dan perubahan permukaan.", "Tactile restoration macro, raking light across patina, locked focus at tool contact, progressive material removal", "dirt returning, floating debris, material reset"],
+  ["landscape_film", "Cinematic Landscape", "Cinematic", "Cahaya senja, cakrawala stabil dan kedalaman alam.", "Wide landscape film, blue-hour shadows, golden rim light, stable horizon, natural atmospheric perspective", "warping horizon, inconsistent reflections, boiling clouds"],
+  ["wildlife_field", "Wildlife Documentary", "Cinematic", "Perilaku satwa alami dengan detail bulu dan jarak aman.", "Natural history field photography, eye-level telephoto observation, individual fur or feather texture, authentic gait", "human hands on animals, changing coat patterns, false joints"],
+  ["science_cutaway", "Scientific Visualization", "Artistic", "Potongan tiga dimensi dengan lapisan transparan dan skala relatif.", "Scientific cutaway visualization, anatomically coherent layers, translucent sections, consistent relative scale, clear causal sequence", "invented structures, impossible cross sections, fake labels"],
+  ["food_overhead", "Culinary Photography", "Commercial", "Warna bahan alami, uap tipis dan penataan dari atas.", "Overhead food cinematography, warm reflected light, authentic ingredient textures, restrained directional steam", "plastic ingredients, duplicated utensils, steam from cold surfaces"],
+  ["workshop", "Workshop Documentary", "Cinematic", "Meja kerja dari dekat, ukuran dan titik sentuh terbaca.", "Practical workshop photography, overhead work surface and insert details, neutral work light, precise hand placement", "misaligned rulers, tool penetration, warped straight edges"],
+  ["outdoor_field", "Outdoor Survival", "Cinematic", "Cuaca nyata, medan terbaca dan perlengkapan konsisten.", "Outdoor field documentary, readable terrain, natural overcast light, clear load-bearing contact points", "disconnected ropes, weightless gear, abrupt weather shifts"],
+  ["botanical", "Botanical Macro", "Cinematic", "Serat daun, titik embun dan kedalaman fokus sempit.", "Botanical macro study, backlit leaf veins, natural droplet refraction, fine focus on growth points", "disconnected stems, false leaf symmetry, duplicated droplets"],
+  ["clean_desk", "Clean Modern Lifestyle", "Commercial", "Cahaya lembut, ruang lega dan komposisi meja teratur.", "Minimal daylight lifestyle photography, orderly work surface, soft contact shadows, neutral whites with restrained accents", "duplicate devices, changing desk layout, unreadable invented screens"],
+  ["luxury_packshot", "Luxury Product Cinema", "Commercial", "Pantulan terkontrol, bias kaca dan sorotan tepi produk.", "Luxury tabletop cinematography, dark polished pedestal, precise rim highlights, amber glass caustics, faithful package outline", "melted glass, logo drift, reflected product doubles"],
+  ["speculative_vfx", "Speculative Photorealism", "Cinematic", "Peristiwa mustahil di lingkungan nyata dengan bayangan meyakinkan.", "Photoreal speculative VFX, extraordinary subject integrated into an ordinary location, matching perspective, credible cast shadows", "halo edges, mismatched grain, incorrect shadows"],
+  ["miniature_macro", "Miniature World", "Stylized", "Perbandingan objek raksasa dan figur kecil dalam satu ruang.", "Miniature macro photography, tiny figures against familiar giant objects, grounded contact shadows, selective optical focus", "inconsistent scale ratios, hovering feet, pasted edges"],
+  ["mixed_depth", "Hybrid 2D & 3D", "Animation", "Garis ekspresif dua dimensi dalam latar dengan kedalaman nyata.", "Hand-drawn expressive 2D characters in dimensional painted environments, registered outlines and coherent parallax", "line boil, outline separation, unintended live action faces"],
+  ["ink_noir", "Ink Graphic Novel", "Artistic", "Arsiran tinta hitam putih dengan kontras cahaya tegas.", "Monochrome graphic novel illustration, crosshatched ink, hard-edged pools of light, cinematic silhouettes", "muddy gray fills, broken hatch patterns, speech bubbles"],
+  ["cyber_film", "Cyberpunk Realism", "Cinematic", "Cahaya kota futuristis, logam dan pantulan neon.", "Photoreal cyberpunk night street, teal luminous interfaces, grounded reflective metals and rain, controlled neon spill", "illegible interface overlays, flaring neon, mirrored faces"]
+].map(([id, label, category, description, promptKeywords, negativePrompt], index) => {
+  const code = String(index + 28);
+  return { id, label, code, category, description, promptKeywords, negativePrompt,
+    name: code + ' — ' + label, mcpId: code + '_' + id, mcpNegativePrompt: negativePrompt,
+    sampleImageUrl: '/previews/studio/style-' + code + '.webp' };
+});
+export const VISUAL_STYLES_REGISTRY = [...originalStyles, ...additions];
 
 export const FLOWSTORYBOARD_STYLES_REGISTRY = VISUAL_STYLES_REGISTRY.map((s) => ({
   code: s.code,

@@ -1,3 +1,4 @@
+import { motionCue } from './visual-continuity.mjs';
 import { PRODUCT_CONTINUITY, isCommercialCategory, groupShots, speechCost } from './commercial-continuity.mjs';
 /**
  * Fixprom — Viral Microdrama & Multi-Episode Mini-Series Narrative Engine
@@ -1001,7 +1002,7 @@ export function buildCharacterTurnaroundSheetPrompts({
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
   const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
-  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
+  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|ink|graphic novel|halftone|paper cutout|felt|diorama|faceless|illustration|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
     `${categoryId} ${visualStyleLabel}`
   );
 
@@ -1049,8 +1050,11 @@ export function buildCharacterTurnaroundSheetPrompts({
     const promptText = [
       `${mediumPrefix}, full-body character turnaround sheet, front view, back view, left side view, right side view, walking pose, professional portrait, and 4 distinct facial expression callouts (happy facial expression, sad facial expression, angry facial expression, surprised facial expression).`,
       `Character Identity (${name}): ${identitySpec}.${photoNote}`,
-      'Mandatory Turnaround Continuity: natural human anatomy, 100% consistent facial identity across all angles and expressions, consistent hairstyle and hair color, consistent skin tone, consistent height and body proportions, consistent canonical costume and accessories, personality expressed naturally through posture.',
-      'Studio Presentation: clean solid white studio background, even professional studio key and rim lighting, neutral standing turnaround poses alongside expression portraits, highly detailed natural texture, realistic expressive eyes, 8K production-ready character design reference sheet, zero text watermarks.',
+      visualStyleLabel && 'Preserve the selected medium: ' + visualStyleLabel + '. Keep accessory placement, handedness, finger count and garment seams stable across views.',
+      isStylizedMedium
+        ? 'Retain the exact drawn anatomy, line weight, palette, silhouette and material in every pose. Use the selected medium on a plain background with no labels.'
+        : 'Mandatory Turnaround Continuity: natural human anatomy, 100% consistent facial identity across all angles and expressions, consistent hairstyle and hair color, consistent skin tone, consistent height and body proportions, consistent canonical costume and accessories, personality expressed naturally through posture.',
+      isStylizedMedium ? '' : 'Studio Presentation: clean solid white studio background, even professional studio key and rim lighting, neutral standing turnaround poses alongside expression portraits, highly detailed natural texture, realistic expressive eyes, 8K production-ready character design reference sheet, zero text watermarks.',
     ].join(' ');
 
     return {
@@ -1103,7 +1107,7 @@ export function buildIndividualSceneVideoPromptsBatch({
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
   const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
   const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
-  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
+  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|ink|graphic novel|halftone|paper cutout|felt|diorama|faceless|illustration|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
     `${categoryId} ${visualStyleKeywords}`
   );
 
@@ -1241,6 +1245,11 @@ export function buildIndividualSceneVideoPromptsBatch({
 
     const promptText = [
       realismHeader,
+      isStylizedMedium ? '' : visualStyleKeywords,
+      sc?.englishEquipment || '',
+      motionCue(sc),
+      sc?.fightState ? 'Start with ' + sc.fightState.start + '. End with ' + sc.fightState.end + '.' : '',
+      'Keep silhouettes distinct, steps grounded and textures stable across frames. Follow visible handoffs and gaze shifts.',
       `Environment: ${envAnchor}.`,
       visibleCastBlock,
       `Camera & Optics: ${shot}, ${angle}, ${movement} (${framing}). Lighting: ${lighting}.`,

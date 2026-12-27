@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ImagePlus, PenLine, Shuffle, X } from 'lucide-react';
 import {
-  dramas,
+  dramas, fightStyles, findDrama,
   dramaStyles,
   runtimes,
   seasons,
@@ -13,6 +13,7 @@ import { compressImageToDataUrl } from '@/lib/image-compress';
 import { Link } from 'react-router-dom';
 
 type Props = {
+  gallery: React.ReactNode;
   value: DramaDraft;
   change: (d: DramaDraft) => void;
   episodes: number;
@@ -29,6 +30,7 @@ const chip = (active: boolean) =>
   'inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold border ' +
   (active ? 'bg-ink text-paper border-ink' : 'bg-white hover:border-ink border-paper-line');
 export function DramaPicker({
+  gallery,
   value: d,
   change,
   episodes,
@@ -48,7 +50,7 @@ export function DramaPicker({
   const role = (i: number, data: Partial<DramaRole>) =>
     patch({ cast: d.cast.map((p, n) => (i === n ? { ...p, ...data } : p)) });
   const pool = dramas.filter((c) => d.genre === 'Semua' || c.genre === d.genre);
-  const chosen = dramas.find((c) => c.id === d.id);
+  const chosen = findDrama(d.id);
   const more = expanded || pool.length <= 4;
   const names = d.cast.map((p) => p.name.trim().toLowerCase()).filter(Boolean);
   const duplicate = new Set(names).size !== names.length;
@@ -88,7 +90,7 @@ export function DramaPicker({
                 const next = drawCard(pool, d.id, bags.current[d.genre]);
                 if (!next) return;
                 bags.current[d.genre] = next.seen;
-                patch({ id: next.card.id });
+                patch({ id: next.card.id, fightStyle: '' });
                 setExpanded(pool.indexOf(next.card) >= 4);
               }}
             >
@@ -108,7 +110,7 @@ export function DramaPicker({
         </div>
       </div>
       <div className="flex gap-2 flex-wrap" aria-label="Genre">
-        {['Semua', ...dramas.map((c) => c.genre), 'Lainnya'].map((g) => (
+        {['Semua', ...new Set(dramas.map((c) => c.genre)), 'Lainnya'].map((g) => (
           <button
             key={g}
             type="button"
@@ -117,7 +119,7 @@ export function DramaPicker({
             onClick={() => {
               if (d.genre === g) return;
               setExpanded(false);
-              patch({ genre: g, id: g === 'Lainnya' || d.id === 'own' ? 'own' : '' });
+              patch({ genre: g, fightStyle: '', id: g === 'Lainnya' || d.id === 'own' ? 'own' : '' });
             }}
           >
             {g}
@@ -161,16 +163,16 @@ export function DramaPicker({
                 type="button"
                 key={c.id}
                 aria-pressed={c.id === d.id}
-                onClick={() => patch({ id: c.id })}
+                onClick={() => patch({ id: c.id, fightStyle: '' })}
                 className={
                   'group text-left rounded-2xl border overflow-hidden bg-white flex flex-col ' +
                   (c.id === d.id ? 'ring-2 ring-ink border-ink' : 'border-paper-line hover:border-ink')
                 }
               >
-                <span className="relative w-full block overflow-hidden bg-ink aspect-[4/5]">
+                <span className="relative w-full block overflow-hidden bg-ink aspect-[2/3]">
                   <img
                     src={c.poster}
-                    alt=""
+                    alt={c.title}
                     loading="lazy"
                     style={{
                       objectPosition: c.x + '% center',
@@ -193,6 +195,7 @@ export function DramaPicker({
                   </strong>
                 </span>
                 <span className="p-3 space-y-2 text-xs sm:text-sm leading-snug">
+                  <span className="block font-semibold text-ink-secondary">{c.theme}</span>
                   <span className="block">{c.conflict}</span>
                   <em className="block font-semibold">{c.hook}</em>
                 </span>
@@ -205,7 +208,7 @@ export function DramaPicker({
               className="inline-flex gap-1 text-sm font-semibold items-center"
               onClick={() => setExpanded(!expanded)}
             >
-              {more ? 'Ringkas' : 'Lihat 8 cerita lainnya'} <ChevronDown size={16} />
+              {more ? 'Ringkas' : `Lihat ${pool.length - 4} cerita lainnya`} <ChevronDown size={16} />
             </button>
           )}
         </div>
@@ -215,6 +218,14 @@ export function DramaPicker({
           {chosen ? chosen.title : d.id === 'own' ? 'Cerita sendiri' : 'Belum ada cerita yang dipilih'}
         </p>
       </div>
+      {(chosen?.genre || d.genre) === 'Action & Fight' && (
+        <label className="block text-sm font-semibold">Koreografi
+          <select className={field + ' mt-2'} value={d.fightStyle || ''} onChange={e=>patch({fightStyle:e.target.value})}>
+            <option value="">Ikuti cerita</option>
+            {fightStyles.map(name=><option key={name}>{name}</option>)}
+          </select>
+        </label>
+      )}
       <div className="flex flex-wrap gap-5 justify-between border-t border-paper-line pt-4">
         {[
           {
@@ -333,6 +344,7 @@ export function DramaPicker({
           />
         </label>
       </details>
+      {gallery}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm">
           <strong>

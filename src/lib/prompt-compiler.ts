@@ -1,3 +1,4 @@
+import { visualExclusions, mergeVisualExclusions, motionCue } from './flowstoryboard/visual-continuity.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, PRODUCT_CONTINUITY } from './flowstoryboard/commercial-continuity.mjs';
 import type {
   Scene,
@@ -308,7 +309,7 @@ export function compileScenePrompt(
     sceneNumber: scene.sceneNumber,
     beatTitle: scene.beatTitle,
     imagePrompt: finalImagePrompt,
-    videoPrompt: finalVideoPrompt,
+    videoPrompt: [finalVideoPrompt, scene.englishEquipment, motionCue(scene)].filter(Boolean).join(' '),
     negativePrompt: (() => {
       const baseNegative =
         scene.negativePrompt ||
@@ -316,7 +317,8 @@ export function compileScenePrompt(
       const hasSpeech = Boolean(
         scene.dialogue?.trim() || scene.voiceoverLine?.trim() || scene.narration?.trim()
       );
-      return hasSpeech ? mergeVoiceoverNegativeClauses(baseNegative) : baseNegative;
+      return mergeVisualExclusions(hasSpeech ? mergeVoiceoverNegativeClauses(baseNegative) : baseNegative,
+        styleNegative, categoryNegative, visualExclusions(categoryId || "",styleSpec.id,[scene],true));
     })(),
     dialogueQuote: scene.dialogue,
     dialogueSpeaker: scene.dialogueSpeaker,
@@ -686,6 +688,8 @@ function buildProjectIngredientsReferences(
 
 export function generateStoryboardImageJson(project: Project): StoryboardImagePromptJSON {
   const image = compileImage(project);
+  const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle;
+  image.negative_prompt = mergeVisualExclusions(image.negative_prompt, visualExclusions(project.categoryId,style,project.scenes));
   return isCommercialCategory(project.categoryId) ? commercialImage(image) : image;
 }
 
@@ -1101,6 +1105,15 @@ export function generateStoryboardVideoJson(
   options?: { includeVoiceover?: boolean; durationOverride?: DurationRange | number }
 ): StoryboardVideoPromptJSON {
   const video = compileVideo(project, imageJson, options);
+  const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
+  video.negative_prompt = mergeVisualExclusions(video.negative_prompt, getStyleNegativePrompt(style),
+    visualExclusions(project.categoryId,style,project.scenes,true));
+  video.timeline = video.timeline.map((entry,i) => {
+    const sc = project.scenes[i];
+    const state = sc?.fightState;
+    return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc),
+      state && ('Start with ' + state.start + '. End with ' + state.end + '.')].filter(Boolean).join(' ') };
+  });
   return isCommercialCategory(project.categoryId) ? commercialVideo(video) : video;
 }
 
@@ -1358,7 +1371,7 @@ function compileVideo(
       },
       consistency_lock: charAnchor,
       negative_prompt:
-        `subtitles, captions, logos, watermarks, glitches, character changes, sudden morphing, extra limbs, discontinuous objects${project.categoryId === 'microdrama' ? ', visible storyboard grid, visible contact sheet, multi-panel collage, simultaneous panels, split-screen, picture-in-picture, white panel gutters, grid borders, corner panel numbers, panel labels, first-frame storyboard flash' : ''}${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
+        `subtitles, captions, logos, watermarks, glitches, unplanned character changes, ${project.categoryId === 'ai-transformation' ? 'unmotivated resets' : 'sudden morphing'}, extra limbs, discontinuous objects${project.categoryId === 'microdrama' ? ', visible storyboard grid, visible contact sheet, multi-panel collage, simultaneous panels, split-screen, picture-in-picture, white panel gutters, grid borders, corner panel numbers, panel labels, first-frame storyboard flash' : ''}${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
     };
   }
 

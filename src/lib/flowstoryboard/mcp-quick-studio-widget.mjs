@@ -606,7 +606,7 @@ ${buildMcpAppBridgeSnippet()}
       p.addEventListener('click', function(){ state.visualStyleId = sid; render(); });
       styleQuickRow.appendChild(p);
     });
-    var moreStylesBtn = el('button', 'pill', state.showAllStyles ? 'Sembunyikan 27 Gaya' : '+ Pilih dari 27 Gaya');
+    var moreStylesBtn = el('button', 'pill', state.showAllStyles ? 'Sembunyikan 50 Gaya' : '+ Pilih dari 50 Gaya');
     moreStylesBtn.type = 'button';
     moreStylesBtn.addEventListener('click', function(){ state.showAllStyles = !state.showAllStyles; render(); });
     styleQuickRow.appendChild(moreStylesBtn);

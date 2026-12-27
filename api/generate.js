@@ -403,6 +403,8 @@ ${staticBlueprintSchema}`;
   const runtimeVoiceoverBlock = `=== SESSION RUNTIME PARAMETERS ===
 - Category: ${categoryId} | Aspect Ratio: ${targetAspectRatio} | Target AI Video Model: ${resolvedTargetModel}
 - Total duration: exactly ${totalSec} seconds across ${activeSlotCount} time slots: ${spec.slots.join(', ')}.
+- Apply the chosen rendering medium over any conflicting default look. Keep explicit story locations, era and cast from the brief. Match the supplied reference identity and product geometry in that medium.
+- For fight beats only, add fightState with boolean continues and concise English start and end strings. Record each fighter's screen side, stance, gaze, supporting foot, holding hand, weapon or tool, garment damage and terrain. A continuous start repeats the prior end exactly. Show preparation, distance, contact or miss, reaction and recovery in causal order. Reset continues on time jumps. Never introduce a weapon without story support.
 - Selected visual style: ${styleSpec.label} (${styleSpec.id}) — ${categoryId === 'time-travel' ? contextualizeWitnessStyle(styleSpec.promptKeywords) : styleSpec.promptKeywords}
 - ${includeVoiceover
     ? characterDialogueOnly

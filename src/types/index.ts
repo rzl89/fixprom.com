@@ -58,7 +58,30 @@ export type VisualStyle =
   | 'quiet_luxury_editorial'
   | 'imax_epic_historical'
   | 'korean_webtoon'
-  | 'microdrama_vertical';
+  | 'microdrama_vertical'
+  | 'indonesia_cinema'
+  | 'kdrama_soft'
+  | 'chinese_vertical'
+  | 'kinetic_fight'
+  | 'urban_boxing'
+  | 'wuxia_ink'
+  | 'atmospheric_horror'
+  | 'epic_myth'
+  | 'restoration_macro'
+  | 'landscape_film'
+  | 'wildlife_field'
+  | 'science_cutaway'
+  | 'food_overhead'
+  | 'workshop'
+  | 'outdoor_field'
+  | 'botanical'
+  | 'clean_desk'
+  | 'luxury_packshot'
+  | 'speculative_vfx'
+  | 'miniature_macro'
+  | 'mixed_depth'
+  | 'ink_noir'
+  | 'cyber_film';
 
 export type ContextProfilePreset =
   | 'indonesia_natural'
@@ -652,6 +675,7 @@ export interface Scene {
   timeHint?: string;
   /** Pure English physical action description used for AI image/video execution prompts. */
   englishAction?: string;
+  fightState?: { start: string; end: string; continues: boolean };
   englishEquipment?: string;
   englishSetting?: string;
   englishKeyObject?: string;

@@ -117,8 +117,8 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
   });
 
   describe('2. Negative Prompts Composer & Spec (spec.mjs)', () => {
-    it('contains all 27 official visual styles (01-27 incl. the microdrama style)', () => {
-      expect(Object.keys(spec.styles).length).toBe(27);
+    it('contains all 50 official visual styles (01-50 incl. the microdrama style)', () => {
+      expect(Object.keys(spec.styles).length).toBe(50);
       expect(spec.styles['27'].label.toLowerCase()).toContain('microdrama');
       expect(spec.styles['01'].label).toBe('Ultra photorealistic cinematic');
       expect(spec.styles['07'].label).toBe('Glossy 3D product commercial');
@@ -680,7 +680,7 @@ describe('FlowStoryboard MCP Engine & Helpers', () => {
       expect(html).toContain('WAJIB KODE BLOK 1');
       expect(html).toContain('pixel_exact_lock');
       expect(html).not.toContain('db-cat-select');
-      expect(html).toContain('27 Gaya Visual');
+      expect(html).toContain('50 Gaya Visual');
       expect(html).toContain('ad-style-grid');
       expect(html).toContain('22_dark_noir_mystery');
       expect(html).toContain('26_korean_webtoon');

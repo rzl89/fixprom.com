@@ -5,11 +5,11 @@ import { CONTENT_CATEGORIES } from '@/context-engine/categories';
 import { VISUAL_STYLES, getStyleNegativePrompt } from '@/lib/visual-styles-catalog';
 import { recommendVisualStyle } from '@/lib/visual-style-recommender';
 
-describe('Visual Style Recommender & 27-Style Registry (Short Drama Studio edition)', () => {
+describe('Visual Style Recommender & 50-Style Registry (Short Drama Studio edition)', () => {
   const validStyleIds = new Set(VISUAL_STYLES.map((s) => s.id));
 
-  it('provides 27 visual styles with verified preview files on disk and non-empty negative prompts', () => {
-    expect(VISUAL_STYLES.length).toBe(27);
+  it('provides 50 visual styles with verified preview files on disk and non-empty negative prompts', () => {
+    expect(VISUAL_STYLES.length).toBe(50);
     expect(VISUAL_STYLES.some((s) => s.id === 'microdrama_vertical')).toBe(true);
     for (const style of VISUAL_STYLES) {
       const diskPath = path.resolve(process.cwd(), 'public', style.sampleImageUrl.replace(/^\//, ''));

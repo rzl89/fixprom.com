@@ -1,3 +1,4 @@
+import { linkFightState, motionCue, visualExclusions, mergeVisualExclusions } from './visual-continuity.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessShot, witnessContinuityAt, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from './time-travel-witness.mjs';
@@ -923,9 +924,14 @@ export function compileCanonicalStoryboardBlueprint(
         : '';
 
     const travelState = isTravel ? witnessContinuityAt(panelNum, expectedPanelCount, { drastic: travelDrastic, lunar: lunarWitness }) : null;
+    const fight = !isTravel && linkFightState(rawScene?.fightState, compiledScenes.at(-1)?.fightState);
+    const equipment = typeof rawScene?.englishEquipment === 'string' && !/^\s*(?:none|n\/a|null|no equipment)\.?\s*$/i.test(rawScene.englishEquipment)
+      ? rawScene.englishEquipment.trim() : '';
+    const cue = motionCue({ ...rawScene, englishAction });
+    const gearNote = equipment ? ' ' + equipment : '';
     const suppliedState = isTravel && rawScene?.eventState && typeof rawScene.eventState.start === 'string' && typeof rawScene.eventState.end === 'string' ? rawScene.eventState : null;
-    const stillDirection = travelState ? ` EVENT STATE: ${travelState.still}${suppliedState ? ' Exact opening physical state: ' + suppliedState.start + '.' : ''}` : '';
-    const motionDirection = travelState ? ` EVENT STATE: ${travelState.motion}${suppliedState ? ' Physical start: ' + suppliedState.start + '. Physical end: ' + suppliedState.end + '.' : ''}` : '';
+    const stillDirection = fight ? ' Opening pose: ' + fight.start + '.' : travelState ? ` EVENT STATE: ${travelState.still}${suppliedState ? ' Exact opening physical state: ' + suppliedState.start + '.' : ''}` : '';
+    const motionDirection = fight ? ' Begin with ' + fight.start + '. Finish with ' + fight.end + '.' : travelState ? ` EVENT STATE: ${travelState.motion}${suppliedState ? ' Physical start: ' + suppliedState.start + '. Physical end: ' + suppliedState.end + '.' : ''}` : '';
     const hostPov = isTimeTravelVlog && (effectiveCameraMode === 'first_person_pov' || angle.startsWith('Eye-level POV'));
     const visibleSubject = hostPov ? 'host behind lens, no host face, hands or sleeve at frame edge only' : canonicalAnchor;
     const imagePrompt =
@@ -965,6 +971,7 @@ export function compileCanonicalStoryboardBlueprint(
 
     compiledScenes.push({
       sceneNumber: panelNum,
+      ...(fight ? { fightState: fight } : {}),
       ...(suppliedState ? { eventState: { ...suppliedState } } : {}),
       beatTitle: rawScene?.beatTitle || `Panel ${panelNum}: ${englishBeat}`,
       purpose: rawScene?.purpose || `Membangun progresi cerita pada panel ${panelNum}`,
@@ -976,8 +983,7 @@ export function compileCanonicalStoryboardBlueprint(
       englishReaction,
       englishEmotion,
       englishSfx,
-      ...(typeof rawScene?.englishEquipment === 'string' && rawScene.englishEquipment.trim()
-        ? { englishEquipment: rawScene.englishEquipment.trim() } : {}),
+      ...(equipment ? { englishEquipment: equipment } : {}),
       reaction: rawScene?.reaction || 'Reaksi ekspresif yang alami sesuai situasi.',
       timeHint: panelTimeHint,
       keyObject: rawScene?.keyObject || (productBrandName || 'Objek utama adegan'),
@@ -1014,9 +1020,15 @@ export function compileCanonicalStoryboardBlueprint(
           : normalizedCharacters[0].consistencyAnchors,
       imagePrompt: isAdOrAffiliate ? `${imagePrompt} ${PRODUCT_CONTINUITY} No added labels or panel numbers.` : imagePrompt,
       videoPrompt: isAdOrAffiliate ? `One full-screen shot. ${videoPrompt} ${PRODUCT_CONTINUITY} No grid or overlay text.` : videoPrompt,
-      negativePrompt,
+      negativePrompt: mergeVisualExclusions(negativePrompt, sceneNegativeBase,
+        visualExclusions(categoryId, styleSpec.id, [rawScene], true)),
     });
 
+    const compiled = compiledScenes.at(-1);
+    compiled.imagePrompt += gearNote;
+    if (fight && !compiled.imagePrompt.includes(fight.start)) compiled.imagePrompt += stillDirection;
+    if (fight && !compiled.videoPrompt.includes(fight.end)) compiled.videoPrompt += motionDirection;
+    compiled.videoPrompt = [compiled.videoPrompt, equipment, cue].filter(Boolean).join(' ');
     const cameraSummary = `${angle}, ${movement}`;
     if (isAdOrAffiliate) {
       compiledPanels.push({
@@ -1046,6 +1058,8 @@ export function compileCanonicalStoryboardBlueprint(
       });
     }
 
+    compiledPanels.at(-1).description += gearNote;
+    if (fight) compiledPanels.at(-1).event_state = fight;
     const isLast = idx === expectedPanelCount - 1;
     const motionIntensity =
       idx === Math.floor(expectedPanelCount * 0.5) || idx === expectedPanelCount - 2
@@ -1106,7 +1120,7 @@ export function compileCanonicalStoryboardBlueprint(
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
-      action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : vendorTimelineShot.action,
+      action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : [vendorTimelineShot.action, equipment, cue].filter(Boolean).join(' '),
       ...(suppliedState ? { event_state: { ...suppliedState } } : {}),
       camera_move: isTravel && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
       motion_intensity: isScenicLoopSingle || (travelState && panelNum === travelState.climax) ? 'low' : motionIntensity,
@@ -1367,7 +1381,7 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `subtitles, captions, logos, watermarks, glitches, multi-panel collage grid, split-screen borders, corner panel numbers 1 2 3 4, character changes, sudden morphing, extra limbs${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
+          negative_prompt: `subtitles, captions, logos, watermarks, glitches, multi-panel collage grid, split-screen borders, corner panel numbers 1 2 3 4, unplanned character changes, ${categoryId === 'ai-transformation' ? 'unmotivated resets' : 'sudden morphing'}, extra limbs${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
           closing_directive:
             'Maintain perfect visual continuity, accurate object placement, realistic motion, and identical character appearance throughout the entire sequence.',
         };
@@ -1398,6 +1412,10 @@ export function compileCanonicalStoryboardBlueprint(
       finalVideoPromptJson.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';
     }
   }
+  imagePromptJson.negative_prompt = mergeVisualExclusions(imagePromptJson.negative_prompt, styleNegativeClause,
+    visualExclusions(categoryId, styleSpec.id, compiledScenes));
+  finalVideoPromptJson.negative_prompt = mergeVisualExclusions(finalVideoPromptJson.negative_prompt,
+    styleNegativeClause, visualExclusions(categoryId, styleSpec.id, compiledScenes, true));
   const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];
@@ -1492,6 +1510,7 @@ export function compileCanonicalStoryboardBlueprint(
     imagePromptJson: isAdOrAffiliate ? commercialImage(imagePromptJson) : imagePromptJson,
     videoPromptJson: synchronizedVideoJson,
     validationReport: {
+      linkedFightFrames: compiledScenes.filter(sc => sc.fightState?.continues).length,
       timingTotal10s: true,
       anchorConsistent:
         imagePromptJson.global_consistency?.anchor_description === synchronizedVideoJson.consistency_lock,

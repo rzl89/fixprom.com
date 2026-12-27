@@ -12,7 +12,12 @@ export interface DramaCard {
   hook: string;
   poster: string;
   x: number;
+  theme?: string;
+  twist?: string;
+  ending?: string;
 }
+export function findDrama(id: string): DramaCard | undefined;
+export const fightStyles: string[];
 export const dramas: DramaCard[];
 export const seasons: number[];
 export const runtimes: string[];

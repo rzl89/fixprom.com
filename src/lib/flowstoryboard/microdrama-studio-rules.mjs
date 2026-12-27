@@ -225,6 +225,10 @@ export const MICRODRAMA_COUNTRIES = Object.freeze({
     localeLabelId: 'Korea Selatan',
     namesGuidanceId: 'Nama Korea yang jelas; latar Seoul atau kota Korea yang wajar.',
   }),
+  china: Object.freeze({
+    id: 'china', countryId: 'Tiongkok', countryEn: 'China', localeLabelId: 'Tiongkok',
+    namesGuidanceId: 'Pertahankan nama, kota dan era sesuai cerita.',
+  }),
   japan: Object.freeze({
     id: 'japan',
     countryId: 'Jepang',
@@ -245,11 +249,13 @@ export function resolveMicrodramaLocale({
   const style = String(visualStyleId || '').trim().toLowerCase();
   if (
     culturalStylePreset === 'korean_drama_realistic' ||
+    style === 'kdrama_soft' || style === '29_kdrama_soft' ||
     style === 'korean_webtoon' ||
     style === '26_korean_webtoon'
   ) {
     return MICRODRAMA_COUNTRIES.south_korea;
   }
+  if (['chinese_vertical','wuxia_ink','30_chinese_vertical','33_wuxia_ink'].includes(style)) return MICRODRAMA_COUNTRIES.china;
   if (style === 'anime' || style === 'anime_ghibli' || style === '05_modern_anime' || style === '02_anime_ghibli') {
     return MICRODRAMA_COUNTRIES.japan;
   }
@@ -257,6 +263,7 @@ export function resolveMicrodramaLocale({
 }
 
 function buildSettingGuidance(locale) {
+  if (locale.id === 'china') return 'Use a Chinese setting appropriate to the story period unless the template specifies another location. Preserve names, dress, architectural materials and customs for that period.';
   if (locale.id === 'south_korea') {
     return [
       'SETTING & NAMES: the creator selected a Korean drama style. Use authentic contemporary South Korean settings (Seoul streets, apartments, offices, cafes, hospitals, campuses) and natural Korean names (e.g. Ji-eun, Joon-ho, Seo-yeon, Min-jun). Keep every name and location unchanged across the season.',

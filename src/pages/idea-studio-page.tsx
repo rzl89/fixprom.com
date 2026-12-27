@@ -1,3 +1,6 @@
+import { VisualGallery } from '@/components/studio/VisualGallery';
+import { findDrama } from '@/lib/flowstoryboard/drama-catalog.mjs';
+import { studioStyle } from '@/lib/studio-style';
 import {useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import { TravelCameraPicker, travelCameras } from '@/components/studio/TravelCameraPicker';
 import { parseDramaBeat } from '@/lib/flowstoryboard/drama-dialogue.mjs';
@@ -763,15 +766,23 @@ const StudioSession: React.FC = () => {
   const targetModel =
     targetModelOverride ?? matchingProjectTargetModel ?? initialViralPreset.defaultTargetModel;
 
-  const styleRecommendation = useMemo(
-    () =>
-      recommendVisualStyle({
-        categoryId: selectedCategoryId,
-        subcategoryId: draft.mode==='auto'?'':selectedSubcatId,
-        topic: draft.mode==='auto'?'':additionalTheme,
-      }),
-    [selectedCategoryId, selectedSubcatId, additionalTheme, draft.mode]
-  );
+  const styleRecommendation = useMemo(() => {
+    const dramaMode = selectedCategoryId === 'microdrama';
+    const auto = !dramaMode && draft.mode !== 'own' && !['time-travel','affiliate-marketing'].includes(selectedCategoryId);
+    const template = auto && selectedTemplateId ? findCategoryTemplateById(selectedCategoryId, selectedTemplateId, 'id') : null;
+    return studioStyle({
+      categoryId: selectedCategoryId,
+      subcategoryId: auto ? '' : selectedSubcatId,
+      topic: dramaMode ? [drama.fightStyle, premise(drama), drama.notes].join(' ')
+        : auto ? [template?.label, template?.description].join(' ') : additionalTheme,
+      genre: dramaMode ? genreOf(drama) : '',
+      choreography: dramaMode ? drama.fightStyle : '',
+      korean: selectedCulturalStylePreset === 'korean_drama_realistic',
+      reference: dramaMode ? (drama.cast.some(c=>c.photo) ? 'person' : '')
+        : uploadedProductImage ? 'product' : uploadedModelImage || uploadedCoStarImage ? 'person' : '',
+    });
+  }, [selectedCategoryId, selectedSubcatId, selectedTemplateId, additionalTheme, draft.mode, drama,
+    selectedCulturalStylePreset, uploadedProductImage, uploadedModelImage, uploadedCoStarImage]);
 
   // Two-way reactive sync: listen to settings updates from Settings page or external events
   useEffect(() => {
@@ -814,8 +825,7 @@ const StudioSession: React.FC = () => {
 
   const isUsingManualOverride =
     manualVisualStyle !== null &&
-    manualVisualStyle.forCategoryId === selectedCategoryId &&
-    manualVisualStyle.forRecId === styleRecommendation.styleId;
+    manualVisualStyle.forCategoryId === selectedCategoryId;
   const visualStyle: VisualStyle = isUsingManualOverride
     ? manualVisualStyle.style
     : styleRecommendation.styleId;
@@ -2026,6 +2036,8 @@ const StudioSession: React.FC = () => {
       const sceneCount = manualPanelSpec.panelCount;
       const activeModel = targetModel || currentProject?.targetModel || savedStudioPrefs?.defaultModelId || 'universal-neutral';
       manualIdea.targetAudience = brief.audience;
+      const templateDrama = isMicrodramaCategory && findDrama(drama.id);
+      if (templateDrama) manualIdea.title = templateDrama.title;
       manualIdea.dramaCast=dramaCast;
       manualIdea.userBrief = isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : isAffiliate
         ? JSON.stringify({
@@ -2347,6 +2359,8 @@ const StudioSession: React.FC = () => {
       visualStyle,
     ])
   );
+  const gallery = <VisualGallery key={selectedCategoryId} choices={minimalStyleChoices} value={visualStyle}
+    select={handleVisualStyleChange} disabled={isStudioBusy} />;
   const handleMinimalReferenceUpload = async (
     file: File,
     slot: 'product' | 'model' | 'coStar'
@@ -4494,7 +4508,7 @@ const StudioSession: React.FC = () => {
                     <h1 className={`font-display text-lg sm:text-xl font-bold text-ink ${isAffiliate ? "leading-snug" : "truncate"}`}>{activeCategory.name}</h1>
                   </div>
 
-                  {isMicrodramaCategory ? <DramaPicker
+                  {isMicrodramaCategory ? <DramaPicker gallery={gallery}
                     value={drama} episodes={effectiveTotalEpisodes} duration={duration} style={selectedCulturalStylePreset}
                     busy={isStudioBusy} allowed={hasVisualBundleAccess} cost={activeStoryboardCost}
                     change={next=>{setIdeas([]);setDrama(next);setAdditionalTheme(premise(next));}}
@@ -4701,6 +4715,7 @@ const StudioSession: React.FC = () => {
                     />
                   )}
 
+                  {isAffiliate && gallery}
                   {isAffiliate ? (
                     <>
                       <fieldset className="space-y-2">
@@ -4784,6 +4799,7 @@ const StudioSession: React.FC = () => {
                     />
                   </div>
                   </>}
+                  {gallery}
                   {isTravel ? <>
                     <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                       <strong>{moment?.label || (travelTopic ? travelLabel(travelTopic) : 'Pilih peristiwa atau tulis sendiri')}</strong>
@@ -4868,36 +4884,6 @@ const StudioSession: React.FC = () => {
 
                   {showAdvancedParams && (
                     <div className="pt-4 border-t border-paper-line space-y-4">
-                      <div className="space-y-2">
-                        <div className="text-xs font-semibold text-ink">
-                          {t('Gaya visual rekomendasi', 'Recommended visual style')}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                          {minimalStyleChoices.map((styleId) => {
-                            const styleOption = getVisualStyleById(styleId);
-                            const isSelected = visualStyle === styleId;
-                            return (
-                              <button
-                                key={styleId}
-                                type="button"
-                                onClick={() => handleVisualStyleChange(styleId)}
-                                className={`flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-ink text-paper border-ink'
-                                    : 'bg-white text-ink border-paper-line hover:border-cinema-accent/60'
-                                }`}
-                              >
-                                <img
-                                  src={styleOption.sampleImageUrl}
-                                  alt={styleOption.name}
-                                  className="w-12 h-12 rounded-lg object-cover border border-paper-line shrink-0"
-                                />
-                                <span className="text-[11px] font-semibold leading-snug">{styleOption.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
                       <div className="sm:w-64">
                         <Select
                           label={t('Bahasa dialog', 'Dialogue language')}

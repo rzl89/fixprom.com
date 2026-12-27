@@ -31,7 +31,7 @@ describe('Simplified Idea Studio UI', () => {
     expect(page).toContain("t('Pengaturan lanjutan', 'Advanced settings')");
     expect(page).toContain('minimalStyleChoices');
     expect(page).toContain('styleRecommendation.alternatives');
-    expect(page).toContain("t('Gaya visual rekomendasi', 'Recommended visual style')");
+    expect(read('src/components/studio/VisualGallery.tsx')).toContain("t('Gaya visual rekomendasi', 'Recommended visual style')");
     expect(page).not.toMatch(/Butuh variasi ide|Jumlah ide|handleGenerateIdeas|Cari \{ideaCount\}/i);
     expect(page).toContain('handleDevelopManualIdea');
     expect(read('src/components/studio/DramaPicker.tsx')).not.toContain('Cari 3 ide AI');

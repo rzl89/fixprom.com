@@ -92,7 +92,7 @@ function isStylizedArtStyle(styleText = '', categoryId = '') {
   if (cat === 'stickman' || cat === 'kids-animation' || cat === 'relatable-animated') {
     return true;
   }
-  return /\b(?:stickman|2d[\s_-]?cartoon|2d[\s_-]?animation|flat\s+2d|anime|ghibli|webtoon|manhwa|3d[\s_-]?animation|pixar|stylized\s+3d|claymation|stop-?motion|paper[\s_-]?felt|isometric\s+diorama|motion[\s_-]?explainer|kurzgesagt|spider-?verse|halftone)\b/i.test(
+  return /\b(?:stickman|graphic novel|mixed media|hybrid 2d|ink illustration|2d[\s_-]?cartoon|2d[\s_-]?animation|flat\s+2d|anime|ghibli|webtoon|manhwa|3d[\s_-]?animation|pixar|stylized\s+3d|claymation|stop-?motion|paper[\s_-]?felt|isometric\s+diorama|motion[\s_-]?explainer|kurzgesagt|spider-?verse|halftone)\b/i.test(
     String(styleText || '')
   );
 }
@@ -341,7 +341,13 @@ export function buildStoryboardRenderPrompt({
       .filter(Boolean)
       .join('; ');
 
-    const actualState = p.event_state || sc?.eventState;
+    const actualState = p.event_state || sc?.fightState || sc?.eventState;
+    const physicalDetails = [
+      !travel && actualState?.start && 'Opening pose: ' + compactText(actualState.start, 220),
+      sc?.englishEquipment && 'Equipment: ' + compactText(sc.englishEquipment, 210),
+      !travel && sc?.englishSetting && 'Location: ' + compactText(sc.englishSetting, 155),
+      !travel && sc?.lighting && 'Light: ' + compactText(sc.lighting, 100),
+    ].filter(Boolean).join('. ');
     const temporalStill = travel ? ' EVENT STATE: ' + witnessContinuityAt(pNum, totalPanels, { drastic: travelDrastic, lunar: lunarWitness }).still +
       (typeof actualState?.start === 'string' && actualState.start.trim() ? ' Exact opening physical state: ' + actualState.start : '') : '';
     // The global location anchor alone cannot describe the changing local environment.
@@ -351,7 +357,7 @@ export function buildStoryboardRenderPrompt({
       sc?.lighting && 'Panel lighting: ' + compactText(sc.lighting, 140),
       !sc?.englishSetting && p.description && 'Panel context: ' + compactText(p.description, 850),
     ].filter(Boolean).join('. ') : '';
-    panelLines.push(`Panel ${pNum} (${view ? view.shot : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill}${sceneDetail ? ' ' + sceneDetail : ''}`);
+    panelLines.push(`Panel ${pNum} (${view ? view.shot : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill} ${physicalDetails}${sceneDetail ? ' ' + sceneDetail : ''}`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({

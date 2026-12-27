@@ -1,3 +1,4 @@
+import { motionCue } from './flowstoryboard/visual-continuity.mjs';
 import type { Project, StoryboardImagePromptJSON, StoryboardVideoPromptJSON } from '@/types';
 import { buildPanelTimelineSpec } from './flowstoryboard/video-duration.mjs';
 
@@ -88,7 +89,7 @@ export function buildMusePrompts(project: Project, image: StoryboardImagePromptJ
   video: StoryboardVideoPromptJSON, enabled: boolean, mode: MuseMode) {
   const { scenes, categoryId } = project;
   const timing = buildPanelTimelineSpec(video.duration_seconds, scenes.length, categoryId);
-  const style = clean(video.style || image.style).split(' — ')[0].replaceAll('_', ' ');
+  const style = clean(video.style || image.style).replace(/^\d+ — /, '').split(' — ')[0].replaceAll('_', ' ');
   const ratio = video.aspect_ratio || image.aspect_ratio;
   const look = prose(style && 'Use ' + (/^[aeiou]/i.test(style) ? 'an ' : 'a ') + style.toLowerCase() + ' style', ratio && 'Frame the video in ' + ratio);
   const direction = museDirections[categoryId] || 'Keep the action and its consequences easy to follow.';
@@ -122,11 +123,11 @@ export function buildMusePrompts(project: Project, image: StoryboardImagePromptJ
     const sound = clean(scene.englishSfx || shot?.audio?.match(/^SFX:\s*([^|]+)/i)?.[1]
       ?.split(/\s*(?:\(|— breathing pause)/)[0]);
     const speech = spokenText(video, project, i, enabled);
-    const state = (panel as {event_state?: {start?: string; end?: string}})?.event_state;
+    const state = scene.fightState || (panel as {event_state?: {start?: string; end?: string}})?.event_state;
     const cast = /host behind lens/i.test(panel?.description || '') ? 'Keep the host behind the camera' : castFor(project, i);
     const transition = clean(shot?.transition_to_next).replaceAll(';', ',');
     const before = prose(setting, cast, clean(state?.start), light && 'Use ' + light.toLowerCase());
-    const after = prose(equipment, props.length > 0 && 'Draw attention to the following details — ' + [...new Set(props)].join(', '),
+    const after = prose(equipment, motionCue(scene), props.length > 0 && 'Draw attention to the following details — ' + [...new Set(props)].join(', '),
       reaction !== 'Authentic expressive gaze and natural body language' && reaction,
       duration >= 2 && emotion && 'Convey a sense of ' + emotion.toLowerCase(),
       framing && 'Frame the action in ' + (/^[aeiou]/i.test(framing) ? 'an ' : 'a ') + framing,

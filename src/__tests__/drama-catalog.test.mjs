@@ -56,7 +56,8 @@ it('preserves independent past/future histories on MCP and locks the review to t
   expect(ids).toEqual(new Set(travelEvents.map(e => e.id)));
 });
 it('serves real posters with distinct conflicts and round trips each selection', () => {
-  expect(new Set(dramas.map((d) => d.genre)).size).toBe(12);
+  expect(new Set(dramas.map((d) => d.genre)).size).toBe(18);
+  expect(dramas).toHaveLength(54);
   for (const card of dramas) {
     expect(existsSync('public' + card.poster)).toBe(true);
     const review = run({ answers: { dramaStory: card.id, references: 'skip' } }).structuredContent;

@@ -605,7 +605,7 @@ curl -X POST "${MCP_URL}" \\
         <div className="space-y-2 text-xs">
           {[
             { endpoint: '/api/v1-tools?action=list_categories', method: 'GET', auth: 'Tidak perlu', desc: 'Daftar ' + activeCategoryCount + ' kategori konten viral realistis' },
-            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '27 gaya visual sinematik resmi (01–27)' },
+            { endpoint: '/api/v1-tools?action=list_visual_styles', method: 'GET', auth: 'Tidak perlu', desc: '50 gaya visual (01–50)' },
             { endpoint: '/api/v1-tools?action=list_time_travel_locations', method: 'GET', auth: 'Tidak perlu', desc: 'Katalog lokasi riset sejarah Nusantara, folklore & masa depan (Time Travel)' },
             { endpoint: '/api/v1-tools?action=generate_viral_ideas', method: 'POST', auth: 'fxp_ key', desc: 'Generate 1–5 konsep ide viral (1 Ide = 1 Kredit)' },
             { endpoint: '/api/v1-tools?action=generate_storyboard', method: 'POST', auth: 'fxp_ key', desc: 'Storyboard lengkap (3 Kredit JSON / 15 Kredit Foto Referensi+Model + Render Visual)' },

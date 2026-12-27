@@ -1,9 +1,13 @@
+import { VISUAL_STYLES_REGISTRY } from './visual-styles-registry.mjs';
 import { readFileSync } from 'node:fs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
 
 export const spec = JSON.parse(readFileSync(new URL('./spec.json', import.meta.url), 'utf8'));
 
-export const STYLE_CODES = Object.keys(spec.styles);          // '01'..'10'
+for (const entry of VISUAL_STYLES_REGISTRY) {
+  spec.styles[entry.code] ??= { label: entry.label, negatives: entry.negativePrompt.split(", ") };
+}
+export const STYLE_CODES = Object.keys(spec.styles);
 export const SECTION_IDS = Object.keys(spec.sections);
 export const LANGS = [...Object.keys(spec.voiceoverLanguageStrings), 'NONE'];
 
