@@ -1,3 +1,5 @@
+import { MusePrompts } from './MusePrompts';
+import { buildMusePrompts, type MuseMode } from '@/lib/muse-prompts';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -147,8 +149,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     useSubscriptionStore();
   const canRenderVisuals = canAccessVisualTools(subscription);
 
+  const [museMode, setMuseMode] = useState<MuseMode>('text');
   const [activeTab, setActiveTab] = useState<
-    'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
+    'muse' | 'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
   >('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -210,7 +213,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const scenes = currentProject.scenes;
   const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';
   const isTimeTravelProject = currentProject.categoryId === 'time-travel';
-  const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;
+  const effectiveResultTab = isAffiliateCategory && activeTab !== 'muse' ? 'video_json' : activeTab;
   const activeCategory =
     getCategoryById(currentProject.categoryId, language) ||
     getCategoryById(currentProject.categoryId);
@@ -274,6 +277,15 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.contextProfile?.visualStyle ||
     'cinematic_realistic') as VisualStyle;
   const includeVo = shouldIncludeVoiceoverInVideo(currentProject);
+  const museTab = (
+    <button type="button" onClick={() => setActiveTab('muse')}
+      aria-pressed={effectiveResultTab === 'muse'}
+      className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+        effectiveResultTab === 'muse' ? 'bg-ink text-paper' : 'text-ink-secondary hover:text-ink'
+      }`}>
+      Muse.ai Prompt
+    </button>
+  );
 
   const activeEpisodeNumber = Math.max(
     1,
@@ -371,8 +383,13 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       : Boolean(activeStoryboardImage || activeModelRefImg || activeCoStarRefImg || activeProductRefImg));
   const regenerateCost = effectiveBundleMode ? 15 : 3;
 
-  const copyWithFeedback = (key: string, text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+  const copyWithFeedback = async (key: string, text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      showToast({ type: 'error', title: t('Gagal menyalin', 'Copy failed'), message: t('Izinkan akses papan klip atau salin teks secara manual.', 'Allow clipboard access or copy the text manually.') });
+      return;
+    }
     setCopiedKey(key);
     showToast({
       type: 'success',
@@ -1919,16 +1936,16 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           </div>
 
           <div className="lg:col-span-12 space-y-3 min-w-0">
-            {/* Tab Bar: Affiliate displays ONLY 1 output tab ("Prompt Image-to-Video & Voiceover") without CODE BLOCK 1/2 labels */}
             {isAffiliateCategory ? (
               <div className="flex items-center gap-1.5 p-1 rounded-xl bg-paper border border-paper-line">
                 <button
                   type="button"
                   onClick={() => setActiveTab('video_json')}
-                  className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-ink text-paper shadow-2xs cursor-pointer"
+                  className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${effectiveResultTab === 'video_json' ? 'bg-ink text-paper' : 'text-ink-secondary'}`}
                 >
                   Prompt Image-to-Video &amp; Voiceover
                 </button>
+                {museTab}
               </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-wrap p-1 rounded-xl bg-paper border border-paper-line">
@@ -1965,6 +1982,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 >
                   3. Ringkasan {panelCount} Panel (ID)
                 </button>
+                {museTab}
                 {isPlaybook && (
                   <button
                     type="button"
@@ -2024,6 +2042,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 </pre>
               </div>
             )}
+
+            <React.Activity mode={effectiveResultTab === 'muse' ? 'visible' : 'hidden'}>
+              <MusePrompts key={currentProject.id} mode={museMode} onMode={setMuseMode}
+                pack={buildMusePrompts(currentProject, masterImageJson, masterVideoJson, includeVo, museMode)}
+                copy={copyWithFeedback} copied={copiedKey} />
+            </React.Activity>
 
             {!isAffiliateCategory && effectiveResultTab === 'image_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">

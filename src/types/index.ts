@@ -652,6 +652,12 @@ export interface Scene {
   timeHint?: string;
   /** Pure English physical action description used for AI image/video execution prompts. */
   englishAction?: string;
+  englishEquipment?: string;
+  englishSetting?: string;
+  englishKeyObject?: string;
+  englishReaction?: string;
+  englishEmotion?: string;
+  englishSfx?: string;
 }
 
 // ---------------------------------------------------------------------------

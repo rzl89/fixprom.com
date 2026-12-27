@@ -831,6 +831,12 @@ export async function developStoryFromIdea(
             : typeof pkg.imagePromptJson?.panels?.[idx]?.action === 'string'
             ? { englishAction: pkg.imagePromptJson.panels[idx].action }
             : {}),
+          englishEquipment: s.englishEquipment,
+          englishSetting: s.englishSetting,
+          englishKeyObject: s.englishKeyObject,
+          englishReaction: s.englishReaction,
+          englishEmotion: s.englishEmotion,
+          englishSfx: s.englishSfx,
           reaction: s.reaction,
           timeHint: s.timeHint || s.time_hint,
           keyObject: s.keyObject || s.key_object,
