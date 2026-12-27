@@ -869,6 +869,7 @@ export async function developStoryFromIdea(
             : { voiceoverLine: '' }),
           ...(isMicrodramaCategory
             ? {
+                script: s.script,
                 dialogueSpeaker:
                   s.dialogueSpeaker || s.dialogue_speaker || '',
                 dialogueIntent:

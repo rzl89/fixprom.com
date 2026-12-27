@@ -86,7 +86,8 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(micro.creativeFramework).toContain('THE OPENING IS AN EVENT');
     expect(micro.creativeFramework).toContain('NO CONFLICT, NO DRAMA');
     expect(micro.creativeFramework).toContain('HONEST TWIST');
-    expect(micro.creativeFramework).toContain('NOBODY CRIES');
+    expect(micro.creativeFramework).toContain('SHOW THE STAKES');
+    expect(micro.hookStyle).not.toContain('unfair act in front of witnesses');
     expect(micro.creativeFramework).toContain('Hidden status');
     expect(micro.creativeFramework).toContain('Snowball lie');
     expect(micro.hookStyle).toContain('By the third second');
@@ -136,7 +137,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(plan12[5].role).toBe('Midpoint');
     expect(plan12[8].role).toBe('Three quarters');
     expect(plan12[11].role).toBe('Finale');
-    expect(plan12[0].duty).toContain('injustice, a goal and a deadline');
+    expect(plan12[0].duty).toContain('an urgent goal');
     expect(getMicrodramaEpisodePlan(8)[3].duty).toContain('false victory');
     expect(getMicrodramaEpisodePlan(8)[3].duty).toContain('someone stronger walks in');
     expect(getMicrodramaEpisodePlan(4)[3].duty).toContain('last shot mirrors the first');
@@ -232,7 +233,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
 
     const finale = buildMicrodramaStoryboardRules({ episodeNumber: 8, totalEpisodes: 8, durationSeconds: 120 });
     expect(finale).toContain('FINALE EPISODE');
-    expect(finale).toContain('smallest to biggest');
+    expect(finale).toContain('Resolve each obstacle through choices appropriate to the genre');
     expect(finale).toContain('last shot mirrors the first');
     expect(finale).toContain('twist toward the future');
     expect(finale).toContain('145–180 spoken words; hard ceiling 200');

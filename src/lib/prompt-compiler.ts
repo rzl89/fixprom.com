@@ -1113,7 +1113,7 @@ export function generateStoryboardVideoJson(
   video.timeline = video.timeline.map((entry,i) => {
     const sc = project.scenes[i];
     const state = sc?.fightState;
-    return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc),
+    return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc), sc?.script?.directionEn,
       state && ('Start with ' + state.start + '. End with ' + state.end + '.')].filter(Boolean).join(' ') };
   });
   applyAffiliateFormat(video, project.categoryId, project.selectedIdea?.affiliateFormat);

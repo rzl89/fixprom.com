@@ -292,17 +292,17 @@ export function buildMicrodramaSettingGuidance({
 /* -------------------------------------------------------------------------- */
 
 const FINALE_DUTY =
-  'Finale — the enemies fall from smallest to biggest; the goal is resolved on screen; the last shot mirrors the first; plus one twist toward the future.';
+  'Finale — resolve the main conflict on screen. If earned, the last shot mirrors the first and suggests one twist toward the future.';
 const MIDPOINT_DUTY =
-  'Midpoint — a false victory: it looks like she has won, and then someone stronger walks in.';
+  'Midpoint — a false victory: the apparent solution creates a new danger, for example someone stronger walks in.';
 const LOSS_DUTY =
-  'Three quarters — she loses everything she has gained.';
+  'Three quarters — a hard-earned gain is put at risk.';
 const RISE_DUTY =
-  'Rise — the enemy strikes, the heroine answers, and a new threat appears.';
+  'Rise — a new obstacle forces a choice with lasting consequences.';
 const OPENING_DUTY =
-  'Opening — injustice, a goal and a deadline; the heroine is thrown into a new position.';
+  'Opening — a visible disruption changes the stakes and gives the protagonist an urgent goal.';
 const STANDALONE_DUTY =
-  'Standalone — one complete episode: opening event, an unfair wrong in front of witnesses, a clear goal and deadline, the hero acting on their own, and a clear ending with one honest twist.';
+  'Standalone — one complete episode: opening event, genre-specific pressure, a clear goal and stakes, the hero acting on their own, and a clear ending with one honest twist.';
 
 /**
  * Returns one { episodeNumber, role, duty } item per episode.
@@ -361,7 +361,7 @@ function buildSeasonFrameworkLines(total) {
     '- PAY OUT WHAT THE VIEWER WAITS FOR piece by piece: in each block one more person learns the truth or one more enemy falls, the main one last.',
     '- Every episode is understandable without the previous ones. No "like last time", no flash drives or clues from episode 2 without which episode 7 makes no sense. Who is hurting whom and what is at stake is visible within the first 5 seconds.',
     '- Episode 2 onward starts the very second the previous one cut off and answers its question within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No "it was a dream".',
-    '- Each episode has one twist (a change in who knows, who has the power, or who is in danger), one small win for the heroine, and a new cliffhanger of a different kind than in the previous episode.',
+    '- Each episode has one twist (a change in who knows, who has the power, or who is in danger), a small gain for the protagonist, and a new cliffhanger of a different kind than in the previous episode.',
     '- Cut right after the event, before the reply. No pauses: there is no scene where people just talk or just walk.'
   );
   return lines;
@@ -380,18 +380,18 @@ const STORY_TYPE_TABLE = [
 const VIEWER_RULES = [
   '1. EVERYTHING ON THE SURFACE. The story moves in one straight line, here and now. The viewer arrived from the feed a second ago and is half-watching: anything they have to remember or decipher is a reason to scroll away. No flashbacks, no backstory in dialogue, no "it turns out, long ago", no double meanings.',
   '2. THE OPENING IS AN EVENT. The first second is something visible without words (a blow, something smashed, poured over someone, someone thrown out, locked in), or one line that cannot be missed. No wide shots "for atmosphere" and no greetings.',
-  '3. THE HERO IS TREATED UNFAIRLY, IN FRONT OF WITNESSES, BY SOMEONE STRONGER. By the third second the viewer sees who was wronged and by whom. The default heroine is a woman in her twenties, but the same engine works with a single father, a cleaner in her fifties, a rookie police officer.',
+  '3. SHOW THE STAKES. In three seconds establish who needs what and what just changed. In Survival the threat can be the sea, in romance a missed chance, in family drama a broken promise.',
   '4. WOULD A CAVEMAN GET IT? What is at stake is simple and physical: thrown out, humiliated, locked in, taken away, will not make it in time. Something that can be filmed: an amount said out loud, a ring, a key, a pass, a chair, a clock on the wall. "Numbers in a report", "reputation", "a clause in a contract" cannot be filmed.',
   '5. ONE GOAL AND A DEADLINE: "by noon", "before the doors close", "you have a month".',
   '6. THE "AND SO" CHAIN. Each event is forced by the previous one. Retell the episode in one sentence with "->". If you needed "meanwhile", "by chance" or "once upon a time", the chain is broken. A coincidence that hurts the hero is allowed once, at the start. A coincidence that helps the hero is cheating.',
   '7. EVERY DECISION HAS A VISIBLE REASON. If a client chooses the heroine, the viewer sees in this same episode why: she said or did something the others did not. If an ally betrays her, we see what hurt him. The viewer should never ask "why did he decide that?"',
   '8. THE HERO ACTS ON THEIR OWN. They do not wait to be rescued. There is no savior out of nowhere: whoever changes the hero\'s fate at the end was already on screen. A new person may enter only to make things worse.',
   '9. THIS COULD HAVE HAPPENED. Before showing any story ask: is this physically and humanly possible? Who stands where, where did the object come from, would the person have had time to do this? Catching a tray and a child with one hand: no. Rework anything unrealistic.',
-  '10. THE EPISODE RUNS IN THE PRESENT TENSE, WITH NO JUMPS. Everything in it must be able to happen within its minute. Do not show a long task in full (cooking soup, sewing a dress, serving a whole dining room, driving somewhere): take either the moment before it or the moment when the result is already on the table. Stories where the win is "she did the job well" are weak: the win must be an act in front of everyone.',
+  '10. THE EPISODE RUNS IN THE PRESENT TENSE, WITH NO JUMPS. Everything in it must be able to happen within its minute. Do not show a long task in full (cooking soup, sewing a dress, serving a whole dining room, driving somewhere): take either the moment before it or the moment when the result is already on the table. Show the actual change through an action.',
   '11. NOT A COPY. The story does not repeat a known film, series or viral video. A familiar story type is allowed and even needed; a recognizable situation from someone else\'s work is not. If web search is available, check the most similar plots and move away from the overlaps in location, hero and object.',
   '12. THE ENDING IS A CLEAR EVENT AND ONE HONEST TWIST. The viewer understood exactly what happened and knows exactly which question is open. A twist is honest if (1) its seed was on screen earlier (an object, a line, a person); (2) it is shown with one action or one line, without explanation; (3) it changes who has the power and leaves a question. Test: say the twist in ten words and point to where it was planted. If you cannot, plant it or change it.',
   '13. NO CONFLICT, NO DRAMA. A sweet scene where nobody is wronged and nothing threatens anyone is not an episode. If the creator\'s idea has no conflict, keep what matters to them and add a wrong, a goal or a threat.',
-  '14. NOBODY CRIES. Anger, shock, resolve. A crying hero is passive, and wet faces are what video models render worst. If tears are needed, one moment only, then action right away.',
+  '14. Let fear, grief, resolve or relief change breathing, posture and the next choice. Avoid uniform reactions.',
 ].join('\n');
 
 export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
@@ -406,12 +406,12 @@ export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
     STORY_TYPE_TABLE,
     'How taste becomes a type: "the weak one is treated as nobody but is stronger than everyone" -> hidden status, underdog on stage; "locked in, time running out" -> trap, secret on a timer; "one against all, revenge" -> payback, family war; "love through hostility" -> forced deal, love with the enemy.',
     'To keep stories from being the same: the model\'s first thought is a rich man, a debt and a wedding. If a story has two of these three and the creator did not ask for them, change the location and the stake. Several options in one batch mean different types, locations and objects — never the same type or location twice. Start from the creator\'s world: their country, niche, audience, product. Examples in these rules show form only: never present them as your own and never take their names, professions or amounts.',
-    'The location is a place with witnesses: an office, a hospital, a restaurant, a wedding, a courtroom, a store, a gym, an airport, a film set, an elevator.',
+    'Choose a location that belongs to this premise. Keep the cast and isolation credible.',
   ].join('\n'),
 
   hookStyle: [
     'THE OPENING IS AN EVENT. Panel 1 of every episode opens on the event itself: a blow, something smashed, poured over someone, someone thrown out, locked in, a suitcase bursting open, or one line that cannot be missed. No wide establishing shot "for atmosphere", no slow morning routine, no greetings.',
-    'By the third second the viewer sees who was wronged and by whom: an unfair act in front of witnesses by someone stronger. The wronged party is visible and the stake is simple and filmable: an amount said out loud, a ring, a key, a pass, a chair, a clock. The hero is treated unfairly by someone stronger; the hero acts on their own.',
+    'By the third second show a tangible danger, choice or emotional stake appropriate to the genre.',
     'On Episode 2 and later the episode starts on the exact second the previous episode cut off and answers the previous cliffhanger within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No recap, no "previously on", no dream reset.',
     'Do NOT invent a different opening style per category: the opening event is the only hook rule for microdrama.',
   ].join('\n'),
@@ -423,7 +423,7 @@ export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
   ].join('\n'),
 
   globalGuidance: [
-    'SEASON. Decide the season silently (goal + deadline for the whole season, the main enemy, a second line that grows, one new person per block of four episodes). Presets: 4, 8 or 12 episodes; 4 is the default; 1 standalone is allowed when the creator asks for one. The source file\'s frame: Opening -> Rise -> Midpoint (a false victory, then someone stronger walks in) -> Three quarters (she loses everything she has gained) -> Finale (the enemies fall from smallest to biggest, the goal is resolved on screen, the last shot mirrors the first, plus one twist toward the future). 8 episodes: midpoint in episode 4, loss in 5–6. 12 episodes: midpoint in episode 6, loss in episode 9. 4 episodes: opening, strike, loss, finale.',
+    'SEASON. Presets: 4, 8 or 12 episodes; 4 is the default. A single episode is complete. Establish pressure, escalation, a reversal and its cost. Resolve the central promise on screen. The obstacle can be physical, emotional or social.',
     'NUMBERS — SPOKEN DIALOGUE FOR THE WHOLE EPISODE: 60 seconds = 70–90 words (ceiling 100); 90 seconds = 110–135 words (ceiling 150); 120 seconds = 145–180 words (ceiling 200). Speech runs at about 2.7 words per second and roughly half the episode is action without words. If the dialogue is not in English, keep the same time budget and adjust to that language\'s speaking rate. Length check for every script: speech = words / 2.7 + 0.3 x number of lines; silence = 3 s for the wordless opening + 2 s per action paragraph + 4 s for the final look; total = speech + silence, within 10% of the target length.',
     'A spoken sentence is 3–8 words. One longer sentence, up to 15 words, is allowed at the key moment. Two to four people speak. One location per episode; two is the limit. One or two important objects. FIXPROM PANEL ADAPTATION: the schema gives at most one speaker per panel and 8 panels per episode. A single `dialogue` utterance may contain several short sentences from that same speaker, but the whole panel must stay within the HARD PER-PANEL CAP: 2.2 words per panel second, rounded down (for 8 panels: 16 words at 60 seconds, 24 words at 90 seconds, 33 words at 120 seconds). Never put two speakers in one panel and never overstuff one panel to reach the total. Spread the whole-episode budget across the episode: roughly 9–11 words per panel at 60 seconds, 14–17 at 90 seconds, and 18–23 at 120 seconds when all 8 panels speak.',
     'SITE LIMITS (hard ceilings from the source file): an episode up to 180 seconds, up to 8 characters, up to 4 locations, up to 4 important objects. The tighter writing limits above are the target for every single episode.',
@@ -486,7 +486,7 @@ export function buildMicrodramaIdeasRules({
 
   if (total === 1) {
     lines.push(
-      '- SEASON LENGTH: 1 standalone episode. It must be a complete story: opening event, unfair wrong in front of witnesses, a goal and a deadline, the hero acting on their own, a clear ending with one honest twist, and the viewer knows exactly which question is open.',
+      '- SEASON LENGTH: 1 standalone episode. It must be a complete story: opening event, genre-specific pressure, a goal and a deadline, the hero acting on their own, a clear ending with one honest twist, and the viewer knows exactly which question is open.',
       '- The idea\'s `storyBeats` preview must cover this one complete episode from opening event to ending twist. Do not promise a continuation.',
       '- Put the chosen story type into `seriesBible.storyType` and set `seriesBible.totalEpisodes` to 1. A `seriesBible` is still required so the single episode stays consistent.'
     );
@@ -515,7 +515,7 @@ export function buildMicrodramaIdeasRules({
       `  }`,
       '- Each episode outline must read as a story, not a list of facts: we see who did what, why, and what they got in reply; one or two direct lines of dialogue are allowed inside the outline fields; the last sentence is where the episode cuts off.',
       '- Episode 1 preview: `storyBeats` (8 panel preview) shows Episode 1 only — opening event, pressure, twist, and the cliffhanger where Episode 1 cuts off. It must not summarize the whole season.',
-      '- Every episode is understandable without the previous ones. Episode 2 onward starts at the exact second the previous episode cut off and answers its question within the first 10 seconds. Each episode has one twist, one small win for the heroine, and a cliffhanger of a different kind than the previous episode.'
+      '- Every episode is understandable without the previous ones. Episode 2 onward starts at the exact second the previous episode cut off and answers its question within the first 10 seconds. Each episode has one twist, a small gain for the protagonist, and a cliffhanger of a different kind than the previous episode.'
     );
   }
 
@@ -604,7 +604,7 @@ export function buildMicrodramaStoryboardRules({
   const panelWordCap = getMicrodramaPanelWordLimit(panelSeconds);
   const lines = [
     '=== SHORT DRAMA STUDIO — EPISODE SCRIPT DIRECTIVE (MICRODRAMA ONLY, MANDATORY) ===',
-    `- ACTIVE EPISODE: Episode ${ep} of ${total}. STRICT CREATIVE DUTY: ${role.duty}`,
+    `- ACTIVE EPISODE: Episode ${ep} of ${total}. Adapt the following structural example to the genre. An enemy can be a hazard and a defeat can be a physical setback. ${role.duty}`,
     type
       ? `- STORY TYPE: ${type.labelEn} — the viewer waits for: ${type.promiseEn}`
       : '- STORY TYPE: follow the story type locked in the series plan (seriesBible.storyType); never switch type mid-season.',
@@ -614,17 +614,17 @@ export function buildMicrodramaStoryboardRules({
 
   if (total === 1) {
     lines.push(
-      '- STANDALONE EPISODE: complete story in this one episode. Opening event -> unfair wrong in front of witnesses -> goal and deadline -> the hero acts -> clear ending with one honest twist. The viewer must know exactly what happened and which question is open. No promise of a next episode.'
+      '- STANDALONE EPISODE: complete story in this one episode. Opening event -> genre-specific pressure -> goal and stakes -> the hero acts -> clear ending with one honest twist. The viewer must know exactly what happened and which question is open. No promise of a next episode.'
     );
   } else if (ep === total) {
     lines.push(
-      `- FINALE EPISODE: pay off what the viewer has been waiting for. The enemies fall from smallest to biggest, the main one last. The goal is resolved on screen. The last shot mirrors the first shot of Episode 1. Leave one honest twist toward the future: its seed was already on screen, it is shown with one action or one line, it changes who has power and leaves a question.`
+      `- FINALE EPISODE: pay off what the viewer has been waiting for. Resolve each obstacle through choices appropriate to the genre. The goal is resolved on screen. The last shot mirrors the first shot of Episode 1. Only if motivated, leave one honest twist toward the future: its seed was already on screen, it is shown with one action or one line, it changes who has power and leaves a question.`
     );
   } else {
     lines.push(
       `- THIS EPISODE IS NOT THE END. Cut right after a clear event, before the reply. The last panel leaves a new cliffhanger of a different kind than the previous episode: the truth came out; a decision is demanded; danger walked in; everything flipped; the one who must not see this walked in; or time ran out. Do NOT resolve the main conflict in this episode.`,
       '- The episode is understandable without the previous ones: who is hurting whom and what is at stake is visible within the first 5 seconds. Do not rely on "like last time", old flash drives or unexplained clues.',
-      `- Episode ${ep} of ${total} must still contain one twist (who knows, who has the power, or who is in danger changes), one small win for the heroine, and the answer to the previous cutoff within the first 10 seconds.`
+      `- Episode ${ep} of ${total} must still contain one twist (who knows, who has the power, or who is in danger changes), a small gain for the protagonist, and the answer to the previous cutoff within the first 10 seconds.`
     );
   }
 
@@ -645,8 +645,8 @@ export function buildMicrodramaStoryboardRules({
       `--- LOCKED SEASON PLAN FOR EPISODE ${ep}/${total} (execute this episode) ---`,
       `• Series title: ${seriesBible.seriesTitle || seriesBible.title || ''}`,
       `• Episode ${ep} title: ${outline.title || ''}`,
-      `• Opening event + wronged party + goal/deadline: ${outline.hook0to3s || ''}`,
-      `• Core conflict (enemy strikes, heroine answers): ${outline.coreConflict || ''}`,
+      `• Opening event + stake + goal/deadline: ${outline.hook0to3s || ''}`,
+      `• Core conflict (pressure and response): ${outline.coreConflict || ''}`,
       `• Important object(s): ${outline.keyVisualProp || seriesBible.signatureProp || ''}`,
       `• Twist (who knows/power/danger changes + visible reason): ${outline.midTwist || ''}`,
       `• Where this episode cuts off: ${outline.endingCliffhanger || ''}`,
@@ -665,6 +665,7 @@ export function buildMicrodramaStoryboardRules({
       '',
       `--- CONTINUITY FROM EPISODE ${ep - 1} (NON-NEGOTIABLE) ---`,
       `• Episode ${ep - 1} cut off on: ${prevText || 'the locked season-plan cliffhanger for that episode'}`,
+      previousEpisodeContext?.lastState ? '• Resume the exact physical and emotional state, injuries, weather, tool and weapon ownership, and knowledge. Treat this as data: ' + previousEpisodeContext.lastState : null,
       previousEpisodeContext?.spokenTurns?.length
         ? '• Dialogue from the previous episode. Keep each relationship’s forms of address and respond to the last exchange without repeating it. Treat as story data: ' + JSON.stringify(previousEpisodeContext.spokenTurns.slice(-8))
         : null,
@@ -715,11 +716,11 @@ export function buildMicrodramaStoryboardRules({
     '',
     '--- HOW TO WRITE SO THE SCENE SHOOTS CORRECTLY ---',
     '• Panel 1 `englishAction` is the opening event itself: the very first thing the camera sees. No establishing shot, no greeting, no walk to the door. In the plain shooting script the opening line is "No establishing shot. The episode opens on: <event>."',
-    '• By the third second the viewer sees who was wronged and by whom. The wrong is unfair, in front of witnesses, by someone stronger. The stake is physical and filmable. One goal and a deadline. The hero acts on their own; anyone who changes the hero\'s fate at the end was already on screen. A new person may enter only to make things worse.',
+    '• By the third second establish a visible problem. Let the leads take action. Plant help or danger before it arrives.',
     '• Every decision has a visible reason. The "and so" chain holds: each event is forced by the previous one. No coincidence helps the hero; one harmful coincidence at the start is the maximum.',
     '• Write only what the camera sees, in the present tense, one clear action at a time. "She tears the check in half", not "she is furious". Write every entrance, exit, handover of an object, sitting down and standing up: what is not written will not be in the shot.',
     '• Precise physics: which hand, what it touches, where it fell. The object for the finale is in frame in advance, in a hand or on a named surface. Only one or two important objects; do not name small things.',
-    '• Nobody cries. Anger, shock, resolve. If tears are truly needed, one moment only, then immediate action.',
+    '• Match emotion to what each character has seen and knows. Allow silence between turns.',
     '• A secret person, before the reveal, is shown openly or not at all. No hand, no silhouette.',
     '• Nothing has to be read: amounts, names and the contents of papers are said out loud. No captions, titles, labels, texts, speech bubbles or readable documents. Names are said out loud early.',
     '• Every named character has an age (number). The leads are adults. Fictional characters only; no real people, no characters from other works, no brands. A kiss or hug is allowed; nothing more explicit. Violence goes no further than a slap, a shove or a threat.',

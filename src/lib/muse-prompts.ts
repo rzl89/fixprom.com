@@ -133,7 +133,7 @@ export function buildMusePrompts(project: Project, image: StoryboardImagePromptJ
       duration >= 2 && emotion && 'Convey a sense of ' + emotion.toLowerCase(),
       framing && 'Frame the action in ' + (/^[aeiou]/i.test(framing) ? 'an ' : 'a ') + framing,
       movement, sound && (/^silence|^silent/i.test(sound) ? 'Keep the scene silent' : 'Let us hear ' + sound.toLowerCase()),
-      speech || (enabled ? 'No new spoken line' : 'No speech'), clean(state?.end), transitionCue(transition));
+      speech || (enabled ? 'No new spoken line' : 'No speech'), clean(state?.end), scene.script?.directionEn || transitionCue(transition));
     const opening = mode === 'image'
       ? 'Animate the supplied scene image from its exact starting pose and framing. Keep it full screen'
       : 'Create one continuous shot';

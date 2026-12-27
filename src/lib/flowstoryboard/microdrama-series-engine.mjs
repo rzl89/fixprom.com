@@ -968,6 +968,7 @@ export function buildPreviousEpisodeBridgeContext(snapshot) {
     : [];
 
   return {
+    lastState: String(snapshot.scenes?.at(-1)?.script?.state || '').slice(0,500),
     fromEpisodeNumber: Number(snapshot.episodeNumber) || 1,
     spokenTurns: (Array.isArray(snapshot.scenes) ? snapshot.scenes : [])
       .filter(scene => typeof scene?.dialogue === 'string' && scene.dialogue.trim())
@@ -1248,6 +1249,7 @@ export function buildIndividualSceneVideoPromptsBatch({
       realismHeader,
       isStylizedMedium ? '' : visualStyleKeywords,
       sc?.englishEquipment || '',
+      sc?.script?.directionEn || '',
       motionCue(sc),
       sc?.fightState ? 'Start with ' + sc.fightState.start + '. End with ' + sc.fightState.end + '.' : '',
       'Keep silhouettes distinct, steps grounded and textures stable across frames. Follow visible handoffs and gaze shifts.',
@@ -1577,6 +1579,7 @@ export function buildContinuousClipSegmentsPack({
       }.`,
       continuityOut,
       audioPromptBlock,
+      isMicrodrama && safeScenes.slice(startPanelNumber-1,endPanelNumber).map(s => s.script?.directionEn).filter(Boolean).join(' '),
       formatDirection,
       isAffiliateOrCommercial && !mirrorView
         ? 'STRICT GUARDRAILS: Zero background mirrors (no mirror-selfie clones), zero collage grid borders, zero corner numbers, zero on-screen text overlays or captions.'

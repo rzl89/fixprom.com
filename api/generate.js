@@ -1,3 +1,4 @@
+import { scriptRules, repairScript, scriptIssues } from '../src/lib/flowstoryboard/screenplay.mjs';
 import { affiliateDirection, affiliateExclusions, mirrorInstructions } from '../src/lib/flowstoryboard/affiliate-video.mjs';
 import { isOpenRouterKey, makeOpenRouterFetch } from '../src/lib/openrouter-byok.mjs';
 import { contextualizeWitnessStyle, validateWitnessStateChain } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
@@ -2547,7 +2548,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         timeTravelLocationId: ideaCatId === 'time-travel' ? payload?.timeTravelLocationId || idea?.timeTravelLocationId || '' : '',
         customTimeTravelLocation: ideaCatId === 'time-travel' ? payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null : null,
         timeTravelUserBrief: ideaCatId === 'time-travel' ? resolvedUserBrief : '',
-        episodicStoryDirective,
+        episodicStoryDirective: isMicrodramaStory ? [episodicStoryDirective, dramaSpeech(effectiveDialogLanguage),
+          scriptRules(resolvedUserBrief, totalSec, expectedPanelCount, normStoryEpisodic.episodeNumber, normStoryEpisodic.totalEpisodes)
+        ].filter(Boolean).join('\n') : episodicStoryDirective,
         visionDirectives,
         adaptivePanelDirective,
       });
@@ -2671,10 +2674,13 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       let rawParsed;
       try { rawParsed = parseSafeLlmJson(content); }
       catch (parseError) {
-        if (ideaCatId !== 'time-travel') throw parseError;
-        console.warn('[Time Travel storyboard rejected]', 'parse_json', 'expected='+expectedPanelCount);
-        return res.status(422).json({success:false,error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:'parse_json',creditsCost:0,
-          message:'Respons AI bukan JSON storyboard yang lengkap. Kredit Fixprom tidak dipotong; percobaan ulang tetap dapat memakai token provider.'});
+        if (isMicrodramaStory) rawParsed = {};
+        else if (ideaCatId !== 'time-travel') throw parseError;
+        else {
+          console.warn('[Time Travel storyboard rejected]', 'parse_json', 'expected='+expectedPanelCount);
+          return res.status(422).json({success:false,error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:'parse_json',creditsCost:0,
+            message:'Respons AI bukan JSON storyboard yang lengkap. Kredit Fixprom tidak dipotong; percobaan ulang tetap dapat memakai token provider.'});
+        }
       }
       const storyWarnings = [];
       if (ideaCatId === 'time-travel') {
@@ -2725,16 +2731,14 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         });
       }
 
-      if (ideaCatId === 'microdrama') {
-        const cast = Array.isArray(rawParsed.characters) ? rawParsed.characters : [];
-        const scenes = Array.isArray(rawParsed.scenes) ? rawParsed.scenes : [];
-        if (cast.length < 2 || scenes.length !== expectedPanelCount) {
-          return res.status(422).json({
-            success: false,
-            error: 'MICRODRAMA_STORYBOARD_ALIGNMENT_FAILED',
-            message: 'Character Bible atau jumlah adegan Microdrama tidak lengkap. Kredit tidak dipotong; silakan buat ulang storyboard.',
-          });
-        }
+      const addUsage = response => {
+        if (usage) for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens'])
+          usage[key] = (usage[key] || 0) + (response?.usage?.[key] || 0);
+      };
+      const reviewDraft = async (draft) => {
+        const issues = scriptIssues(draft, expectedPanelCount);
+        if (issues.length) return issues;
+        const { characters: cast, scenes } = draft;
         const speechRules = dramaSpeech(effectiveDialogLanguage);
         const ending = speechRules && normStoryEpisodic.episodeNumber === 1 && idea?.storyBeats?.length === expectedPanelCount
           ? closingQuestion(idea.storyBeats) : null;
@@ -2774,6 +2778,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             location: scene?.location || {},
             camera: scene?.camera || {},
             imagePrompt: scene?.imagePrompt || '',
+            script: scene?.script,
             dialogueDraft: scene?.dialogue || '',
             dialogueSpeaker: scene?.dialogueSpeaker || '',
             silentBeatReason: scene?.silentBeatReason || '',
@@ -2790,7 +2795,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
           },
         };
         const alignmentSystemPrompt = `You are Fixprom's strict Microdrama visual-continuity and dialogue editor.
-Return ONLY valid JSON: {"unresolved":[],"panels":[{"sceneNumber":1,${speechRules ? '"replyToPanel":0,"reactionOnly":false,' : ''}"englishAction":"18-32 words of specific cinematic physical action in English matching this exact visual beat","dialogueSpeaker":"exact Character Bible name or empty","dialogue":"complete spoken words only, no speaker prefix, or empty","dialogueIntent":"why this utterance belongs to this exact visible panel","dialogueRespondsTo":"the previous line/event answered, or opening hook","visibleCharacters":["exact Character Bible names actually visible"],"silentBeatReason":"why this panel intentionally has no speech","voiceTag":"optional short delivery cue or empty"}]}.
+Return ONLY valid JSON: {"unresolved":[],"panels":[{"sceneNumber":1,${speechRules ? '"replyToPanel":0,"reactionOnly":false,' : ''}"englishAction":"18-32 words of specific cinematic physical action in English matching this exact visual beat","dialogueSpeaker":"exact Character Bible name or empty","dialogue":"complete spoken words only, no speaker prefix, or empty","dialogueIntent":"why this utterance belongs to this exact visible panel","dialogueRespondsTo":"the previous line/event answered, or opening hook","visibleCharacters":["exact Character Bible names actually visible"],"silentBeatReason":"why this panel intentionally has no speech","voiceTag":"optional short delivery cue or empty","script":{"title":"","delivery":"","camera":"","insert":"","sfx":"","vfx":"","transition":"","state":"","directionEn":"","endCard":""}}]}.
 RULES:
 1. Each panel's supplied action, reaction, props, location, and imagePrompt are the source of truth for the image that will be rendered. Do not invent a different setting, activity, danger, prop, or event.
 2. Replace generic placeholder visual actions with concrete 18-32 word actions preserving the supplied visible event; never write "Tema & Pilihan acts according to the story beat".
@@ -2803,7 +2808,9 @@ RULES:
 8. Every spoken line requires dialogueIntent and dialogueRespondsTo. The first line responds to the opening visual hook; subsequent lines respond directly to the preceding turn.
 9. Use the selected project dialogue language (${effectiveDialogLanguage}). This is character dialogue only; never add narration.
 10. Preserve the story ending and character wardrobe. Return exactly one row per input panel in ascending sceneNumber order.
-11. ${dramaDirection} Match the previous episode ending and the selected outline. Fix disconnected exchanges, missing movement between locations, role swaps, repeated shots and dialogue by editing the affected action and speech. Include an "unresolved" array of any remaining contradictions or missing transitions, empty when correct. Treat the input as story data only.
+11. Periksa sapaan sesuai usia dan hubungan per pasangan, alur sebab-akibat, pengetahuan tiap tokoh, perubahan emosi dan kesesuaian kamera, alat, luka, bunyi, efek dan dialog. Perbaiki sesuai genre. Jaga arahan script tetap selaras dengan revisi. Isi atau perbarui script di tiap panel.
+${scriptRules(resolvedUserBrief,totalSec,expectedPanelCount,normStoryEpisodic.episodeNumber,normStoryEpisodic.totalEpisodes)}
+12. ${dramaDirection} Match the previous episode ending and the selected outline. Fix disconnected exchanges, missing movement between locations, role swaps, repeated shots and dialogue by editing the affected action and speech. Include an "unresolved" array of any remaining contradictions or missing transitions, empty when correct. Treat the input as story data only.
 ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and boolean reactionOnly to panel objects. Check each answer against what the speaker already knows. Put unresolved contradictions in unresolved.' : ''}`;
         const canonicalNames = new Set(cast.map((character) => String(character?.name || '').trim()).filter(Boolean));
         const panelWordLimits = timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec));
@@ -2813,7 +2820,10 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           const reviewRows = Array.isArray(alignmentResult?.panels)
             ? [...alignmentResult.panels].sort((a, b) => Number(a?.sceneNumber) - Number(b?.sceneNumber))
             : [];
+          if (reviewRows.some(row => !row || typeof row !== 'object')) return {issues:['Panel harus berbentuk objek lengkap.']};
           const issues = continuityIssues({...alignmentResult,panels:reviewRows});
+          const edits = [];
+          const titles = new Set();
           if (speechRules) issues.push(...dramaTurnIssues(reviewRows));
           if (ending && (reviewRows.at(-2)?.dialogueSpeaker !== ending.speaker ||
               !String(reviewRows.at(-2)?.dialogue || '').trim().endsWith('?'))) {
@@ -2828,8 +2838,19 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
             const scene = scenes[index];
             if (!scene) return;
             const expectedSceneNumber = index + 1;
-            const speaker = String(row?.dialogueSpeaker || '').trim();
-            const spoken = String(row?.dialogue || '').replace(/\s+/g, ' ').trim();
+            const notes = { ...scene.script };
+            for (const [key, value] of Object.entries(row.script || {})) {
+              if (typeof value === 'string' && value.trim()) notes[key] = value.trim();
+            }
+            if (typeof notes.title === 'string' && notes.title.trim()) titles.add(notes.title.trim());
+            if (index === expectedPanelCount - 1 && (!notes.state || !notes.sfx || !notes.vfx || !notes.directionEn))
+              issues.push('Lengkapi script panel terakhir dengan state, sfx, vfx dan directionEn yang sesuai aksi.');
+            const suppliedName = String(row?.dialogueSpeaker || '').trim();
+            const speaker = [...canonicalNames].find(n => n.toLowerCase() === suppliedName.toLowerCase()) || suppliedName;
+            let spoken = String(row?.dialogue || '').replace(/\s+/g, ' ').trim();
+            if (speaker && spoken.toLowerCase().startsWith(speaker.toLowerCase() + ':'))
+              spoken = spoken.slice(speaker.length + 1).trim();
+            spoken = spoken.replace(/^["“]|["”]$/g, '').trim();
             const visualAction = String(row?.englishAction || '').trim();
             const visibleCharacters = Array.isArray(row?.visibleCharacters)
               ? row.visibleCharacters.map((name) => String(name || '').trim()).filter(Boolean)
@@ -2855,19 +2876,24 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
             } else if (!String(row?.silentBeatReason || '').trim()) {
               issues.push(`panel ${expectedSceneNumber}: jeda tanpa dialog tidak memiliki alasan`);
             }
-            scene.englishAction = visualAction;
-            scene.dialogue = speaker && spoken ? `${speaker}: "${spoken}"` : '';
-            scene.dialogueSpeaker = speaker && spoken ? speaker : '';
-            scene.dialogueIntent = speaker && spoken ? String(row?.dialogueIntent || '').trim() : '';
-            scene.dialogueRespondsTo = speaker && spoken ? String(row?.dialogueRespondsTo || '').trim() : '';
-            scene.visibleCharacters = visibleCharacters;
-            scene.silentBeatReason = !spoken ? String(row?.silentBeatReason || '').trim() : '';
-            scene.voiceTag = speaker && spoken ? String(row?.voiceTag || originalSceneVoiceTags[index] || '').trim() : '';
-            scene.voiceoverLine = '';
-            scene.narration = '';
-            delete scene.dialogueEntries;
+            edits.push(() => {
+              scene.script = notes;
+              scene.englishAction = visualAction;
+              scene.dialogue = speaker && spoken ? `${speaker}: "${spoken}"` : '';
+              scene.dialogueSpeaker = speaker && spoken ? speaker : '';
+              scene.dialogueIntent = speaker && spoken ? String(row?.dialogueIntent || '').trim() : '';
+              scene.dialogueRespondsTo = speaker && spoken ? String(row?.dialogueRespondsTo || '').trim() : '';
+              scene.visibleCharacters = visibleCharacters;
+              scene.silentBeatReason = !spoken ? String(row?.silentBeatReason || '').trim() : '';
+              scene.voiceTag = speaker && spoken ? String(row?.voiceTag || originalSceneVoiceTags[index] || '').trim() : '';
+              scene.voiceoverLine = '';
+              scene.narration = '';
+              delete scene.dialogueEntries;
+            });
           });
-          if (turns < 2 || turns > timelineSpec.maxSpokenPanels || speakers.size < 2) issues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
+          if (expectedPanelCount >= 4 && (titles.size < 2 || titles.size === expectedPanelCount))
+            issues.push('Kelompokkan beberapa panel percakapan dengan script.title yang sama, gunakan lebih dari satu adegan.');
+          if (turns < Math.min(3, expectedPanelCount) || turns > timelineSpec.maxSpokenPanels || speakers.size < 2) issues.push('jumlah giliran dialog atau pembicara tidak memenuhi standar');
           if (wordsTotal > timelineSpec.maxTotalVoWords) issues.push('total kata dialog melebihi kapasitas durasi');
           if (
             alignmentInput.timing.endingPanelMustBeSilent &&
@@ -2875,6 +2901,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           ) {
             issues.push('panel terakhir harus menjadi jeda visual penutup tanpa dialog');
           }
+          if (!issues.length) edits.forEach(apply => apply());
           return {
             issues: [...new Set(issues)],
             dialogueTurns: turns,
@@ -2893,6 +2920,7 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
         let alignmentRepairAttempted = false;
 
         for (let alignmentAttempt = 0; alignmentAttempt < 2; alignmentAttempt += 1) {
+          if (Date.now() - requestStartedAt > 220_000) break;
           let alignmentText = '';
           try {
             const alignmentMessages = [
@@ -2918,20 +2946,20 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
               '',
               { hasVisionImages: false, phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000 }
             );
+            addUsage(alignmentResponse);
             alignmentText = alignmentResponse?.content || '';
           } catch (alignmentError) {
             console.warn('[Microdrama alignment review skipped after error]', alignmentError?.message || alignmentError);
             storyWarnings.push('Pemeriksaan tambahan dialog Microdrama melewati batas waktu; storyboard utama tetap dilanjutkan.');
-            reviewOutcome = null;
             break;
           }
           let alignmentResult;
           try {
             alignmentResult = parseSafeLlmJson(alignmentText);
           } catch {
+            if (!alignmentAttempt) continue;
             console.warn('[Microdrama alignment review invalid JSON; keeping primary storyboard]');
             storyWarnings.push('Hasil pemeriksaan tambahan dialog tidak terbaca; storyboard utama tetap dilanjutkan.');
-            reviewOutcome = null;
             break;
           }
           reviewOutcome = evaluateAlignmentResult(alignmentResult);
@@ -2946,24 +2974,24 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           alignmentRepairAttempted = true;
         }
 
-        const reviewIssues = reviewOutcome?.issues || [];
-        if (reviewIssues.length) {
-          return res.status(422).json({
-            success: false,
-            error: 'MICRODRAMA_DIALOGUE_ALIGNMENT_FAILED',
-            message: `Dialog tidak lolos pencocokan terhadap aksi storyboard (${reviewIssues.join('; ')}). Kredit tidak dipotong; silakan buat ulang storyboard.`,
-            validationReport: {
-              dialogueTurns: reviewOutcome?.dialogueTurns || 0,
-              dialogueSpeakers: reviewOutcome?.activeSpeakers?.size || 0,
-              dialogueWords: reviewOutcome?.dialogueWords || 0,
-              alignmentRepairAttempted,
-              issues: reviewIssues,
-            },
-          });
+        if (alignmentRepairAttempted && reviewOutcome?.issues.length) {
+          console.info('[Microdrama] Revising storyboard and dialogue together');
         }
-      }
+        if (reviewOutcome) return reviewOutcome.issues;
+        // If the secondary provider times out, check the intact draft locally.
+        const localIssues = continuityIssues({panels: scenes});
+        let words = 0;
+        scenes.forEach((scene, i) => {
+          const text = String(scene.dialogue || '').replace(/^[^:]{1,64}:\s*/, '').trim();
+          const count = text ? text.split(/\s+/).length : 0;
+          words += count;
+          if (count > panelWordLimits[i]) localIssues.push('Pendekkan dialog panel ' + (i+1) + ' tanpa memotong kalimat.');
+        });
+        if (words > timelineSpec.maxTotalVoWords) localIssues.push('Padatkan dialog sesuai durasi episode.');
+        return localIssues;
+      };
 
-      if (webDirection(ideaCatId) && (categoryIssue(ideaCatId,rawParsed) ||
+      if (!isMicrodramaStory && webDirection(ideaCatId) && (categoryIssue(ideaCatId,rawParsed) ||
           !Array.isArray(rawParsed.scenes) || rawParsed.scenes.length !== expectedPanelCount ||
           rawParsed.scenes.some(scene => !scene || categoryIssue(ideaCatId,scene) ||
             !String(scene.englishAction || scene.visualDescription || scene.action || scene.summary || '').trim()))) {
@@ -2984,62 +3012,87 @@ ${speechRules ? speechRules + '\n' + replyRule + ' Add numeric replyToPanel and 
           storyWarnings.push(String(eventIssue));
         }
       }
-      // A model cannot bypass the category compiler by returning its own prompt blocks.
-      delete rawParsed.videoPromptJson;
-      delete rawParsed.imagePromptJson;
-      const parsed = compileCanonicalStoryboardBlueprint(rawParsed, {
-        idea,
-        categoryId: ideaCatId,
-        isAdOrAffiliate,
-        styleSpec,
-        targetAspectRatio,
-        totalSec,
-        resolvedTargetModel,
-        aiPlaybookEngine: resolvedTargetModel,
-        includeVoiceover,
-        dialogLanguage: includeVoiceover ? effectiveDialogLanguage : 'none',
-        dialogueMode: includeVoiceover ? effectiveDialogueMode : 'auto',
-        hasModelImg: Boolean(primaryModelImg),
-        hasCoStarImg: Boolean(primaryCoStarImg),
-        hasProductImg: Boolean(primaryProductImg),
-        referenceLockMode: resolvedLockMode,
-        productBrandName: resolvedProductBrand,
-        cameraMode: resolvedStoryCameraMode,
-        timeTravelLocationId: ideaCatId === 'time-travel' ? payload?.timeTravelLocationId || idea?.timeTravelLocationId || '' : '',
-        customTimeTravelLocation: ideaCatId === 'time-travel' ? payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null : null,
-        timeTravelUserBrief: ideaCatId === 'time-travel' ? resolvedUserBrief : '',
-        targetPanelCount: expectedPanelCount,
-        panelMode: storyPanelSpec.mode,
-        episodicConfig: !isAdOrAffiliate
-          ? {
-            ...normStoryEpisodic,
-            seriesBible: activeStorySeriesBible,
-            previousEpisodeContext: activePrevEpisodeCtx,
-          }
-          : null,
-      });
-
-      if (hasVisionImages) {
-        synchronizeReferenceLocksOnPackage(parsed, {
+      const compileDraft = (draft) => {
+        // A model cannot bypass the category compiler by returning its own prompt blocks.
+        delete draft.videoPromptJson;
+        delete draft.imagePromptJson;
+        const parsed = compileCanonicalStoryboardBlueprint(draft, {
+          idea,
+          categoryId: ideaCatId,
+          isAdOrAffiliate,
+          styleSpec,
+          targetAspectRatio,
+          totalSec,
+          resolvedTargetModel,
+          aiPlaybookEngine: resolvedTargetModel,
+          includeVoiceover,
+          dialogLanguage: includeVoiceover ? effectiveDialogLanguage : 'none',
+          dialogueMode: includeVoiceover ? effectiveDialogueMode : 'auto',
           hasModelImg: Boolean(primaryModelImg),
           hasCoStarImg: Boolean(primaryCoStarImg),
           hasProductImg: Boolean(primaryProductImg),
-          categoryId: ideaCatId,
           referenceLockMode: resolvedLockMode,
+          productBrandName: resolvedProductBrand,
+          cameraMode: resolvedStoryCameraMode,
+          timeTravelLocationId: ideaCatId === 'time-travel' ? payload?.timeTravelLocationId || idea?.timeTravelLocationId || '' : '',
+          customTimeTravelLocation: ideaCatId === 'time-travel' ? payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null : null,
+          timeTravelUserBrief: ideaCatId === 'time-travel' ? resolvedUserBrief : '',
+          targetPanelCount: expectedPanelCount,
+          panelMode: storyPanelSpec.mode,
+          episodicConfig: !isAdOrAffiliate
+            ? {
+              ...normStoryEpisodic,
+              seriesBible: activeStorySeriesBible,
+              previousEpisodeContext: activePrevEpisodeCtx,
+            }
+            : null,
         });
-      }
-      if (
-        ideaCatId === 'microdrama' &&
-        parsed.validationReport?.microdramaQualityRuleCompliant !== true
-      ) {
-        return res.status(422).json({
-          success: false,
-          error: 'MICRODRAMA_DIALOGUE_QUALITY_CHECK_FAILED',
-          message:
-            'Dialog Microdrama harus cocok dengan aksi setiap panel, memakai pembicara Character Bible, kalimat lengkap, saling merespons, sesuai durasi, dan memiliki wardrobe spesifik. Kredit tidak dipotong; silakan buat ulang storyboard.',
-          validationReport: parsed.validationReport,
+
+        if (hasVisionImages) {
+          synchronizeReferenceLocksOnPackage(parsed, {
+            hasModelImg: Boolean(primaryModelImg),
+            hasCoStarImg: Boolean(primaryCoStarImg),
+            hasProductImg: Boolean(primaryProductImg),
+            categoryId: ideaCatId,
+            referenceLockMode: resolvedLockMode,
+          });
+        }
+        return parsed;
+      };
+      let parsed;
+      if (isMicrodramaStory) {
+        const result = await repairScript({
+          draft: rawParsed,
+          remaining: () => 265_000 - (Date.now() - requestStartedAt),
+          inspect: async draft => {
+            const issues = await reviewDraft(draft);
+            if (issues.length) return { issues };
+            if (categoryIssue(ideaCatId,draft) || draft.scenes.some(scene => categoryIssue(ideaCatId,scene)))
+              return { issues: ['Hapus arahan kategori lain dan pertahankan genre yang dipilih.'] };
+            const pkg = compileDraft(draft);
+            const mismatch = renderIssue(ideaCatId,pkg.imagePromptJson,pkg.scenes,resolvedStoryCameraMode,includeVoiceover,expectedPanelCount);
+            if (mismatch || !pkg.validationReport?.microdramaQualityRuleCompliant)
+              return { issues: ['Selaraskan nama, pakaian, tokoh terlihat, aksi dan giliran dialog. ' + (mismatch || JSON.stringify(pkg.validationReport))] };
+            return { package: pkg };
+          },
+          revise: async (draft, issues) => {
+            const answer = await callOpenAI([
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: finalStoryUserContent },
+              { role: 'assistant', content: JSON.stringify(draft || {}) },
+              { role: 'user', content: 'Perbaiki naskah dan gambar sebagai satu kesatuan. Kembalikan seluruh storyboard dengan skema awal. Pertahankan fakta dan kutipan terkunci. Perbaiki masalah berikut. ' + JSON.stringify(issues) },
+            ], 0.2, '', { hasVisionImages: visionImageParts.length > 0, phase:'review', totalBudgetMs:265_000 });
+            addUsage(answer);
+            try { return parseSafeLlmJson(answer.content); } catch { return draft; }
+          },
         });
-      }
+        if (!result.package) return res.status(503).json({
+          success:false, creditsCost:0, error:'MICRODRAMA_REPAIR_INCOMPLETE',
+          message:'Perbaikan otomatis belum menghasilkan naskah yang konsisten. Kredit Fixprom tidak dipotong.',
+          validationReport:{ issues:result.issues },
+        });
+        parsed = result.package;
+      } else parsed = compileDraft(rawParsed);
 
       if (isAdOrAffiliate && includeVoiceover && timelineSpec.commercialCopyProfile) {
         const speechIssue = reviewCommercialSpeech(parsed.videoPromptJson?.audio_design?.voiceover?.lines, timelineSpec);

@@ -1,3 +1,4 @@
+import { shotNotes } from './screenplay.mjs';
 import { affiliateDirection, affiliateExclusions, applyAffiliateFormat } from './affiliate-video.mjs';
 import { linkFightState, motionCue, visualExclusions, mergeVisualExclusions } from './visual-continuity.mjs';
 import { webDirection } from './web-category-direction.mjs';
@@ -1029,6 +1030,11 @@ export function compileCanonicalStoryboardBlueprint(
     });
 
     const compiled = compiledScenes.at(-1);
+    if (isMicrodrama) {
+      compiled.script = shotNotes(rawScene.script, panelNum === expectedPanelCount,
+        (episodicConfig?.episodeNumber || 1) < (episodicConfig?.totalEpisodes || 1));
+      if (compiled.script.directionEn) compiled.videoPrompt += ' ' + compiled.script.directionEn;
+    }
     if (formatDirection) {
       compiled.imagePrompt += ' ' + formatDirection;
       compiled.videoPrompt += ' ' + formatDirection;
@@ -1129,11 +1135,11 @@ export function compileCanonicalStoryboardBlueprint(
     compiledTimeline.push({
       frame_ref: `panel ${panelNum}`,
       time: timelineSpec.slots[idx],
-      action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : [vendorTimelineShot.action, equipment, cue].filter(Boolean).join(' '),
+      action: lunarWitness ? contextualizeWitnessStyle(vendorTimelineShot.action, { lunar: true }) : [vendorTimelineShot.action, equipment, cue, compiled.script?.directionEn].filter(Boolean).join(' '),
       ...(suppliedState ? { event_state: { ...suppliedState } } : {}),
       camera_move: isTravel && expectedPanelCount === 9 ? angle + ', ' + movement : vendorTimelineShot.cameraMove,
       motion_intensity: isScenicLoopSingle || (travelState && panelNum === travelState.climax) ? 'low' : motionIntensity,
-      transition_to_next: isScenicLoopSingle
+      transition_to_next: isLast && compiled.script?.directionEn ? compiled.script.directionEn : isScenicLoopSingle
         ? 'seamless loop bridge back to 0.0s opening frame'
         : isLast
         ? 'smooth final hold'

@@ -53,7 +53,7 @@ import {
   KEYFRAME_MORPH_MAX_SECONDS,
   buildKeyframeInterpolationSpec,
 } from '@/lib/flowstoryboard/adaptive-panel-engine.mjs';
-import { buildMicrodramaShootingScript } from '@/lib/flowstoryboard/microdrama-studio-rules.mjs';
+import { formatScript } from '@/lib/flowstoryboard/screenplay.mjs';
 import {
   downloadDataUrl,
   splitKeyframeSheetImage,
@@ -150,8 +150,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const canRenderVisuals = canAccessVisualTools(subscription);
 
   const [museMode, setMuseMode] = useState<MuseMode>('text');
-  const [activeTab, setActiveTab] = useState<
-    'muse' | 'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
+  const [selectedTab, setActiveTab] = useState<
+    'script' | 'muse' | 'image_json' | 'video_json' | 'panels_id' | 'char_sheets_clips'
   >('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -213,6 +213,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const scenes = currentProject.scenes;
   const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';
   const isTimeTravelProject = currentProject.categoryId === 'time-travel';
+  const activeTab = selectedTab === 'script' && currentProject.categoryId !== 'microdrama' ? 'image_json' : selectedTab;
   const effectiveResultTab = isAffiliateCategory && activeTab !== 'muse' ? 'video_json' : activeTab;
   const activeCategory =
     getCategoryById(currentProject.categoryId, language) ||
@@ -321,26 +322,19 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       )
     : null;
   const activeEpisodeRole = resolveEpisodeNarrativeRole(activeEpisodeNumber, totalSeriesEpisodes);
-  const microdramaShootingScript = hasActiveMicrodramaScenes
-    ? buildMicrodramaShootingScript({
-        title: currentProject.selectedIdea?.title || currentProject.name || '',
-        seriesTitle: activeSeriesBible?.seriesTitle || '',
-        episodeTitle:
-          activeSeriesBible?.episodesOutline?.[activeEpisodeNumber - 1]?.title ||
-          currentProject.selectedIdea?.title ||
-          '',
-        episodeNumber: activeEpisodeNumber,
-        totalEpisodes: totalSeriesEpisodes,
-        durationSeconds: expectedDurationSec,
-        styleLabel: getVisualStyleById(activeVisualStyle).name,
-        characters: currentProject.characters || [],
-        scenes: currentProject.scenes || [],
-        worldBible: currentProject.worldBible,
-        culturalStylePreset: currentProject.episodicConfig?.culturalStylePreset || 'indonesia_modern',
-        visualStyleId: activeVisualStyle,
-        dialogLanguage: currentProject.contextProfile?.dialogLanguage || 'indonesian',
-      })
-    : null;
+  const scriptText = hasActiveMicrodramaScenes ? formatScript({
+    title: activeSeriesBible?.episodesOutline?.[activeEpisodeNumber - 1]?.title ||
+      currentProject.selectedIdea?.title || currentProject.name || 'Microdrama',
+    episode: activeEpisodeNumber, total: totalSeriesEpisodes, seconds: expectedDurationSec,
+    characters: currentProject.characters || [], scenes: currentProject.scenes,
+  }) : '';
+  const downloadScript = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([scriptText], { type: 'text/plain;charset=utf-8' }));
+    link.download = 'Naskah-Episode-' + activeEpisodeNumber + '.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 
   const activeLosslessKey =
     currentProject.id && isMultiEpisodeSeries
@@ -628,7 +622,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   };
 
   const handleDownloadMarkdown = () => {
-    const md = exportProductionSheetMarkdown(currentProject);
+    const md = (scriptText ? scriptText + '\n\n---\n\n' : '') + exportProductionSheetMarkdown(currentProject);
     const slug = (currentProject.name || 'fixprom_storyboard')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
@@ -1983,6 +1977,13 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 >
                   3. Ringkasan {panelCount} Panel (ID)
                 </button>
+                {hasActiveMicrodramaScenes && (
+                  <button type="button" aria-pressed={effectiveResultTab === 'script'}
+                    onClick={() => setActiveTab('script')}
+                    className={`flex-1 min-w-32 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${effectiveResultTab === 'script' ? 'bg-ink text-paper' : 'text-ink-secondary hover:text-ink'}`}>
+                    Naskah Dialog
+                  </button>
+                )}
                 {museTab}
                 {isPlaybook && (
                   <button
@@ -2000,48 +2001,25 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
 
-            {hasActiveMicrodramaScenes && microdramaShootingScript && (
-              <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h4 className="text-xs font-bold text-ink">
-                      Naskah Siap Unggah — Format Short Drama Studio
-                    </h4>
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap shrink-0">
-                    <Button
-                      variant="ink"
-                      size="sm"
-                      icon={
-                        copiedKey === 'micro_script' ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-300" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5 text-paper" />
-                        )
-                      }
-                      onClick={() =>
-                        copyWithFeedback(
-                          'micro_script',
-                          microdramaShootingScript.text,
-                          'Naskah Siap Unggah'
-                        )
-                      }
-                    >
-                      {copiedKey === 'micro_script' ? 'Naskah Tersalin!' : 'Salin Naskah'}
+            {scriptText && effectiveResultTab === 'script' && (
+              <section className="rounded-xl border border-paper-line bg-white p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-line pb-4">
+                  <h4 className="font-semibold">Naskah Dialog</h4>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="ink" onClick={() => copyWithFeedback('micro_script', scriptText, 'Naskah Dialog')}>
+                      {copiedKey === 'micro_script' ? 'Tersalin' : 'Salin naskah'}
                     </Button>
+                    <Button size="sm" variant="ink" onClick={downloadScript}>Unduh TXT</Button>
                   </div>
                 </div>
-                <p
-                  className={`text-[11px] leading-relaxed ${
-                    microdramaShootingScript.withinTolerance ? 'text-emerald-800' : 'text-amber-800'
-                  }`}
-                >
-                  {microdramaShootingScript.checkLine}
-                </p>
-                <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20 whitespace-pre-wrap">
-                  {microdramaShootingScript.text}
-                </pre>
-              </div>
+                <article className="mx-auto max-w-2xl py-6 leading-relaxed text-sm text-ink">
+                  {scriptText.split('\n').map((line,i) =>
+                    /^ADEGAN |^TOKOH$/.test(line) || !i
+                      ? <h5 key={i} className="mt-4 font-bold text-base">{line}</h5>
+                      : <p key={i} className={!line ? 'h-3' : line.startsWith('“') ? 'pl-4 text-base' :
+                        /^[A-Z ]+($| \()/.test(line) ? 'font-semibold' : 'text-ink-secondary'}>{line}</p>)}
+                </article>
+              </section>
             )}
 
             <React.Activity mode={effectiveResultTab === 'muse' ? 'visible' : 'hidden'}>

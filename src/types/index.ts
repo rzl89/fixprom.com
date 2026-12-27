@@ -648,6 +648,7 @@ export interface Scene {
   characterActions: string;
   props: string[];
   dialogue?: string;
+  script?: Partial<Record<'title'|'delivery'|'camera'|'insert'|'sfx'|'vfx'|'transition'|'endCard'|'state'|'directionEn', string>>;
   /** Exact Character Bible name of the on-camera speaker for this scene. */
   dialogueSpeaker?: string;
   /** Reason this utterance belongs to the visible panel. */
