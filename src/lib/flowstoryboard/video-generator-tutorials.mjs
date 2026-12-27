@@ -357,7 +357,7 @@ export function buildFinalPromptUsageTutorial({
   } else if (hasSegmentPack) {
     step3CopySource = `Proyek ${totalSeconds} detik otomatis dipecah menjadi ${segmentCount} segmen (~${avgClipSeconds} detik/klip <= 8d). Unggah frame segmen sesuai panduan ("Panel A → Panel B") secara berurutan, lalu klik "Salin Segmen 1..${segmentCount}" atau "Salin Semua (${segmentCount} Segmen)" — ${spec.setupSteps[2]}`;
   } else {
-    step3CopySource = `Atur rasio ${aspectRatio} & durasi ${totalSeconds} detik. Untuk alur multi-adegan cepat, klik "Salin JSON Video" (atau gunakan tab "Ringkasan ${panelCount} Panel" -> "Copy Video" per adegan satu per satu untuk hasil akting & kamera paling stabil). ${spec.promptTips}`;
+    step3CopySource = `Atur rasio ${aspectRatio} & durasi ${totalSeconds} detik. Untuk alur multi-adegan cepat, klik "Salin JSON Video" lalu tempelkan ke prompt input video generator. ${spec.promptTips}`;
   }
 
   const step3Execute = {

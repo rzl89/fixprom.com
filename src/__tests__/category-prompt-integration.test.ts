@@ -522,10 +522,14 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(studioSource).toContain('const directQuoteMatch = text.match(/^["“]([^"”]+)["”]\\s*$/);');
 
     expect(resultPanelSource).toContain("const isAffiliateCategory = currentProject.categoryId === 'affiliate-marketing';");
-    expect(resultPanelSource).toContain("const effectiveResultTab = isAffiliateCategory && activeTab !== 'muse' ? 'video_json' : activeTab;");
+    expect(resultPanelSource).toContain("const effectiveResultTab = isAffiliateCategory ? 'video_json' : activeTab;");
     expect(resultPanelSource).toContain('{!isAffiliateCategory && effectiveResultTab === \'image_json\' && (');
-    expect(resultPanelSource).toContain('{!isAffiliateCategory && effectiveResultTab === \'panels_id\' && (');
-    expect(resultPanelSource.match(/{museTab}/g)).toHaveLength(2);
+    expect(resultPanelSource).not.toContain('panels_id');
+    expect(resultPanelSource).not.toContain('char_sheets_clips');
+    expect(resultPanelSource).not.toContain('museTab');
+    expect(resultPanelSource).not.toContain('MusePrompts');
+    expect(resultPanelSource).not.toContain("effectiveResultTab === 'script'");
+    expect(resultPanelSource).not.toContain('downloadScript');
     expect(resultPanelSource).toContain('Prompt Image-to-Video &amp; Voiceover');
     expect(resultPanelSource).toContain('Salin Prompt Image-to-Video');
   });

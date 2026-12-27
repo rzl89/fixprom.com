@@ -3,7 +3,6 @@ import { formatScript, repairScript, scriptRules, scriptIssues, shotNotes } from
 import { dramas } from '../lib/flowstoryboard/drama-catalog.mjs';
 import { buildPreviousEpisodeBridgeContext } from '../lib/flowstoryboard/microdrama-series-engine.mjs';
 import { compileCanonicalStoryboardBlueprint } from '../lib/flowstoryboard/storyboard-fast-compiler.mjs';
-import { buildMusePrompts } from '../lib/muse-prompts';
 
 const characters = ['Rian','Pak Hasan'].map(name => ({ name, clothing:'Blue cotton shirt with orange life jacket' }));
 const lines = ['Pak, mesinnya mati!', 'Coba periksa tangkinya dulu.', 'Masih penuh, Pak!', 'Tunggu. Kamu dengar itu?'];
@@ -23,7 +22,7 @@ it('keeps a distinct writing cue for every catalog genre', () => {
   expect(scriptRules('Genre — Survival',60,8,1,4)).toContain('Hindari unsur gaib');
   expect(scriptRules('',60,8,4,4)).toContain('Tuntaskan');
 });
-it('groups alternating speakers, preserves handoff and keeps editing text out of Muse and footage', () => {
+it('groups alternating speakers, preserves handoff and keeps editing text out of footage', () => {
   const pkg=compileCanonicalStoryboardBlueprint({characters,scenes},{categoryId:'microdrama',targetPanelCount:4,totalSec:60,episodicConfig:{episodeNumber:1,totalEpisodes:1}});
   const project={characters,categoryId:'microdrama',scenes:pkg.scenes};
   expect(pkg.validationReport.microdramaQualityRuleCompliant).toBe(true);
@@ -33,9 +32,6 @@ it('groups alternating speakers, preserves handoff and keeps editing text out of
   expect(text).toContain('PAK HASAN (berbisik)');
   expect(text).not.toContain('BERSAMBUNG');
   expect(buildPreviousEpisodeBridgeContext(project).lastState).toContain('jasnya basah');
-  const muse=buildMusePrompts(project,pkg.imagePromptJson,pkg.videoPromptJson,true,'text').full();
-  expect(muse).toContain('Lightning reveals');
-  expect(muse).not.toContain('BERSAMBUNG');
   expect(JSON.stringify(pkg.videoPromptJson)).not.toContain('BERSAMBUNG');
   expect(shotNotes(scenes[3].script,true,true).endCard).toBe('BERSAMBUNG…');
   expect(shotNotes(scenes[3].script,false,true).endCard).toBe('');

@@ -8,7 +8,6 @@ import { dramas, findDrama, fightStyles } from '@/lib/flowstoryboard/drama-catal
 import { resolveStyleSpec } from '@/lib/flowstoryboard/kids-animation-prompt.mjs';
 import { compileCanonicalStoryboardBlueprint } from '@/lib/flowstoryboard/storyboard-fast-compiler.mjs';
 import { buildStoryboardRenderPrompt } from '@/lib/flowstoryboard/storyboard-image-renderer.mjs';
-import { buildMusePrompts } from '@/lib/muse-prompts';
 import type {Project,StoryboardImagePromptJSON,StoryboardVideoPromptJSON} from '@/types';
 
 describe('Studio gallery', () => {
@@ -42,7 +41,7 @@ describe('Studio gallery', () => {
     expect(video.negative_prompt).toContain('texture flicker');
     expect(image.negative_prompt).toContain(styleSpec.negativePrompt.split(',')[0].trim());
   });
-  it('repairs only continuous poses and sends equipment to rendering, video and Muse',()=>{
+  it('repairs only continuous poses and sends equipment to rendering and video',()=>{
     const scene = { englishAction:'Sinta dodges the strike.', englishEquipment:'Red sash tied on her left hip.', negativePrompt:'custom visual restriction' };
     const result = compileCanonicalStoryboardBlueprint({scenes:[
       {...scene,fightState:{start:'Guard up',end:'Left foot forward'}},
@@ -60,6 +59,5 @@ describe('Studio gallery', () => {
     const prompt = buildStoryboardRenderPrompt({categoryId:project.categoryId,imagePromptJson:image,scenes:project.scenes});
     expect(prompt).toContain('Left foot forward');
     expect(prompt).toContain(scene.englishEquipment);
-    expect(buildMusePrompts(project,image,video,false,'image').clips[1].prompt()).toContain('Left foot forward');
   });
 });
