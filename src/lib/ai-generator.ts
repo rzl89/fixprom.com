@@ -1,3 +1,4 @@
+import { affiliateExclusions } from './flowstoryboard/affiliate-video.mjs';
 import {fetchWithOpenRouter} from '@/lib/openrouter-selection';
 import { compileBrief } from './creative-brief.mjs';
 import type {
@@ -539,7 +540,7 @@ export async function developStoryFromIdea(
   const resolvedStyleId = options?.visualStyle || idea.visualStyle || 'cinematic_realistic';
   const resolvedStyleSpec = getVisualStyleById(resolvedStyleId);
   const resolvedStyleNeg = getStyleNegativePrompt(resolvedStyleSpec.id);
-  const resolvedCategoryNeg = getCategoryNegativePrompt(idea.categoryId);
+  const resolvedCategoryNeg = affiliateExclusions(idea.categoryId, idea.affiliateFormat, getCategoryNegativePrompt(idea.categoryId));
   const isKidsAnimationCategory = idea.categoryId === 'kids-animation';
   const isMicrodramaCategory = idea.categoryId === 'microdrama';
   // Time Travel host photos are visual references for the separate paid image render only.

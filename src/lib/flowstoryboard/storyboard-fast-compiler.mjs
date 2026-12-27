@@ -1,3 +1,4 @@
+import { affiliateDirection, affiliateExclusions, applyAffiliateFormat } from './affiliate-video.mjs';
 import { linkFightState, motionCue, visualExclusions, mergeVisualExclusions } from './visual-continuity.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
@@ -546,7 +547,10 @@ export function compileCanonicalStoryboardBlueprint(
   });
   const styleKeywords = isTravel ? contextualizeWitnessStyle(styleSpec.promptKeywords, { lunar: lunarWitness }) : styleSpec.promptKeywords;
   const resolvedStyleLabel = `${styleSpec.label} — ${styleKeywords}`;
-  const catNegative = getCategoryNegativePrompt(categoryId);
+  const format = idea?.affiliateFormat;
+  const formatDirection = affiliateDirection(categoryId, format);
+  const mirrorView = formatDirection && format === 'mirror';
+  const catNegative = affiliateExclusions(categoryId, format, getCategoryNegativePrompt(categoryId));
   const styleNegativeClause = [styleSpec.negativePrompt, catNegative, lunarWitness ? 'atmospheric fog, mist, clouds, exposed unsealed pressure helmet, airborne sound' : ''].filter(Boolean).join(', ');
   const voAudioQualityNegClause = includeVoiceover
     ? ', rushed fast-talking voiceover, cut-off speech at end of video, slurred mumbled words, camera or stage directions spoken aloud, lip-sync on back-turned character, loud 0dBFS clipping vocals drowning environmental SFX'
@@ -1025,6 +1029,11 @@ export function compileCanonicalStoryboardBlueprint(
     });
 
     const compiled = compiledScenes.at(-1);
+    if (formatDirection) {
+      compiled.imagePrompt += ' ' + formatDirection;
+      compiled.videoPrompt += ' ' + formatDirection;
+      compiled.negativePrompt = affiliateExclusions(categoryId, format, compiled.negativePrompt);
+    }
     compiled.imagePrompt += gearNote;
     if (fight && !compiled.imagePrompt.includes(fight.start)) compiled.imagePrompt += stillDirection;
     if (fight && !compiled.videoPrompt.includes(fight.end)) compiled.videoPrompt += motionDirection;
@@ -1284,7 +1293,7 @@ export function compileCanonicalStoryboardBlueprint(
           ...(expectedPanelCount > 1
             ? {
                 single_frame_i2v_rule:
-                  'STRICTLY SINGLE FULL-SCREEN 9:16/16:9 CAMERA VIEW PER SCENE: Feed ONLY a single cropped panel image (zero grid borders, zero corner numbers 1..9) into Image-to-Video. NEVER animate a multi-panel collage sheet! Keep scenes MIRROR-FREE behind the presenter so no twin reflection clone holding a phone appears.',
+                  'STRICTLY SINGLE FULL-SCREEN 9:16/16:9 CAMERA VIEW PER SCENE: Feed ONLY a single cropped panel image (zero grid borders, zero corner numbers 1..9) into Image-to-Video. NEVER animate a multi-panel collage sheet!' + (mirrorView ? '' : ' Keep scenes MIRROR-FREE behind the presenter so no twin reflection clone holding a phone appears.'),
               }
             : {}),
           style: resolvedStyleLabel,
@@ -1330,7 +1339,7 @@ export function compileCanonicalStoryboardBlueprint(
                 },
           },
           consistency_lock: imagePromptJson.global_consistency.anchor_description,
-          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, multi-panel collage grid, split screen borders, corner panel numbers 1 2 3 4${isAffiliateDirectCompiler ? ', background floor mirror, arched mirror reflection, twin clone holding phone in mirror, mismatched reflection pose' : ''}, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
+          negative_prompt: `no morphing product shape, no style drift, no new panels appearing, multi-panel collage grid, split screen borders, corner panel numbers 1 2 3 4${isAffiliateDirectCompiler && !mirrorView ? ', background floor mirror, arched mirror reflection, twin clone holding phone in mirror, mismatched reflection pose' : ''}, no extra limbs, no watermark, no text artifacts beyond specified on_screen_text, no camera shake unless requested${catNegative ? `, ${catNegative}` : ''}${voAudioQualityNegClause}`,
         }
       : {
           task: videoTaskDescription,
@@ -1412,10 +1421,12 @@ export function compileCanonicalStoryboardBlueprint(
       finalVideoPromptJson.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';
     }
   }
-  imagePromptJson.negative_prompt = mergeVisualExclusions(imagePromptJson.negative_prompt, styleNegativeClause,
+  imagePromptJson.negative_prompt = mergeVisualExclusions(catNegative, imagePromptJson.negative_prompt, styleNegativeClause,
     visualExclusions(categoryId, styleSpec.id, compiledScenes));
-  finalVideoPromptJson.negative_prompt = mergeVisualExclusions(finalVideoPromptJson.negative_prompt,
+  finalVideoPromptJson.negative_prompt = mergeVisualExclusions(catNegative, finalVideoPromptJson.negative_prompt,
     styleNegativeClause, visualExclusions(categoryId, styleSpec.id, compiledScenes, true));
+  applyAffiliateFormat(imagePromptJson, categoryId, format);
+  applyAffiliateFormat(finalVideoPromptJson, categoryId, format);
   const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];

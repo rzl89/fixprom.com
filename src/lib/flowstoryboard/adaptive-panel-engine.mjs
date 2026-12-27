@@ -825,6 +825,7 @@ export function buildKeyframeInterpolationSpec({
  * Builds exact layout instructions for `gpt-6.1-terra` `/v1/responses` image rendering across 1, 2, 4, 6, 8, and 9 panels.
  */
 export function buildAdaptiveImageRenderGridInstruction({
+  mirrorView = false,
   panelCount = 8,
   aspectRatio = '9:16',
   categoryId = '',
@@ -862,7 +863,9 @@ export function buildAdaptiveImageRenderGridInstruction({
   }
 
   const isCommercialClean = isCommercialCategory(String(categoryId || '').trim().toLowerCase());
-  const affiliateAntiMirrorClause = isCommercialClean
+  const affiliateAntiMirrorClause = mirrorView && categoryId === 'affiliate-marketing'
+    ? 'Show a single coherent reflection with no duplicate creator, panel numbers, badges, labels or headers.'
+    : isCommercialClean
     ? 'STRICT ZERO-BADGE & ANTI-MIRROR-CLONE RULES: DO NOT draw any panel number badges (1..9), corner digits, headers, or text labels inside the panels! Keep backgrounds bright sunlit studio / cream linen curtains / clean interior walls WITHOUT any background floor mirror or arched mirror that creates mismatched twin mirror-selfie reflections.'
     : '';
 

@@ -547,7 +547,8 @@ const StudioSession: React.FC = () => {
       ? currentProject.selectedIdea.storyboardType
       : initialViralPreset.storyboardType
   );
-  const [affiliateStyle, setAffiliateStyle] = useState('auto');
+  const [affiliateStyle, setAffiliateStyle] = useState(() =>
+    (isHydratingMatchingProject && currentProject?.selectedIdea?.affiliateFormat) || 'vlog');
   const [affiliateCta, setAffiliateCta] = useState('');
   const [productBrandName, setProductBrandName] = useState<string>('');
   const [isReferenceBundleEnabled, setIsReferenceBundleEnabled] = useState<boolean>(() =>
@@ -769,7 +770,7 @@ const StudioSession: React.FC = () => {
   const styleRecommendation = useMemo(() => {
     const dramaMode = selectedCategoryId === 'microdrama';
     const auto = !dramaMode && draft.mode !== 'own' && !['time-travel','affiliate-marketing'].includes(selectedCategoryId);
-    const template = auto && selectedTemplateId ? findCategoryTemplateById(selectedCategoryId, selectedTemplateId, 'id') : null;
+    const template = auto && selectedCategoryId !== 'product-story' && selectedTemplateId ? findCategoryTemplateById(selectedCategoryId, selectedTemplateId, 'id') : null;
     return studioStyle({
       categoryId: selectedCategoryId,
       subcategoryId: auto ? '' : selectedSubcatId,
@@ -826,7 +827,10 @@ const StudioSession: React.FC = () => {
   const isUsingManualOverride =
     manualVisualStyle !== null &&
     manualVisualStyle.forCategoryId === selectedCategoryId;
-  const visualStyle: VisualStyle = isUsingManualOverride
+  const affiliateLook = VISUAL_STYLES.find(style => style.id === affiliateStyle);
+  const visualStyle: VisualStyle = selectedCategoryId === 'affiliate-marketing'
+    ? (affiliateLook?.id as VisualStyle || 'ugc_handheld')
+    : isUsingManualOverride
     ? manualVisualStyle.style
     : styleRecommendation.styleId;
   const isAutoRecommendedStyle = !isUsingManualOverride || visualStyle === styleRecommendation.styleId;
@@ -930,12 +934,21 @@ const StudioSession: React.FC = () => {
   const dialogLanguage = resolveCategoryDialogueLanguage(activeCategory.id, preferredDialogLanguage);
   const isMicrodramaCategory = isPrimaryMicrodramaCategory(activeCategory.id);
   const isAffiliate = activeCategory.id === 'affiliate-marketing';
-  const affiliateStyles = productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options;
+  const affiliateStyles = [
+    ...productFields('affiliate-marketing').find(f => f.id === 'visualStyleId')!.options,
+    { id: 'mirror', label: t('Menghadap Cermin', 'Mirror Selfie') },
+  ];
+  const affiliateLabel = affiliateLook?.name || affiliateStyles.find(o => o.id === affiliateStyle)?.label;
+  const affiliatePreview = affiliateStyle === 'mirror'
+    ? '/previews/studio/affiliate-mirror.webp'
+    : getVisualStyleById(visualStyle).sampleImageUrl;
   const isTravel = activeCategory.id === 'time-travel';
   const [travelCamera, setTravelCamera] = useState<CameraPerspectiveMode>(() =>
     isHydratingMatchingProject && currentProject?.categoryId === 'time-travel' &&
     ['vlog_host','first_person_pov'].includes(currentProject.cameraMode || '') ? currentProject.cameraMode! : 'auto');
-  const cameraMode = isTravel ? travelCamera : generalCameraMode;
+  const cameraMode = isAffiliate
+    ? (affiliateStyle === 'pov' ? 'first_person_pov' : 'auto')
+    : isTravel ? travelCamera : generalCameraMode;
   const [travelSources, setTravelSources] = useState<{title:string;text:string;url:string}[] | null>(null);
   const dramaCast=isMicrodramaCategory?drama.cast.map(({name,role,relationship,photo},i)=>({
     name,role,relationship,photo:hasVisualBundleAccess && i>=2?photo:undefined,
@@ -1300,7 +1313,7 @@ const StudioSession: React.FC = () => {
 
     setDraft(newDraft());
     setSelectedTemplateId('');
-    setAffiliateStyle('auto');
+    setAffiliateStyle('vlog');
     setAffiliateCta('');
     setSelectedSubcatId('');
     setAdditionalTheme(options?.nextIdeaText ?? '');
@@ -1404,7 +1417,7 @@ const StudioSession: React.FC = () => {
     setEnhanceOriginalSeed(saved?.enhanceOriginalSeed ?? '');
     setEnhanceVariations(saved?.enhanceVariations ?? []);
     setProductBrandName(saved?.productBrandName ?? '');
-    setAffiliateStyle(saved?.affiliateStyle ?? 'auto');
+    setAffiliateStyle(saved?.affiliateStyle ?? 'vlog');
     setAffiliateCta(saved?.affiliateCta ?? '');
     setIsReferenceBundleEnabled(saved?.isReferenceBundleEnabled ?? false);
     setUploadedModelImage(saved?.uploadedModelImage ?? null);
@@ -1908,7 +1921,7 @@ const StudioSession: React.FC = () => {
     }
     const facts = isAffiliate ? affiliateFacts(additionalTheme, affiliateCta) : [];
     const isFantasyCategory = activeCategory.id === 'fantasy-mythology';
-    const selectedTemplate = automatic
+    const selectedTemplate = automatic && activeCategory.id !== 'product-story'
       ? findCategoryTemplateById(activeCategory.id, selectedTemplateId, language === 'en' ? 'en' : 'id')
       : null;
     const variationSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -2039,11 +2052,12 @@ const StudioSession: React.FC = () => {
       const templateDrama = isMicrodramaCategory && findDrama(drama.id);
       if (templateDrama) manualIdea.title = templateDrama.title;
       manualIdea.dramaCast=dramaCast;
+      if (isAffiliate) manualIdea.affiliateFormat = affiliateStyle;
       manualIdea.userBrief = isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : isAffiliate
         ? JSON.stringify({
             product: productBrandName.trim(),
             listingFacts: facts,
-            format: affiliateStyles.find(o => o.id === affiliateStyle)?.label,
+            format: affiliateLabel,
             speech: dialogueMode === 'auto' ? 'Kreator berbicara langsung saat demonstrasi' : dialogueMode,
             callToAction: affiliateCta.trim() || 'Ajakan ringan sesuai produk',
           })
@@ -4549,7 +4563,7 @@ const StudioSession: React.FC = () => {
                           setSelectedEpisodeCountMode('manual');
                           setSelectedEpisodeCount(n as EpisodeCountPreset);
                         }}/>
-                      {draft.mode !== 'own' && (
+                      {activeCategory.id !== 'product-story' && draft.mode !== 'own' && (
                         <CategoryTemplatePicker
                           categoryId={activeCategory.id}
                           selectedId={selectedTemplateId}
@@ -4715,26 +4729,36 @@ const StudioSession: React.FC = () => {
                     />
                   )}
 
-                  {isAffiliate && gallery}
                   {isAffiliate ? (
                     <>
-                      <fieldset className="space-y-2">
-                        <legend className="text-sm font-semibold">{t('Gaya video', 'Video style')}</legend>
-                        <div className="flex flex-wrap gap-2">
-                          {affiliateStyles.map(({id,label}) => (
-                            <button type="button" key={id} aria-pressed={affiliateStyle === id}
-                              className={`rounded-xl border px-4 py-2.5 text-sm font-medium cursor-pointer ${affiliateStyle === id ? 'bg-ink border-ink text-paper' : 'bg-white border-paper-line text-ink hover:border-ink'}`}
-                              onClick={() => {
-                                setAffiliateStyle(id);
-                                setCameraMode(id === 'pov' ? 'first_person_pov' : id === 'auto' ? 'auto' : 'vlog_host');
-                              }}>
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
                       <details className="rounded-xl border border-paper-line p-3">
                         <summary className="cursor-pointer text-sm font-semibold">{t('Pengaturan lanjutan', 'Advanced settings')}</summary>
+                        <div className="mt-4 space-y-3">
+                          <label className="block text-sm font-semibold">
+                            {t('Gaya visual', 'Visual style')}
+                            <select className="mt-2 block w-full rounded-xl border border-paper-line bg-white p-3 font-normal"
+                              value={affiliateStyle} onChange={e => setAffiliateStyle(e.target.value)}>
+                              {affiliateStyles.map(({id,label}) => (
+                                <option key={id} value={id}>{label}{id === 'vlog' ? t(' (Bawaan)', ' (Default)') : ''}</option>
+                              ))}
+                              <optgroup label={t('Gaya visual lainnya', 'Other visual styles')}>
+                                {VISUAL_STYLES.filter(s => s.id !== 'ugc_handheld').map(s =>
+                                  <option key={s.id} value={s.id}>{s.name}</option>)}
+                              </optgroup>
+                            </select>
+                          </label>
+                          <figure className="flex flex-wrap items-center gap-4 rounded-xl bg-paper-subtle p-3">
+                            <img className="w-32 rounded-lg" src={affiliatePreview} alt={affiliateLabel} loading="lazy" />
+                            <figcaption className="min-w-0 flex-1 basis-40 text-sm">
+                              <strong>{affiliateLabel}</strong>
+                              <p className="mt-1">{affiliateStyle === 'mirror'
+                                ? t('Kreator merekam pantulannya di cermin sambil memperlihatkan produk. Ponsel berada di sisi wajah agar produk terlihat jelas.',
+                                    'The creator films their reflection with the phone beside their face, keeping the product in view.')
+                                : affiliateLook?.description || t('Rekaman ponsel dengan cahaya alami, gerak tangan ringan, dan detail produk yang jelas.',
+                                    'Handheld phone footage with natural light, subtle motion and clear product details.')}</p>
+                            </figcaption>
+                          </figure>
+                        </div>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Select label={t('Rasio', 'Aspect ratio')} value={platform}
                             onChange={e => setPlatform(e.target.value as Platform)}

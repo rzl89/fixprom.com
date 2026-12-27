@@ -1,3 +1,4 @@
+import { affiliateDirection, affiliateExclusions, mirrorInstructions } from '../src/lib/flowstoryboard/affiliate-video.mjs';
 import { isOpenRouterKey, makeOpenRouterFetch } from '../src/lib/openrouter-byok.mjs';
 import { contextualizeWitnessStyle, validateWitnessStateChain } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.mjs';
@@ -331,6 +332,7 @@ export function buildStaticFirstIdeasSystemPrompt({
  * visual style, camera mode, episodic bridge, and vision grounding at the tail without losing a single creative rule.
  */
 export function buildStaticFirstStorySystemPrompt({
+  affiliateFormat,
   isAdOrAffiliate = false,
   categoryId = '',
   categorySystemPrompt = '',
@@ -389,8 +391,10 @@ export function buildStaticFirstStorySystemPrompt({
 
 ${staticBlueprintSchema}`;
 
+  const formatDirection = affiliateDirection(categoryId, affiliateFormat);
+  const adapt = formatDirection && affiliateFormat === 'mirror' ? mirrorInstructions : text => text;
   const categoryStaticBlock = [
-    webBrief(categoryId,resolvedCategoryPrompt,activeSlotCount,includeVoiceover),
+    adapt(webBrief(categoryId,resolvedCategoryPrompt,activeSlotCount,includeVoiceover)),
     categoryId === 'affiliate-marketing' ? COMMERCIAL_STORY :
       categoryId === 'product-story' ? COMMERCIAL_STORY.replace('For affiliate content show the product in use immediately.', 'Reveal the brand through controlled framing and a precise product action.') : null,
     staticBlueprintContract,
@@ -436,7 +440,9 @@ ${staticBlueprintSchema}`;
     buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount, timeTravelContext),
     buildTimeTravelDialogueDirective(categoryId, 'story', timeTravelContext),
     episodicStoryDirective ? episodicStoryDirective.trim() : null,
-    visionDirectives ? visionDirectives.trim() : null,
+    visionDirectives ? adapt(visionDirectives.trim()) : null,
+    formatDirection || null,
+    formatDirection && 'Plan natural cuts across the available shots, adapting to the product. When speech is enabled use a conversational voice and a short closing invitation.',
     isAdOrAffiliate ? [
       commercialCopyDirection(categoryId, totalSec, includeVoiceover),
       includeVoiceover && spec.maxTotalVoWords && 'Maximum '+spec.maxTotalVoWords+' spoken words total.',
@@ -2357,7 +2363,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       // Visual Style & Target Model resolution (full render keywords + style & category negative prompts)
       const styleSpec = resolveStyleSpec(payload?.visualStyle || idea?.visualStyle || 'cinematic_realistic');
       const resolvedVisualStyle = `${styleSpec.label} — ${ideaCatId === 'time-travel' ? contextualizeWitnessStyle(styleSpec.promptKeywords) : styleSpec.promptKeywords}`;
-      const catNegative = getCategoryNegativePrompt(ideaCatId);
+      const catNegative = affiliateExclusions(ideaCatId, idea?.affiliateFormat, getCategoryNegativePrompt(ideaCatId));
       const styleNegativeClause = [styleSpec.negativePrompt, catNegative].filter(Boolean).join(', ');
       const resolvedTargetModel = payload?.targetModel || idea?.targetModel || targetModel || 'universal-neutral';
       const resolvedProductBrand = payload?.productBrandName || idea?.productBrandName || '';
@@ -2519,6 +2525,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           });
 
       const { systemPrompt } = buildStaticFirstStorySystemPrompt({
+        affiliateFormat: idea?.affiliateFormat,
         isAdOrAffiliate,
         categoryId: ideaCatId,
         categorySystemPrompt,
@@ -2566,7 +2573,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         ? idea.storyBeats.length > 0
         : Boolean(String(idea?.storyBeats || '').trim()));
 
-      const serverTemplateId = String(payload?.templateId || '').trim();
+      const serverTemplateId = ideaCatId === 'product-story' ? '' : String(payload?.templateId || '').trim();
       const serverTemplateItem = serverTemplateId
         ? findSharedCategoryTemplateById(ideaCatId, serverTemplateId, payload?.uiLanguage === 'en' ? 'en' : 'id')
         : null;

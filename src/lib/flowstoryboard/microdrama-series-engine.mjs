@@ -1,3 +1,4 @@
+import { affiliateDirection } from './affiliate-video.mjs';
 import { motionCue } from './visual-continuity.mjs';
 import { PRODUCT_CONTINUITY, isCommercialCategory, groupShots, speechCost } from './commercial-continuity.mjs';
 /**
@@ -1299,6 +1300,7 @@ function ensureTerminalPunctuation(text = '') {
  * or Google Flow targets > 8s. Zero extra manual user parameters required.
  */
 export function buildContinuousClipSegmentsPack({
+  affiliateFormat,
   scenes = [],
   characters = [],
   worldBible = null,
@@ -1316,6 +1318,8 @@ export function buildContinuousClipSegmentsPack({
   productBrandName = '',
   panelCount = 0,
 } = {}) {
+  const formatDirection = affiliateDirection(categoryId, affiliateFormat);
+  const mirrorView = formatDirection && affiliateFormat === 'mirror';
   const segSpec = computeAutoClipSegmentationSpec(totalSeconds, targetModel);
   const safeScenes = Array.isArray(scenes) && scenes.length > 0 ? scenes : [];
   const totalPanels = Math.max(1, panelCount || safeScenes.length || 8);
@@ -1346,7 +1350,8 @@ export function buildContinuousClipSegmentsPack({
   const envAnchor = String(
     worldBible?.englishEnvironment ||
       worldBible?.description ||
-      (isAffiliateOrCommercial
+      (mirrorView ? 'Sunlit room with one wall mirror'
+        : isAffiliateOrCommercial
         ? 'Clean bright interior studio / warm sunlit backdrop with zero background mirrors or visual clutter'
         : isKDrama
         ? 'Cohesive contemporary cinematic interior/exterior environment with consistent lighting temperature'
@@ -1572,7 +1577,8 @@ export function buildContinuousClipSegmentsPack({
       }.`,
       continuityOut,
       audioPromptBlock,
-      isAffiliateOrCommercial
+      formatDirection,
+      isAffiliateOrCommercial && !mirrorView
         ? 'STRICT GUARDRAILS: Zero background mirrors (no mirror-selfie clones), zero collage grid borders, zero corner numbers, zero on-screen text overlays or captions.'
         : 'STRICT GUARDRAILS: Zero morphing drift, zero collage grid borders, zero corner numbers, zero baked subtitles or watermark.',
     ]

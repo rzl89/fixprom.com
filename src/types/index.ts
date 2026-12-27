@@ -417,6 +417,7 @@ export interface TimeTravelLocationItem {
 }
 
 export interface ContentIdea {
+  affiliateFormat?: string;
   dramaCast?: import('../lib/flowstoryboard/drama-catalog.mjs').DramaRole[];
   id: string;
   title: string;
@@ -720,6 +721,8 @@ export interface StoryboardIngredientRef {
 }
 
 export interface StoryboardImagePromptJSON {
+  affiliate_format?: string;
+  camera_direction?: string;
   task: string;
   style: string;
   aspect_ratio: string;
@@ -765,6 +768,8 @@ export interface StoryboardTimelineEntry {
 }
 
 export interface StoryboardVideoPromptJSON {
+  affiliate_format?: string;
+  camera_direction?: string;
   task: string;
   category_id?: string;
   storyboard_reference_rule?: string;

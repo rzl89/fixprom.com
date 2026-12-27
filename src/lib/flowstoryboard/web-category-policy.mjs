@@ -1,3 +1,4 @@
+import { affiliateExclusions } from './affiliate-video.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { webSubcategories } from './web-subcategories.mjs';
 import {
@@ -217,6 +218,10 @@ export function renderIssue(id, image, scenes = [], camera = 'auto', speech, cou
     if (id === 'time-travel' && camera === 'first_person_pov' && /\bselfie\b/i.test(p.shot_type || ''))
       return 'camera';
   }
-  if (image.category_id && !image.negative_prompt?.includes(getCategoryNegativePrompt(id))) return 'negative';
+  if (image.category_id) {
+    const required = affiliateExclusions(id, image.affiliate_format, getCategoryNegativePrompt(id));
+    const actual = new Set(String(image.negative_prompt || '').split(',').map(item => item.trim().toLowerCase()));
+    if (required.split(',').some(item => item.trim() && !actual.has(item.trim().toLowerCase()))) return 'negative';
+  }
   return '';
 }

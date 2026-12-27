@@ -1420,6 +1420,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     : { clipDurationSeconds: 6, items: [], copyAllBatchText: '' };
 
   const continuousClipsPack = buildContinuousClipSegmentsPack({
+    affiliateFormat: currentProject.selectedIdea?.affiliateFormat,
     scenes,
     characters: currentProject.characters || [],
     worldBible: currentProject.worldBible || null,

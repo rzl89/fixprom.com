@@ -1,3 +1,4 @@
+import { affiliateDirection } from './flowstoryboard/affiliate-video.mjs';
 import { motionCue } from './flowstoryboard/visual-continuity.mjs';
 import type { Project, StoryboardImagePromptJSON, StoryboardVideoPromptJSON } from '@/types';
 import { buildPanelTimelineSpec } from './flowstoryboard/video-duration.mjs';
@@ -92,7 +93,7 @@ export function buildMusePrompts(project: Project, image: StoryboardImagePromptJ
   const style = clean(video.style || image.style).replace(/^\d+ — /, '').split(' — ')[0].replaceAll('_', ' ');
   const ratio = video.aspect_ratio || image.aspect_ratio;
   const look = prose(style && 'Use ' + (/^[aeiou]/i.test(style) ? 'an ' : 'a ') + style.toLowerCase() + ' style', ratio && 'Frame the video in ' + ratio);
-  const direction = museDirections[categoryId] || 'Keep the action and its consequences easy to follow.';
+  const direction = affiliateDirection(categoryId, project.selectedIdea?.affiliateFormat || video.affiliate_format) || museDirections[categoryId] || 'Keep the action and its consequences easy to follow.';
   const continuity = 'Keep faces, clothing and objects consistent as the action unfolds.';
   const intro = mode === 'image'
     ? 'Animate each matching reference in order, one full screen image at a time. Preserve the opening pose and framing. Never show the storyboard grid'

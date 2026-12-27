@@ -823,6 +823,7 @@ declare module '@/lib/flowstoryboard/microdrama-series-engine.mjs' {
   }
 
   export function buildContinuousClipSegmentsPack(params?: {
+    affiliateFormat?: string;
     scenes?: Scene[];
     characters?: CharacterBible[];
     worldBible?: WorldBible | null;

@@ -1,3 +1,4 @@
+import { applyAffiliateFormat } from './flowstoryboard/affiliate-video.mjs';
 import { visualExclusions, mergeVisualExclusions, motionCue } from './flowstoryboard/visual-continuity.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, PRODUCT_CONTINUITY } from './flowstoryboard/commercial-continuity.mjs';
 import type {
@@ -690,6 +691,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const image = compileImage(project);
   const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle;
   image.negative_prompt = mergeVisualExclusions(image.negative_prompt, visualExclusions(project.categoryId,style,project.scenes));
+  applyAffiliateFormat(image, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialImage(image) : image;
 }
 
@@ -1114,6 +1116,7 @@ export function generateStoryboardVideoJson(
     return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc),
       state && ('Start with ' + state.start + '. End with ' + state.end + '.')].filter(Boolean).join(' ') };
   });
+  applyAffiliateFormat(video, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialVideo(video) : video;
 }
 

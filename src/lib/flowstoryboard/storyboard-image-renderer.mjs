@@ -1,3 +1,4 @@
+import { affiliateDirection, affiliateExclusions } from './affiliate-video.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
 import { dramaReferences } from './drama-production.mjs';
@@ -213,7 +214,9 @@ export function buildStoryboardRenderPrompt({
   const normCamMode = String(cameraMode || 'auto').trim().toLowerCase();
   const isStylized = isStylizedArtStyle(style, categoryId);
   // Keep category exclusions even on older projects. Never truncate them behind grid rules.
-  const exclusions = getCategoryNegativePrompt(categoryId);
+  const format = imagePromptJson.affiliate_format;
+  const formatDirection = affiliateDirection(categoryId, format);
+  const exclusions = affiliateExclusions(categoryId, format, getCategoryNegativePrompt(categoryId));
   const negativeGuardrail = [exclusions, String(imagePromptJson?.negative_prompt || '').replace(exclusions, '')]
     .filter(Boolean).join(', ').replace(/,\s*$/, '');
 
@@ -258,7 +261,8 @@ export function buildStoryboardRenderPrompt({
           ttLocation && lockMode === 'face_only_adaptive'
             ? `- ERA WARDROBE INTEGRATION: ${ttLocation.eraWardrobeHint}.`
             : null,
-          resolveAiImageToolActingBlock(categoryId, lockMode, normCamMode),
+          formatDirection ? 'Maintain identity whenever visible. Show a natural reaction to the product in use.'
+            : resolveAiImageToolActingBlock(categoryId, lockMode, normCamMode),
         ]
           .filter(Boolean)
           .join('\n')
@@ -270,6 +274,7 @@ export function buildStoryboardRenderPrompt({
       cameraMode: normCamMode,
     });
     refDirectives.push(
+      formatDirection ? 'Maintain the same creator and wardrobe whenever visible.' :
       travel ? 'Keep the host recognizable when visible. Show the physical response through posture, grip, gaze and clothing.' : `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
     );
   }
@@ -361,6 +366,7 @@ export function buildStoryboardRenderPrompt({
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({
+    mirrorView: format === 'mirror',
     panelCount: totalPanels,
     aspectRatio,
     categoryId,
@@ -377,7 +383,7 @@ export function buildStoryboardRenderPrompt({
   return [
     gridInstruction,
     isCommercialCategory(categoryId) ? PRODUCT_CONTINUITY : null,
-    cameraPerspectiveLock,
+    formatDirection || cameraPerspectiveLock,
     refDirectives.length > 0 ? refDirectives.join('\n\n') : null,
     `VISUAL STYLE (${aspectRatio} framing feel — strictly obey art medium): ${style}`,
     `GLOBAL SUBJECT CONTINUITY: ${anchor}`,
