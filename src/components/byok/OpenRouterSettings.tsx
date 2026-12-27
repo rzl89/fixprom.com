@@ -1,41 +1,90 @@
-import React,{useEffect,useState} from 'react';
-import {supabase} from '@/lib/supabase';
-import {useByokStore} from '@/stores/byok-store';
-import {readOpenRouterSelection,saveOpenRouterSelection,type OpenRouterSelection} from '@/lib/openrouter-selection';
-type Model={id:string;name:string};
-export function OpenRouterSettings(){
- const credentials=useByokStore(s=>s.credentials);
- const invoke=useByokStore(s=>s.renderfulInvoke);
- const ready=credentials.some(c=>c.providerId==='openrouter'&&c.status==='active');
- const [uid,setUid]=useState('');
- const [selection,setSelection]=useState<OpenRouterSelection>({enabled:false,textModel:'',imageModel:''});
- const [textModels,setTextModels]=useState<Model[]>([]);
- const [imageModels,setImageModels]=useState<Model[]>([]);
- const [message,setMessage]=useState('');
- const [loading,setLoading]=useState(false);
- useEffect(()=>{void supabase.auth.getSession().then(({data:{session}})=>{if(session?.user?.id){setUid(session.user.id);setSelection(readOpenRouterSelection(session.user.id));}});},[]);
- const load=async()=>{
-  setLoading(true);setMessage('');
-  try{
-   const [a,b]=await Promise.all([invoke({byokAction:'openrouter_catalog',service:'text'}),invoke({byokAction:'openrouter_catalog',service:'image-to-image'})]);
-   if(!a.ok||!b.ok){setMessage('Katalog OpenRouter tidak dapat dimuat. Periksa koneksi API key.');return;}
-   setTextModels(Array.isArray(a.data?.models)?a.data.models:[]);setImageModels(Array.isArray(b.data?.models)?b.data.models:[]);
-  }finally{setLoading(false);}
- };
- const save=(enabled:boolean)=>{
-  if(!uid||enabled&&(!ready||!textModels.some(m=>m.id===selection.textModel)||!imageModels.some(m=>m.id===selection.imageModel)))return;
-  const next={...selection,enabled};saveOpenRouterSelection(uid,next);setSelection(next);setMessage(enabled?'OpenRouter dipilih untuk permintaan Web Studio. Tidak ada fallback ke API Fixprom.':'Sumber standar Fixprom kembali dipilih; berlaku biaya kredit sesuai fitur.');
- };
- return <section className="rounded-xl border border-paper-line bg-white p-5 space-y-3">
-  <h2 className="font-display text-lg font-bold text-ink">OpenRouter untuk Web Studio</h2>
-  <p className="text-sm text-ink-secondary">Hubungkan API key OpenRouter pada kartu konektor. Pilih model teks (JSON dan vision) serta model gambar dengan referensi. Jika diaktifkan, permintaan Studio memakai saldo OpenRouter Anda; tidak ada kredit AI Fixprom untuk panggilan BYOK. Katalog model tidak menjamin akses atau saldo.</p>
-  <button type="button" className="rounded-md border border-paper-line px-3 py-2 text-sm" disabled={!ready||loading} onClick={()=>void load()}>{loading?'Memuat…':'Muat katalog resmi'}</button>
-  <div className="grid gap-3 sm:grid-cols-2">
-   <label className="text-sm">Model teks dan vision<select aria-label="Model teks OpenRouter" className="mt-1 block w-full min-w-0 rounded-md border border-paper-line p-2" value={selection.textModel} onChange={e=>setSelection({...selection,textModel:e.target.value})}><option value="">Pilih model</option>{textModels.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-   <label className="text-sm">Model gambar<select aria-label="Model gambar OpenRouter" className="mt-1 block w-full min-w-0 rounded-md border border-paper-line p-2" value={selection.imageModel} onChange={e=>setSelection({...selection,imageModel:e.target.value})}><option value="">Pilih model</option>{imageModels.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-  </div>
-  {selection.enabled&&<p className="text-xs break-words">Aktif pada browser ini: {selection.textModel} · {selection.imageModel}</p>}
-  <div className="flex flex-wrap gap-2"><button type="button" className="rounded-md bg-cinema-accent px-3 py-2 text-white text-sm" disabled={!ready||!textModels.some(m=>m.id===selection.textModel)||!imageModels.some(m=>m.id===selection.imageModel)} onClick={()=>save(true)}>Gunakan OpenRouter</button><button type="button" className="rounded-md border border-paper-line px-3 py-2 text-sm" onClick={()=>save(false)}>Gunakan Fixprom</button></div>
-  {message&&<p role="status" className="text-sm">{message}</p>}
- </section>;
+import { useState } from 'react';
+import { useByokStore } from '@/stores/byok-store';
+import { readOpenRouterSelection, saveOpenRouterSelection, type OpenRouterSelection } from '@/lib/openrouter-selection';
+
+type Model = { id: string; name?: string };
+const fields = [
+  ['textModel', 'Model teks dan vision', 'text'],
+  ['imageModel', 'Model gambar', 'image-to-image'],
+] as const;
+
+export function OpenRouterSettings({ uid, ready }: { uid: string; ready: boolean }) {
+  const invoke = useByokStore(s => s.renderfulInvoke);
+  const [saved, setSaved] = useState(() => readOpenRouterSelection(uid));
+  const [draft, setDraft] = useState(saved);
+  const [catalog, setCatalog] = useState<Record<'textModel' | 'imageModel', Model[]>>({ textModel: [], imageModel: [] });
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const valid = ready && !loading && fields.every(([key]) => catalog[key].some(m => m.id === draft[key]));
+
+  async function load() {
+    setLoading(true);
+    setMessage('');
+    try {
+      const [textModel, imageModel] = await Promise.all(fields.map(async ([,, service]) => {
+        const result = await invoke({ byokAction: 'openrouter_catalog', service });
+        const items = result.data?.models;
+        if (!result.ok || !Array.isArray(items) || !items.length) throw new Error();
+        return items as Model[];
+      }));
+      setCatalog({ textModel, imageModel });
+      setDraft(prev => ({
+        ...prev,
+        textModel: textModel.some(m => m.id === prev.textModel) ? prev.textModel : '',
+        imageModel: imageModel.some(m => m.id === prev.imageModel) ? prev.imageModel : '',
+      }));
+    } catch {
+      setCatalog({ textModel: [], imageModel: [] });
+      setMessage('Katalog belum tersedia. Periksa kunci OpenRouter dan coba lagi. Pengaturan aktif tetap sama.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function save(enabled: boolean) {
+    if (!uid || (enabled && !valid)) return;
+    const next: OpenRouterSelection = { ...(enabled ? draft : saved), enabled };
+    try {
+      saveOpenRouterSelection(uid, next);
+      setSaved(next);
+      setMessage(enabled ? 'Pengaturan Web Studio disimpan untuk akun ini di browser ini.' : 'Web Studio kembali memakai kredit Fixprom sesuai fitur.');
+    } catch {
+      setMessage('Pengaturan belum berubah. Izinkan penyimpanan di browser lalu coba lagi.');
+    }
+  }
+
+  if (!ready && !saved.enabled) return null;
+  return (
+    <div className="space-y-4 border-t border-paper-line pt-4 text-sm text-ink">
+      <p className="break-words font-semibold">
+        {saved.enabled ? `Web Studio memakai OpenRouter · ${saved.textModel} · ${saved.imageModel}` : 'Web Studio memakai kredit Fixprom'}
+      </p>
+      {ready ? <>
+        <p className="text-ink-secondary">Pilih model teks dengan dukungan JSON dan vision untuk ide, naskah, serta prompt storyboard. Model gambar harus menerima gambar referensi.</p>
+        <button type="button" className="min-h-11 rounded-xl border border-paper-line px-4 font-semibold disabled:opacity-50" disabled={loading} onClick={load}>
+          {loading ? 'Memuat…' : 'Muat katalog resmi'}
+        </button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fields.map(([key, label]) => (
+            <label key={key} className="min-w-0 text-xs font-semibold">{label}
+              <select aria-label={label + ' OpenRouter'} className="mt-1 block min-h-11 w-full rounded-xl border border-paper-line bg-paper px-3 text-base font-normal sm:text-sm"
+                value={draft[key]} disabled={loading || !catalog[key].length}
+                onChange={e => { setDraft({ ...draft, [key]: e.target.value }); setMessage(''); }}>
+                <option value="">Pilih model</option>
+                {catalog[key].map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-ink-secondary">Panggilan BYOK melalui OpenRouter memakai saldo OpenRouter dan 0 kredit Fixprom. Akses dan tarif mengikuti akun OpenRouter Anda.</p>
+      </> : <p role="alert">Kunci OpenRouter tidak aktif. Hubungkan ulang atau pilih Fixprom untuk melanjutkan.</p>}
+      <div className="flex flex-wrap gap-2">
+        {ready && <button type="button" className="min-h-11 rounded-xl bg-ink px-4 font-semibold text-paper disabled:opacity-50" disabled={!valid || (saved.enabled && draft.textModel === saved.textModel && draft.imageModel === saved.imageModel)} onClick={() => save(true)}>
+          {saved.enabled ? 'Simpan pilihan model' : 'Aktifkan untuk Web Studio'}
+        </button>}
+        {saved.enabled && <button type="button" className="min-h-11 rounded-xl border border-paper-line px-4" onClick={() => save(false)}>Kembali ke AI Fixprom</button>}
+      </div>
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
 }

@@ -13,8 +13,7 @@ import {
   Modal,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
-import { OpenRouterSettings } from '@/components/byok/OpenRouterSettings';
-import { RenderfulStudio } from '@/components/byok/RenderfulStudio';
+import { UnifiedByokStudio } from '@/components/byok/RenderfulStudio';
 import {
   KeyRound,
   ShieldCheck,
@@ -260,7 +259,7 @@ export const ByokPage: React.FC = () => {
                 BYOK untuk teks, gambar, dan video
               </h2>
               <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
-                Gunakan OpenRouter untuk teks dan analisis gambar di Web Studio. Untuk membuat gambar atau video, pilih penyedia sesuai layanan yang tersedia.
+                Hubungkan kunci API pribadi untuk memakai model pilihan Anda di Fixprom.
               </p>
             </div>
           </div>
@@ -283,7 +282,7 @@ export const ByokPage: React.FC = () => {
                 0 Kredit Fixprom untuk Gambar & Video BYOK
               </span>
               <p className="text-emerald-800/90 leading-relaxed text-xs">
-                Biaya pembuatan video ditagihkan langsung oleh penyedia model ke akun API Anda sendiri tanpa markup dari Fixprom.
+                Penyedia menagih biaya penggunaan langsung ke akun API Anda.
               </p>
             </div>
           </div>
@@ -309,11 +308,10 @@ export const ByokPage: React.FC = () => {
         </div>
       )}
 
-      <OpenRouterSettings />
-      <RenderfulStudio />
+      <UnifiedByokStudio />
 
       {/* Video Provider Connectors Grid */}
-      <div className="space-y-3">
+      <div id="byok-connectors" className="scroll-mt-20 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-sm font-bold text-ink">
             Katalog Konektor BYOK ({CONNECTABLE_BYOK_PROVIDERS.length} Penyedia)
