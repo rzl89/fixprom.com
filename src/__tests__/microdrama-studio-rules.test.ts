@@ -634,19 +634,12 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     }
   });
 
-  it('passes the exact per-panel word limits to the reviewer and auto-repairs a panel overflow once', () => {
+  it('uses the master script editor before moving the approved script to the grid', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf8');
-    expect(source).toContain('panelWordLimits: timelineSpec.panelSeconds.map((sec) => getMicrodramaPanelWordLimit(sec))');
-    expect(source).toContain('panelWordLimits[index] ?? getMicrodramaPanelWordLimit(timelineSpec.panelSeconds[index])');
-    expect(source).toContain('timing.panelWordLimits[panelIndex]');
-    expect(source).toContain('panelWordOverflow');
-    expect(source).toContain('canAutoRepair');
-    expect(source).toContain('alignmentRepairAttempted');
-    expect(source).toContain('for (let alignmentAttempt = 0; alignmentAttempt < 2; alignmentAttempt += 1)');
-    expect(source).toContain('pindahkan kalimat pendek UTUH ke panel bicara lain yang masih punya ruang');
-    // The old conflicting instruction ("preserve the draft, never shorten") must be gone.
-    expect(source).not.toContain("do not drop a supplied turn and do not shorten the episode's dialogue to fewer turns");
-    expect(source).not.toContain('a spoken turn may contain one to four short sentences by that same speaker');
+    expect(source).toContain('editing?editor:writer');
+    expect(source).toContain('checkScript(book,expectedPanelCount,totalSec)');
+    expect(source).not.toContain('timing.panelWordLimits[panelIndex]');
+    expect(source.indexOf('if(!approved)')).toBeLessThan(source.indexOf('rawParsed=storyboard('));
   });
 
   it('never reads timelineSpec before its declaration inside the develop_story handler', () => {

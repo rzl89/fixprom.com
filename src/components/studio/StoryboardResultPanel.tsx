@@ -1,3 +1,4 @@
+import { dramaVideo, scriptText } from '@/lib/flowstoryboard/drama-output.mjs';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -144,6 +145,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     useSubscriptionStore();
   const canRenderVisuals = canAccessVisualTools(subscription);
 
+  const [production, setProduction] = useState(false);
   const [activeTab, setActiveTab] = useState<'image_json' | 'video_json'>('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -237,7 +239,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         ...rawImageJson,
         panels: rawImageJson.panels.map((p, idx) => ({
           ...p,
-          time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
+          time_hint: scenes[idx]?.beats?.length ? scenes[idx].timeHint : `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
         })),
       }
     : rawImageJson;
@@ -259,7 +261,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         ? currentProject.masterStoryboardVideoPrompt
         : generateStoryboardVideoJson(currentProject, masterImageJson);
 
-  const masterVideoJson: StoryboardVideoPromptJSON = synchronizeVideoJsonDuration(
+  const masterVideoJson: StoryboardVideoPromptJSON = hasActiveMicrodramaScenes
+    ? dramaVideo(rawVideoJson, scenes)
+    : synchronizeVideoJsonDuration(
     commercial ? commercialVideo({ ...rawVideoJson, category_id: currentProject.categoryId }) : rawVideoJson,
     expectedDurationSec,
     panelCount
@@ -303,6 +307,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         }
       )
     : null;
+  const script = hasActiveMicrodramaScenes ? scriptText(currentProject, production) : '';
+  const downloadScript = () => {
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([script],{type:'text/plain;charset=utf-8'}));
+    link.download='Naskah-'+(production?'Produksi':'Cerita')+'-Ep-'+activeEpisodeNumber+'.txt';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
   const activeEpisodeRole = resolveEpisodeNarrativeRole(activeEpisodeNumber, totalSeriesEpisodes);
 
   const activeLosslessKey =
@@ -1399,7 +1411,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   });
 
   const handleDownloadTutorial = () => {
-    const text = formatFinalPromptUsageTutorialText(finalUsageTutorial, {
+    const text = hasActiveMicrodramaScenes
+      ? 'Gunakan Naskah Cerita untuk pembacaan bersama. Ikuti Naskah Produksi saat merekam setiap adegan. Pertahankan urutan balasan dan jeda. Hanya pemeran yang berbicara menggerakkan bibir. Tambahkan teks penutup saat penyuntingan.'
+      : formatFinalPromptUsageTutorialText(finalUsageTutorial, {
       projectTitle: currentProject.name,
       panelCount,
       totalSeconds: expectedDurationSec,
@@ -1625,7 +1639,33 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           </div>
         )}
 
-        {showLegacyResultControls && (
+        {hasActiveMicrodramaScenes && (
+          <section className="rounded-xl border border-paper-line bg-white px-4 py-5 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-line pb-4">
+              <label className="text-sm font-semibold">Naskah
+                <select className="ml-3 rounded-lg border border-paper-line bg-paper px-3 py-2"
+                  value={production?'production':'story'} onChange={e=>setProduction(e.target.value==='production')}>
+                  <option value="story">Cerita</option>
+                  <option value="production">Produksi</option>
+                </select>
+              </label>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={()=>copyWithFeedback('script',script,'Naskah')}>
+                  {copiedKey==='script'?'Tersalin':'Salin naskah'}
+                </Button>
+                <Button variant="ink" size="sm" onClick={downloadScript}>Unduh TXT</Button>
+              </div>
+            </div>
+            <article className="max-h-[65vh] overflow-y-auto break-words pt-4" aria-label={production?'Naskah Produksi':'Naskah Cerita'}>
+              <div className="mx-auto max-w-2xl pb-4 pr-3 text-sm leading-relaxed">
+                {script.split('\n').map((line,i)=>!i||/^ADEGAN |^TOKOH$/.test(line)
+                  ? <h4 key={i} className="mt-3 text-base font-bold">{line}</h4>
+                  : <p key={i} className={!line?'h-3':line.startsWith('“')?'pl-4 text-base':/^[A-Z ]+($| \()/.test(line)?'font-bold':'text-ink-secondary'}>{line}</p>)}
+              </div>
+            </article>
+          </section>
+        )}
+        {showLegacyResultControls && !hasActiveMicrodramaScenes && (
         <div className="p-3 rounded-xl bg-paper border border-paper-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
             <Select
@@ -1908,7 +1948,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  2. Prompt Video + VO JSON (CODE BLOCK 2)
+                  {hasActiveMicrodramaScenes ? '2. Prompt Video' : '2. Prompt Video + VO JSON (CODE BLOCK 2)'}
                 </button>
               </div>
             )}
@@ -1956,7 +1996,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-ink">
-                      Prompt Image-to-Video &amp; Voiceover ({expectedDurationSec}.0 Detik)
+                      {hasActiveMicrodramaScenes?'Prompt Video':'Prompt Image-to-Video & Voiceover'} ({expectedDurationSec}.0 Detik)
                     </h4>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -1988,7 +2028,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                         ? 'JSON Video Tersalin!'
                         : 'Salin JSON Video'}
                     </Button>
-                    <Button
+                    {!hasActiveMicrodramaScenes && (<Button
                       variant="secondary"
                       size="sm"
                       icon={
@@ -2003,7 +2043,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       }
                     >
                       {copiedKey === 'vo_only' ? 'VO Tersalin!' : 'Salin Naskah Voiceover'}
-                    </Button>
+                    </Button>)}
                   </div>
                 </div>
 
@@ -2188,7 +2228,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   );
                 })()}
 
-                {continuousClipsPack.shouldSegment && (
+                {!hasActiveMicrodramaScenes && continuousClipsPack.shouldSegment && (
                   <div className="p-3.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3 text-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="space-y-0.5">

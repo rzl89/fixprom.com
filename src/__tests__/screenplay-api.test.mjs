@@ -29,7 +29,11 @@ it('repairs a missing cast and a broken exchange before charging once',async()=>
       englishAction:'The fisherman holds the railing of the wooden fishing boat and points to rope number '+i,
       script:{title:['Mesin','Tangki','Jaring','Ketukan'][i>>1],sfx:'Ketukan',vfx:'Kilatan',directionEn:'Lightning illuminates the deck.',state:'Rian menunduk.'}};
   });
-  const replies=[{}, {characters,scenes:panels}, {panels:panels.map(row=>({...row,replyToPanel:0}))}, {panels}];
+  const book={characters:characters.map(c=>({...c,englishAnchor:c.name+' in an orange life jacket'})),scenes:[0,2,4,6].map(i=>({
+    title:panels[i].script.title,place:'Perahu',time:'Sore',beats:panels.slice(i,i+2).map(p=>({...p,...p.script,
+      turns:[{speaker:p.dialogueSpeaker,line:p.dialogue}]}))}))};
+  book.scenes[0].beats[0].turns.push({speaker:'Pak Hasan',line:'Apa?'});
+  const replies=[{}, {characters,scenes:panels}, book];
   const requests=[];
   vi.stubGlobal('fetch',async(url,init)=>{
     if(!String(url).includes('/chat/completions'))return Response.json([]);
@@ -40,7 +44,11 @@ it('repairs a missing cast and a broken exchange before charging once',async()=>
   const res={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body}};
   await handler({method:'POST',headers:{authorization:'Bearer fixture'},body:{action:'develop_story',payload:{idea,categoryId,duration:'60s',targetSceneCount:8,includeVoiceoverInVideo:true,dialogueMode:'character_dialogue',dialogLanguage:'indonesian',bundleImageRender:false}}},res);
   expect(res.code,JSON.stringify(res.body?.validationReport || res.body?.message)).toBe(200);
-  expect(requests).toHaveLength(4);
+  expect(requests).toHaveLength(3);
+  expect(requests[0][0].content).toContain('MASTER NARRATIVE SYSTEM');
+  expect(res.body.package.scenes[0].beats[0].turns).toHaveLength(2);
+  expect(res.body.package.videoPromptJson.audio_design.voiceover).toBeUndefined();
+  expect(JSON.stringify(res.body.package.videoPromptJson.timeline)).toContain('Apa?');
   expect(requests[0][0].content).toContain('Hindari unsur gaib');
   expect(res.body.package.scenes[7].script.title).toBe('Ketukan');
   expect(charge).toHaveBeenCalledTimes(1);

@@ -108,6 +108,7 @@ export type DurationRange =
   | '45s'
   | '60s'
   | '90s'
+  | '180s'
   | '10-15s'
   | '15-30s'
   | '30-60s'
@@ -648,6 +649,8 @@ export interface Scene {
   characterActions: string;
   props: string[];
   dialogue?: string;
+  beats?: Array<{ title:string; place:string; time:string; action:string; englishAction:string; start:number; end:number;
+    turns: Array<{speaker:string;line:string;delivery?:string;gesture?:string}> }>;
   script?: Partial<Record<'title'|'delivery'|'camera'|'insert'|'sfx'|'vfx'|'transition'|'endCard'|'state'|'directionEn', string>>;
   /** Exact Character Bible name of the on-camera speaker for this scene. */
   dialogueSpeaker?: string;

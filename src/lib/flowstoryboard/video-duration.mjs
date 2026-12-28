@@ -276,6 +276,8 @@ export function parseDurationSeconds(rawInput, fallbackSeconds = 15) {
  */
 export function formatDurationPreset(seconds) {
   const sec = parseDurationSeconds(seconds, 15);
+  if (sec === 180) return '180s';
+  if (sec === 45) return '45s';
   if (sec >= 110) return '1-3min';
   if (sec >= 80) return '90s';
   if (sec >= 50) return '60s';
@@ -764,6 +766,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
 export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panelCountInput) {
   if (!videoJson || typeof videoJson !== 'object') return videoJson;
 
+  if (videoJson.category_id === 'microdrama' && videoJson.timeline?.[0]?.shots && Number(videoJson.duration_seconds) === parseDurationSeconds(totalSecondsInput)) return videoJson;
   const existingTimeline = Array.isArray(videoJson.timeline) ? videoJson.timeline : [];
   const resolvedPanelCount =
     panelCountInput ||

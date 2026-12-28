@@ -1,3 +1,4 @@
+import { masterNarrative } from './master-narrative.mjs';
 import { dramaSpeech } from './drama-dialogue.mjs';
 import {
   buildCategorySystemPrompt,
@@ -48,7 +49,7 @@ export async function hostCreativeGuidance(client, inputs, stage) {
       }
     : {};
   return [
-    buildCategorySystemPrompt(category, promptOptions),
+    categoryId === 'microdrama' ? masterNarrative : buildCategorySystemPrompt(category, promptOptions),
     commercialCopyDirection(categoryId, parseInt(String(inputs.duration || '30'),10) || 30, !silent),
     categoryId === 'microdrama' && !silent && dramaSpeech(inputs.dialogLanguage || inputs.voiceoverLanguage || 'indonesian'),
     categoryId === 'microdrama' && 'Di Urutan Adegan, tampilkan aksi terpisah dari Nama tokoh — “Dialog”. Pada reaksi diam cukup tulis aksi. Pertahankan sapaan serta ucapan terakhir dari episode sebelumnya dan sinkronkan dialog dengan video JSON dan prompt video.',

@@ -610,7 +610,18 @@ export async function developStoryFromIdea(
     const resolvedSubcatName = options?.subcatName || idea?.subcatName || resolvedSubcatObj?.name || '';
     const resolvedSubcatDesc =
       options?.subcatDescription || idea?.subcatDescription || resolvedSubcatObj?.description || '';
-    const res = await fetchWithOpenRouter('/api/generate', {
+    const account = isMicrodramaCategory && typeof window !== 'undefined' && storySession?.user?.id;
+    const historyKey = 'drama:history:'+account;
+    const draftKey = 'drama:draft:'+account;
+    let history: string[] = [];
+    let checkpoint;
+    const signature = JSON.stringify([resolvedCustomTopic,idea.title,effectiveEpisodicConfig?.episodeNumber,effectiveEpisodicConfig?.totalEpisodes,effectiveDuration,dialogLanguage,resolvedStyleId]);
+    if(account) try {
+      history = JSON.parse(localStorage.getItem(historyKey)||'[]');
+      const saved = JSON.parse(sessionStorage.getItem(draftKey)||'null');
+      if(saved?.signature===signature && saved.expires>Date.now()) checkpoint=saved.checkpoint;
+    } catch { history=[]; }
+    const requestStory = (resume?:unknown) => fetchWithOpenRouter('/api/generate', {
       method: 'POST',
       headers: storyAuthHeaders,
       body: JSON.stringify({
@@ -620,6 +631,7 @@ export async function developStoryFromIdea(
           model: admin?.defaultModel || 'gpt-6.1-terra',
           temperature: admin?.temperature || 0.7,
           idea: slimIdea,
+          ...(isMicrodramaCategory ? {dramaHistory:history,scriptCheckpoint:resume}:{}),
           dramaCast: idea.dramaCast,
           targetSceneCount: effectiveCount,
           targetModel: options?.targetModel || targetModel || idea.targetModel || 'universal-neutral',
@@ -683,6 +695,14 @@ export async function developStoryFromIdea(
       }),
     });
 
+    let res=await requestStory(checkpoint);
+    for(let pass=0;isMicrodramaCategory && pass<2 && res.ok;pass++){
+      const probe=typeof res.clone==='function'?await res.clone().json().catch(()=>null):null;
+      if(!probe?.scriptCheckpoint) break;
+      checkpoint=probe.scriptCheckpoint;
+      if(account) try {sessionStorage.setItem(draftKey,JSON.stringify({signature,checkpoint,expires:Date.now()+3600000}));} catch {}
+      res=await requestStory(checkpoint);
+    }
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(
@@ -869,6 +889,7 @@ export async function developStoryFromIdea(
             : { voiceoverLine: '' }),
           ...(isMicrodramaCategory
             ? {
+                beats: s.beats,
                 script: s.script,
                 dialogueSpeaker:
                   s.dialogueSpeaker || s.dialogue_speaker || '',
@@ -979,6 +1000,11 @@ export async function developStoryFromIdea(
           : undefined;
 
         if (scenes.length > 0) {
+          if(account) try {
+            sessionStorage.removeItem(draftKey);
+            const pattern=[idea.title,scenes[0].summary,scenes[Math.floor(scenes.length/2)].summary,scenes.at(-1)?.summary].join(' • ');
+            localStorage.setItem(historyKey,JSON.stringify([...history,pattern.slice(0,450)].slice(-8)));
+          } catch {}
           return {
             characters: parsedCharacters,
             worldBible,

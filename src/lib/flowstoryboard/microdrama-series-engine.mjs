@@ -921,7 +921,7 @@ export function buildEpisodeStoryboardSnapshot({
   const resolvedTitle =
     String(episodeTitle || outlineItem?.title || `Episode ${episodeNumber}`).trim();
   const endingCliffhanger = String(
-    outlineItem?.endingCliffhanger ||
+    lastScene.beats?.at(-1)?.state || outlineItem?.endingCliffhanger ||
       lastScene?.summary ||
       lastScene?.action ||
       `Akhir menggantung Episode ${episodeNumber}`
@@ -933,7 +933,7 @@ export function buildEpisodeStoryboardSnapshot({
     episodeTitle: resolvedTitle,
     endingCliffhanger,
     panel8Summary: String(lastScene?.summary || lastScene?.action || '').trim(),
-    panel8EnglishAction: String(lastScene?.englishAction || '').trim(),
+    panel8EnglishAction: String(lastScene.beats?.at(-1)?.englishAction || lastScene?.englishAction || '').trim(),
     characters: Array.isArray(characters) ? characters : [],
     worldBible: worldBible || undefined,
     scenes: safeScenes,
@@ -971,6 +971,7 @@ export function buildPreviousEpisodeBridgeContext(snapshot) {
     lastState: String(snapshot.scenes?.at(-1)?.script?.state || '').slice(0,500),
     fromEpisodeNumber: Number(snapshot.episodeNumber) || 1,
     spokenTurns: (Array.isArray(snapshot.scenes) ? snapshot.scenes : [])
+      .flatMap(s => s.beats?.length ? s.beats.flatMap(b=>b.turns.map(t=>({dialogueSpeaker:t.speaker,dialogue:t.line}))) : [s])
       .filter(scene => typeof scene?.dialogue === 'string' && scene.dialogue.trim())
       .slice(-8)
       .map(scene => ({

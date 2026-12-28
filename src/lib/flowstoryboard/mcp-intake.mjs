@@ -174,7 +174,7 @@ export function intake(category, args, styles, durations) {
       ]),
     picking && a.dramaStory === 'own' && question('topic', 'Ide atau naskah', [], true),
     drama &&
-      a.totalEpisodes && !seasons.includes(+a.totalEpisodes) &&
+      a.totalEpisodes && ![...seasons,8,12].includes(+a.totalEpisodes) &&
       question(
         'totalEpisodes',
         'Jumlah episode (standar 4)',

@@ -49,6 +49,8 @@ export function DramaPicker({
   const patch = (data: Partial<DramaDraft>) => change({ ...d, ...data });
   const role = (i: number, data: Partial<DramaRole>) =>
     patch({ cast: d.cast.map((p, n) => (i === n ? { ...p, ...data } : p)) });
+  const complexity = (premise(d) + ' ' + d.notes).trim().split(/\s+/).length + 12*d.cast.filter(c=>c.name).length;
+  const recommended = complexity>150?'180s':complexity>100?'1-3min':complexity>60?'90s':complexity>20?'60s':complexity>10?'45s':'30s';
   const pool = dramas.filter((c) => d.genre === 'Semua' || c.genre === d.genre);
   const chosen = findDrama(d.id);
   const more = expanded || pool.length <= 4;
@@ -230,13 +232,13 @@ export function DramaPicker({
         {[
           {
             title: 'Jumlah episode',
-            values: seasons.map((n) => [String(n), String(n)]),
+            values: (episodes>6?[...seasons,episodes]:seasons).map((n) => [String(n), String(n)]),
             value: String(episodes),
             set: (v: string) => format(+v, duration, style),
           },
           {
             title: 'Durasi per episode',
-            values: runtimes.map((t) => [t, t === '1-3min' ? '120 detik' : t.replace('s', ' detik')]),
+            values: runtimes.map((t) => [t, (t === '1-3min' ? '120 detik' : t.replace('s', ' detik')) + (t===recommended?' · Disarankan':'')]),
             value: duration,
             set: (v: string) => format(episodes, v, style),
           },

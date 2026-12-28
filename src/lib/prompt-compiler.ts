@@ -1,3 +1,4 @@
+import { dramaVideo, scriptText } from './flowstoryboard/drama-output.mjs';
 import { applyAffiliateFormat } from './flowstoryboard/affiliate-video.mjs';
 import { visualExclusions, mergeVisualExclusions, motionCue } from './flowstoryboard/visual-continuity.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, PRODUCT_CONTINUITY } from './flowstoryboard/commercial-continuity.mjs';
@@ -367,6 +368,7 @@ export function compileProjectPrompts(
  * Generates Markdown / Plaintext Production Sheet for export.
  */
 export function exportProductionSheetMarkdown(project: Project): string {
+  if(project.categoryId==='microdrama') return '# Naskah Cerita\n\n'+scriptText(project)+'\n\n---\n\n# Naskah Produksi\n\n'+scriptText(project,true);
   const model = getModelCapability(project.targetModel || 'universal-neutral');
   const compiledScenes = compileProjectPrompts(project);
 
@@ -1116,6 +1118,7 @@ export function generateStoryboardVideoJson(
     return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc), sc?.script?.directionEn,
       state && ('Start with ' + state.start + '. End with ' + state.end + '.')].filter(Boolean).join(' ') };
   });
+  if (project.categoryId==='microdrama' && project.scenes[0]?.beats?.length) return dramaVideo(video,project.scenes);
   applyAffiliateFormat(video, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialVideo(video) : video;
 }
@@ -1560,6 +1563,7 @@ export function applyVoiceoverModeToVideoJson(
         !voQualityNegTokens.includes(s.toLowerCase())
     );
 
+  if (project.categoryId === 'microdrama' && project.scenes[0]?.beats?.length) return dramaVideo(videoJson,project.scenes);
   if (project.categoryId === 'microdrama') includeVoiceover = true;
 
   if (!includeVoiceover) {

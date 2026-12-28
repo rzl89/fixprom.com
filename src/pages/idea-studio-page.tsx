@@ -1440,7 +1440,7 @@ const StudioSession: React.FC = () => {
     setSelectedEpisodeCountMode(saved?.selectedEpisodeCountMode ?? (nextCategoryId === 'microdrama' ? 'manual' : 'auto'));
     setSelectedStoryType(saved?.selectedStoryType ?? 'auto');
     setSelectedCulturalStylePreset(saved?.selectedCulturalStylePreset ?? 'indonesia_modern');
-    const supported = nextCategoryId==='microdrama' ? ['60s','90s','1-3min']
+    const supported = nextCategoryId==='microdrama' ? ['30s','45s','60s','90s','1-3min','180s']
       : nextCategoryId==='time-travel' ? travelDurations : ['8s','10s','15s','30s','45s','60s'];
     if (!supported.includes(duration)) setDuration(nextPreset.duration);
     setCameraMode(saved?.generalCameraMode ?? nextPreset.cameraMode);
