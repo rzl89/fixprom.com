@@ -310,7 +310,7 @@ describe('Prompt Compiler & Exporter', () => {
         'universal-neutral',
         'indonesian'
       )
-    ).rejects.toThrow(/Gagal menyusun storyboard Microdrama dari server/i);
+    ).rejects.toThrow(/Failed to parse URL|fetch failed|Penyedia AI/i);
   });
 
   it('provides category-specific negativePrompt for all 24 categories and injects them into storyboard outputs without kids-animation human hardcode', () => {

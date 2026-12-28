@@ -492,6 +492,9 @@ export interface ContentIdea {
 }
 
 export interface DevelopStoryOptions {
+  backgroundDelivery?: boolean;
+  parentProject?: string;
+  resumeDelivery?: string;
   platform?: Platform;
   aspectRatio?: string;
   visualStyle?: VisualStyle;

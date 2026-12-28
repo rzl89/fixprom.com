@@ -30,53 +30,15 @@ export async function createSeasonPlan(input, ask) {
     { role: 'system', content: instruction },
     { role: 'user', content: JSON.stringify(input) },
   ];
-  for (let pass = 0; pass < 2; pass++) {
-    const result = await ask([...messages], 0.45);
-    if (!pass)
-      messages.push(
-        { role: 'assistant', content: String(result.content || '').slice(0, 18000) },
-        {
-          role: 'user',
-          content:
-            'Repair the incomplete or duplicate outline. Keep the valid parts. Number episodes sequentially from 1. Restore missing cast members in their original slots with distinct names.',
-        },
-      );
-    let plan;
-    try {
-      plan = JSON.parse(result.content);
-    } catch {
-      continue;
-    }
-    const names = Array.isArray(plan?.castSummary)
-      ? plan.castSummary.map((person) =>
-          String(person?.name || '')
-            .toLowerCase()
-            .trim(),
-        )
-      : [];
-    if (names.length < 2 || names.length > 4 || names.includes('') || new Set(names).size !== names.length)
-      continue;
-    if (input.castNames?.some((name, i) => name && names[i] !== name.toLowerCase())) continue;
-    const outline = plan?.episodesOutline;
-    if (
-      !Array.isArray(outline) ||
-      outline.length !== n ||
-      !outline.every(
-        (ep, i) =>
-          Number(ep?.episodeNumber) === i + 1 &&
-          ['title', 'hook0to3s', 'coreConflict', 'midTwist', 'endingCliffhanger'].every(
-            (k) => typeof ep[k] === 'string' && ep[k].trim(),
-          ),
-      )
-    )
-      continue;
-    if (new Set(outline.map((ep) => ep.coreConflict.toLowerCase().trim())).size !== n) continue;
-    return normalizeSeriesBible(plan, { ...input, categoryId: 'microdrama', totalEpisodes: n });
+  const result=await ask(messages,0.45);
+  const plan=JSON.parse(result.content);
+  const cast=Array.isArray(plan?.castSummary)?plan.castSummary:[];
+  for (const [i,name] of (input.castNames||[]).entries()) {
+    if(name) cast[i]={...cast[i],name};
   }
-  throw Object.assign(
-    new Error('Garis besar episode belum lengkap setelah diperbaiki. Kredit tidak dipotong.'),
-    { status: 422, code: 'DRAMA_OUTLINE_INVALID' },
-  );
+  return normalizeSeriesBible({...plan,castSummary:cast,totalEpisodes:n,
+    episodesOutline:(Array.isArray(plan?.episodesOutline)?plan.episodesOutline:[]).slice(0,n)
+      .map((ep,i)=>({...ep,episodeNumber:i+1}))}, {...input,categoryId:'microdrama',totalEpisodes:n});
 }
 export function continuityIssues(review) {
   const issues = [];

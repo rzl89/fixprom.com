@@ -1,4 +1,6 @@
-import { writer, editor, checkScript, storyboard } from '../src/lib/flowstoryboard/master-narrative.mjs';
+import { deliveryRequest } from '../src/lib/flowstoryboard/studio-delivery.mjs';
+import { fitDrama, fitScenes } from '../src/lib/flowstoryboard/delivery.mjs';
+import { writer, storyboard } from '../src/lib/flowstoryboard/master-narrative.mjs';
 import { connectScript } from '../src/lib/flowstoryboard/drama-output.mjs';
 import { affiliateDirection, affiliateExclusions, mirrorInstructions } from '../src/lib/flowstoryboard/affiliate-video.mjs';
 import { isOpenRouterKey, makeOpenRouterFetch } from '../src/lib/openrouter-byok.mjs';
@@ -7,14 +9,14 @@ import { createMeter, identifier } from '../src/lib/flowstoryboard/openai-meter.
 import { dramaSpeech, dramaBeatFormat, replyRule, dramaTurnIssues, closingQuestion, reviewDramaPreviews } from '../src/lib/flowstoryboard/drama-dialogue.mjs';
 import { dramaReferences, createSeasonPlan, continuityIssues } from '../src/lib/flowstoryboard/drama-production.mjs';
 
-import { reviewRule, reviewTravelIdeas, alignTravelStory, sceneReviewRule, normalizeTravelStoryboardDraft } from '../src/lib/flowstoryboard/time-travel-review.mjs';
+import { reviewRule, reviewTravelIdeas, normalizeTravelStoryboardDraft } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
-import { commercialCopyDirection, commercialCopyEvidence, reviewCommercialSpeech } from '../src/lib/flowstoryboard/commercial-copy.mjs';
+import { commercialCopyDirection, commercialCopyEvidence } from '../src/lib/flowstoryboard/commercial-copy.mjs';
 import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
 import {
   fetchWebOverrides, webBrief, webTrend, categoryHistory, ownTopic, categoryIssue,
-  resolveWebCategory, panelPlan, renderIssue,
+  resolveWebCategory, panelPlan,
 } from '../src/lib/flowstoryboard/web-category-policy.mjs';
 
 function refuseMismatch(res, reason) {
@@ -886,6 +888,9 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
   );
+  if ((action==='develop_story' && req.body.deliveryId) || ['studio_status','studio_list','studio_ack'].includes(action)) {
+    return deliveryRequest({db:vaultSupabase,uid:authData.user.id,req,res,handler,mint:mintStoryboardBundleToken});
+  }
   async function getAiImagePromptOverride(toolId) {
     try {
       const { data, error } = await vaultSupabase
@@ -2466,7 +2471,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         stage: 'storyboard',
       });
       let activeStorySeriesBible =
-        rawStoryEpisodic?.seriesBible || idea?.seriesBible || (isMicrodramaStory && payload.scriptCheckpoint?.plan) || null;
+        rawStoryEpisodic?.seriesBible || idea?.seriesBible || null;
       if(isMicrodramaStory && !isSingleSceneOnly && normStoryEpisodic.totalEpisodes>1 &&
           normStoryEpisodic.episodeNumber===1 && !activeStorySeriesBible){
         activeStorySeriesBible=await createSeasonPlan({
@@ -2657,7 +2662,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       // Keep-alive streaming: Cloudflare cuts idle HTTP responses after 100s with HTTP 524.
       startJsonKeepAlive(res);
 
-      let modelUsed, usage, rawParsed, reviewedScript;
+      let modelUsed, usage, rawParsed;
       if (isMicrodramaStory) {
         const context = {
           premise: resolvedUserBrief || idea.premise, title:idea.title, synopsis:idea.synopsis, storyBeats:idea.storyBeats,
@@ -2669,41 +2674,14 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
           references:storyCast.direction, culture:normStoryEpisodic.culturalStylePreset,
           history: Array.isArray(payload.dramaHistory) ? payload.dramaHistory.slice(-8).map(v=>String(v).slice(0,450)) : [],
         };
-        const checkpoint=payload.scriptCheckpoint;
-        let book=checkpoint?.draft;
-        const round = Math.min(2,Math.max(0,Number(checkpoint?.round)||0));
-        let problems=book?checkScript(book,expectedPanelCount,totalSec):[];
-        if (['visual','topic','directive'].includes(checkpoint?.issue)) {
-          problems.push('Perbaiki aksi dan arahan visual yang tidak sesuai dengan kategori Microdrama. Pertahankan dialog yang sudah tepat.');
-        }
-        usage={};
-        let approved=false;
-        for(let pass=0;pass<3;pass++){
-          if (book && Date.now()-requestStartedAt>170000) break;
-          const editing=!!book;
-          const text=JSON.stringify({context,draft:book,problems});
-          let response;
-          try {
-            response=await callOpenAI([
-            {role:'system',content:editing?editor:writer},
-            {role:'user',content:visionImageParts.length?[{type:'text',text},...visionImageParts]:text},
-          ],editing?0.25:temperature,'',{phase:editing?'review':'text',hasVisionImages:!!visionImageParts.length,totalBudgetMs:240000});
-          } catch (error) {
-            if (book && (error?.status===504 || error?.code==='OPENAI_TIMEOUT')) break;
-            throw error;
-          }
-          modelUsed=response.modelUsed;
-          for(const key of Object.keys(response.usage||{})) if(typeof response.usage[key]==='number') usage[key]=(usage[key]||0)+response.usage[key];
-          try {book=parseSafeLlmJson(response.content);} catch {problems=['Kembalikan naskah lengkap dalam JSON valid.'];continue;}
-          problems=checkScript(book,expectedPanelCount,totalSec);
-          if(editing&&!problems.length){approved=true;break;}
-        }
-        if(!approved){
-          if(round<2 && book) return res.status(202).json({success:false,creditsCost:0,
-            scriptCheckpoint:{round:round+1,draft:book,plan:activeStorySeriesBible}});
-          return res.status(503).json({success:false,creditsCost:0,message:'Naskah belum selesai diperiksa. Kredit Fixprom tidak dipotong.'});
-        }
-        reviewedScript={draft:book,round:round+1,plan:activeStorySeriesBible};
+        const text=JSON.stringify(context);
+        const response=await callOpenAI([
+          {role:'system',content:writer},
+          {role:'user',content:visionImageParts.length?[{type:'text',text},...visionImageParts]:text},
+        ],temperature,'',{phase:'text',hasVisionImages:!!visionImageParts.length,totalBudgetMs:235000});
+        modelUsed=response.modelUsed;
+        usage=response.usage;
+        const book=fitDrama(parseSafeLlmJson(response.content),expectedPanelCount,activePrevEpisodeCtx);
         rawParsed=storyboard(book,expectedPanelCount,totalSec,context.episode<context.total);
       } else {
         let content;
@@ -2731,60 +2709,10 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       }
       const storyWarnings = [];
       if (ideaCatId === 'time-travel') {
-        const foreign = categoryIssue(ideaCatId,rawParsed);
-        if (foreign) {
-          console.warn('[Time Travel storyboard rejected]', 'category', foreign);
-          return refuseMismatch(res,foreign);
-        }
-        const prepared = normalizeTravelStoryboardDraft(rawParsed,expectedPanelCount);
-        if (prepared.issue) {
-          console.warn('[Time Travel storyboard rejected]', prepared.issue, JSON.stringify(prepared.details));
-          return res.status(422).json({success:false,error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:prepared.issue,
-            validationReport:prepared.details,creditsCost:0,
-            message:prepared.issue==='scene_count'
-              ? 'AI menghasilkan '+prepared.details.actual+' dari '+expectedPanelCount+' adegan. Kredit Fixprom tidak dipotong.'
-              : 'Respons AI belum memiliki aksi visual bahasa Inggris dan urutan panel yang lengkap. Kredit Fixprom tidak dipotong.'});
-        }
-        rawParsed = prepared.draft;
+        const prepared=normalizeTravelStoryboardDraft(rawParsed,expectedPanelCount);
+        rawParsed=prepared.draft || rawParsed.storyboard || rawParsed;
       }
-      if (ideaCatId === 'time-travel' && expectedPanelCount === 9 && !isSingleSceneOnly) {
-        try {
-          const valid = await alignTravelStory(rawParsed?.scenes, timelineSpec,
-            { brief: resolvedUserBrief || idea.title, voiced: includeVoiceover, dialogue: isCharacterDialogueMode },
-            async data => {
-              const response = await callOpenAI([
-                { role: 'system', content: sceneReviewRule },
-                { role: 'user', content: JSON.stringify(data) },
-              ], 0.1, '', { phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000 });
-              for (const key of ['prompt_tokens','completion_tokens','total_tokens','cached_tokens','uncached_prompt_tokens']) {
-                usage[key] = (usage[key] || 0) + (response.usage?.[key] || 0);
-              }
-              return response.content;
-            }, { skipReviewWhenValid: true });
-          if (!valid) {
-            console.warn('[Time Travel review soft-warning] alignment returned false; keeping primary storyboard');
-            storyWarnings.push('Pemeriksaan keselarasan adegan Time Travel memberi catatan minor; storyboard utama tetap dilanjutkan.');
-          }
-        } catch (travelReviewErr) {
-          console.warn('[Time Travel review skipped after error]', travelReviewErr?.message || travelReviewErr);
-          storyWarnings.push('Pemeriksaan tambahan Time Travel melewati batas waktu; storyboard utama dari OpenAI tetap dilanjutkan.');
-        }
-      }
-      if (ideaCatId === 'affiliate-marketing' && rawParsed?.needsProductDetail === true) {
-        return res.status(422).json({
-          success: false,
-          error: 'AFFILIATE_PRODUCT_DETAIL_REQUIRED',
-          message: 'Apa fungsi utama produk ini? Tambahkan satu kalimat pada deskripsi produk.',
-        });
-      }
-
-      if (!isMicrodramaStory && webDirection(ideaCatId) && (categoryIssue(ideaCatId,rawParsed) ||
-          !Array.isArray(rawParsed.scenes) || rawParsed.scenes.length !== expectedPanelCount ||
-          rawParsed.scenes.some(scene => !scene || categoryIssue(ideaCatId,scene) ||
-            !String(scene.englishAction || scene.visualDescription || scene.action || scene.summary || '').trim()))) {
-        if (ideaCatId === 'time-travel') console.warn('[Time Travel storyboard rejected]', 'pre_compile_category_or_scene', 'expected='+expectedPanelCount);
-        return refuseMismatch(res,'scenes');
-      }
+      if (!isMicrodramaStory) rawParsed=fitScenes(rawParsed,expectedPanelCount);
       if (ideaCatId === 'time-travel') {
         const eventIssue = validateWitnessStateChain(rawParsed.scenes, {
           expectedPanelCount,
@@ -2848,23 +2776,6 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       };
       const parsed = compileDraft(rawParsed);
       if (isMicrodramaStory) connectScript(parsed,rawParsed);
-
-      if (isAdOrAffiliate && includeVoiceover && timelineSpec.commercialCopyProfile) {
-        const speechIssue = reviewCommercialSpeech(parsed.videoPromptJson?.audio_design?.voiceover?.lines, timelineSpec);
-        if (speechIssue) return res.status(422).json({
-          success: false, error: 'COMMERCIAL_COPY_TIMING_FAILED',
-          message: speechIssue + ' Kredit tidak dipotong; silakan buat ulang storyboard.',
-          creditsCost: 0,
-        });
-      }
-      const mismatch = renderIssue(ideaCatId,parsed.imagePromptJson,parsed.scenes,resolvedStoryCameraMode,includeVoiceover,expectedPanelCount);
-      if (mismatch) {
-        if (reviewedScript && reviewedScript.round<=2 && ['visual','topic','directive'].includes(mismatch)) {
-          return res.status(202).json({success:false,creditsCost:0,scriptCheckpoint:{...reviewedScript,issue:mismatch}});
-        }
-        if (ideaCatId === 'time-travel') console.warn('[Time Travel storyboard rejected]', 'compiled_render_guard', mismatch);
-        return refuseMismatch(res,mismatch);
-      }
 
       // Reserve only for billable web bundles. Drafts and failed renders never create a debit.
       const reserve = isPaidBundleActive &&
@@ -3976,8 +3887,12 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
 
       if(routerSelected && bundleRenderToken)return res.status(409).json({error:'BYOK_BUNDLE_MISMATCH',message:'Paket render Fixprom tidak dapat dipakai dengan OpenRouter.'});
       const renderCamera = cameraMode === 'auto' ? imagePromptJson?.camera_mode || 'auto' : cameraMode;
-      const mismatch = renderIssue(categoryId,imagePromptJson,scenes,renderCamera,imagePromptJson?.speech_enabled);
-      if (mismatch) return refuseMismatch(res,mismatch);
+
+      // Enforce request identity and geometry. Creative details are set during generation.
+      if (!resolveWebCategory(categoryId) || (imagePromptJson.category_id && imagePromptJson.category_id!==categoryId))
+        return refuseMismatch(res,'category');
+      if (!Array.isArray(imagePromptJson.panels) || ![1,2,4,6,8,9].includes(imagePromptJson.panels.length))
+        return refuseMismatch(res,'panels');
 
       // High HD is intentionally disabled on Storyboard to protect unit economics; Medium = 15 Credits
       const resolvedQuality = 'medium';
@@ -4044,20 +3959,25 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       try {
         result = await render();
         // Retry only explicit transient rejections, never an ambiguous timeout or policy/quota denial.
-        if (isRedeemedFromPaidBundle && !result.ok && ['IMAGE_EDIT_HTTP_502','IMAGE_EDIT_HTTP_503'].includes(result.reason)) {
+        for(let attempt=0;attempt<2 && !result.ok && Date.now()-requestStartedAt<90000 &&
+          ['IMAGE_EDIT_HTTP_502','IMAGE_EDIT_HTTP_503'].includes(result.reason);attempt++){
+          await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
           result = await render();
         }
-        if (result.ok && (!result.imageDataUrl || Buffer.byteLength(result.imageDataUrl) > 4_300_000)) {
+        if (result.ok && (!result.imageDataUrl || (!res.commitImage && Buffer.byteLength(result.imageDataUrl) > 4_300_000))) {
           result = { ok:false, status:502, reason:'IMAGE_DELIVERY_FAILED', error:'Gambar kosong atau terlalu besar untuk dikirim.' };
         }
         meter.assertRecorded();
         if (reserved && result.ok) {
-          receipt = await reservation('finish');
+          receipt = res.commitImage ? await res.commitImage(meter.actionId,result) : await reservation('finish');
           if (!receipt?.ok) return res.status(409).json({ success:false, error:'BUNDLE_SETTLEMENT_FAILED',
             message:'Paket tidak dapat diselesaikan. Periksa saldo sebelum mencoba lagi.' });
         }
       } finally {
-        if (reserved && (!result?.ok || meter.blocked)) await reservation('release');
+        if (reserved && (!result?.ok || meter.blocked)) {
+          await reservation('release');
+          if (res.commitImage && /^IMAGE_EDIT_(HTTP_50[0234]|TIMEOUT|NETWORK_ERROR)$/.test(result?.reason)) consumedBundleNonces.delete(nonce);
+        }
         // A legacy prepaid token must remain redeemable when no provider request was sent.
         if (isRedeemedFromPaidBundle && !reserved && meter.blocked && meter.dispatchedCount === 0)
           consumedBundleNonces.delete(nonce);

@@ -1,3 +1,5 @@
+import {DeliveryRecovery} from '@/components/studio/DeliveryRecovery';
+import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
 import { VisualGallery } from '@/components/studio/VisualGallery';
 import { findDrama } from '@/lib/flowstoryboard/drama-catalog.mjs';
 import { studioStyle } from '@/lib/studio-style';
@@ -1698,6 +1700,7 @@ const StudioSession: React.FC = () => {
             idea.categoryId === 'time-travel'
               ? activeCustomTimeTravelLocation || idea.customTimeTravelLocation
               : undefined,
+          backgroundDelivery:true,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
@@ -1881,7 +1884,8 @@ const StudioSession: React.FC = () => {
       const savedId = useProjectStore.getState().currentProject?.id;
       if (savedId && !await waitForStoryboardSave(savedId)) {
         showToast({ type: 'warning', title: 'Storyboard belum tersimpan lengkap di cloud', message: 'Buka Proyek Saya dan pilih Simpan ulang sebelum menutup halaman.' });
-      }
+      } else if(!imageRenderWarning) acknowledgeDelivery(developed.deliveryId);
+      if(developed.deliveryId) activeDeliveries.delete(developed.deliveryId);
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
@@ -2096,6 +2100,7 @@ const StudioSession: React.FC = () => {
           episodicConfig: manualEpisodicCfg,
           timeTravelLocationId: effectiveTimeTravelLocationId,
           customTimeTravelLocation: activeCustomTimeTravelLocation,
+          backgroundDelivery:true,
           bundleImageRender: storyboardCreditMode.bundleImageRender,
         }
       );
@@ -2251,7 +2256,8 @@ const StudioSession: React.FC = () => {
       const savedId = useProjectStore.getState().currentProject?.id;
       if (savedId && !await waitForStoryboardSave(savedId)) {
         showToast({ type: 'warning', title: 'Storyboard belum tersimpan lengkap di cloud', message: 'Buka Proyek Saya dan pilih Simpan ulang sebelum menutup halaman.' });
-      }
+      } else if(!imageRenderWarning) acknowledgeDelivery(developed.deliveryId);
+      if(developed.deliveryId) activeDeliveries.delete(developed.deliveryId);
 
       showToast({
         type: imageRenderWarning ? 'warning' : 'success',
@@ -2432,6 +2438,10 @@ const StudioSession: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      <DeliveryRecovery busy={isStudioBusy} onOpen={(id,category)=>{
+        setSelectedCategoryId(category);setStudioStep('configure_params');
+        setDismissedStoryboardProjectId(null);setActiveSessionStoryboardId(id);
+      }}/>
       {studioStep === 'select_category' && !showStoryboardResultPanel ? (
         <>
           {/* Studio Header (Warm Editorial Paper) */}

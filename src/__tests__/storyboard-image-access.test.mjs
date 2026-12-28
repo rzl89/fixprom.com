@@ -139,7 +139,7 @@ describe('Storyboard render access and billing', () => {
     expect(charge).not.toHaveBeenCalled();
   });
 
-  it.each([[503,2],[429,1],[401,1],[403,1]])('releases a failed bundle on HTTP %i', async (status,attempts) => {
+  it.each([[503,3],[429,1],[401,1],[403,1]])('releases a failed bundle on HTTP %i', async (status,attempts) => {
     const action=status.toString().padStart(24,'0');
     const token=mintStoryboardBundleToken('test-user','r2-'+action);
     send.mockImplementation(async()=>Response.json({error:{message:'unavailable'}},{status}));

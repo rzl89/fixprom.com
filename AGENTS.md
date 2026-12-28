@@ -24,3 +24,9 @@ Rules applied:
 - Lakukan perubahan di cabang kerja dan uji secara lokal. Sampaikan hasil serta minta konfirmasi sebelum menggabungkan ke `main`, kecuali pengguna sudah menyetujui rilis tersebut.
 - Hanya `main` yang memicu deployment otomatis. Buat preview secara manual hanya jika diminta.
 - Setelah penggabungan, verifikasi commit produksi di Vercel dan domain publik. Pertahankan riwayat produksi untuk rollback.
+
+## Pengiriman storyboard Content Idea Studio
+- Terapkan arahan kualitas saat menulis. Gunakan MASTER NARRATIVE SYSTEM untuk Microdrama. Sesuaikan dialog, durasi, dan pembagian panel tanpa menolak hasil karena penilaian kreatif.
+- Pertahankan hasil setiap tahap dan lanjutkan pekerjaan yang tertunda. Jangan ulangi tahap berbayar yang sudah berhasil. Tagih paket satu kali setelah seluruh hasil tersedia.
+- Pertahankan perlindungan akses, keamanan, dan penagihan. Jika penyedia tidak memberikan hasil, tampilkan status sebenarnya dan simpan bagian yang sudah selesai.
+- Jangan menggunakan token OpenAI admin untuk pengujian. Gunakan simulasi lokal tanpa panggilan AI berbayar.

@@ -968,7 +968,12 @@ export function buildPreviousEpisodeBridgeContext(snapshot) {
     : [];
 
   return {
-    lastState: String(snapshot.scenes?.at(-1)?.script?.state || '').slice(0,500),
+    continuity: (snapshot.scenes||[]).flatMap(s=>s.beats?.length?s.beats:[s]).map(b=>({
+      place:b.place||b.location?.description, time:b.time||b.location?.timeOfDay,
+      action:b.action||b.summary, props:b.props, state:b.state||b.script?.state, reaction:b.reaction,
+      visibleCharacters:b.visibleCharacters, turns:b.turns||b.dialogue
+    })),
+    lastState: String(snapshot.scenes?.at(-1)?.beats?.at(-1)?.state || snapshot.scenes?.at(-1)?.script?.state || '').slice(0,500),
     fromEpisodeNumber: Number(snapshot.episodeNumber) || 1,
     spokenTurns: (Array.isArray(snapshot.scenes) ? snapshot.scenes : [])
       .flatMap(s => s.beats?.length ? s.beats.flatMap(b=>b.turns.map(t=>({dialogueSpeaker:t.speaker,dialogue:t.line}))) : [s])

@@ -1,3 +1,4 @@
+import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
 import { dramaVideo, scriptText } from '@/lib/flowstoryboard/drama-output.mjs';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import { useEffect, useState } from 'react';
@@ -150,6 +151,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
+  const [deliveryStage,setDeliveryStage]=useState('writing');
+  useEffect(()=>{
+    function update(e:Event){ setDeliveryStage((e as CustomEvent).detail.stage); }
+    window.addEventListener('studio-progress',update);
+    return ()=>window.removeEventListener('studio-progress',update);
+  },[]);
   const [isRegeneratingBundle, setIsRegeneratingBundle] = useState(false);
   const [generatingEpisodeNumber, setGeneratingEpisodeNumber] = useState<number | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -751,6 +758,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       createdAt: new Date().toISOString(),
     };
 
+    setDeliveryStage('writing');
     setIsRegeneratingBundle(true);
     setRenderError(null);
     try {
@@ -837,6 +845,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             currentProject.categoryId === 'time-travel'
               ? currentProject.customTimeTravelLocation || fallbackIdea.customTimeTravelLocation
               : undefined,
+          backgroundDelivery:true,
           bundleImageRender: effectiveBundleMode,
         }
       );
@@ -942,13 +951,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       onRegenerated?.(regeneratedId);
       if (!await waitForStoryboardSave(regeneratedId)) {
         showToast({ type: 'warning', title: 'Penyimpanan cloud gagal', message: 'Pilih Simpan ulang di Proyek Saya sebelum menutup halaman.' });
-      }
+      } else if(!effectiveBundleMode || compactRenderedImg) acknowledgeDelivery(developed.deliveryId);
+      if(developed.deliveryId) activeDeliveries.delete(developed.deliveryId);
       if (effectiveBundleMode && !compactRenderedImg) {
         showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
         return;
       }
       incrementStoryboardCount();
-      if (!effectiveBundleMode) await deductCredits(regenerateCost, 'regenerate_storyboard');
+
 
       showToast({
         type: 'success',
@@ -1135,6 +1145,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       seriesBible: activeSeriesBible,
     };
 
+    setDeliveryStage('writing');
     setGeneratingEpisodeNumber(targetEpNum);
     setRenderError(null);
     try {
@@ -1158,6 +1169,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         currentProject.targetModel || baseIdea?.targetModel || 'universal-neutral',
         activeDialogLang,
         {
+          parentProject:currentProject.id,
           platform: currentProject.platform || baseIdea?.platform,
           visualStyle: activeVisualStyle,
           duration: activeDurationPreset,
@@ -1216,6 +1228,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
             currentProject.categoryId === 'time-travel'
               ? currentProject.customTimeTravelLocation || baseIdea?.customTimeTravelLocation
               : undefined,
+          backgroundDelivery:true,
           bundleImageRender: effectiveBundleMode,
         }
       );
@@ -1319,13 +1332,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
       if (!await waitForStoryboardSave(currentProject.id)) {
         showToast({ type: 'warning', title: 'Penyimpanan cloud gagal', message: 'Pilih Simpan ulang di Proyek Saya sebelum menutup halaman.' });
-      }
+      } else if(!effectiveBundleMode || compactRenderedImg) acknowledgeDelivery(developed.deliveryId);
+      if(developed.deliveryId) activeDeliveries.delete(developed.deliveryId);
       if (effectiveBundleMode && !compactRenderedImg) {
         showToast({ type:'warning', title:'Naskah disimpan sebagai draf', message:'Gambar belum tersedia. Periksa rincian di panel hasil.' });
         return;
       }
       incrementStoryboardCount();
-      if (!effectiveBundleMode) await deductCredits(regenerateCost, 'develop_story');
+
 
       showToast({
         type: 'success',
@@ -1528,6 +1542,11 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         </div>
 
         {/* Multi-Episode Series Navigator & 1-Click Next Episode Continuity Bar */}
+        {(isRegeneratingBundle || generatingEpisodeNumber!==null) && <p className="rounded-lg bg-paper px-4 py-3 text-sm" role="status">
+          {deliveryStage==='pending'?'Render tertunda. Mencoba kembali…':deliveryStage==='ready'?'Menyimpan hasil…':
+          deliveryStage==='rendering'?'Naskah, storyboard dan prompt siap. Merender gambar…':
+          'Membaca konteks dan menyusun naskah, adegan serta prompt…'}
+        </p>}
         {isMultiEpisodeSeries && activeSeriesBible && (
           <div className="p-4 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

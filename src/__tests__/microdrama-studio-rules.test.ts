@@ -634,12 +634,12 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     }
   });
 
-  it('uses the master script editor before moving the approved script to the grid', () => {
+  it('adapts the first usable master script without a rejection loop', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf8');
-    expect(source).toContain('editing?editor:writer');
-    expect(source).toContain('checkScript(book,expectedPanelCount,totalSec)');
+    expect(source).toContain('content:writer');
+    expect(source).not.toContain('checkScript(');
     expect(source).not.toContain('timing.panelWordLimits[panelIndex]');
-    expect(source.indexOf('if(!approved)')).toBeLessThan(source.indexOf('rawParsed=storyboard('));
+    expect(source.indexOf('const book=fitDrama(')).toBeLessThan(source.indexOf('rawParsed=storyboard('));
   });
 
   it('never reads timelineSpec before its declaration inside the develop_story handler', () => {

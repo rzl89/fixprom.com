@@ -84,12 +84,12 @@ it('recovers a complete paid provider draft with a harmless storyboard wrapper a
   expect(usage.size).toBe(1);
   expect(charge).toHaveBeenCalledExactlyOnceWith(3);
 });
-it('does not pay a second review or debit credits for a genuine four-scene partial storyboard',async()=>{
+it('fits four supplied scenes to nine panels with one charge',async()=>{
   const {res}=await invoke({scenes:scenes(4)});
-  expect(res.code).toBe(422);
-  expect(res.body).toMatchObject({error:'TIME_TRAVEL_INVALID_BLUEPRINT',reason:'scene_count',creditsCost:0,validationReport:{expected:9,actual:4}});
+  expect(res.code).toBe(200);
+  expect(res.body.package.scenes).toHaveLength(9);
   expect(usage.size).toBe(1);
-  expect(charge).not.toHaveBeenCalled();
+  expect(charge).toHaveBeenCalledExactlyOnceWith(3);
 });
 it('reports malformed provider JSON without repeating generation',async()=>{
   const {res}=await invoke('{"scenes": [');

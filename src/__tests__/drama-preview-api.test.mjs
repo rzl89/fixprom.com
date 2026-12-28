@@ -111,7 +111,7 @@ it.each([true, false])('only bills verified dialogue when connected=%s', async (
   } else expect(charge).not.toHaveBeenCalled();
 });
 it.each([true, false])(
-  'retries an extra line after the reveal exactly once, repair succeeds=%s',
+  'keeps the original ending without editorial rejection, silent=%s',
   async (repaired) => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-test-only-dialogue-credential');
     let edits = 0;
@@ -136,7 +136,7 @@ it.each([true, false])(
       dialogue: 'Mau aku sebut nama kedua?',
       reactionOnly: false,
     };
-    let lastInput;
+
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url, init) => {
@@ -145,12 +145,12 @@ it.each([true, false])(
         const edit = messages[0].content.includes('visual-continuity and dialogue editor');
         if (edit) {
           edits++;
-          lastInput = JSON.parse(messages[1].content);
+
         }
         const content = JSON.stringify(
           edit
             ? { panels: repaired && edits === 2 ? scenes : [...scenes.slice(0, -1), extra], unresolved: [] }
-            : { characters, scenes },
+            : { characters, scenes:repaired?scenes:[...scenes.slice(0,-1),extra] },
         );
         return Response.json({
           model: 'test',
@@ -186,18 +186,17 @@ it.each([true, false])(
       },
       res,
     );
-    expect(edits, res.body?.message || res.body?.error).toBe(2);
-    expect(lastInput.timing.endingPanelMustBeSilent).toBe(true);
-    expect(lastInput.closingQuestion.speaker).toBe('Rani');
-    expect(res.code, res.body?.message || res.body?.error).toBe(repaired ? 200 : 422);
+    expect(edits).toBe(0);
+    expect(res.code,res.body?.message).toBe(200);
     if (repaired) {
       expect(res.body.package.scenes[6].dialogue).toContain(lines[6][2]);
       expect(res.body.package.scenes[7].dialogue).toBeFalsy();
-      expect(hold).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({p_step:'hold',p_user:'test-user'}));
+    } else expect(res.body.package.scenes.at(-1).dialogue).toContain(extra.dialogue);
+    expect(hold).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({p_step:'hold',p_user:'test-user'}));
       expect(res.body.creditsCost).toBe(0);
       expect(res.body.newBalance).toBe(272);
       expect(res.body.bundleRenderToken).toContain('.r2-' + hold.mock.calls[0][0].p_action + '.');
-    } else expect(hold).not.toHaveBeenCalled();
+
     expect(charge).not.toHaveBeenCalled();
   },
 );

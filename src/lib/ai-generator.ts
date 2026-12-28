@@ -1,3 +1,4 @@
+import {activeDeliveries,awaitDelivery} from './studio-delivery';
 import { affiliateExclusions } from './flowstoryboard/affiliate-video.mjs';
 import {fetchWithOpenRouter} from '@/lib/openrouter-selection';
 import { compileBrief } from './creative-brief.mjs';
@@ -529,6 +530,7 @@ export async function developStoryFromIdea(
   publishingPack?: PublishingPack;
   includedImageRender?: boolean;
   bundleRenderToken?: string;
+  deliveryId?: string;
   seriesBible?: ContentIdea['seriesBible'];
 }> {
   const projectId = `proj_${Date.now()}`;
@@ -612,26 +614,21 @@ export async function developStoryFromIdea(
       options?.subcatDescription || idea?.subcatDescription || resolvedSubcatObj?.description || '';
     const account = isMicrodramaCategory && typeof window !== 'undefined' && storySession?.user?.id;
     const historyKey = 'drama:history:'+account;
-    const draftKey = 'drama:draft:'+account;
     let history: string[] = [];
-    let checkpoint;
-    const signature = JSON.stringify([resolvedCustomTopic,idea.title,effectiveEpisodicConfig?.episodeNumber,effectiveEpisodicConfig?.totalEpisodes,effectiveDuration,dialogLanguage,resolvedStyleId]);
-    if(account) try {
-      history = JSON.parse(localStorage.getItem(historyKey)||'[]');
-      const saved = JSON.parse(sessionStorage.getItem(draftKey)||'null');
-      if(saved?.signature===signature && saved.expires>Date.now()) checkpoint=saved.checkpoint;
-    } catch { history=[]; }
-    const requestStory = (resume?:unknown) => fetchWithOpenRouter('/api/generate', {
+    if(account) try { history=JSON.parse(localStorage.getItem(historyKey)||'[]'); } catch {}
+    let deliveryId=options?.resumeDelivery || (options?.backgroundDelivery && storySession?.user?.id ? crypto.randomUUID() : undefined);
+    const requestStory = () => fetchWithOpenRouter('/api/generate', {
       method: 'POST',
       headers: storyAuthHeaders,
       body: JSON.stringify({
         action: 'develop_story',
+        deliveryId,parentProject:options?.parentProject,
         customApiKey: admin?.openAiApiKey || undefined,
         payload: {
           model: admin?.defaultModel || 'gpt-6.1-terra',
           temperature: admin?.temperature || 0.7,
           idea: slimIdea,
-          ...(isMicrodramaCategory ? {dramaHistory:history,scriptCheckpoint:resume}:{}),
+          ...(isMicrodramaCategory ? {dramaHistory:history}:{}),
           dramaCast: idea.dramaCast,
           targetSceneCount: effectiveCount,
           targetModel: options?.targetModel || targetModel || idea.targetModel || 'universal-neutral',
@@ -695,13 +692,21 @@ export async function developStoryFromIdea(
       }),
     });
 
-    let res=await requestStory(checkpoint);
-    for(let pass=0;isMicrodramaCategory && pass<2 && res.ok;pass++){
-      const probe=typeof res.clone==='function'?await res.clone().json().catch(()=>null):null;
-      if(!probe?.scriptCheckpoint) break;
-      checkpoint=probe.scriptCheckpoint;
-      if(account) try {sessionStorage.setItem(draftKey,JSON.stringify({signature,checkpoint,expires:Date.now()+3600000}));} catch {}
-      res=await requestStory(checkpoint);
+    if(deliveryId) activeDeliveries.add(deliveryId);
+    let res:Response;
+    try {
+      res=options?.resumeDelivery ? await awaitDelivery(options.resumeDelivery,'story') : await requestStory();
+      if(res.status===202 && deliveryId) {
+        const job=await res.json();
+        activeDeliveries.delete(deliveryId);
+        deliveryId=String(job.id);
+        activeDeliveries.add(deliveryId);
+        res=await awaitDelivery(deliveryId,'story');
+      }
+      if(!res.ok && deliveryId) activeDeliveries.delete(deliveryId);
+    } catch(error) {
+      if(deliveryId) activeDeliveries.delete(deliveryId);
+      throw error;
     }
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
@@ -1001,12 +1006,12 @@ export async function developStoryFromIdea(
 
         if (scenes.length > 0) {
           if(account) try {
-            sessionStorage.removeItem(draftKey);
+
             const pattern=[idea.title,scenes[0].summary,scenes[Math.floor(scenes.length/2)].summary,scenes.at(-1)?.summary].join(' • ');
             localStorage.setItem(historyKey,JSON.stringify([...history,pattern.slice(0,450)].slice(-8)));
           } catch {}
           return {
-            characters: parsedCharacters,
+            deliveryId,characters: parsedCharacters,
             worldBible,
             scenes,
             imagePromptJson,
@@ -1039,7 +1044,7 @@ export async function developStoryFromIdea(
       // storyboard image. Surface the real server error and let the creator retry instead.
       console.info('Backend story develop proxy failed for microdrama; refusing synthetic fallback.', err);
       throw new Error(
-        `Gagal menyusun storyboard Microdrama dari server. Storyboard sintetis tidak dibuat. ${detail || 'Silakan coba lagi.'}`.trim()
+        detail || 'Penyedia AI belum mengirim hasil.'
       );
     }
     // A rejected web request must never become a locally fabricated paid result.
@@ -1712,7 +1717,9 @@ export async function renderStoryboardImageForProject(params: {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
 
-  const res = await fetchWithOpenRouter('/api/generate', {
+  const res = params.bundleRenderToken?.startsWith('job:')
+    ? await awaitDelivery(params.bundleRenderToken.slice(4),'image')
+    : await fetchWithOpenRouter('/api/generate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
