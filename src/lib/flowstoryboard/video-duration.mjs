@@ -826,7 +826,12 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       : [];
     let syncedLines = rawLines;
 
-    if (!spec.travelSpeechProfile && !spec.commercialCopyProfile && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
+    if (videoJson.verbatim_narration && !isCharDialogue && !commercial) {
+      syncedLines = rawLines.map((entry,i) => {
+        const slot = existingTimeline.findIndex(panel => panel.time === entry.time);
+        return { ...entry, time: spec.slots[slot < 0 ? i : slot] || entry.time };
+      });
+    } else if (!spec.travelSpeechProfile && !spec.commercialCopyProfile && rawLines.length > 0 && panelCount === 9 && rawLines.length <= 2 && !isCharDialogue) {
       const cap = Math.max(4, Math.floor(spec.commercialMaxWords / 2));
       syncedLines = [
         {
@@ -970,7 +975,9 @@ export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panel
       ...nextAudioDesign,
       voiceover: {
         ...nextAudioDesign.voiceover,
-        coverage_rule: updatedCoverage,
+        coverage_rule: videoJson.verbatim_narration && syncedLines.length
+          ? 'Read the supplied narration in order, preserving every word and all silent slots.'
+          : updatedCoverage,
         voice_match_rule: baseVoiceMatchRule + speakerMetadataRule,
         lines: isCharDialogue
           ? syncedLines.flatMap((entry) => {

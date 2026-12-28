@@ -474,6 +474,7 @@ Repeat the scene object for sceneNumber 2 through ${panelTotal}, filling distinc
 export function compileCanonicalStoryboardBlueprint(
   rawBlueprint = {},
   {
+    narrationPlan = null,
     idea = {},
     categoryId = '',
     isAdOrAffiliate = false,
@@ -897,7 +898,7 @@ export function compileCanonicalStoryboardBlueprint(
     } = preparedPanels[idx];
 
     const adWordCap = Math.max(4, Math.floor(timelineSpec.commercialMaxWords / 2));
-    let cleanVo = includeVoiceover
+    let cleanVo = isNarrationMode && narrationPlan ? narrationPlan[idx] : includeVoiceover
       ? isCommercialNineGrid && !timelineSpec.commercialCopyProfile
         ? sanitizeVoiceoverLine(rawVo, adWordCap, { preserveSpeakerPrefix: isCharacterDialogueMode, commercial: true })
         : playbookVoAllocation.panelLines[idx] || ''
@@ -1436,6 +1437,7 @@ export function compileCanonicalStoryboardBlueprint(
   finalVideoPromptJson.negative_prompt = dramaTextNegative(categoryId, finalVideoPromptJson.negative_prompt);
   applyAffiliateFormat(imagePromptJson, categoryId, format);
   applyAffiliateFormat(finalVideoPromptJson, categoryId, format);
+  if (isNarrationMode && narrationPlan) finalVideoPromptJson.verbatim_narration = true;
   const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);
 
   const syncedVoLines = synchronizedVideoJson.audio_design?.voiceover?.lines || [];

@@ -1708,6 +1708,7 @@ const StudioSession: React.FC = () => {
         }
       );
 
+      if (developed.fidelityWarnings?.length) showToast({ type: 'warning', title: 'Tinjau storyboard', message: developed.fidelityWarnings.join(' ') });
       const attachedRefList = [resolvedProductRef, storedModelRef, resolvedCoStarRef].filter(Boolean) as string[];
       const shouldAutoRenderImage = Boolean(
         activeReferenceBundleMode && developed.includedImageRender !== false
@@ -2061,6 +2062,9 @@ const StudioSession: React.FC = () => {
       const templateDrama = isMicrodramaCategory && findDrama(drama.id);
       if (templateDrama) manualIdea.title = templateDrama.title;
       manualIdea.dramaCast=dramaCast;
+      if (['stickman','what-if','relatable-animated'].includes(activeCategory.id)) {
+        manualIdea.storySource = automatic ? '' : additionalTheme.trim();
+      }
       if (isAffiliate) manualIdea.affiliateFormat = affiliateStyle;
       manualIdea.userBrief = isMicrodramaCategory ? dramaText : isTravel ? await prepareTravel() : isAffiliate
         ? JSON.stringify({
@@ -2110,6 +2114,7 @@ const StudioSession: React.FC = () => {
         }
       );
 
+      if (developed.fidelityWarnings?.length) showToast({ type: 'warning', title: 'Tinjau storyboard', message: developed.fidelityWarnings.join(' ') });
       if(isMicrodramaCategory && developed.seriesBible) {
         manualSeriesBible=developed.seriesBible;
         manualIdea.seriesBible=manualSeriesBible;
@@ -4824,6 +4829,9 @@ const StudioSession: React.FC = () => {
                     </label>
                     <Textarea
                       rows={4}
+                      helperText={['stickman','what-if','relatable-animated'].includes(activeCategory.id)
+                        ? t('Untuk mempertahankan teks asli, pilih Narasi dan awali baris suara dengan “VO:”. Tulis arahan gambar di baris “Visual:” terpisah.', 'Choose Narration and start spoken lines with “VO:” to keep the exact words. Use separate “Visual:” lines for directions.')
+                        : undefined}
                       placeholder={
                         activeCategory.id === 'affiliate-marketing'
                           ? t('Tulis detail produk dan fokus promosi...', 'Write product details and promotion focus...')

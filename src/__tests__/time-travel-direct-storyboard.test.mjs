@@ -115,3 +115,23 @@ it('uses concise schema only for Time Travel while preserving event and visual r
   expect(other).not.toContain('exactly 9 items in sequence');
   expect(other).toContain('"characterActions": "string (Bahasa Indonesia)"');
 });
+
+it('locks explicit travel narration before returning the package even if the model improvises', async () => {
+  const original = idea.premise;
+  try {
+    idea.premise = 'Visual: Pasar Pakuan\nVO: Aku tiba di pasar Pakuan.\nVisual: Kain\nVO: Aku melihat kain tenun.';
+    const {res,provider} = await invoke({scenes:scenes().map(s=>({...s,narration:'Aku pergi ke bulan.'}))},true);
+    expect(res.code).toBe(200);
+    const request = provider.mock.calls.find(([url])=>String(url).includes('/chat/completions'));
+    expect(request[1].body).toContain('verbatimNarrationByScene');
+    const pkg = res.body.package;
+    const expected = 'Aku tiba di pasar Pakuan. Aku melihat kain tenun.';
+    expect(pkg.scenes.map(s=>s.narration).filter(Boolean).join(' ')).toBe(expected);
+    expect(pkg.videoPromptJson.audio_design.voiceover.lines.map(s=>s.line).join(' ')).toBe(expected);
+    expect(pkg.fidelityWarnings.join(' ')).toContain('visual');
+    expect(usage.size).toBe(1);
+    expect(charge).toHaveBeenCalledExactlyOnceWith(3);
+  } finally {
+    idea.premise = original;
+  }
+});
