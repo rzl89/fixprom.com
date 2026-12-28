@@ -1394,8 +1394,7 @@ function compileVideo(
             },
       },
       consistency_lock: charAnchor,
-      negative_prompt:
-        `${genericNegative}${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
+      negative_prompt: mergeVisualExclusions(genericNegative, categoryNegative, silentNegClause),
     };
   }
 
