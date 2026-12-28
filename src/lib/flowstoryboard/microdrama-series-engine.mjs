@@ -1,3 +1,4 @@
+import { moments } from './drama-output.mjs';
 import { affiliateDirection } from './affiliate-video.mjs';
 import { motionCue } from './visual-continuity.mjs';
 import { PRODUCT_CONTINUITY, isCommercialCategory, groupShots, speechCost } from './commercial-continuity.mjs';
@@ -1368,6 +1369,8 @@ export function buildContinuousClipSegmentsPack({
     .trim()
     .replace(/\.$/, '');
 
+  const scriptedDrama = isMicrodrama && safeScenes.some(scene => scene?.beats?.length);
+  const spokenLines = [];
   // Partition panels uniquely across segments for VO (zero duplicate spoken lines across cuts!)
   const bucketedPanelIndices = groupShots(totalPanels, segCount);
 
@@ -1411,7 +1414,13 @@ export function buildContinuousClipSegmentsPack({
     let voiceoverText = '';
     let voiceTag = '';
     let speakerAttribution = '';
-    if (includeVoiceover && panelScenesForSeg.length > 0) {
+    const beats = scriptedDrama ? panelScenesForSeg.flatMap(moments) : [];
+    if (scriptedDrama && includeVoiceover) {
+      const turns = beats.flatMap(beat => beat.turns || []).filter(turn => turn?.line?.trim());
+      spokenLines.push(...turns.map(turn => turn.line));
+      voiceoverText = turns.map(turn => [turn.speaker, turn.line].filter(Boolean).join(': ')).join('\n');
+      speakerAttribution = voiceoverText;
+    } else if (includeVoiceover && panelScenesForSeg.length > 0) {
       // Microdrama dialogue is already budgeted by the Short Drama Studio rules (whole episode)
       // and compiled line-for-line in the storyboard. NEVER trim a character utterance to the
       // generic ~13-word clip ceiling here: that made the 1-file TTS script shorter than the
@@ -1497,7 +1506,9 @@ export function buildContinuousClipSegmentsPack({
       .trim()
       .replace(/\.$/, '');
     const endAction = String(
-      endScene?.englishAction || endScene?.videoPrompt || startAction
+      scriptedDrama
+        ? beats.at(-1)?.englishAction || beats.at(-1)?.action || 'Maintain the current pose'
+        : endScene?.englishAction || endScene?.videoPrompt || startAction
     )
       .trim()
       .replace(/\.$/, '');
@@ -1544,7 +1555,9 @@ export function buildContinuousClipSegmentsPack({
         ? `Bridge Out Hold: Progress naturally toward Panel ${endPanelNumber} target pose (${endAction}) and settle smoothly for ${breathingBufferSeconds.toFixed(1)}s before the cut so Segmen ${segNum + 1} connects with zero jump glitch.`
         : `Final Closing Hold: Settle smoothly onto Panel ${endPanelNumber} hero composition (${endAction}) with a clean >= ${breathingBufferSeconds.toFixed(1)}s visual hold.`;
 
-    const audioPromptBlock = voiceoverText
+    const audioPromptBlock = scriptedDrama && voiceoverText
+      ? `Only the named speaker articulates each line. Preserve this exact exchange in order, without narration or spoken labels:\n${voiceoverText}\n`
+      : voiceoverText
       ? `${
           delivery.faceVisible
             ? `Synchronized Spoken ${isCharDialogue ? 'Dialogue' : 'Voiceover'}${deliveryPhrase ? ` (${deliveryPhrase})` : ''}`
@@ -1573,12 +1586,18 @@ export function buildContinuousClipSegmentsPack({
             .join(' | ')}. Environment: ${envAnchor}.`
         : `Strict Visual & Style Lock (${visualStyleKeywords}): ${envAnchor}.`;
 
+    const dramaAction = beats.map(beat =>
+      [beat.camera, beat.englishAction || beat.action, beat.directionEn, beat.englishSfx || beat.sfx]
+        .filter(Boolean).join(' ')
+    ).join(' ');
     const promptText = [
       modelHeader,
       consistencyBlock,
       continuityIn,
       isAffiliateOrCommercial ? PRODUCT_CONTINUITY : '',
-      isAffiliateOrCommercial
+      scriptedDrama
+        ? dramaAction || 'Continue the previous movement without repeating the dialogue.'
+        : isAffiliateOrCommercial
         ? `Camera: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Perform in order, showing every physical handoff: ${sequence || 'Continue natural motion in the same state without restarting the action.'}`
         : `Camera & Action: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Action sequence: ${startAction}${
         endPanelNumber !== startPanelNumber ? `, progressing cleanly into ${endAction}` : ''
@@ -1633,7 +1652,7 @@ export function buildContinuousClipSegmentsPack({
   });
 
   const spokenSegments = segmentItems.filter((it) => Boolean(it.voiceoverText));
-  const fullContinuousVoiceoverScript =
+  const fullContinuousVoiceoverScript = scriptedDrama ? spokenLines.join(' ') :
     spokenSegments.length > 0
       ? spokenSegments
           .map((it) => {
@@ -1654,7 +1673,7 @@ export function buildContinuousClipSegmentsPack({
     .map(
       (it) =>
         `=== ${it.headerLabel} (${it.flowUploadGuideId}) ===${
-          it.voiceoverText ? `\n[Voiceover: "${it.voiceoverText}"]` : ''
+          !scriptedDrama && it.voiceoverText ? `\n[Voiceover: "${it.voiceoverText}"]` : ''
         }\n${it.promptText}`
     )
     .join('\n\n');

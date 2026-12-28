@@ -2270,14 +2270,14 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   );
                 })()}
 
-                {!hasActiveMicrodramaScenes && continuousClipsPack.shouldSegment && (
+                {continuousClipsPack.shouldSegment && (
                   <div className="p-3.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3 text-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Film className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                           <span className="font-bold text-ink">
-                            Paket Klip Sambung Otomatis ({continuousClipsPack.segmentCount} Segmen × ~{continuousClipsPack.avgClipSeconds}d · Maks 8d/Klip)
+                            Paket Klip Sambung Otomatis ({continuousClipsPack.segmentCount} Segmen × ~{continuousClipsPack.avgClipSeconds} detik · Maks. 8 detik/klip)
                           </span>
                           {continuousClipsPack.isGoogleFlow && (
                             <Badge variant="emerald">Hybrid Google Flow</Badge>
@@ -2412,7 +2412,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                           {includeVo && seg.voiceoverText && (
                             <div className="p-2 rounded-md bg-[#fbf7f2] border border-cinema-accent/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div className="text-[11px] text-ink leading-snug">
-                                <strong className="text-cinema-accent">VO Segmen {seg.segmentNumber}: </strong>
+                                <strong className="text-cinema-accent">{hasActiveMicrodramaScenes ? 'Dialog' : 'VO'} Segmen {seg.segmentNumber}: </strong>
                                 &ldquo;{seg.voiceoverText}&rdquo;
                               </div>
                               <span className="shrink-0 text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">

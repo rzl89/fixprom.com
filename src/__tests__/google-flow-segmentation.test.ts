@@ -180,3 +180,24 @@ describe('Commercial handoff and spoken specifications', () => {
     expect(fit('IPX cek keranjang sekarang.', 4)).toBe('cek keranjang sekarang.');
   });
 });
+
+it('keeps the active Microdrama exchanges once and in order across Flow clips', () => {
+  const scenes = Array.from({ length: 8 }, (_, i) => ({
+    dialogue: 'Stale dialogue', videoPrompt: 'Stale dialogue',
+    beats: [{ englishAction: `Action ${i}`, turns: [
+      { speaker: 'Ana', line: `Mana kunci ${i}?` },
+      { speaker: 'Dio', line: `Di laci ${i}.` },
+    ] }],
+  }));
+  for (const totalSeconds of [10, 15, 30, 60, 90]) {
+    const pack = buildContinuousClipSegmentsPack({
+      categoryId: 'microdrama', scenes, panelCount: 8, totalSeconds, targetModel: 'google-veo-3-1',
+    });
+    expect(pack.items).toHaveLength(Math.ceil(totalSeconds / 8));
+    expect(pack.copyAllSegmentsPromptText).not.toContain('Stale dialogue');
+    expect(pack.fullContinuousVoiceoverScript).toBe(scenes.flatMap(s => s.beats[0].turns.map(t => t.line)).join(' '));
+    expect(pack.copyAllSegmentsPromptText.match(/(?:Ana|Dio): [^\n]+/g)).toEqual(
+      scenes.flatMap(s => s.beats[0].turns.map(t => t.speaker + ': ' + t.line))
+    );
+  }
+});
