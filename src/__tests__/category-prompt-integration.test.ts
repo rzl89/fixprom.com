@@ -530,7 +530,7 @@ describe('Category Prompt Integration and Production Rules', () => {
     expect(resultPanelSource).not.toContain('MusePrompts');
     expect(resultPanelSource).not.toContain("effectiveResultTab === 'script'");
     expect(resultPanelSource).toContain('hasActiveMicrodramaScenes && (');
-    expect(resultPanelSource).toContain('!hasActiveMicrodramaScenes && continuousClipsPack.shouldSegment');
+    expect(resultPanelSource).toContain('{continuousClipsPack.shouldSegment && (');
     expect(resultPanelSource).toContain('Prompt Image-to-Video &amp; Voiceover');
     expect(resultPanelSource).toContain('Salin Prompt Image-to-Video');
   });
