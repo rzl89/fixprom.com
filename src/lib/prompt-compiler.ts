@@ -102,6 +102,19 @@ function mergeVoiceoverNegativeClauses(basePrompt: string): string {
   return clauses.join(', ');
 }
 
+function preserveCategoryNegativePrompt(basePrompt: string, categoryPrompt: string): string {
+  if (!categoryPrompt) return basePrompt;
+
+  const categoryClauses = new Set(
+    categoryPrompt.split(',').map((clause) => clause.trim().toLowerCase()).filter(Boolean)
+  );
+  return basePrompt
+    .split(',')
+    .map((clause) => clause.trim())
+    .filter((clause) => clause && !categoryClauses.has(clause.toLowerCase()))
+    .join(', ');
+}
+
 /**
  * Determines whether voiceover should be injected into Image-to-Video prompts.
  */
@@ -1310,6 +1323,11 @@ function compileVideo(
           })
         : undefined;
 
+    const genericNegative = preserveCategoryNegativePrompt(
+      `subtitles, captions, logos, watermarks, glitches, unplanned character changes, ${project.categoryId === 'ai-transformation' ? 'unmotivated resets' : 'sudden morphing'}, extra limbs, discontinuous objects${project.categoryId === 'microdrama' ? ', visible storyboard grid, visible contact sheet, multi-panel collage, simultaneous panels, split-screen, picture-in-picture, white panel gutters, grid borders, corner panel numbers, panel labels, first-frame storyboard flash' : ''}`,
+      categoryNegative
+    );
+
     return {
       category_id: project.categoryId,
       ...(project.categoryId === 'microdrama' && panelCount > 1
@@ -1376,8 +1394,7 @@ function compileVideo(
             },
       },
       consistency_lock: charAnchor,
-      negative_prompt:
-        `subtitles, captions, logos, watermarks, glitches, unplanned character changes, ${project.categoryId === 'ai-transformation' ? 'unmotivated resets' : 'sudden morphing'}, extra limbs, discontinuous objects${project.categoryId === 'microdrama' ? ', visible storyboard grid, visible contact sheet, multi-panel collage, simultaneous panels, split-screen, picture-in-picture, white panel gutters, grid borders, corner panel numbers, panel labels, first-frame storyboard flash' : ''}${categoryNegative ? `, ${categoryNegative}` : ''}${silentNegClause}`,
+      negative_prompt: mergeVisualExclusions(genericNegative, categoryNegative, silentNegClause),
     };
   }
 
