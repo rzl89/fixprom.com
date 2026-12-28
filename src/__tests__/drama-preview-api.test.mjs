@@ -12,7 +12,7 @@ vi.mock('@supabase/supabase-js', () => ({
       }
       if (name !== 'deduct_user_credits') return { data: false };
       charge(params.deduct_amount);
-      return { data: { success: true, balance: 257 } };
+      return { data: { success: true, balance: 272 - params.deduct_amount } };
     },
     from: (table) => ({
       async insert(row) {
@@ -110,9 +110,9 @@ it.each([true, false])('only bills verified dialogue when connected=%s', async (
     expect(charge.mock.calls).toEqual([[1]]);
   } else expect(charge).not.toHaveBeenCalled();
 });
-it.each([true, false])(
-  'keeps the original ending without editorial rejection, silent=%s',
-  async (repaired) => {
+it.each([[true,true],[false,true],[true,false],[false,false]])(
+  'keeps the original ending without editorial rejection, silent=%s, bundle=%s',
+  async (repaired,bundleImageRender) => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-test-only-dialogue-credential');
     let edits = 0;
     const characters = ['Darman', 'Rani', 'Sinta'].map((name) => ({
@@ -177,6 +177,7 @@ it.each([true, false])(
           action: 'develop_story',
           payload: {
             idea: { ...idea, categoryId: 'microdrama' },
+            bundleImageRender,
             targetSceneCount: 8,
             duration: '60s',
             dialogLanguage: 'indonesian',
@@ -192,11 +193,18 @@ it.each([true, false])(
       expect(res.body.package.scenes[6].dialogue).toContain(lines[6][2]);
       expect(res.body.package.scenes[7].dialogue).toBeFalsy();
     } else expect(res.body.package.scenes.at(-1).dialogue).toContain(extra.dialogue);
-    expect(hold).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({p_step:'hold',p_user:'test-user'}));
+    if (bundleImageRender) {
+      expect(hold).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({p_step:'hold',p_user:'test-user'}));
       expect(res.body.creditsCost).toBe(0);
       expect(res.body.newBalance).toBe(272);
       expect(res.body.bundleRenderToken).toContain('.r2-' + hold.mock.calls[0][0].p_action + '.');
-
-    expect(charge).not.toHaveBeenCalled();
+      expect(charge).not.toHaveBeenCalled();
+    } else {
+      expect(hold).not.toHaveBeenCalled();
+      expect(charge.mock.calls).toEqual([[3]]);
+      expect(res.body.creditsCost).toBe(3);
+      expect(res.body.includedImageRender).toBe(false);
+      expect(res.body.bundleRenderToken).toBeUndefined();
+    }
   },
 );

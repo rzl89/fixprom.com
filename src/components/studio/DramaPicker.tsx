@@ -23,6 +23,9 @@ type Props = {
   busy: boolean;
   allowed: boolean;
   cost: number;
+  includeImage: boolean;
+  imageCost: number;
+  changeImage: (checked: boolean) => void;
   create: () => void;
 };
 const field = 'w-full rounded-lg border border-paper-line bg-white p-2.5 text-sm font-normal';
@@ -40,6 +43,9 @@ export function DramaPicker({
   busy,
   allowed,
   cost,
+  includeImage,
+  imageCost,
+  changeImage,
   create,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -347,6 +353,13 @@ export function DramaPicker({
         </label>
       </details>
       {gallery}
+      {allowed && (
+        <label className="inline-flex gap-2 items-center text-sm font-semibold cursor-pointer">
+          <input type="checkbox" checked={includeImage} disabled={busy}
+            onChange={e => changeImage(e.target.checked)} />
+          Sertakan gambar storyboard (total {imageCost} kredit{episodes > 1 ? ' per episode' : ''})
+        </label>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm">
           <strong>
@@ -355,24 +368,19 @@ export function DramaPicker({
           </strong>
           <p>
             {episodes > 1
-              ? 'Garis besar serial dan storyboard bergambar episode 1. Episode berikutnya dibuat setelah ditinjau.'
-              : 'Storyboard bergambar untuk satu cerita utuh.'}
+              ? 'Garis besar serial dan storyboard episode 1. Episode berikutnya dibuat setelah ditinjau.'
+              : 'Storyboard untuk satu cerita utuh.'}
           </p>
         </div>
-        {allowed ? (
-          <button
+        <button
             type="button"
             className={chip(true) + ' !px-5 !py-3 disabled:opacity-50'}
-            disabled={!premise(d) || invalid}
+            disabled={busy || !premise(d) || invalid}
             onClick={create}
           >
-            Buat Storyboard{episodes > 1 ? ' Episode 1' : ''} + Gambar ({cost} kredit)
+            Buat Storyboard{episodes > 1 ? ' Episode 1' : ''}{includeImage ? ' + Gambar' : ''} ({cost} kredit)
           </button>
-        ) : (
-          <Link to="/pricing" className="underline">
-            Lihat paket dengan render gambar
-          </Link>
-        )}
+        {!allowed && <Link to="/pricing" className="underline text-sm">Lihat paket dengan render gambar</Link>}
       </div>
     </fieldset>
   );

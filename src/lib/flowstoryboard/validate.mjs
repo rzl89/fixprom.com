@@ -1,3 +1,4 @@
+import { dramaTextNegative } from './drama-text.mjs';
 import { timeTravelSpeechProfile } from './video-duration.mjs';
 import { commercialSpeechProfile } from './commercial-copy.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, spokenProductWords, speechCost } from './commercial-continuity.mjs';
@@ -491,8 +492,8 @@ export function canonicalizeStoryboardPair({
     ? `${vid.negative_prompt ? `${vid.negative_prompt}, ` : ''}${SCENIC_VIDEO_NEGATIVE_EXTRAS.join(', ')}`
     : vid.negative_prompt;
 
-  img.negative_prompt = mergeNegativeClauses(composed.image_negative_prompt, img.negative_prompt);
-  vid.negative_prompt = mergeNegativeClauses(composed.video_negative_prompt, scenicVideoNegSuffix);
+  img.negative_prompt = dramaTextNegative(category_id, mergeNegativeClauses(composed.image_negative_prompt, img.negative_prompt));
+  vid.negative_prompt = dramaTextNegative(category_id, mergeNegativeClauses(composed.video_negative_prompt, scenicVideoNegSuffix));
 
   const voice_profile = isSilent
     ? null
@@ -564,12 +565,13 @@ export function validateStoryboard({
     );
   }
 
-  if (img) validateImage(img, { style_code: resolvedStyleCode }, add, pass);
+  if (img) validateImage(img, { style_code: resolvedStyleCode, category_id }, add, pass);
   if (vid) {
     validateVideo(
       vid,
       {
         style_code: resolvedStyleCode,
+        category_id,
         voiceover_language,
         project_type,
         user_dialogue_supplied,
@@ -609,7 +611,7 @@ export function validateStoryboard({
   };
 }
 
-function validateImage(img, { style_code }, add, pass) {
+function validateImage(img, { style_code, category_id }, add, pass) {
   const required = [
     'task',
     'style',
@@ -803,7 +805,7 @@ function validateImage(img, { style_code }, add, pass) {
     add('fail', 'image.negative_prompt', 'negative_prompt kosong.', 'negative_prompt');
   } else {
     const missingBase = checkBaseImageNegative(img.negative_prompt);
-    const missingStyle = hasAll(img.negative_prompt, spec.styles[style_code]?.negatives || []);
+    const missingStyle = hasAll(img.negative_prompt, category_id === 'microdrama' ? dramaTextNegative(category_id, (spec.styles[style_code]?.negatives || []).join(', ')).split(',').map(v=>v.trim()).filter(Boolean) : spec.styles[style_code]?.negatives || []);
     const miss = [...missingBase, ...missingStyle];
     if (miss.length) {
       add(
@@ -835,6 +837,7 @@ function validateVideo(
   vid,
   {
     style_code,
+    category_id,
     voiceover_language,
     project_type,
     user_dialogue_supplied,
@@ -1144,7 +1147,7 @@ function validateVideo(
       for (let i = 0; i < Math.min(3, langNegs.length); i++) langNegs[i] += spec.dialogueException;
     }
     const missingBase = checkBaseVideoNegative(vid.negative_prompt, isSilentMode);
-    const missingStyleAndLang = hasAll(vid.negative_prompt, [...(spec.styles[style_code]?.negatives || []), ...langNegs]);
+    const missingStyleAndLang = hasAll(vid.negative_prompt, [...(category_id === 'microdrama' ? dramaTextNegative(category_id, (spec.styles[style_code]?.negatives || []).join(', ')).split(',').map(v=>v.trim()).filter(Boolean) : spec.styles[style_code]?.negatives || []), ...langNegs]);
     const miss = [...missingBase, ...missingStyleAndLang];
     if (miss.length) {
       add(

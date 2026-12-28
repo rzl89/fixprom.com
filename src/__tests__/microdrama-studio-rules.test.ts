@@ -252,7 +252,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
   it('speaks Indonesian by default, allows English, bans narration and keeps the 3–8 word line rule', () => {
     const id = buildMicrodramaDialogueRules({ dialogLanguage: 'indonesian' });
     expect(id).toContain('Bahasa Indonesia — everyday natural spoken Indonesian');
-    expect(id).toContain('NO narrator, NO voice-over, NO captions, NO titles and NO on-screen text');
+    expect(id).toContain('NO narrator, NO voice-over, NO editorial captions or title overlays');
     expect(id).toContain('narration` and `voiceoverLine` to exactly ""');
     expect(id).toContain('Character Name: "complete spoken sentence"');
     expect(id).toContain('a spoken sentence is 3–8 words');

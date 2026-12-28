@@ -888,7 +888,7 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
   );
-  if ((action==='develop_story' && req.body.deliveryId) || ['studio_status','studio_list','studio_ack'].includes(action)) {
+  if ((action==='develop_story' && req.body.deliveryId) || ['studio_status','studio_list','studio_ack','studio_image'].includes(action)) {
     return deliveryRequest({db:vaultSupabase,uid:authData.user.id,req,res,handler,mint:mintStoryboardBundleToken});
   }
   async function getAiImagePromptOverride(toolId) {
@@ -2408,7 +2408,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const storyCast=dramaReferences(ideaCatId,payload.dramaCast,primaryModelImg,primaryCoStarImg,isSafeVisionImageSource);
       const hasVisionImages = Boolean(storyCast.extras.length || primaryProductImg || primaryModelImg || primaryCoStarImg);
       const isSingleSceneOnly = Boolean(payload?.singleSceneOnly);
-      const wantsBundledImageRender = !isSingleSceneOnly && !isTimeTravelStory && payload?.bundleImageRender !== false;
+      const wantsBundledImageRender = !isSingleSceneOnly && !isTimeTravelStory && payload?.bundleImageRender === true;
       const minInitialCredits = isSingleSceneOnly ? 1 : 3 + (hasVisionImages ? 1 : 0);
 
       // Parallelize profile/credit check + LLM config + category prompt + trend radar in one batch
@@ -3885,7 +3885,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         bundleRenderToken = '',
       } = payload || {};
 
-      if(routerSelected && bundleRenderToken)return res.status(409).json({error:'BYOK_BUNDLE_MISMATCH',message:'Paket render Fixprom tidak dapat dipakai dengan OpenRouter.'});
+      if(routerSelected && bundleRenderToken && bundleRenderToken.includes('.r2-'))return res.status(409).json({error:'BYOK_BUNDLE_MISMATCH',message:'Paket render Fixprom tidak dapat dipakai dengan OpenRouter.'});
       const renderCamera = cameraMode === 'auto' ? imagePromptJson?.camera_mode || 'auto' : cameraMode;
 
       // Enforce request identity and geometry. Creative details are set during generation.
@@ -3958,12 +3958,8 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       let receipt;
       try {
         result = await render();
-        // Retry only explicit transient rejections, never an ambiguous timeout or policy/quota denial.
-        for(let attempt=0;attempt<2 && !result.ok && Date.now()-requestStartedAt<90000 &&
-          ['IMAGE_EDIT_HTTP_502','IMAGE_EDIT_HTTP_503'].includes(result.reason);attempt++){
-          await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
-          result = await render();
-        }
+        // A 5xx, timeout or lost response may occur after the provider has rendered.
+        // Never dispatch another paid image request automatically.
         if (result.ok && (!result.imageDataUrl || (!res.commitImage && Buffer.byteLength(result.imageDataUrl) > 4_300_000))) {
           result = { ok:false, status:502, reason:'IMAGE_DELIVERY_FAILED', error:'Gambar kosong atau terlalu besar untuk dikirim.' };
         }
@@ -3976,7 +3972,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       } finally {
         if (reserved && (!result?.ok || meter.blocked)) {
           await reservation('release');
-          if (res.commitImage && /^IMAGE_EDIT_(HTTP_50[0234]|TIMEOUT|NETWORK_ERROR)$/.test(result?.reason)) consumedBundleNonces.delete(nonce);
+          // Keep the nonce consumed; an ambiguous provider result is not safe to resubmit.
         }
         // A legacy prepaid token must remain redeemable when no provider request was sent.
         if (isRedeemedFromPaidBundle && !reserved && meter.blocked && meter.dispatchedCount === 0)

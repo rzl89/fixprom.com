@@ -1,3 +1,4 @@
+import { dramaTextNegative } from '../lib/flowstoryboard/drama-text.mjs';
 import { describe, expect, it } from 'vitest';
 import {
   classifyPanelVoiceoverDelivery,
@@ -59,7 +60,9 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
 
       const categoryNegative = getCategoryNegativePrompt(categoryId);
       if (categoryNegative) {
-        expect(video.negative_prompt).toContain(categoryNegative);
+        for (const clause of dramaTextNegative(categoryId,categoryNegative).split(',').map(c=>c.trim()).filter(Boolean)) {
+          expect(video.negative_prompt.toLowerCase()).toContain(clause.toLowerCase());
+        }
       }
     }
 

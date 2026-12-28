@@ -1,3 +1,4 @@
+import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { affiliateDirection, affiliateExclusions } from './affiliate-video.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
@@ -217,8 +218,8 @@ export function buildStoryboardRenderPrompt({
   const format = imagePromptJson.affiliate_format;
   const formatDirection = affiliateDirection(categoryId, format);
   const exclusions = affiliateExclusions(categoryId, format, getCategoryNegativePrompt(categoryId));
-  const negativeGuardrail = [exclusions, String(imagePromptJson?.negative_prompt || '').replace(exclusions, '')]
-    .filter(Boolean).join(', ').replace(/,\s*$/, '');
+  const negativeGuardrail = dramaTextNegative(categoryId, [exclusions, String(imagePromptJson?.negative_prompt || '').replace(exclusions, '')]
+    .filter(Boolean).join(', ').replace(/,\s*$/, ''));
 
   const cameraPerspectiveLock = travel
     ? travelDrastic
@@ -331,7 +332,7 @@ export function buildStoryboardRenderPrompt({
         (travel && String(p.description || '').replace(String(imagePromptJson.global_consistency?.anchor_description || ''),'').trim()) ||
         String(p.description || '').replace(/^\[Panel[^\]]*\]\s*/i, '') ||
         `Sequential story beat ${pNum}`,
-      travel || isCommercialCategory(categoryId) ? 500 : 180
+      categoryId === 'microdrama' ? 1800 : travel || isCommercialCategory(categoryId) ? 500 : 180
     );
     const actingTag = !travel && direction && (categoryId!=='microdrama' && !sc?.dialogue)
       ? '' : view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
@@ -378,7 +379,7 @@ export function buildStoryboardRenderPrompt({
        totalPanels===2 ? 'Same camera, lens and scale in both keyframes.' : '',
        categoryId==='microdrama' ? 'Keep the actors identifiable. Only the current speaker articulates a line.' : '',
        totalPanels===1 ? 'One full frame, zero grid borders.' : '',
-       'No extra subjects, invented text, logos or panel overlays.'].filter(Boolean).join(' ');
+       categoryId === 'microdrama' ? DRAMA_TEXT_RULE : 'No extra subjects, invented text, logos or panel overlays.'].filter(Boolean).join(' ');
 
   return [
     gridInstruction,

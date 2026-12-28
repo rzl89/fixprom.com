@@ -1,3 +1,4 @@
+import { dramaTextNegative } from './drama-text.mjs';
 import { VISUAL_STYLES_REGISTRY } from './visual-styles-registry.mjs';
 import { readFileSync } from 'node:fs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
@@ -30,5 +31,5 @@ export function composeNegativePrompts({
   const silentVideoNegs = isSilent ? ['no voiceover, no spoken narration, no talking, no speech'] : [];
   const image = [spec.baseNegatives.image, ...style.negatives, ...(catNeg ? [catNeg] : [])].join(', ');
   const video = [spec.baseNegatives.video, ...style.negatives, ...lang, ...silentVideoNegs, ...(catNeg ? [catNeg] : [])].join(', ');
-  return { style_label: style.label, image_negative_prompt: image, video_negative_prompt: video };
+  return { style_label: style.label, image_negative_prompt: dramaTextNegative(categoryId,image), video_negative_prompt: dramaTextNegative(categoryId,video) };
 }

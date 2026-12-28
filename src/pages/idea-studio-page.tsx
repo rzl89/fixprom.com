@@ -557,9 +557,8 @@ const StudioSession: React.FC = () => {
     Boolean(
       hasVisualBundleAccess &&
         isHydratingMatchingProject &&
-        (currentProject?.modelReferenceImage ||
-          currentProject?.coStarReferenceImage ||
-          currentProject?.productReferenceImage)
+        (currentProject?.storyboardIncludeImage ?? Boolean(currentProject?.storyboardRenderedImage ||
+          currentProject?.modelReferenceImage || currentProject?.coStarReferenceImage || currentProject?.productReferenceImage))
     )
   );
   const [uploadedProductImage, setUploadedProductImage] = useState<{ name: string; dataUrl: string } | null>(() =>
@@ -980,7 +979,7 @@ const StudioSession: React.FC = () => {
       ? manualLockModeOverride.mode
       : normalizeReferenceLockMode(mediaRule.defaultLockMode, activeCategory.id);
   const storyboardCreditMode = resolveStoryboardCreditMode({
-    isReferenceBundleEnabled: isMicrodramaCategory || isReferenceBundleEnabled,
+    isReferenceBundleEnabled,
     isPaid,
     canAccessVisualBundle: hasVisualBundleAccess,
     categoryId: activeCategory.id,
@@ -995,11 +994,11 @@ const StudioSession: React.FC = () => {
   const activeModelImgDataUrl = isTravel
     ? uploadedModelImage?.dataUrl
     : isMicrodramaCategory
-      ? (activeReferenceBundleMode ? drama.cast[0].photo : undefined)
+      ? (hasVisualBundleAccess ? drama.cast[0].photo : undefined)
       : activeReferenceBundleMode && mediaRule.supportsModelUpload
         ? uploadedModelImage?.dataUrl
         : undefined;
-  const activeCoStarImgDataUrl = isMicrodramaCategory ? (activeReferenceBundleMode ? drama.cast[1].photo : undefined) :
+  const activeCoStarImgDataUrl = isMicrodramaCategory ? (hasVisualBundleAccess ? drama.cast[1].photo : undefined) :
     activeReferenceBundleMode && !isTravel && mediaRule.supportsCoStarUpload
       ? uploadedCoStarImage?.dataUrl
       : undefined;
@@ -1050,7 +1049,8 @@ const StudioSession: React.FC = () => {
           : {}),
       }
     : undefined;
-  const activeStoryboardCost = openRouterActive ? 0 : storyboardCreditMode.creditCost;
+  const activeStoryboardCost = openRouterActive ? 0 : storyboardCreditMode.creditCost +
+    (isMicrodramaCategory && !activeReferenceBundleMode && Boolean(drama.cast.some(c=>c.photo) && hasVisualBundleAccess) ? 1 : 0);
   const activeAspectRatio =
     platform === 'multi_platform'
       ? '16:9'
@@ -1508,13 +1508,15 @@ const StudioSession: React.FC = () => {
 
   const ideasResultRef = useRef<HTMLElement | null>(null);
 
+  const submittingStoryboard = useRef(false);
   const handleDevelopIdea = async (idea: ContentIdea) => {
+    if (isStudioBusy || submittingStoryboard.current) return;
     const ideaWords = `${idea.title} ${idea.hook} ${idea.premise} ${idea.synopsis}`.split(/\s+/).filter(Boolean).length;
     const storyboardAction = storyboardCreditMode.storyboardAction;
     const creditCalculation = calculateActionCredits(storyboardAction, ideaWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
+    const storyboardCost = isTravel ? 3 : (activeReferenceBundleMode || isMicrodramaCategory) ? activeStoryboardCost : creditCalculation.totalCost;
 
     // Check Credits
     if (!openRouterActive && !hasSufficientCredits(storyboardCost)) {
@@ -1535,6 +1537,7 @@ const StudioSession: React.FC = () => {
       return;
     }
 
+    submittingStoryboard.current = true;
     setDevelopingIdeaId(idea.id);
     setGenerationPhase('storyboard');
     setStoryboardProgressStage('writing');
@@ -1821,6 +1824,7 @@ const StudioSession: React.FC = () => {
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
+        storyboardIncludeImage: activeReferenceBundleMode,
         pendingStoryboardBundleToken: retryBundle,
         ...(resolvedIdeaEpisodicCfg ? { episodicConfig: resolvedIdeaEpisodicCfg } : {}),
         ...(resolvedIdeaSeriesBible
@@ -1911,12 +1915,13 @@ const StudioSession: React.FC = () => {
         message: err.message,
       });
     } finally {
+      submittingStoryboard.current = false;
       setDevelopingIdeaId(null);
       setGenerationPhase(null);
     }
   };
 
-  const submittingStoryboard = useRef(false);
+
   const handleDevelopManualIdea = async () => {
     if (isStudioBusy || submittingStoryboard.current) return;
     if (isAffiliate && !affiliateReady) {
@@ -1956,7 +1961,7 @@ const StudioSession: React.FC = () => {
     const creditCalculation = calculateActionCredits(storyboardAction, isAffiliate ? 0 : inputWords, {
       hasVisionImages: false,
     });
-    const storyboardCost = isTravel ? 3 : activeReferenceBundleMode ? activeStoryboardCost : creditCalculation.totalCost;
+    const storyboardCost = isTravel ? 3 : (activeReferenceBundleMode || isMicrodramaCategory) ? activeStoryboardCost : creditCalculation.totalCost;
 
     if (!openRouterActive && !hasSufficientCredits(storyboardCost)) {
       showToast({
@@ -2218,6 +2223,7 @@ const StudioSession: React.FC = () => {
         storyboardRenderedModel: renderedModelName,
         storyboardRenderedSize: renderedCanvasSize,
         pendingAutoStoryboardRender: false,
+        storyboardIncludeImage: activeReferenceBundleMode,
         pendingStoryboardBundleToken: retryBundle,
         ...(manualEpisodicCfg ? { episodicConfig: manualEpisodicCfg } : {}),
         ...(manualSeriesBible
@@ -4535,6 +4541,8 @@ const StudioSession: React.FC = () => {
                   {isMicrodramaCategory ? <DramaPicker gallery={gallery}
                     value={drama} episodes={effectiveTotalEpisodes} duration={duration} style={selectedCulturalStylePreset}
                     busy={isStudioBusy} allowed={hasVisualBundleAccess} cost={activeStoryboardCost}
+                    includeImage={activeReferenceBundleMode} imageCost={openRouterActive?0:15}
+                    changeImage={setIsReferenceBundleEnabled}
                     change={next=>{setIdeas([]);setDrama(next);setAdditionalTheme(premise(next));}}
                     format={(n,d,style)=>{
                       setIdeas([]);setSelectedEpisodeCountMode('manual');

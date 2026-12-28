@@ -1,3 +1,4 @@
+import { DRAMA_TEXT_RULE } from '../src/lib/flowstoryboard/drama-text.mjs';
 import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { customResearchRule, travelDurations, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { productModes } from '../src/lib/flowstoryboard/product-production.mjs';
@@ -1242,6 +1243,7 @@ export async function executeTool(toolName, args) {
     imageJsonTemplate.style = descriptiveStyleString;
     imageJsonTemplate.aspect_ratio = selectedAspectRatio;
     imageJsonTemplate.negative_prompt = negatives.image_negative_prompt;
+    if (args?.categoryId === 'microdrama') imageJsonTemplate.on_screen_text = {rule:DRAMA_TEXT_RULE,placements:[]};
     if (resolvedRefs.length > 0) {
       imageJsonTemplate.ingredients_references = resolvedRefs;
     }
@@ -1270,6 +1272,7 @@ export async function executeTool(toolName, args) {
     videoJsonTemplate.aspect_ratio = selectedAspectRatio;
     videoJsonTemplate.duration_seconds = timeline.total_seconds;
     videoJsonTemplate.negative_prompt = negatives.video_negative_prompt;
+    if (args?.categoryId === 'microdrama') videoJsonTemplate.on_screen_text = {rule:DRAMA_TEXT_RULE,placements:[]};
     videoJsonTemplate.ingredients_references = resolvedRefs.map((r) => r.id).filter(Boolean);
     if (resolvedAnchorHint) {
       videoJsonTemplate.consistency_lock = resolvedAnchorHint;
@@ -1395,6 +1398,7 @@ export async function executeTool(toolName, args) {
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
+        ...(args?.categoryId === 'microdrama' ? [DRAMA_TEXT_RULE] : []),
         `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
         'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
         ...(copyProfile ? ['Use only productFacts and visible reference details as claim evidence. Write benefit-led spoken lines only in the supplied windows; omit genuinely silent slots, never fabricate filler, and retain a complete CTA in the last spoken slot. Respect commercialCopyProfile.panelWordCaps.'] : []),

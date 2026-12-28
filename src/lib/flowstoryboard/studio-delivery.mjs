@@ -3,7 +3,6 @@ import { waitUntil } from '@vercel/functions';
 const table = 'studio_deliveries';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const valid = (id) => typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
-const transient = (code) => [500, 502, 503, 504].includes(code);
 const waitMessage = 'Pekerjaan tertunda. Buka kembali Studio untuk melanjutkan.';
 const cutoff = () => new Date(Date.now() - 86400000).toISOString();
 
@@ -16,13 +15,13 @@ export async function deliveryRequest({ db, uid, req, res, handler, mint }) {
   if (action === 'studio_list') {
     const { data, error } = await db
       .from(table)
-      .select('id,stage,created_at,updated_at,project_id,message')
+      .select('id,stage,created_at,updated_at,project_id,episode,message')
       .eq('user_id', uid)
       .neq('stage', 'saved')
       .gt('created_at', cutoff())
       .order('created_at', { ascending: false })
       .limit(8);
-    return error ? fail() : res.status(200).json({ jobs: data });
+    return error ? fail() : res.status(200).json({ jobs: (data || []).filter(job => Number(job.episode)>0) });
   }
   if (!valid(id)) return res.status(400).json({ error: 'INVALID_JOB' });
   const write = async (patch, stage) => {
@@ -87,7 +86,7 @@ export async function deliveryRequest({ db, uid, req, res, handler, mint }) {
   };
   const render = async (story, ctx) => {
     const { idea, episodicConfig, ...refs } = ctx;
-    const { body, code } = await invoke('render_storyboard_image', {
+    const { body } = await invoke('render_storyboard_image', {
       ...refs,
       categoryId: idea.categoryId,
       imagePromptJson: story.package.imagePromptJson,
@@ -100,14 +99,7 @@ export async function deliveryRequest({ db, uid, req, res, handler, mint }) {
         await write({ image: body, stage: 'ready' }, 'rendering');
       return;
     }
-    const retryable =
-      story.bundleRenderToken.includes('.r2-') &&
-      transient(code) &&
-      /^IMAGE_EDIT_(HTTP_50[0234]|TIMEOUT|NETWORK_ERROR)$/.test(body.error);
-    await write(
-      { stage: retryable ? 'pending' : 'error', message: body.message || waitMessage },
-      'rendering',
-    );
+    await write({ stage: 'error', message: body.message || waitMessage }, 'rendering');
   };
   const start = async () => {
     let result = await invoke('develop_story', payload);
@@ -187,6 +179,29 @@ export async function deliveryRequest({ db, uid, req, res, handler, mint }) {
         await write({ stage: 'error', message: waitMessage }, stage).catch(() => {});
       }),
     );
+  if (action === 'studio_image') {
+    const parent = String(req.body.parentProject || '').slice(0, 100);
+    if (!parent || payload.bundleRenderToken) return res.status(400).json({error:'INVALID_IMAGE_JOB'});
+    // Negative episode numbers distinguish explicit image-only requests from story deliveries.
+    const episode = -Math.min(12, Math.max(1, Math.trunc(Number(req.body.episode)) || 1));
+    const { error } = await db.from(table).insert({ user_id: uid, id, stage:'rendering', episode, project_id:parent });
+    if (error?.code === '23505') {
+      // Replay the same job or recover an already active render for this owner/project/episode.
+      const { data: same } = await owned(db.from(table).select('id,stage')).maybeSingle();
+      if (same) return res.status(202).json({id:same.id});
+      const {data: existing} = await db.from(table).select('id').eq('user_id',uid).eq('project_id',parent)
+        .eq('episode',episode).in('stage',['rendering','ready']).maybeSingle();
+      if (existing) return res.status(202).json({id:existing.id});
+      return res.status(409).json({message:'Pekerjaan gambar belum dapat dikonfirmasi. Jangan ulangi render.'});
+    }
+    if (error) return fail();
+    background(async()=>{
+      const {body} = await invoke('render_storyboard_image',payload);
+      if (body.success && body.imageDataUrl) await write({stage:'ready',image:body},'rendering');
+      else await write({stage:'error',message:body.message || waitMessage},'rendering');
+    },'rendering');
+    return res.status(202).json({id});
+  }
   if (action === 'develop_story') {
     const parent = String(req.body.parentProject || '').slice(0, 100) || null;
     const episode = Math.min(12, Math.max(1, Number(payload?.episodicConfig?.episodeNumber) || 1));
@@ -244,35 +259,13 @@ export async function deliveryRequest({ db, uid, req, res, handler, mint }) {
     }
     row.stage = 'rendering';
   }
-  if (
-    row.stage === 'pending' &&
-    row.attempts < 2 &&
-    Date.now() - Date.parse(row.updated_at) > 15000 * (row.attempts + 1)
-  ) {
-    const { data: job } = await owned(db.from(table).select('story,context')).maybeSingle();
-    const nonce = job?.story?.bundleRenderToken?.split('.')[2];
-    if (
-      nonce?.startsWith('r2-') &&
-      (await write({ stage: 'rendering', attempts: row.attempts + 1 }, 'pending'))
-    ) {
-      background(async () => {
-        const { data } = await db
-          .from('storyboard_reservations')
-          .update({ state: 'held', expires_at: new Date(Date.now() + 240000).toISOString() })
-          .eq('user_id', uid)
-          .eq('action_id', nonce.slice(3))
-          .eq('state', 'released')
-          .select('action_id')
-          .maybeSingle();
-        if (!data) throw Error('reservation unavailable');
-        await render({ ...job.story, bundleRenderToken: mint(uid, nonce) }, job.context);
-      }, 'rendering');
-      row.stage = 'rendering';
-    }
-  }
-  if (row.stage === 'pending' && row.attempts >= 2) {
-    await write({ stage: 'error' }, 'pending');
+  // Legacy pending jobs may already have reached the provider. Preserve their story
+  // and report the uncertain result instead of sending the image again.
+  if (row.stage === 'pending') {
+    const message = 'Status render sebelumnya belum dapat dipastikan. Naskah tetap tersimpan; tidak ada render otomatis baru.';
+    await write({ stage: 'error', message }, 'pending');
     row.stage = 'error';
+    row.message = message;
   }
   if (['writing', 'rendering'].includes(row.stage) && Date.now() - Date.parse(row.updated_at) > 310000) {
     await write({ stage: 'error', message: waitMessage }, row.stage);
