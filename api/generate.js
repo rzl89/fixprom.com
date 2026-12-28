@@ -27,6 +27,7 @@ function refuseMismatch(res, reason) {
 }
 
 import { COMMERCIAL_STORY } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
+import { storyRules, narrativeSource, planNarration, reviewScenes } from '../src/lib/flowstoryboard/story-fidelity.mjs';
 import { directionGuide, compileBrief } from '../src/lib/creative-brief.mjs';
 /**
  * Vercel Serverless Function — Secure AI Gateway
@@ -1746,7 +1747,7 @@ export default async function handler(req, res) {
         totalEpisodes: normIdeaEpisodic.totalEpisodes,
       });
 
-      const { systemPrompt } = buildStaticFirstIdeasSystemPrompt({
+      const { systemPrompt: ideaSystem } = buildStaticFirstIdeasSystemPrompt({
         categoryId,
         categorySystemPrompt,
         ideaPanelCount: ideaPanelSpec.panelCount,
@@ -1765,6 +1766,7 @@ export default async function handler(req, res) {
       });
 
       // Build a generation counter from the entropy seed to give the AI a strong uniqueness signal
+      const systemPrompt = ideaSystem + storyRules(categoryId, rawTopic);
       const entropyVal = creativeEntropy || `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const entropyNum = parseInt(entropyVal.toString().replace(/\D/g, '').substring(0, 6), 10) || Math.floor(Math.random() * 999999);
       const userTopicContextBlock = [
@@ -2121,6 +2123,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         const withPanelHint = {
           ...publicIdea,
           ...(effectiveTopic ? { userBrief: effectiveTopic } : {}),
+          ...(storyRules(categoryId, rawTopic) ? { storySource: rawTopic } : {}),
           recommendedPanelCount: ideaPanelSpec.panelCount,
         };
         if (!isEpisodicCategorySupported(categoryId)) return withPanelHint;
@@ -2206,8 +2209,12 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       // contain auto, narration, none, or a silent language setting.
       const isMicrodramaStory = ideaCatId === 'microdrama';
       const isTimeTravelStory = ideaCatId === 'time-travel';
+      const sourceText = typeof idea.storySource === 'string' && resolvedUserBrief.startsWith(idea.storySource)
+        ? idea.storySource : resolvedUserBrief.split(/\n\n(?=Pertahankan nilai terkunci|Jangan menambahkan tokoh|Tambahkan detail yang|Eksplorasi beberapa)/)[0];
+      const fidelity = storyRules(ideaCatId, sourceText);
+      const scriptText = narrativeSource(ideaCatId, sourceText, requestedDialogueMode);
       const effectiveDialogueMode =
-        isMicrodramaStory ? 'character_dialogue' : requestedDialogueMode;
+        isMicrodramaStory ? 'character_dialogue' : scriptText ? 'narration' : requestedDialogueMode;
       const effectiveDialogLanguage =
         ideaCatId === 'microdrama' && (!dialogLanguage || dialogLanguage === 'none')
           ? 'indonesian'
@@ -2531,7 +2538,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
             dialogLanguage: effectiveDialogLanguage,
           });
 
-      const { systemPrompt } = buildStaticFirstStorySystemPrompt({
+      const { systemPrompt: storySystem } = buildStaticFirstStorySystemPrompt({
         affiliateFormat: idea?.affiliateFormat,
         isAdOrAffiliate,
         categoryId: ideaCatId,
@@ -2559,10 +2566,15 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         adaptivePanelDirective,
       });
 
+      const narrationPlan = isNarrationMode ? planNarration(scriptText, expectedPanelCount) : null;
+      const systemPrompt = storySystem + fidelity + (narrationPlan
+        ? '\nUse verbatimNarrationByScene in order as one continuous voiceover. Each item is a timed fragment. Stage the corresponding visual beat, using surrounding words for context. Empty items are silent. This overrides suggested narration wording and pacing.'
+        : '');
       const resolvedStorySubcatName = storyTopic?.name || '';
       const resolvedStorySubcatDesc = '';
       const storyInputReferenceData = JSON.stringify({
         userTopic: resolvedUserBrief,
+        ...(narrationPlan ? { verbatimNarrationByScene: narrationPlan } : {}),
         ...(isAdOrAffiliate ? { productFacts: commercialCopyEvidence({ description: resolvedUserBrief, benefits: payload?.creativeBrief?.values?.['Keunggulan terverifikasi'], request: payload?.creativeBrief?.values?.['Harga dan promo'] ? 'Harga dan promo: '+payload.creativeBrief.values['Harga dan promo'] : '' }) } : {}),
         selectedCategory: ideaCatId,
         selectedSubcategory: {
@@ -2676,7 +2688,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         };
         const text=JSON.stringify(context);
         const response=await callOpenAI([
-          {role:'system',content:writer},
+          {role:'system',content:writer + fidelity},
           {role:'user',content:visionImageParts.length?[{type:'text',text},...visionImageParts]:text},
         ],temperature,'',{phase:'text',hasVisionImages:!!visionImageParts.length,totalBudgetMs:235000});
         modelUsed=response.modelUsed;
@@ -2732,6 +2744,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         delete draft.videoPromptJson;
         delete draft.imagePromptJson;
         const parsed = compileCanonicalStoryboardBlueprint(draft, {
+          narrationPlan,
           idea,
           categoryId: ideaCatId,
           isAdOrAffiliate,
@@ -2776,6 +2789,12 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       };
       const parsed = compileDraft(rawParsed);
       if (isMicrodramaStory) connectScript(parsed,rawParsed);
+
+      if (fidelity) {
+        parsed.fidelityWarnings = reviewScenes(parsed, sourceText, narrationPlan, timelineSpec.panelSeconds);
+        storyWarnings.push(...parsed.fidelityWarnings);
+        parsed.planSummary.unshift(...parsed.fidelityWarnings);
+      }
 
       // Reserve only for billable web bundles. Drafts and failed renders never create a debit.
       const reserve = isPaidBundleActive &&

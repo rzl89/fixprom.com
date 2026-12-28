@@ -487,6 +487,7 @@ export interface ContentIdea {
   recommendedPanelCount?: number;
   /** Original verbatim idea/description typed by the user (Priority #1 story reference) */
   userBrief?: string;
+  storySource?: string;
   isDirectUserBrief?: boolean;
   createdAt: string; // ISO-8601
 }

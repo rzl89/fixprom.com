@@ -292,6 +292,7 @@ export async function generateContentIdeas(
             : undefined,
           categoryId: category.id,
           storyDNA: raw.storyDNA || buildStoryDNA(raw, { storyFormat: config.episodicConfig?.storyFormat, totalEpisodes: raw.seriesBible?.totalEpisodes || config.episodicConfig?.totalEpisodes }),
+          ...(typeof raw.storySource === 'string' ? { storySource: raw.storySource } : {}),
           ...((resolvedBrief || raw?.userBrief)
             ? { userBrief: (resolvedBrief || String(raw.userBrief)).trim() }
             : {}),
@@ -529,6 +530,7 @@ export async function developStoryFromIdea(
   validationReport: StoryboardValidationReport;
   publishingPack?: PublishingPack;
   includedImageRender?: boolean;
+  fidelityWarnings?: string[];
   bundleRenderToken?: string;
   deliveryId?: string;
   seriesBible?: ContentIdea['seriesBible'];
@@ -791,6 +793,7 @@ export async function developStoryFromIdea(
         // Microdrama dialogue is one utterance with 1–4 short sentences per panel (9–22 words).
         // The old 10-word sanitize cap silently truncated it, so TTS read a different script
         // than the generated storyboard. Keep the full speaker-prefixed line for microdrama.
+        const verbatim = includeVoiceoverInVideo && pkg.videoPromptJson?.verbatim_narration === true;
         const preserveProfileSpeech = isAdOrAffiliate || idea.categoryId === 'time-travel';
         const mapSceneDialogueForClient = (rawScene: any): string | undefined => {
           const rawDialogue = String(rawScene?.dialogue || '').trim();
@@ -807,6 +810,7 @@ export async function developStoryFromIdea(
         };
         const mapSceneNarrationForClient = (rawScene: any): string | undefined => {
           if (isMicrodramaCategory) return '';
+          if (verbatim) return rawScene.narration;
           return includeVoiceoverInVideo
             ? sanitizeVoiceoverLine(rawScene?.narration, preserveProfileSpeech ? 100000 : 12) || rawScene?.narration
             : undefined;
@@ -888,7 +892,7 @@ export async function developStoryFromIdea(
                   // Microdrama has no narrator/voiceover field: all speech stays in `dialogue`.
                   voiceoverLine: isMicrodramaCategory
                     ? ''
-                    : sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, preserveProfileSpeech ? 100000 : 10),
+                    : verbatim ? s.voiceoverLine : sanitizeVoiceoverLine(s.voiceoverLine || s.voiceover, preserveProfileSpeech ? 100000 : 10),
                 };
               })()
             : { voiceoverLine: '' }),
@@ -959,7 +963,7 @@ export async function developStoryFromIdea(
             ? pkg.videoPromptJson
             : generateStoryboardVideoJson(mockProject, imagePromptJson, { includeVoiceover: includeVoiceoverInVideo });
 
-        const voSyncedVideoJson: StoryboardVideoPromptJSON = applyVoiceoverModeToVideoJson(
+        const voSyncedVideoJson: StoryboardVideoPromptJSON = verbatim ? rawVideoPromptJson : applyVoiceoverModeToVideoJson(
           rawVideoPromptJson,
           mockProject,
           includeVoiceoverInVideo
@@ -1011,6 +1015,7 @@ export async function developStoryFromIdea(
             localStorage.setItem(historyKey,JSON.stringify([...history,pattern.slice(0,450)].slice(-8)));
           } catch {}
           return {
+            fidelityWarnings: pkg.fidelityWarnings,
             deliveryId,characters: parsedCharacters,
             worldBible,
             scenes,
