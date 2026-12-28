@@ -1,3 +1,4 @@
+import { dramaTextNegative, DRAMA_TEXT_RULE } from './flowstoryboard/drama-text.mjs';
 import { dramaVideo, scriptText } from './flowstoryboard/drama-output.mjs';
 import { applyAffiliateFormat } from './flowstoryboard/affiliate-video.mjs';
 import { visualExclusions, mergeVisualExclusions, motionCue } from './flowstoryboard/visual-continuity.mjs';
@@ -705,7 +706,8 @@ function buildProjectIngredientsReferences(
 export function generateStoryboardImageJson(project: Project): StoryboardImagePromptJSON {
   const image = compileImage(project);
   const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle;
-  image.negative_prompt = mergeVisualExclusions(image.negative_prompt, visualExclusions(project.categoryId,style,project.scenes));
+  image.negative_prompt = dramaTextNegative(project.categoryId, mergeVisualExclusions(image.negative_prompt, visualExclusions(project.categoryId,style,project.scenes)));
+  if (project.categoryId === 'microdrama') image.panels.forEach(panel => { panel.description += ' ' + DRAMA_TEXT_RULE; });
   applyAffiliateFormat(image, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialImage(image) : image;
 }
@@ -1101,7 +1103,7 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
       `Row 2: [Panel 3] ${p3} | [Panel 4] ${p4}`,
       `Row 3: [Panel 5] ${p5} | [Panel 6] ${p6}`,
       `Row 4: [Panel 7] ${p7} | [Panel 8] ${p8}`,
-      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar ${resolvedAspectRatio} --v 6.1 --no text, header, banner, title, legend, watermark, labels${noSuffix ? `, ${noSuffix}` : ''}`
+      `STRICT COMPLETENESS: All 8 panels must be fully rendered in the 2x4 grid from top to bottom. No panels may be omitted, cropped, or cut off. Do NOT print top header banners, title bars, camera technical metadata, or speech bubbles as text banners on the image. --ar ${resolvedAspectRatio} --v 6.1 --no unrequested overlay text, top header banner, poster title, legend, watermark, panel labels${noSuffix ? `, ${noSuffix}` : ''}`
     ].join('\n\n');
   }
 
@@ -1123,8 +1125,8 @@ export function generateStoryboardVideoJson(
 ): StoryboardVideoPromptJSON {
   const video = compileVideo(project, imageJson, options);
   const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle || 'cinematic_realistic';
-  video.negative_prompt = mergeVisualExclusions(video.negative_prompt, getStyleNegativePrompt(style),
-    visualExclusions(project.categoryId,style,project.scenes,true));
+  video.negative_prompt = dramaTextNegative(project.categoryId, mergeVisualExclusions(video.negative_prompt, getStyleNegativePrompt(style),
+    visualExclusions(project.categoryId,style,project.scenes,true)));
   video.timeline = video.timeline.map((entry,i) => {
     const sc = project.scenes[i];
     const state = sc?.fightState;

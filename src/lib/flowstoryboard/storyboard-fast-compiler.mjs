@@ -1,3 +1,4 @@
+import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { shotNotes } from './screenplay.mjs';
 import { affiliateDirection, affiliateExclusions, applyAffiliateFormat } from './affiliate-video.mjs';
 import { linkFightState, motionCue, visualExclusions, mergeVisualExclusions } from './visual-continuity.mjs';
@@ -1061,7 +1062,7 @@ export function compileCanonicalStoryboardBlueprint(
         beat: englishBeat,
         shot_type: shot,
         camera: cameraSummary,
-        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}.${stillDirection} Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without text labels or speech bubbles.`,
+        description: `[Panel ${panelNum}: ${englishBeat}] Render Style: ${styleKeywords}. ${shot} (${cameraSummary}). Subject: ${visibleSubject}. Action: ${englishAction}.${stillDirection} Reaction: ${englishReaction}. Key prop: ${englishKeyObject}. Setting: ${englishSetting}. Lighting: ${lighting}. Pure visual frame without editorial labels or speech bubbles. ${categoryId === 'microdrama' ? DRAMA_TEXT_RULE : ''}`,
         action: englishAction,
         reaction: englishReaction,
         time_hint: panelTimeHint,
@@ -1431,6 +1432,8 @@ export function compileCanonicalStoryboardBlueprint(
     visualExclusions(categoryId, styleSpec.id, compiledScenes));
   finalVideoPromptJson.negative_prompt = mergeVisualExclusions(catNegative, finalVideoPromptJson.negative_prompt,
     styleNegativeClause, visualExclusions(categoryId, styleSpec.id, compiledScenes, true));
+  imagePromptJson.negative_prompt = dramaTextNegative(categoryId, imagePromptJson.negative_prompt);
+  finalVideoPromptJson.negative_prompt = dramaTextNegative(categoryId, finalVideoPromptJson.negative_prompt);
   applyAffiliateFormat(imagePromptJson, categoryId, format);
   applyAffiliateFormat(finalVideoPromptJson, categoryId, format);
   const synchronizedVideoJson = synchronizeVideoJsonDuration(finalVideoPromptJson, totalSec, expectedPanelCount);

@@ -1706,6 +1706,10 @@ export async function renderStoryboardImageForProject(params: {
   customTimeTravelLocation?: TimeTravelLocationItem;
   timeTravelUserBrief?: string;
   bundleRenderToken?: string;
+  imageDeliveryId?: string;
+  parentProject?: string;
+  episode?: number;
+  onImageDeliveryId?: (id: string) => void;
 }): Promise<RenderStoryboardImageResult> {
   const admin = typeof window !== 'undefined' ? useAdminStore.getState().settings : null;
   const {
@@ -1717,13 +1721,14 @@ export async function renderStoryboardImageForProject(params: {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
 
-  const res = params.bundleRenderToken?.startsWith('job:')
+  let res = params.bundleRenderToken?.startsWith('job:')
     ? await awaitDelivery(params.bundleRenderToken.slice(4),'image')
     : await fetchWithOpenRouter('/api/generate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      action: 'render_storyboard_image',
+      action: params.imageDeliveryId ? 'studio_image' : 'render_storyboard_image',
+      ...(params.imageDeliveryId ? {deliveryId:params.imageDeliveryId,parentProject:params.parentProject,episode:params.episode} : {}),
       customApiKey: admin?.openAiApiKey || undefined,
       payload: {
         imagePromptJson: params.imagePromptJson,
@@ -1768,6 +1773,12 @@ export async function renderStoryboardImageForProject(params: {
     }),
   });
 
+  if (res.status === 202 && params.imageDeliveryId) {
+    const job = await res.json();
+    if (!job?.id) throw Error('ID pekerjaan gambar belum tersedia.');
+    params.onImageDeliveryId?.(String(job.id));
+    res = await awaitDelivery(String(job.id),'image');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.success || !data?.imageDataUrl) {
     const message = data?.message || data?.error || `Gagal merender gambar storyboard (HTTP ${res.status}).`;

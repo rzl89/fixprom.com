@@ -1,7 +1,8 @@
 import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
 import { dramaVideo, scriptText } from '@/lib/flowstoryboard/drama-output.mjs';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore, waitForStoryboardSave } from '@/stores/project-store';
 import { useSubscriptionStore, canAccessVisualTools } from '@/stores/subscription-store';
@@ -142,15 +143,17 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const { showToast } = useToast();
   const { language, t } = useLanguageStore();
   const currentProject = useProjectStore((s) => s.currentProject);
-  const { subscription, hasSufficientCredits, deductCredits, incrementStoryboardCount } =
+  const { subscription, hasSufficientCredits, incrementStoryboardCount } =
     useSubscriptionStore();
   const canRenderVisuals = canAccessVisualTools(subscription);
+  const openRouterActive = useOpenRouterEnabled();
 
   const [production, setProduction] = useState(false);
   const [activeTab, setActiveTab] = useState<'image_json' | 'video_json'>('image_json');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
+  const renderInFlight = useRef(false);
   const [deliveryStage,setDeliveryStage]=useState('writing');
   useEffect(()=>{
     function update(e:Event){ setDeliveryStage((e as CustomEvent).detail.stage); }
@@ -158,6 +161,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     return ()=>window.removeEventListener('studio-progress',update);
   },[]);
   const [isRegeneratingBundle, setIsRegeneratingBundle] = useState(false);
+  const storyInFlight = useRef(false);
   const [generatingEpisodeNumber, setGeneratingEpisodeNumber] = useState<number | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [splittingKeyframe, setSplittingKeyframe] = useState<'start' | 'end' | null>(null);
@@ -360,10 +364,12 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const effectiveBundleMode =
     !isTimeTravelProject &&
     canRenderVisuals &&
-    (typeof isVisualBundleEnabled === 'boolean'
+    (currentProject.storyboardIncludeImage ?? (typeof isVisualBundleEnabled === 'boolean'
       ? isVisualBundleEnabled
-      : Boolean(activeStoryboardImage || activeModelRefImg || activeCoStarRefImg || activeProductRefImg));
-  const regenerateCost = effectiveBundleMode ? 15 : 3;
+      : Boolean(activeStoryboardImage || activeModelRefImg || activeCoStarRefImg || activeProductRefImg)));
+  const dramaTextRefs = currentProject.categoryId === 'microdrama' && canRenderVisuals &&
+    Boolean(activeModelRefImg || activeCoStarRefImg || currentProject.selectedIdea?.dramaCast?.some(c=>c.photo));
+  const regenerateCost = openRouterActive ? 0 : effectiveBundleMode ? 15 : 3 + Number(dramaTextRefs);
 
   const copyWithFeedback = async (key: string, text: string, label: string) => {
     try {
@@ -626,6 +632,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
   const pendingRender = currentProject.pendingStoryboardBundleToken;
   const handleReRenderImageOnly = async () => {
+    if (renderInFlight.current || storyInFlight.current || isRegeneratingBundle || generatingEpisodeNumber !== null) return;
     if (!canRenderVisuals) {
       showToast({
         type: 'warning',
@@ -637,7 +644,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       return;
     }
 
-    if (!pendingRender && !hasSufficientCredits(15)) {
+    if (!pendingRender && !openRouterActive && !hasSufficientCredits(15)) {
       showToast({
         type: 'warning',
         title: 'Saldo Kredit Tidak Mencukupi',
@@ -647,10 +654,19 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       return;
     }
 
+    renderInFlight.current = true;
+    const imageDeliveryId = pendingRender ? undefined : crypto.randomUUID();
+    let deliveryId = imageDeliveryId || (pendingRender?.startsWith('job:') ? pendingRender.slice(4) : undefined);
+    if (imageDeliveryId) useProjectStore.getState().updateCurrentProject({ pendingStoryboardBundleToken: 'job:' + imageDeliveryId });
     setIsReRenderingImage(true);
     setRenderError(null);
     try {
       const rendered = await renderStoryboardImageForProject({
+        imageDeliveryId, parentProject:currentProject.id, episode:activeEpisodeNumber,
+        onImageDeliveryId: id => {
+          deliveryId = id;
+          useProjectStore.getState().updateCurrentProject({pendingStoryboardBundleToken:'job:'+id});
+        },
         dramaCast: currentProject?.selectedIdea?.dramaCast,
         bundleRenderToken: pendingRender,
         imagePromptJson: masterImageJson,
@@ -705,25 +721,28 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           : {}),
       });
 
-      if (rendered.creditsCost > 0) await deductCredits(rendered.creditsCost, 'storyboard_render_medium');
+      // Server settles credits and returns the authoritative balance.
+      if (deliveryId && await waitForStoryboardSave(currentProject.id)) acknowledgeDelivery(deliveryId);
       showToast({
         type: 'success',
         title: 'Gambar Storyboard Berhasil Dirender!',
         message: `${rendered.panelCount}-Panel Storyboard selesai dirender. (${rendered.bundledFromStoryboard ? "Termasuk paket" : rendered.creditsCost + " Kredit AI"})`,
       });
     } catch (err: any) {
-      if (err?.code === 'STORYBOARD_BUNDLE_UNAVAILABLE') {
+      if (['STORYBOARD_BUNDLE_UNAVAILABLE','STUDIO_JOB_STOPPED','STUDIO_JOB_NOT_FOUND'].includes(err?.code)) {
         useProjectStore.getState().updateCurrentProject({ pendingStoryboardBundleToken: undefined });
       }
       const msg = err?.message || 'Gagal merender gambar storyboard.';
       setRenderError(msg);
       showToast({ type: 'error', title: 'Gagal Render Gambar', message: msg });
     } finally {
+      renderInFlight.current = false;
       setIsReRenderingImage(false);
     }
   };
 
   const handleRegenerateFullBundle = async () => {
+    if (storyInFlight.current || renderInFlight.current) return;
     if (!hasSufficientCredits(regenerateCost)) {
       showToast({
         type: 'warning',
@@ -758,6 +777,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       createdAt: new Date().toISOString(),
     };
 
+    storyInFlight.current = true;
     setDeliveryStage('writing');
     setIsRegeneratingBundle(true);
     setRenderError(null);
@@ -794,8 +814,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           globalGuidance: currentProject.globalGuidance || fallbackIdea.globalGuidance,
           includeVoiceoverInVideo: activeIncludeVo,
           dialogueMode: activeDialogueMode,
-          modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
-          coStarImage: effectiveBundleMode ? activeCoStarRefImg : undefined,
+          modelImage: effectiveBundleMode || dramaTextRefs ? activeModelRefImg : undefined,
+          coStarImage: effectiveBundleMode || dramaTextRefs ? activeCoStarRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || fallbackIdea.cameraMode,
@@ -974,6 +994,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         message: err?.message || 'Terjadi gangguan jaringan.',
       });
     } finally {
+      storyInFlight.current = false;
       setIsRegeneratingBundle(false);
     }
   };
@@ -1053,7 +1074,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
    * and bridging the previous episode's Panel 8 cliffhanger 1 second into Panel 1 Cold Open!
    */
   const handleGenerateSeriesEpisode = async (targetEpNum: number) => {
-    if (!isMultiEpisodeSeries || !activeSeriesBible) return;
+    if (!isMultiEpisodeSeries || !activeSeriesBible || storyInFlight.current || renderInFlight.current) return;
     if (!hasSufficientCredits(regenerateCost)) {
       showToast({
         type: 'warning',
@@ -1146,6 +1167,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     };
 
     setDeliveryStage('writing');
+    storyInFlight.current = true;
     setGeneratingEpisodeNumber(targetEpNum);
     setRenderError(null);
     try {
@@ -1182,8 +1204,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           globalGuidance: currentProject.globalGuidance || baseIdea?.globalGuidance,
           includeVoiceoverInVideo: activeIncludeVo,
           dialogueMode: activeDialogueMode,
-          modelImage: effectiveBundleMode ? activeModelRefImg : undefined,
-          coStarImage: effectiveBundleMode ? activeCoStarRefImg : undefined,
+          modelImage: effectiveBundleMode || dramaTextRefs ? activeModelRefImg : undefined,
+          coStarImage: effectiveBundleMode || dramaTextRefs ? activeCoStarRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
           referenceLockMode: currentProject.referenceLockMode,
           cameraMode: currentProject.cameraMode || baseIdea?.cameraMode,
@@ -1353,6 +1375,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         message: err?.message || 'Terjadi gangguan saat menyusun episode berikutnya.',
       });
     } finally {
+      storyInFlight.current = false;
       setGeneratingEpisodeNumber(null);
     }
   };
@@ -1796,7 +1819,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       icon={<Sparkles className="w-3.5 h-3.5 text-cinema-accent" />}
                       onClick={() => void handleReRenderImageOnly()}
                     >
-                      {pendingRender ? 'Coba lagi dengan paket' : 'Render Ulang (15 Kredit)'}
+                      {pendingRender ? 'Periksa hasil render' : `Render Ulang (${openRouterActive ? 0 : 15} Kredit)`}
                     </Button>
                   </div>
 
@@ -1922,10 +1945,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   >
                     {canRenderVisuals
                       ? pendingRender
-                        ? 'Coba lagi dengan paket'
+                        ? 'Periksa hasil render'
                         : isTimeTravelProject
-                          ? 'Generate Gambar Storyboard (15 Kredit)'
-                          : 'Render Gambar Storyboard (15 Kredit)'
+                          ? `Generate Gambar Storyboard (${openRouterActive ? 0 : 15} Kredit)`
+                          : `Render Gambar Storyboard (${openRouterActive ? 0 : 15} Kredit)`
                       : 'Buka Render Gambar di Creator Pro'}
                   </Button>
                   )}

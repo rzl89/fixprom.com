@@ -467,7 +467,7 @@ const originalStyles = [
     promptKeywords:
       'Vertical 9:16 contemporary short-drama cinematography, grounded live-action realism, natural skin texture and authentic micro-expressions, intimate two-shots and off-axis shot-reverse-shot with eyes on the scene partner, shallow depth of field, motivated practical interior light, restrained warm-versus-cool color contrast, clean uncluttered frames, premium streaming drama look, zero text overlays',
     negativePrompt:
-      'vlog selfie framing, first-person POV, documentary interview look, sitcom flat lighting, cartoon or anime cel shading, plastic oversmoothed CGI skin, oversaturated neon filter, captions, subtitles, title cards, speech bubbles, name labels, on-screen text, distorted hands, extra fingers, inconsistent faces or wardrobe, graphic violence, nudity',
+      'vlog selfie framing, first-person POV, documentary interview look, sitcom flat lighting, cartoon or anime cel shading, plastic oversmoothed CGI skin, oversaturated neon filter, captions, subtitles, title cards, speech bubbles, floating character name labels, unrequested editorial text overlays, distorted hands, extra fingers, inconsistent faces or wardrobe, graphic violence, nudity',
     mcpNegativePrompt:
       'no vlog selfie framing, no first-person POV, no cartoon or anime look, no sitcom flat lighting, no oversaturated neon, no plastic CGI skin, no text overlays, no captions or subtitles, no speech bubbles or name labels, no extra fingers, no inconsistent faces or wardrobe, no graphic violence, no nudity',
     sampleImageUrl: '/previews/studio/style-27.webp',

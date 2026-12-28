@@ -975,6 +975,7 @@ export interface Project {
   storyboardRenderedModel?: string;
   storyboardRenderedSize?: string;
   pendingAutoStoryboardRender?: boolean;
+  storyboardIncludeImage?: boolean;
   pendingStoryboardBundleToken?: string;
   timeTravelLocationId?: string;
   customTimeTravelLocation?: TimeTravelLocationItem;

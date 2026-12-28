@@ -125,21 +125,21 @@ describe('Storyboard render access and billing', () => {
     expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
   });
 
-  it('settles a reserved ticket once after a transient rejection and refuses replay', async () => {
+  it('does not repeat a reserved provider request after an ambiguous 503 and refuses replay', async () => {
     const action = '1'.repeat(24);
     const token = mintStoryboardBundleToken('test-user', 'r2-' + action);
     send.mockResolvedValueOnce(Response.json({error:{message:'temporary'}},{status:503}))
       .mockResolvedValueOnce(success());
     const result = await render(token);
-    expect(result.body).toMatchObject({ success:true, creditsCost:15, newBalance:257, imageDataUrl:png });
+    expect(result.body.success).toBe(false);
     expect((await render(token)).statusCode).toBe(409);
-    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['finish',action,'test-user']]);
-    expect(send).toHaveBeenCalledTimes(2);
-    expect([...usage.rows.values()].map(r=>r.status)).toEqual(['failed','success']);
+    expect(steps.mock.calls).toEqual([['start',action,'test-user'],['release',action,'test-user']]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect([...usage.rows.values()].map(r=>r.status)).toEqual(['failed']);
     expect(charge).not.toHaveBeenCalled();
   });
 
-  it.each([[503,3],[429,1],[401,1],[403,1]])('releases a failed bundle on HTTP %i', async (status,attempts) => {
+  it.each([[503,1],[429,1],[401,1],[403,1]])('releases a failed bundle on HTTP %i', async (status,attempts) => {
     const action=status.toString().padStart(24,'0');
     const token=mintStoryboardBundleToken('test-user','r2-'+action);
     send.mockImplementation(async()=>Response.json({error:{message:'unavailable'}},{status}));

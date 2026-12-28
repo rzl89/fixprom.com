@@ -17,7 +17,7 @@ type Job = {
 const labels: Record<string, string> = {
   writing: 'Menyusun naskah, adegan dan prompt',
   rendering: 'Naskah dan prompt siap. Gambar sedang dirender.',
-  pending: 'Gambar tertunda. Sistem akan mencoba lagi.',
+  pending: 'Status gambar belum pasti. Tidak ada render otomatis baru.',
   ready: 'Hasil storyboard siap dibuka.',
   error: 'Proses terhenti.',
 };
@@ -163,6 +163,7 @@ export function DeliveryRecovery({
         storyboardValidationReport: result.validationReport,
         publishingPack: result.publishingPack,
         status: job.stage === 'ready' ? 'completed' : 'draft',
+        storyboardIncludeImage: Boolean(result.includedImageRender),
         seriesBible: series,
         activeEpisodeNumber: ep,
         episodicConfig: { ...c.episodicConfig, episodeNumber: ep, seriesBible: series },

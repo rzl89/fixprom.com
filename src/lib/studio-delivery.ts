@@ -19,7 +19,7 @@ export async function deliveryQuery(
     body: JSON.stringify({ action, deliveryId, payload: { part, context, offset } }),
   });
   const body = await res.json();
-  if (!res.ok) throw Object.assign(Error(body.message || 'Status belum tersedia.'), { status: res.status });
+  if (!res.ok) throw Object.assign(Error(body.message || 'Status belum tersedia.'), { status: res.status, code: res.status === 404 ? 'STUDIO_JOB_NOT_FOUND' : undefined });
   return body;
 }
 export function acknowledgeDelivery(id?: string) {
@@ -54,7 +54,7 @@ export async function awaitDelivery(id: string, part: 'story' | 'image') {
     if (row[part]) return Response.json(row[part]);
     if (row.stage === 'error') {
       activeDeliveries.delete(id);
-      return Response.json({ message: row.message || 'Layanan AI belum mengirim hasil.' }, { status: 503 });
+      return Response.json({ error: 'STUDIO_JOB_STOPPED', message: row.message || 'Layanan AI belum mengirim hasil.' }, { status: 503 });
     }
     await sleep(part === 'story' ? 2600 : 4200);
   }

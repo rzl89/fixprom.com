@@ -1,4 +1,7 @@
+import { DRAMA_TEXT_RULE } from './drama-text.mjs';
 export const masterNarrative = `# MASTER NARRATIVE SYSTEM — MICRODRAMA
+
+${DRAMA_TEXT_RULE}
 
 ## PERAN AI
 

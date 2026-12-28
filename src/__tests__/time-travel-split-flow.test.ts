@@ -70,7 +70,7 @@ describe('Time Travel split billing', () => {
     const api = read('api/generate.js');
     expect(api).toContain("const isTimeTravelStory = ideaCatId === 'time-travel';");
     expect(api).toContain("const refImgs = !isTimeTravelStory && Array.isArray(payload?.productReferenceImages)");
-    expect(api).toContain('const wantsBundledImageRender = !isSingleSceneOnly && !isTimeTravelStory && payload?.bundleImageRender !== false;');
+    expect(api).toContain('const wantsBundledImageRender = !isSingleSceneOnly && !isTimeTravelStory && payload?.bundleImageRender === true;');
     expect(api).toContain('const explicitStoryModel = !isTimeTravelStory && isSafeVisionImageSource(payload?.modelImage)');
     expect(api).toContain('timeTravelUserBrief = \'\',');
   });
@@ -79,11 +79,12 @@ describe('Time Travel split billing', () => {
     const panel = read('src/components/studio/StoryboardResultPanel.tsx');
     expect(panel).toContain('const isTimeTravelProject = currentProject.categoryId === \'time-travel\';');
     expect(panel).toContain('!isTimeTravelProject &&');
-    expect(panel).toContain('Generate Gambar Storyboard (15 Kredit)');
+    expect(panel).toContain('Generate Gambar Storyboard (');
+    expect(panel).toContain('openRouterActive ? 0 : 15');
     expect(panel).toContain('`Buat Ulang Storyboard (${regenerateCost} Kredit)`');
-    expect(panel).toContain('Render Ulang (15 Kredit)');
-    expect(panel).toContain("if (!pendingRender && !hasSufficientCredits(15))");
-    expect(panel).toContain("if (!effectiveBundleMode) await deductCredits(regenerateCost, 'regenerate_storyboard');");
+    expect(panel).toContain('Render Ulang (');
+    expect(panel).toContain("if (!pendingRender && !openRouterActive && !hasSufficientCredits(15))");
+    expect(panel).not.toContain('await deductCredits('); // credit settlement occurs in API, not result UI
     expect(panel).toContain('timeTravelUserBrief: travelStoryBrief');
     expect(panel).toContain('!isTimeTravelProject ? (');
     expect(panel).toContain('Gambar Storyboard Belum Dibuat');
@@ -359,7 +360,7 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
     });
     expect(await alignTravelStory(faulty, spec, { brief: 'Malam di Titanic', voiced: true, dialogue: false }, request, { skipReviewWhenValid: true })).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(read('api/generate.js')).toContain('}, { skipReviewWhenValid: true });');
-    expect(read('api/generate.js')).toContain("phase: 'review', totalBudgetMs: 240_000, minTimeoutMs: 15_000");
+    expect(read('api/generate.js')).toContain('fitScenes(rawParsed,expectedPanelCount)');
+    expect(read('api/generate.js')).not.toContain('alignTravelStory('); // current delivery preserves successful provider output rather than spending another LLM call
   });
 });

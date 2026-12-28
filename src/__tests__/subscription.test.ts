@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+// No Supabase network calls: this unit test exercises local trial credit arithmetic.
+vi.mock('@/lib/supabase', async importOriginal => ({...(await importOriginal<object>()),isSupabaseConfigured:()=>false}));
 import {
   useSubscriptionStore,
   PRICING_PLANS,

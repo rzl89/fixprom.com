@@ -1,3 +1,4 @@
+import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 const text = v => typeof v === 'string' ? v.trim() : '';
 export function moments(scene) {
   if (scene.beats?.length) return scene.beats;
@@ -51,9 +52,9 @@ export function dramaVideo(base, scenes) {
       shots:beats.map(b=>({action:b.englishAction||b.action, direction:b.directionEn, duration_seconds:b.end!=null?Number((b.end-b.start).toFixed(2)):undefined,
         sound:b.englishSfx||b.sfx,dialogue:b.turns}))};
   });
-  return {category_id:'microdrama',task:'Use each storyboard frame as a reference in order. Only the named speaker articulates each line. Keep gestures and delivery cues silent. No overlays.',
+  return {category_id:'microdrama',task:'Use each storyboard frame as a reference in order. Only the named speaker articulates each line. Keep gestures and delivery cues silent. ' + DRAMA_TEXT_RULE,
     aspect_ratio:base.aspect_ratio,style:base.style,duration_seconds:base.duration_seconds,dialogue_mode:'character_dialogue',
-    dialogue_language:base.dialogue_language,negative_prompt:base.negative_prompt,consistency_lock:base.consistency_lock,
+    dialogue_language:base.dialogue_language,negative_prompt:dramaTextNegative('microdrama',base.negative_prompt),consistency_lock:base.consistency_lock,
     audio_design:{...sound,dialogue:'Use the exact exchanges in shots, including pauses, interruptions and silent reactions.'},timeline};
 }
 
@@ -66,7 +67,13 @@ export function connectScript(pkg,draft){
     s.narration='';
     s.videoPrompt=beats.map(b=>[b.englishAction,b.directionEn,b.englishSfx,...b.turns.map(t=>t.speaker+' says “'+t.line+'”')].join(' ')).join(' ');
     s.timeHint=Number((beats.at(-1).end-beats[0].start).toFixed(2))+'s';
-    pkg.imagePromptJson.panels[i].time_hint=s.timeHint;
+    const panel = pkg.imagePromptJson.panels[i];
+    panel.time_hint=s.timeHint;
+    const actions = beats.map(b=>[b.englishAction,b.action].filter(Boolean).join(' ')).join(' ');
+    if (actions) {
+      panel.action = [panel.action, actions].filter(Boolean).join(' ');
+      panel.description = [panel.description,actions,DRAMA_TEXT_RULE].filter(Boolean).join(' ');
+    }
   });
   pkg.videoPromptJson=dramaVideo(pkg.videoPromptJson,pkg.scenes);
   const turns=pkg.scenes.flatMap(s=>s.beats.flatMap(b=>b.turns));

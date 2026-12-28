@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {masterNarrative} from '../lib/flowstoryboard/master-narrative.mjs';
 import { executeTool } from '../../api/mcp.js';
 import { DEFAULT_CATEGORY_PROMPTS } from '../lib/flowstoryboard/category-defaults.mjs';
 import {
@@ -23,7 +24,7 @@ function mockSettings(values) {
 describe('Published category guidance in remote MCP', () => {
   it.each(Object.keys(DEFAULT_CATEGORY_PROMPTS))('uses the Studio rules for %s ideas and storyboards', async (categoryId) => {
     mockSettings({});
-    const expected = buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
+    const expected = categoryId === 'microdrama' ? masterNarrative : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
     const ideas = await executeTool('generate_viral_ideas', { category: categoryId });
     const story = await executeTool('flowstoryboard_prepare_blueprint', { categoryId });
     expect(ideas.structuredContent.directives).toContain(expected);
