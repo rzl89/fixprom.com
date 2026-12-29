@@ -1,3 +1,4 @@
+import { spectacleRule } from './time-travel-events.mjs';
 // One shot list for the web compiler, the image renderer and remote MCP.
 const beats = [
   [
@@ -15,6 +16,17 @@ const beats = [
   ],
   ['Impact', 'Show the physical effect on the host and surroundings together.'],
   ['Aftermath', 'Reveal the earlier landmark within a wider changed world from a fresh, reachable angle. Let that contrast close the story.'],
+];
+const spectacleBeats = [
+  ['Portal arrival & warning', 'Reveal the era and the enormous source in depth; the first visible warning interrupts the host.'],
+  ['Scale reveal', 'Show the source growing or moving with period-specific foreground and distant scale references, no repeated crop.'],
+  ['World reacts', 'Show a distinct nearby change affecting the landscape, objects, inhabitants or animals while the event remains visible.'],
+  ['Force spreads', 'Reveal a new part of the surroundings physically responding to the advancing force.'],
+  ['Physical warning', 'Show a meaningful structural or environmental clue from a reachable viewpoint, not another static portrait.'],
+  ['Visible onset', 'Frame the irreversible event starting, with the actual point or region of transformation visible.'],
+  ['Defining spectacle', 'Make the actual defining physical change unmistakable: the event dominates the frame, not an obscured distant plume or reaction.'],
+  ['Immediate consequence', 'Show a NEW physical consequence of the peak on structures, terrain, water or host; preserve the prior change.'],
+  ['Transformed world', 'Reveal the large-scale changed environment from a different reachable view, allowing physically necessary elapsed time.'],
 ];
 const facePanels = new Set([1, 3, 8]);
 const movements = [
@@ -123,10 +135,10 @@ export function witnessVisualAt(panel, count = 9) {
   return { focus, shot, direction };
 }
 
-export function witnessVisualDirection(count = 9) {
+export function witnessVisualDirection(count = 9, { legacyAftermath = false } = {}) {
   return [
     'TIME TRAVEL VISUAL DISCOVERY (ALL templates, including automatic ideas, selected events and custom briefs): establish the exact era and location before choosing a scene. Build a plausible visual inventory of period-appropriate architecture/infrastructure, everyday artifacts and tools, transport, clothing and inhabitants, landscape, flora, fauna, sky, weather and light. Include only elements that actually belong to the place, period and physical conditions: never fill every category as a checklist. No anachronisms; no other humans in prehuman worlds; no terrestrial wildlife, vegetation or weather on the airless Moon. Treat uncertain reconstruction and future design as illustrative, not confirmed fact.',
-    'AWE AND PROGRESSION: choose a visually extraordinary defining event, scale, discovery or cultural achievement relevant to the user brief. A quiet historical encounter can be astonishing through craftsmanship, monumental architecture, bustle or rare detail; never manufacture an unrelated disaster. Every idea names its distinctive visual reveal and a progression of event-specific new discoveries or consequences, not a trivial object incident repackaged as history.',
+    'AWE AND PROGRESSION: choose a visually extraordinary defining event, scale, discovery or cultural achievement relevant to the user brief. A quiet historical encounter can be astonishing through craftsmanship, monumental architecture, bustle or rare detail; never manufacture an unrelated disaster. ' + (legacyAftermath ? '' : 'For an intense physical event, show the actual onset and unmistakable physical peak in full scale before the consequences, not only distant smoke or an aftermath. Amplify cinematic impression, not historical facts or incompatible hazards. ') + 'Every idea names its distinctive visual reveal and a progression of event-specific new discoveries or consequences, not a trivial object incident repackaged as history.',
     'ANTI-MONOTONY: a consistent world is NOT an identical background or camera crop. Keep the same physical event, geography, identity, props, direction of movement and accumulated changes; vary reachable viewpoints, focal subjects, foreground/middle/background depth, shot scale and visual composition. Do not spend three or more panels looking at the same minor object or static background with only a different host expression. Each panel must reveal a new concrete era detail, stage of the event, change in scale, consequence or physically different view. Keep visual transitions causal and achievable in the chosen duration.',
     count === 2 ? 'Two-keyframe exception: match lens and camera position; visual variety comes from the unmistakable change within the frame.'
       : 'Use a contextual wide opening, environment discoveries, distinct foreground evidence, a scale-building view, an event-dominant climax and a transformed-world closing as panel count allows. In selfie shots let the era fill the background; in first-person POV keep every viewpoint reachable by the host, never an aerial or external view. Only third-person mode may use external camera coverage.',
@@ -153,23 +165,23 @@ export function contextualizeWitnessStyle(style = '', { lunar = false } = {}) {
   return lunar ? contextual.replace(/volumetric depth (?:interaction|& accurate world physics)/gi, 'spatial depth and accurate vacuum physics') : contextual;
 }
 
-export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar = false } = {}) {
+export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar = false, legacyAftermath = false } = {}) {
   const climax = count <= 2 ? count : Math.max(2, Math.round(count * 7 / 9));
   const last = panel === count;
   const before = panel < climax;
-  const phase = drastic
+  const phase = legacyAftermath
     ? last ? 'aftermath closing' : panel === climax ? 'strongest ongoing consequence' : 'ongoing aftermath'
     : panel === climax ? 'defining change' : before ? 'approach / buildup' : 'post-event consequence';
   let still, motion;
-  if (!drastic && count === 2) {
+  if (!legacyAftermath && count === 2) {
     still = panel === 1
       ? 'START KEYFRAME: show the uncompleted event before its defining change.'
       : 'END KEYFRAME: show the completed event and visible consequence from the same camera, no repeated onset.';
     motion = 'Traverse the defining change once between the two keyframes in an uninterrupted visible action; do not skip the transition or reset positions.';
-  } else if (panel === climax && !drastic) {
+  } else if (panel === climax && !legacyAftermath) {
     still = 'Start with the defining action visibly in progress, immediately before the irreversible change; frame its point of contact or transformation unobstructed.';
     motion = 'CLIMAX: capture the irreversible change visibly within this ONE uninterrupted shot, from the exact opening state through completion. Hold the completed state before the cut. Never skip directly from buildup to aftermath.';
-  } else if (drastic) {
+  } else if (legacyAftermath) {
     still = 'Remain inside the already-started aftermath; inherit the previous changed geography and ongoing physical effects. Never replay the original onset.';
     motion = panel === climax
       ? 'CLIMAX: show the strongest ongoing consequence developing visibly in this uninterrupted shot, hold the result; never replay the original peak.'
@@ -181,12 +193,22 @@ export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar =
     still = 'The decisive change is complete. Keep the new physical state, never return to buildup.';
     motion = 'Keep the completed event intact while showing its visible consequence and the host reaction.';
   }
-  if (!drastic && !lunar && count > 2) {
+  if (drastic && !legacyAftermath) {
+    const focus = count === 1 ? 6 : panel <= climax ? Math.round((panel - 1) * 6 / Math.max(1, climax - 1)) : last ? 8 : 7;
+    still += ' SPECTACLE: ' + spectacleBeats[focus][1] + ' Use physically plausible event scale with visible near/mid/far objects; no graphic harm.';
+    motion += ' Advance the selected force once with credible gravity, inertia, distance and propagation; use elapsed time between shots when needed, never a simultaneous impossible effect.';
+    if (panel === climax && count !== 2) {
+      still = 'PEAK FIRST FRAME: show the actual defining physical change visibly beginning (contact, rupture, surge or selected transformation), not just the warning. Make it legible and event-dominant; video completes or advances this SAME change once. ' + spectacleBeats[6][1];
+      motion = 'CLIMAX: capture the irreversible change visibly within this ONE uninterrupted shot from the exact opening state through completion; no second strike or reset. Use physically plausible motion and timing.';
+    }
+    if (panel === climax) motion += ' The event itself must be unmistakably visible, not merely smoke or a shocked face.';
+  }
+  if (!drastic && !legacyAftermath && !lunar && count > 2) {
     still += ' WALKING VLOG ROUTE: ' + explorationBeats[Math.round((panel - 1) * 8 / (count - 1))][1];
     motion += ' Follow the reachable route with visible host movement or a motivated pause; reveal a different era-specific point of interest. For a peaceful visit the defining change is the host physically reaching and revealing a new sight; interpret event state and changed world as the connected exploration route rather than fabricating a crisis or reset.';
   }
   if (last) motion += ' CLOSE: hold the changed landmark and the host’s earned emotional response, using face only when allowed by the selected camera; leave a clean final hold.';
-  if (lunar && !drastic) {
+  if (lunar && !drastic && !legacyAftermath) {
     if (before) {
       still += ' Eagle is descending toward the same touchdown point; the landing-pad gap never increases between shots.';
       motion += ' Preserve scale, sightline and ground landmarks across cuts; the landing-pad gap decreases naturally, never lifts or jumps backward.';
@@ -224,7 +246,7 @@ export function validateWitnessVisualRepetition(scenes = []) {
 }
 
 // For new generated blueprints. Saved projects without this metadata remain readable.
-export function validateWitnessStateChain(scenes = [], { expectedPanelCount = Array.isArray(scenes) ? scenes.length : 0, drastic = false } = {}) {
+export function validateWitnessStateChain(scenes = [], { expectedPanelCount = Array.isArray(scenes) ? scenes.length : 0, drastic = false, legacyAftermath = false } = {}) {
   if (!Array.isArray(scenes) || scenes.length !== expectedPanelCount || !scenes.length) return 'incomplete event state plan';
   const normalize = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').toLowerCase() : '';
   const seen = new Set();
@@ -232,7 +254,7 @@ export function validateWitnessStateChain(scenes = [], { expectedPanelCount = Ar
   for (let idx = 0; idx < scenes.length; idx++) {
     const state = scenes[idx]?.eventState;
     const start = normalize(state?.start), end = normalize(state?.end);
-    const expected = witnessContinuityAt(idx + 1, scenes.length, { drastic });
+    const expected = witnessContinuityAt(idx + 1, scenes.length, { drastic, legacyAftermath });
     if (!start || !end || normalize(state?.phase) !== expected.phase) return 'missing or invalid event state at panel ' + (idx + 1);
     if (idx && start !== previousEnd) return 'event state discontinuity at panel ' + (idx + 1);
     if (end !== start && seen.has(end)) return 'event state replays an earlier stage at panel ' + (idx + 1);
@@ -248,8 +270,8 @@ export function validateWitnessStateChain(scenes = [], { expectedPanelCount = Ar
 const eventStateLock = 'EVENT STATE CONTINUITY: Plan the physical start and end state of each shot; inherit the preceding end state exactly, then advance it once. Keep the same geography, screen direction, object scale, key prop positions, and accumulated physical effects. Changes of camera angle must not reset the event. The climax must be an uninterrupted visible transition, not a cut from before to after. Let the closing reaction arise from the actual completed event.';
 
 export function witnessShot(panel, camera = 'auto', options = {}) {
-  const afterPeak = Boolean(options?.drastic);
-  const [beat, action] = (afterPeak ? aftermathBeats : options?.lunar ? beats : explorationBeats)[panel - 1];
+  const afterPeak = Boolean(options?.legacyAftermath);
+  const [beat, action] = (afterPeak ? aftermathBeats : options?.drastic ? spectacleBeats : options?.lunar ? beats : explorationBeats)[panel - 1];
   const pov =
     camera === 'first_person_pov' || (camera === 'auto' && !facePanels.has(panel));
   const angle = pov
@@ -262,7 +284,7 @@ export function witnessShot(panel, camera = 'auto', options = {}) {
     : camera === 'cinematic_third_person' ? visual.shot
     : 'Handheld wide selfie — ' + visual.shot + ' in depth';
   return { panel, beat, action, pov, angle, shot, visualFocus: visual.focus,
-    movement: (afterPeak ? aftermathMovements : options?.lunar ? movements : explorationMovements)[panel - 1] };
+    movement: (afterPeak ? aftermathMovements : options?.drastic || options?.lunar ? movements : explorationMovements)[panel - 1] };
 }
 
 export function witnessCamera(camera = 'auto') {
@@ -280,7 +302,7 @@ function aftermathDirection(camera, count) {
     'TIME TRAVEL EYEWITNESS: ONE MINUTE AFTER THE PEAK. The defining event has already happened one minute ago. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or hazard, and do NOT show the portal on Panels 2–9). The host is physically inside the still-dangerous aftermath, never before it and never at the original onset. Do not rewind to the normal scene or show the peak as a future beat. Panel 7 is the strongest visible consequence of the aftermath, not the original event.',
     witnessCamera(camera),
     eventStateLock,
-    witnessVisualDirection(count),
+    witnessVisualDirection(count, { legacyAftermath: true }),
     witnessExplorationDirection({ drastic: true, count }),
     'ENVIRONMENT LOCK: match the actual era and physical conditions; do not transfer unrelated atmosphere, materials or sound into the setting.',
     'Show the ongoing force at human height: smoke, ashfall, fire, failing structures, surging water, gale, shaken ground or changed sky as fits the event. Spread environmental damage and weathering coherently across the frames. The event must fill the view, not a distant postcard. No external view of the camera operator unless third-person mode was selected.',
@@ -288,14 +310,22 @@ function aftermathDirection(camera, count) {
     'Dress the host for this era and these exact conditions: period-appropriate garments affected by the event (soot, ash, dust, rain, sea spray, mud, smoke, windblown hair, soaked or torn fabric where plausible). The host face stays consistent; outfit is not copied from a modern reference photo.',
     count === 9
       ? 'Nine-panel aftermath progression (adapt only if a different panel count was explicitly requested):\n' +
-        aftermathBeats.map(([name, action], i) => i + 1 + '. ' + name + ': ' + action + ' ' + witnessShot(i + 1, camera, { drastic: true }).angle + '. ' + witnessShot(i + 1, camera, { drastic: true }).shot + '. ' + witnessVisualAt(i + 1, count).direction + ' ' + aftermathMovements[i] + '.').join('\n')
+        aftermathBeats.map(([name, action], i) => i + 1 + '. ' + name + ': ' + action + ' ' + witnessShot(i + 1, camera, { legacyAftermath: true }).angle + '. ' + witnessShot(i + 1, camera, { legacyAftermath: true }).shot + '. ' + witnessVisualAt(i + 1, count).direction + ' ' + aftermathMovements[i] + '.').join('\n')
       : 'Fit the one-minute-later moment, ongoing threat, intense emotional reaction and physical consequence into the requested frame count. Prioritize the visible aftermath and how the host feels it.',
     'Before delivery check that the story clearly reads as happening AFTER the peak, that the host looks and sounds genuinely afraid or overwhelmed by what is still unfolding, and that wardrobe fits the era and event conditions.',
   ].join('\n');
 }
 
 export function witnessDirection(camera = 'auto', count = 9, options = {}) {
-  if (options?.drastic) return aftermathDirection(camera, count);
+  if (options?.legacyAftermath) return aftermathDirection(camera, count);
+  if (options?.drastic) return [
+    'TIME TRAVEL EYEWITNESS: ACTUAL DEFINING EVENT.',
+    spectacleRule, witnessCamera(camera), eventStateLock, witnessVisualDirection(count),
+    witnessExplorationDirection({ drastic: true, count }),
+    'EMOTIONAL ACTING LOCK: Show real fear, panic, anxiety or shock as the threat develops; for an awe-only event use overwhelmed wonder. Keep the host at the edge of frame and dress them for the era; let ash, wetness, wind or dust accumulate only as appropriate.',
+    count === 9 ? 'Nine-panel spectacle progression:\n' + spectacleBeats.map(([name, action], i) => (i + 1) + '. ' + name + ': ' + action + ' ' + witnessShot(i + 1, camera, { drastic: true }).angle + '. ' + witnessVisualAt(i + 1, count).direction).join('\n') : 'Adapt warning, visible defining change, and distinct consequences to the requested count; never use the host reaction alone as a climax.',
+    'Before delivery compare all panels: each advances an actual physical state or reveals distinct evidence and the peak is legible even without speech.',
+  ].join('\n');
   return [
     'TIME TRAVEL EYEWITNESS. The host experiences the defining event in real time, physically affected but never changing its outcome. On Panel 1 ONLY, show the host having just stepped out of a brief, realistic glowing energy time-travel portal/gate closing and fading behind them so viewers understand the arrival (never block the era or event, and do NOT show the portal on Panels 2–9). Explore the selected era in real time, never as a retrospective lecture, posed introduction or unrelated twist. For peaceful visits show a meaningful new discovery instead of invented danger.',
     witnessCamera(camera),

@@ -7,7 +7,7 @@ import { computeAutoClipSegmentationSpec, buildPanelTimelineSpec } from '../src/
 import { commercialCopyDirection, commercialCopyEvidence, commercialSpeechProfile } from '../src/lib/flowstoryboard/commercial-copy.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
-import { isDrasticTimeTravelEvent } from '../src/lib/flowstoryboard/time-travel-events.mjs';
+import { isDrasticTimeTravelEvent, getSpectacleDetail, spectacleRule, spectaclePanelDetail } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { buildIntakeWidgetResource, intakeWidgetResource, intakeWidgetToolMeta } from '../src/lib/flowstoryboard/mcp-intake-widget.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
@@ -866,10 +866,11 @@ export async function executeTool(toolName, args) {
       const imageStates = Array.isArray(targetImg?.panels) ? targetImg.panels : [];
       const videoStates = Array.isArray(targetVid?.timeline) ? targetVid.timeline : [];
       if (targetImg?.event_state_plan !== targetVid?.event_state_plan) return 'Image and video event phase plans do not match';
-      const drastic = (targetImg?.event_state_plan || targetVid?.event_state_plan) === 'aftermath';
+      const legacyAftermath = targetImg?.event_state_plan === 'aftermath';
+      const drastic = targetImg?.event_state_plan === 'spectacle';
       const expectedPanelCount = 9;
-      const imageIssue = validateWitnessStateChain(imageStates.map(p => ({ eventState: p?.event_state, description: p?.description })), { expectedPanelCount, drastic });
-      const videoIssue = validateWitnessStateChain(videoStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic });
+      const imageIssue = validateWitnessStateChain(imageStates.map(p => ({ eventState: p?.event_state, description: p?.description })), { expectedPanelCount, drastic, legacyAftermath });
+      const videoIssue = validateWitnessStateChain(videoStates.map(p => ({ eventState: p?.event_state })), { expectedPanelCount, drastic, legacyAftermath });
       if (imageIssue || videoIssue) return imageIssue || videoIssue;
       const mismatch = imageStates.some((p, i) => ['phase', 'start', 'end'].some(k => p.event_state?.[k] !== videoStates[i]?.event_state?.[k]));
       return mismatch ? 'Image and video event states do not match' : '';
@@ -1115,7 +1116,7 @@ export async function executeTool(toolName, args) {
       category==='microdrama' && dramaDirection+' Give each idea a title, genre, conflict, opening line and season outline. Wait for the selected idea before producing episode one.',
       isCommercialCategory(category) ? COMMERCIAL_STORY : '',
       category === 'time-travel' && !inputs.timeTravelLocationId && customResearchRule,
-      buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, userBrief: inputs.topic, stage: 'ideas' }),
+      buildTimeTravelLocationDirective({ categoryId: category, locationId: inputs.timeTravelLocationId, customLocation: travelContext.customLocation, userBrief: travelContext.userBrief, stage: 'ideas' }),
       buildTimeTravelVlogDirective(category, 'ideas', normalizeCameraMode(inputs.cameraMode), 9, travelContext),
       buildTimeTravelDialogueDirective(category, 'ideas', travelContext),
     ].filter(Boolean);
@@ -1337,7 +1338,12 @@ export async function executeTool(toolName, args) {
 
     if (isTimeTravelBlueprint) {
       const camera = normalizeCameraMode(args?.cameraMode);
-      imageJsonTemplate.event_state_plan = videoJsonTemplate.event_state_plan = timeTravelDrasticMcp ? 'aftermath' : 'eyewitness';
+      imageJsonTemplate.event_state_plan = videoJsonTemplate.event_state_plan = timeTravelDrasticMcp ? 'spectacle' : 'eyewitness';
+      const spectacleDetail = timeTravelDrasticMcp ? getSpectacleDetail({ locationId: args?.timeTravelLocationId, customLocation: args?.customTimeTravelLocation || timeTravelPreset, userBrief: args?.premise || args?.topic || args?.ideaTitle }) : '';
+      if (spectacleDetail) {
+        imageJsonTemplate.global_consistency.environment = [imageJsonTemplate.global_consistency.environment, spectacleRule, spectacleDetail].filter(Boolean).join(' ');
+        videoJsonTemplate.closing_directive = [videoJsonTemplate.closing_directive, spectacleRule, spectacleDetail].filter(Boolean).join(' ');
+      }
       if (lunarWitness) {
         imageJsonTemplate.global_consistency.environment = [timeTravelPreset?.englishSettingAnchor, lunarWitnessEnvironment].filter(Boolean).join(' ');
         videoJsonTemplate.audio_design.sfx_layers = lunarWitnessAudio;
@@ -1348,16 +1354,17 @@ export async function executeTool(toolName, args) {
         const shot = witnessShot(index+1, camera, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
         frame.beat = shot.beat;
         const state = witnessContinuityAt(index + 1, imageJsonTemplate.panels.length, { drastic: timeTravelDrasticMcp, lunar: lunarWitness });
-        frame.description = shot.action + ' EVENT STATE: ' + state.still + ' Fill with the actual era-specific scene setting, focal subject and concrete visible discovery; do not copy generic guidance as the action.';
+        const panelFocus = spectacleDetail ? spectaclePanelDetail({ locationId: args?.timeTravelLocationId, customLocation: args?.customTimeTravelLocation || timeTravelPreset, userBrief: args?.premise || args?.topic || args?.ideaTitle }, index+1, imageJsonTemplate.panels.length) || spectacleDetail : '';
+        frame.description = shot.action + ' EVENT STATE: ' + state.still + (panelFocus ? ' Apply this event profile to the current phase only: ' + panelFocus : '') + ' Fill with the actual era-specific scene setting, focal subject and concrete visible discovery; do not copy generic guidance as the action.';
         frame.event_state = { phase: state.phase, start: '', end: '' };
         frame.time = timeline.slots[index];
         frame.camera = shot.angle;
         frame.shot_type = shot.shot;
         const clip = videoJsonTemplate.timeline[index];
-        clip.action = shot.action + ' EVENT STATE: ' + state.motion;
+        clip.action = shot.action + ' EVENT STATE: ' + state.motion + (panelFocus ? ' Apply this event profile to the current phase only: ' + panelFocus : '');
         clip.event_state = { ...frame.event_state };
         clip.audio = index===6
-          ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Short panicked host reaction inside the aftermath, then ongoing event sound' : 'Brief natural host observation of the defining discovery or event, then event sound')
+          ? (voLang==='NONE' ? 'Event sound only' : timeTravelDrasticMcp ? 'Brief natural fearful or awed host reaction to the visible peak, then physically timed event sound' : 'Brief natural host observation of the defining discovery or event, then event sound')
           : 'Match environmental sound to the visible action';
         if (lunarWitness) clip.audio += ' ' + lunarWitnessAudio;
         clip.camera_move = shot.angle + ', ' + shot.movement;

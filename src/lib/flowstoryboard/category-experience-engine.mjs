@@ -1,5 +1,5 @@
 import { witnessDirection, eventDirection, witnessContinuityAt, isLunarWitness } from './time-travel-witness.mjs';
-import { isDrasticTimeTravelEvent } from './time-travel-events.mjs';
+import { isDrasticTimeTravelEvent, spectaclePanelDetail } from './time-travel-events.mjs';
 /**
  * Fixprom Category Experience Engine
  * Adapts creator-facing result language and category-specific AI quality requirements.
@@ -377,7 +377,7 @@ export function resolveCategoryDialogueLanguage(categoryId = '', language = 'ind
 
 const TRAVEL_DRASTIC_DIALOGUE_OVERRIDE = [
   'DRASTIC EVENT EMOTIONAL DIRECTIVE (takes precedence over calm observation or neutral narration for this selected event):',
-  'The host is one minute after the peak and still inside the danger. Every spoken line must sound like someone living through it: panic, fear, anxiety, shock, breathless urgency, trembling or stammering. Keep the same duration-scaled spoken panels and word limits from the shared timeline; use the available slots to convey what is happening, with pauses for urgent reactions.',
+  'The host witnesses the defining event and its developing effects from a physically plausible position. Every spoken line must sound like someone living through it: panic, fear, anxiety, shock, breathless urgency, trembling or stammering. Keep the same duration-scaled spoken panels and word limits from the shared timeline; use the available slots to convey what is happening, with pauses for urgent reactions.',
   'Use natural conversational Bahasa Indonesia, short and physical. Name the era/year first, then explain the concrete danger and observable consequences in everyday words rather than a historical lecture. Vary each line with what is visibly happening in that exact panel. Avoid repeating stock panic clichés and avoid calm documentary narration.',
   'Examples of tone only (do not copy them): "Awas, masih runtuh!", "Airnya naik lagi!", "Kita harus naik sekarang!", "Jangan dekat-dekat situ!"',
   'Voice tags must sound shaken and urgent, for example: panicked, breathless; fearful, trembling; anxious, hushed; urgent, cracking. Vary tone across consecutive spoken panels.',
@@ -391,7 +391,8 @@ export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', c
   const phases = stage === 'story'
     ? Array.from({ length: count }, (_, idx) => {
         const state = witnessContinuityAt(idx + 1, count, { drastic, lunar });
-        return 'Panel ' + (idx + 1) + ' (' + state.phase + '): opening still: ' + state.still + ' Video: ' + state.motion;
+        const eventFocus = drastic ? spectaclePanelDetail(context, idx+1, count) : '';
+        return 'Panel ' + (idx + 1) + ' (' + state.phase + '): opening still: ' + state.still + (eventFocus ? ' Event-specific focus: ' + eventFocus : '') + ' Video: ' + state.motion;
       }).join('\n')
     : '';
   const witness = [witnessDirection(cameraMode, count, { drastic, lunar }), event,
@@ -401,7 +402,7 @@ export function buildTimeTravelVlogDirective(categoryId = '', stage = 'ideas', c
     'TIME TRAVEL VLOG WORKFLOW (primary creative reference for Vlog and interactive POV only; never applies to cinematic third-person):',
     witness,
     drastic
-      ? 'Build one causal chain inside the already-started aftermath. Let people, animal behavior, failing structures or physical clues show how the danger is still unfolding around the host. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.'
+      ? 'Build one causal chain from the visible onset through the defining change and its consequences. Let people, animal behavior, failing structures or physical clues show how the danger is still unfolding around the host. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.'
       : 'Build one causal encounter across a connected exploration route around the requested place and event; use different nearby era-specific activities, landmarks or natural details to lead the viewer to the defining discovery. Never invent a second human against the preset. Keep the user brief and era. In auto mode use vlog_host for mixed coverage.',
     drastic
       ? 'Move only in response to a visible stimulus. Maintain the same geography across cuts. Never block the most legible ongoing hazard with the host face.'

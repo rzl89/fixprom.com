@@ -301,8 +301,8 @@ it('anchors the final render in the illustrated era even when a location photo i
     imagePromptJson: { grid_layout: { total_panels: 9 } },
   });
   expect(render).toContain('Pliocene reconstruction');
-  expect(render).toContain('AFTERMATH TIMING LOCK');
-  expect(render).toContain('7. Most intense consequence');
+  expect(render).toContain('DISASTER SPECTACLE TIMING LOCK');
+  expect(render).toContain('7. Defining spectacle');
   expect(render).not.toContain('7. Iconic instant');
 });
 it('rejects a second failed repair and preserves a muted storyboard', async () => {

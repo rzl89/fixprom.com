@@ -43,14 +43,14 @@ it.each([
     ]) {
       expect(s).toContain('MIXED WITNESS POV');
       expect(s).toContain(key);
-      expect(s).toContain('ONE MINUTE AFTER THE PEAK');
-      expect(s).toContain('7. Most intense consequence');
+      expect(s).toContain('ACTUAL DEFINING EVENT');
+      expect(s).toContain('7. Defining spectacle');
       expect(s).not.toContain('7. Iconic instant');
       expect(s).not.toContain('NEVER hide the vlogger');
     }
     const templates = mcp.structuredContent.templates;
     expect(templates.image_json.panels[6]).toMatchObject({
-      beat: 'Most intense consequence',
+      beat: 'Defining spectacle',
       camera: expect.stringContaining('Eye-level POV'),
     });
     expect(templates.video_json.timeline[6].camera_move).toContain('hold steady');
@@ -189,7 +189,7 @@ it('adapts the climax to 4 scenes, keeps the selected POV and avoids replaying a
   expect(four.videoPromptJson.timeline).toHaveLength(4);
   expect(four.videoPromptJson.timeline[2].action).toContain('no cut before touchdown');
   expect(four.videoPromptJson.timeline[3].action).toContain('no thruster restart');
-  expect(witnessContinuityAt(7, 9, { drastic: true }).motion).toContain('never replay the original peak');
+  expect(witnessContinuityAt(7, 9, { drastic: true }).motion).toContain('no second strike or reset');
 });
 
 it('reports new MCP event-state mismatches in both text and structured validation', async () => {
@@ -322,4 +322,54 @@ it('keeps safe event-specific motion, muted speech, and matched keyframes instea
   expect(witnessContinuityAt(4,9,{drastic:true}).still).not.toContain('WALKING VLOG ROUTE');
   expect(witnessDirection('first_person_pov',2)).toContain('Two matched keyframes keep the camera fixed');
   expect(witnessContinuityAt(1,2).still).not.toContain('WALKING VLOG ROUTE');
+});
+
+import { getSpectacleDetail, spectaclePanelDetail } from '../lib/flowstoryboard/time-travel-events.mjs';
+it.each([
+  ['krakatau_selat_sunda_1883', 'large tsunami surge', 'explosive ash column'],
+  ['world_cretaceous_66m', 'actual impact contact', 'asteroid trail'],
+  ['world_titanic_1912', 'actual visible hull rupture', 'sloping ship'],
+])('preserves distinct event-scale physics in stills, timeline, render and MCP for %s', async (locationId, peak, early) => {
+  const args = { categoryId, timeTravelLocationId: locationId, cameraMode: 'auto', includeVoiceover: false, totalSec: 30 };
+  let start = 'opening physical state';
+  const scenes = Array.from({ length: 9 }, (_, i) => {
+    const end = 'physical state ' + (i + 1);
+    const eventState = { phase: witnessContinuityAt(i+1, 9, {drastic:true}).phase, start, end };
+    start = end;
+    return { englishAction: 'Unique scene action ' + i, eventState };
+  });
+  const result = compileCanonicalStoryboardBlueprint({ scenes }, args);
+  const image = result.imagePromptJson, video = result.videoPromptJson;
+  expect(image.event_state_plan).toBe('spectacle');
+  expect(video.event_state_plan).toBe('spectacle');
+  expect(image.panels[6].description).toContain(peak);
+  expect(result.scenes[6].imagePrompt).toContain(peak);
+  expect(result.scenes[6].videoPrompt).toContain(peak);
+  expect(video.timeline[6].action).toContain(peak);
+  expect(image.panels[1].description).toContain(early);
+  expect(image.panels[1].description).not.toContain(peak);
+  expect(image.panels[6].event_state).toEqual(video.timeline[6].event_state);
+  expect(validateWitnessStateChain(scenes,{drastic:true})).toBe('');
+  const render = buildStoryboardRenderPrompt({...args, imagePromptJson:image, scenes:result.scenes});
+  expect(render).toContain(peak);
+  expect(render).not.toContain('ONE MINUTE AFTER THE PEAK');
+  const mcp = (await executeTool('flowstoryboard_prepare_blueprint',{categoryId, timeTravelLocationId:locationId, cameraMode:'auto', duration:'30s', voiceoverLanguage:'NONE'},{})).structuredContent;
+  expect(mcp.templates.image_json.event_state_plan).toBe('spectacle');
+  expect(mcp.templates.video_json.event_state_plan).toBe('spectacle');
+  expect(mcp.templates.image_json.panels[6].description).toContain(peak);
+  expect(mcp.templates.video_json.timeline[6].action).toContain(peak);
+  expect(mcp.templates.image_json.panels[1].description).not.toContain(peak);
+  expect(mcp.templates.video_json.audio_design.voiceover.lines).toEqual([]);
+});
+it('scopes event details and retains saved aftermath projects', () => {
+  expect(getSpectacleDetail({userBrief:'Gunung meletus di pulau lain'})).toContain('ocean location alone is insufficient');
+  expect(getSpectacleDetail({userBrief:'Meteor jatuh di gurun'})).not.toContain('Chicxulub');
+  expect(getSpectacleDetail({userBrief:'Kapal karam di laut'})).toContain('only if documented or physically plausible');
+  expect(getSpectacleDetail({locationId:'future_mars_dawn'})).toBe('');
+  expect(spectaclePanelDetail({locationId:'future_mars_dawn'},7)).toBe('');
+  const legacy = buildStoryboardRenderPrompt({categoryId, timeTravelLocationId:'world_titanic_1912', imagePromptJson:{event_state_plan:'aftermath',grid_layout:{total_panels:9}}});
+  expect(legacy).toContain('ONE MINUTE AFTER THE PEAK');
+  expect(legacy).not.toContain('DISASTER SPECTACLE TIMING LOCK');
+  expect(witnessContinuityAt(7,9,{legacyAftermath:true}).phase).toBe('strongest ongoing consequence');
+  expect(buildStoryboardRenderPrompt({categoryId:'affiliate-marketing',imagePromptJson:{grid_layout:{total_panels:9}}})).not.toContain('DISASTER SPECTACLE TIMING LOCK');
 });

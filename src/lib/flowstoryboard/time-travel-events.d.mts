@@ -31,3 +31,7 @@ export function isDrasticTimeTravelEvent(input?: {
 
 export const fantasyOnlyMessage: string;
 export function isMovedTimeTravelLocation(id?: string): boolean;
+
+export const spectacleRule: string;
+export function getSpectacleDetail(input?: {locationId?: string; customLocation?: object | null; userBrief?: string; extraText?: string}): string;
+export function spectaclePanelDetail(input?: {locationId?: string; customLocation?: object | null; userBrief?: string; extraText?: string}, panel?: number, count?: number): string;
