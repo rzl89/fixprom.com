@@ -1,4 +1,5 @@
-import { shotCost } from './drama-continuity.mjs';
+import { getMicrodramaDialogueBudget } from './microdrama-studio-rules.mjs';
+import { shotCost, spokenWords } from './drama-continuity.mjs';
 
 export function panelRange(time) {
   return /^(\d+(?:\.\d+)?)s?\s*[-–]\s*(\d+(?:\.\d+)?)s?$/.exec(time)?.slice(1).map(Number);
@@ -11,7 +12,7 @@ const differs = (a,b) => !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(
 export function validateDrama(video, scenes, characters = []) {
   const issues = [], cues = [], speakers = new Set();
   const cast = new Set(characters.map(c => c.name));
-  let cursor = 0, shots = 0, turns = 0, timelineValid = true, dialogueValid = true, speechFits = true;
+  let words = 0, cursor = 0, shots = 0, turns = 0, timelineValid = true, dialogueValid = true, speechFits = true;
   const conflict = message => { timelineValid = false; issues.push(message); };
   const dialogueIssue = message => { dialogueValid = false; issues.push(message); };
   const timeline = Array.isArray(video.timeline) ? video.timeline : [];
@@ -55,6 +56,7 @@ export function validateDrama(video, scenes, characters = []) {
       let next = cursor;
       for (const turn of dialogue) {
         turns++;
+        words += spokenWords(turn.line);
         if (turn.speaker) speakers.add(turn.speaker);
         if (typeof turn.speaker !== 'string' || !turn.speaker.trim() || (cast.size && !cast.has(turn.speaker))) dialogueIssue(id + ' — pembicara belum teridentifikasi.');
         if (typeof turn.line !== 'string' || !turn.line.trim() || /^\s*\[/.test(turn.line)) dialogueIssue(id + ' — periksa isi ucapan.');
@@ -68,5 +70,8 @@ export function validateDrama(video, scenes, characters = []) {
     cursor = end;
   }
   if (differs(cursor, video.duration_seconds)) conflict('Durasi akhir tidak sesuai dengan duration_seconds.');
-  return { panels:timeline.length, shots, turns, speakers:speakers.size, timelineValid, dialogueValid, timing:timelineValid && speechFits, issues, cues };
+  const budget = getMicrodramaDialogueBudget(video.duration_seconds);
+  const wordStatus = words < budget.minWords ? 'below' : words > budget.ceiling ? 'overLimit'
+    : words > budget.maxWords ? 'above' : 'within';
+  return { words, budget, wordStatus, panels:timeline.length, shots, turns, speakers:speakers.size, timelineValid, dialogueValid, timing:timelineValid && speechFits, issues, cues };
 }

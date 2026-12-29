@@ -1,3 +1,4 @@
+import { dramaGrid } from './flowstoryboard/drama-grid.mjs';
 /**
  * Fixprom — 2-Keyframe Sheet Splitter (0 credits, 100% in-browser)
  *
@@ -170,13 +171,37 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function cropToPngDataUrl(img: HTMLImageElement, rect: KeyframeCropRect): string {
+export function panelSize(width:number, height:number, aspectRatio?:string) {
+  if (!aspectRatio || !['9:16','16:9','1:1'].includes(aspectRatio)) return {width,height};
+  const [w,h] = aspectRatio.split(':').map(Number);
+  const scale = Math.ceil(Math.max(width / w, height / h));
+  return {width:w*scale, height:h*scale};
+}
+
+// Fit the whole composition. Only the background extends beyond the original frame.
+function drawPanel(ctx:CanvasRenderingContext2D, img:HTMLImageElement, rect:KeyframeCropRect,
+  x:number, y:number, width:number, height:number) {
+  const scale = Math.min(width / rect.width, height / rect.height);
+  const w = rect.width * scale, h = rect.height * scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x,y,width,height);
+  ctx.clip();
+  if (w < width || h < height) {
+    ctx.filter = 'blur(10px)';
+    ctx.drawImage(img,rect.x,rect.y,rect.width,rect.height,x-30,y-30,width+60,height+60);
+    ctx.filter = 'none';
+  }
+  ctx.drawImage(img,rect.x,rect.y,rect.width,rect.height,x+(width-w)/2,y+(height-h)/2,w,h);
+  ctx.restore();
+}
+
+function cropToPngDataUrl(img: HTMLImageElement, rect: KeyframeCropRect, ratio?:string): string {
   const canvas = document.createElement('canvas');
-  canvas.width = rect.width;
-  canvas.height = rect.height;
+  Object.assign(canvas, panelSize(rect.width,rect.height,ratio));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Browser tidak mendukung pemotongan gambar (Canvas 2D).');
-  ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+  drawPanel(ctx,img,rect,0,0,canvas.width,canvas.height);
   return canvas.toDataURL('image/png');
 }
 
@@ -274,6 +299,7 @@ export function computeGridPanelCropRects(params: {
   width: number;
   height: number;
   panelCount: number;
+  columns?: number;
 }): GridPanelCropItem[] {
   const { data, width, height, panelCount } = params;
   let cols = 2;
@@ -294,6 +320,11 @@ export function computeGridPanelCropRects(params: {
   } else if (panelCount === 9) {
     cols = 3;
     rows = 3;
+  }
+
+  if (params.columns && panelCount % params.columns === 0) {
+    cols = params.columns;
+    rows = panelCount / cols;
   }
 
   const maxOuterX = Math.floor(width * 0.06);
@@ -378,7 +409,9 @@ export function computeGridPanelCropRects(params: {
  */
 export async function splitStoryboardGridPanels(
   imageSrc: string,
-  panelCount: number
+  panelCount: number,
+  ratio?: string,
+  columns?: number
 ): Promise<Array<{ panelNumber: number; dataUrl: string }>> {
   const img = await loadImage(imageSrc);
   const width = img.naturalWidth || img.width;
@@ -390,9 +423,34 @@ export async function splitStoryboardGridPanels(
   if (!ctx) throw new Error('Browser tidak mendukung pemotongan gambar (Canvas 2D).');
   ctx.drawImage(img, 0, 0, width, height);
   const { data } = ctx.getImageData(0, 0, width, height);
-  const gridItems = computeGridPanelCropRects({ data, width, height, panelCount });
+  const gridItems = computeGridPanelCropRects({ data, width, height, panelCount, columns });
   return gridItems.map((item) => ({
     panelNumber: item.panelNumber,
-    dataUrl: cropToPngDataUrl(img, item.rect),
+    dataUrl: cropToPngDataUrl(img, item.rect, ratio),
   }));
+}
+
+// Reassemble once before caching so the sheet and individual exports agree.
+export async function fitDramaSheet(source:string, count:number, ratio:string) {
+  const {columns,rows} = dramaGrid(count, ratio);
+  const img = await loadImage(source);
+  const width = img.naturalWidth, height = img.naturalHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  if (!ctx) throw new Error('Canvas tidak tersedia.');
+  ctx.drawImage(img,0,0);
+  const {data} = ctx.getImageData(0,0,width,height);
+  const cells = computeGridPanelCropRects({data,width,height,panelCount:count,columns});
+  const cell = panelSize(width/columns,height/rows,ratio);
+  const gutter = 4;
+  canvas.width = columns*cell.width + (columns-1)*gutter;
+  canvas.height = rows*cell.height + (rows-1)*gutter;
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (const {rect,col,row} of cells) {
+    drawPanel(ctx,img,rect,(col-1)*(cell.width+gutter),(row-1)*(cell.height+gutter),cell.width,cell.height);
+  }
+  return {imageDataUrl:canvas.toDataURL('image/png'), size:canvas.width+'x'+canvas.height};
 }

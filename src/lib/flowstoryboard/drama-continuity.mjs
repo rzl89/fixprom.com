@@ -44,11 +44,15 @@ export function shotDirection(beat, multi) {
   ].filter(Boolean))].join(' ');
 }
 
-export function shotCost(turn) {
-  const line = String(turn.line || '').trim();
-  const words = /[\p{Script=Han}\p{Script=Thai}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line) && typeof Intl.Segmenter === 'function'
+export function spokenWords(value) {
+  const line = String(value || '').trim();
+  return /[\p{Script=Han}\p{Script=Thai}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line) && typeof Intl.Segmenter === 'function'
     ? [...new Intl.Segmenter(undefined, { granularity:'word' }).segment(line)].filter(s => s.isWordLike).length
     : line.split(/\s+/).filter(Boolean).length;
+}
+
+export function shotCost(turn) {
+  const words = spokenWords(turn.line);
   const slow = /bisik|lelah|ragu|sedih|pelan|whisper|slow/i.test(turn.delivery);
   return words / (slow ? 1.9 : 2.5) + 0.2 + (turn.gesture ? .25 : 0) + (/\.{2,}|…/.test(turn.line) ? .4 : 0);
 }

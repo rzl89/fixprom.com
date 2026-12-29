@@ -48,6 +48,7 @@ it('keeps an episode with incomplete visual beats and multiple speakers after on
   expect(requests).toHaveLength(1);
   expect(requests[0][1].content).toContain('Jaring putus.');
   expect(requests[0][0].content).toContain('MASTER NARRATIVE SYSTEM');
+  expect(requests[0][0].content).toContain('70–90 kata dialog');
   expect(res.body.package.scenes.flatMap(s=>s.beats.flatMap(b=>b.turns))).toHaveLength(8);
   expect(res.body.package.scenes).toHaveLength(8);
   expect(res.body.package.videoPromptJson.audio_design.voiceover).toBeUndefined();
