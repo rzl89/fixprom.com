@@ -143,3 +143,9 @@ footer:empty,
 #message {
   margin: 6px 0;
 }
+
+#version {
+  margin-left: auto;
+  font-size: 12px;
+  color: #686258;
+}

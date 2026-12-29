@@ -65,6 +65,11 @@ async function refresh() {
   find('status').className = s.active ? 'ok' : '';
   form.hidden = !s.linked || s.configured;
   find('controls').hidden = !s.linked || !s.configured;
+  find('tabTest').hidden = s.active;
+  if (s.diagnosis) {
+    find('message').textContent = s.diagnosis;
+    find('message').className = s.active ? '' : 'error';
+  }
   find('open').hidden = !s.active;
   find('disconnect').hidden = !s.controlled;
   find('forget').hidden = !s.linked;
@@ -101,5 +106,10 @@ form.onsubmit = (e) => {
   clearCredentials();
   run('connect', values);
 };
-for (const key of ['disconnect', 'test', 'open', 'forget']) find(key).onclick = () => run(key);
+for (const key of ['disconnect', 'test', 'open', 'forget', 'tabTest'])
+  find(key).onclick = () => run(key);
 refresh().catch(() => (find('message').textContent = 'Muat ulang ekstensi di chrome://extensions.'));
+
+window.addEventListener('focus', () => {
+  if (!find('controls').hidden) void refresh();
+});

@@ -21,16 +21,18 @@ async function lock() {
     await settings.set({ value: config(null, 0), scope });
     await badge('!');
   } else await badge('');
-  await session.remove(['endpoint', 'ok', 'access', 'used']);
+  await session.remove(['endpoint', 'ok', 'access', 'diagnosis', 'checkTab']);
 }
 async function state() {
   const { access, endpoint, ok } = await session.get(['access', 'endpoint', 'ok']);
   if (access && access.expires <= Date.now()) await lock();
   const valid = access && access.expires > Date.now();
   const controlled = await own();
+  const { diagnosis } = await session.get('diagnosis');
   const { saved } = await chrome.storage.local.get('saved');
   return {
     linked: !!valid,
+    diagnosis: valid && controlled && endpoint ? diagnosis : '',
     configured: !!(valid && endpoint && controlled),
     active: !!(valid && endpoint && controlled && ok),
     controlled,
@@ -65,11 +67,28 @@ async function link(grant) {
   await chrome.alarms.create('expiry', { when: next.expires });
   return { linked: true };
 }
+function describeFailure(status, code) {
+  if (status === 407 || code === 'net::ERR_INVALID_AUTH_CREDENTIALS')
+    return 'Autentikasi proxy gagal. Periksa akun proxy atau izin IP laptop di penyedia.';
+  if (status === 403 || status === 429)
+    return 'HTTP ' + status + '. Situs menolak atau membatasi permintaan. Periksa di tab Chrome.';
+  if (status >= 400) return 'Muse.ai merespons dengan HTTP ' + status + '.';
+  if (code === 'net::ERR_PROXY_CONNECTION_FAILED')
+    return 'Proxy tidak dapat dijangkau. Periksa IP, port, dan jaringan.';
+  if (code === 'net::ERR_TUNNEL_CONNECTION_FAILED')
+    return 'Chrome gagal membuat koneksi lewat proxy. Periksa jenis proxy dan izin akses penyedia.';
+  if (code === 'TimeoutError') return 'Tes melewati batas 15 detik. Uji di tab Chrome.';
+  if (/^net::ERR_[A-Z0-9_]+$/.test(code)) return 'Chrome melaporkan ' + code + '.';
+  return 'Tes latar belakang gagal. Uji di tab Chrome untuk melihat respons langsung.';
+}
+
 async function probe() {
   const { endpoint, access } = await session.get(['endpoint', 'access']);
   if (!endpoint || !access || access.expires <= Date.now() || !(await own()))
     throw Error('Hubungkan proxy lebih dahulu.');
+  await session.remove(['diagnosis', 'checkTab']);
   await session.set({ ok: false });
+  let status;
   try {
     const response = await fetch('https://muse.ai/', {
       method: 'GET',
@@ -78,18 +97,40 @@ async function probe() {
       credentials: 'omit',
       signal: AbortSignal.timeout(15000),
     });
+    status = response.status;
     await response.body?.cancel();
     if (!response.ok && response.type !== 'opaqueredirect') throw Error();
     if (!(await own())) throw Error();
     await session.set({ ok: true });
     await badge('ON');
-  } catch {
+  } catch (error) {
+    const diagnosis = describeFailure(status, error.name);
+    await session.set({ diagnosis });
     await badge('!');
-    throw Error(
-      'Muse.ai gagal diakses. Periksa proxy dan kredensial. Aturan tetap aktif sampai diputus.',
-    );
+    throw Error(diagnosis);
   }
 }
+
+async function checkInTab() {
+  if (!(await state()).configured) throw Error('Periksa pengaturan proxy terlebih dahulu.');
+  const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+  await session.set({ checkTab: tab.id, diagnosis: 'Menunggu hasil dari tab Muse.ai…', ok: false });
+  await chrome.tabs.update(tab.id, { active: true, url: 'https://muse.ai/' });
+}
+
+async function recordResult(details) {
+  if (details.type !== 'main_frame' || details.incognito || !details.url.startsWith('https://')) return;
+  const { checkTab } = await session.get('checkTab');
+  if (checkTab !== details.tabId || !(await state()).configured) return;
+  const ok = !details.error && details.statusCode >= 200 && details.statusCode < 300;
+  const diagnosis = ok
+    ? 'Muse.ai merespons di tab Chrome. Lokasi IP belum diperiksa.'
+    : describeFailure(details.statusCode, details.error);
+  await session.set({ ok, diagnosis });
+  await session.remove('checkTab');
+  await badge(ok ? 'ON' : '!');
+}
+
 async function handle(message, external) {
   if (external && message.action === 'logout') {
     await lock();
@@ -105,7 +146,7 @@ async function handle(message, external) {
   }
   if (message.action === 'disconnect') {
     await settings.clear({ scope });
-    await session.remove(['endpoint', 'ok', 'used']);
+    await session.remove(['endpoint', 'ok', 'diagnosis', 'checkTab']);
     await badge('');
     return state();
   }
@@ -146,6 +187,7 @@ async function handle(message, external) {
     });
     await probe();
   } else if (message.action === 'test') await probe();
+  else if (message.action === 'tabTest') await checkInTab();
   else if (message.action === 'open' && (await state()).active)
     await chrome.tabs.create({ url: 'https://muse.ai/' });
   else throw Error('Periksa koneksi terlebih dahulu.');
@@ -169,19 +211,18 @@ chrome.runtime.onMessageExternal.addListener(listener(true));
 chrome.runtime.onMessage.addListener(listener(false));
 const urls = ['https://*.muse.ai/*', 'http://*.muse.ai/*'];
 const attempted = new Set();
+const rejected = new Set();
 chrome.webRequest.onAuthRequired.addListener(
   (details, respond) => {
-    if (!details.isProxy) return respond({});
+    if (details.incognito || !details.isProxy) return respond({});
     session
       .get(['access', 'endpoint'])
       .then(async ({ access, endpoint }) => {
-        if (
-          !access ||
-          access.expires <= Date.now() ||
-          !acceptsAuth(details, endpoint) ||
-          attempted.has(details.requestId) ||
-          !(await own())
-        )
+        if (endpoint && (attempted.has(details.requestId) || !endpoint.user)) {
+          rejected.add(details.requestId);
+          return respond({ cancel: true });
+        }
+        if (!access || access.expires <= Date.now() || !acceptsAuth(details, endpoint) || !(await own()))
           return respond(endpoint ? { cancel: true } : {});
         attempted.add(details.requestId);
         respond({ authCredentials: { username: endpoint.user, password: endpoint.password } });
@@ -192,14 +233,30 @@ chrome.webRequest.onAuthRequired.addListener(
   ['asyncBlocking'],
 );
 for (const event of [chrome.webRequest.onCompleted, chrome.webRequest.onErrorOccurred])
-  event.addListener((d) => attempted.delete(d.requestId), { urls });
+  event.addListener(
+    (d) => {
+      attempted.delete(d.requestId);
+      if (rejected.delete(d.requestId)) d = { ...d, statusCode: 407 };
+      if (d.type === 'main_frame') return serialized(() => recordResult(d));
+    },
+    { urls },
+  );
+chrome.tabs.onRemoved.addListener((id) =>
+  serialized(async () => {
+    const { checkTab } = await session.get('checkTab');
+    if (checkTab === id) {
+      await session.remove('checkTab');
+      await session.set({ diagnosis: 'Tab uji ditutup sebelum hasil diterima.' });
+    }
+  }),
+);
 chrome.alarms.onAlarm.addListener(() => serialized(state));
 chrome.runtime.onStartup.addListener(() => serialized(lock));
 chrome.runtime.onInstalled.addListener(() => serialized(lock));
 settings.onChange.addListener(() =>
   serialized(async () => {
     if (!(await own())) {
-      await session.remove(['endpoint', 'ok']);
+      await session.remove(['endpoint', 'ok', 'diagnosis', 'checkTab']);
       await badge('');
     }
   }),

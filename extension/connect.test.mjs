@@ -142,6 +142,7 @@ test('Worker pairs, connects, fails closed, and clears credentials', async () =>
       onStartup: event('startup'),
       onInstalled: event('install'),
     },
+    tabs: { create: async () => ({ id: 7 }), update: vi.fn(), onRemoved: event('removed') },
     alarms: { create() {}, onAlarm: event('expire') },
     webRequest: {
       onAuthRequired: event('auth'),
@@ -152,6 +153,7 @@ test('Worker pairs, connects, fails closed, and clears credentials', async () =>
   let fail = false;
   vi.stubGlobal('fetch', async (url) => {
     if (url.endsWith('/api/connect')) return Response.json({ uid: 'a', expires: Date.now() + 360000 });
+    if (typeof fail === 'number') return new Response(null, { status: fail });
     if (fail) throw Error('offline');
     return new Response('ok');
   });
@@ -175,6 +177,33 @@ test('Worker pairs, connects, fails closed, and clears credentials', async () =>
   assert.ok((await send('local', 'test')).error);
   assert.equal((await send('local', 'status')).active, false);
   assert.equal(current.value.mode, 'pac_script');
+  for (const status of [403, 407, 429]) {
+    fail = status;
+    const result = await send('local', 'test');
+    assert.match(result.error, status === 407 ? /Autentikasi proxy/ : new RegExp(String(status)));
+  }
+  await send('local', 'tabTest');
+  const nav = { url: 'https://muse.ai/', tabId: 7, type: 'main_frame', statusCode: 200 };
+  await events.done({ ...nav, tabId: 8 });
+  assert.equal((await send('local', 'status')).active, false);
+  await events.failed({ ...nav, error: 'net::ERR_PROXY_CONNECTION_FAILED' });
+  assert.match((await send('local', 'status')).diagnosis, /dijangkau/);
+  await send('local', 'tabTest');
+  const challenge = {
+    ...nav,
+    requestId: 'test',
+    isProxy: true,
+    challenger: { host: ep.host, port: ep.port },
+  };
+  const auth = () => new Promise((resolve) => events.auth(challenge, resolve));
+  assert.equal((await auth()).authCredentials.username, ep.user);
+  assert.equal((await auth()).cancel, true);
+  await events.failed({ ...challenge, error: 'net::ERR_ABORTED' });
+  assert.match((await send('local', 'status')).diagnosis, /Autentikasi/);
+  await send('local', 'tabTest');
+  await events.done(nav);
+  assert.equal((await send('local', 'status')).active, true);
+  assert.equal((await send('web', 'status')).diagnosis, undefined);
   await send('web', 'logout');
   assert.equal(session.values.endpoint, undefined);
   assert.equal(session.values.access, undefined);
