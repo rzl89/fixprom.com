@@ -1,3 +1,4 @@
+import { isAnimalHumanlike, animalHumanlikeLock } from './animal-humanlike.mjs';
 /**
  * Single Source of Truth: 24-Category Visual Reference, Model Photo Upload & AI Vision Rules
  * Shared across MCP widgets, api/mcp.js, api/v1-tools.js, api/generate.js, and Web Studio.
@@ -789,6 +790,7 @@ export function buildVisionIdeasDirective({
  */
 export function buildVisionStoryDirective({
   categoryId = '',
+  subcategoryId = '',
   isAdOrAffiliate = false,
   hasModelImg = false,
   hasCoStarImg = false,
@@ -796,6 +798,15 @@ export function buildVisionStoryDirective({
   referenceLockMode,
 } = {}) {
   if (!hasModelImg && !hasCoStarImg && !hasProductImg) return '';
+  if (isAnimalHumanlike(categoryId, subcategoryId)) {
+    return [
+      'ANIMAL REFERENCE GROUNDING: ' + animalHumanlikeLock,
+      hasModelImg && 'Inspect IMAGE_A directly and lock the exact species, breed, coat pattern, eye color, muzzle, ears, paws, tail, collar and accessories in the character anchor, every scene, Image JSON and Video JSON.',
+      hasCoStarImg && 'Preserve the distinct identity and species of IMAGE_COSTAR; never merge or swap the two subjects.',
+      hasProductImg && 'Use IMAGE_B only as the supplied safe prop or background reference.',
+      'Retain the selected fictional action. Do not force human mouth shapes, portrait poses, spoken words or a human outfit.',
+    ].filter(Boolean).join('\n');
+  }
   const rule = getCategoryMediaRule(categoryId, isAdOrAffiliate ? 'ad' : 'clip');
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const actingSpec = getCategoryModelActingSpec(categoryId, { referenceLockMode: lockMode });

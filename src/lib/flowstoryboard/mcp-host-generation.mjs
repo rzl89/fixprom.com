@@ -1,3 +1,4 @@
+import { animalHumanlikeSelection, animalHumanlikeLock } from './animal-humanlike.mjs';
 import { masterNarrative } from './master-narrative.mjs';
 import { dramaSpeech } from './drama-dialogue.mjs';
 import {
@@ -35,6 +36,7 @@ export async function hostCreativeGuidance(client, inputs, stage) {
   const silent = inputs.voiceoverLanguage === 'NONE' || inputs.dialogLanguage === 'none' || inputs.dialogueMode === 'none';
   const hasExplicitSpeech = Boolean(inputs.voiceoverLanguage || inputs.dialogLanguage || inputs.dialogueMode);
   const trendMode = ideas ? inputs.trendApproach || 'trend_first' : 'balanced';
+  const animalTheme = animalHumanlikeSelection(categoryId, inputs.subcategoryId, inputs.templateId, inputs.topic);
   const promptOptions = categoryId === 'stickman'
     ? {
         ...(inputs.subcategoryId ? { subcategoryId: inputs.subcategoryId } : {}),
@@ -47,17 +49,18 @@ export async function hostCreativeGuidance(client, inputs, stage) {
             }
           : {}),
       }
-    : {};
+    : animalTheme ? { subcategoryId: animalTheme } : {};
   return [
     categoryId === 'microdrama' ? masterNarrative : buildCategorySystemPrompt(category, promptOptions),
     commercialCopyDirection(categoryId, parseInt(String(inputs.duration || '30'),10) || 30, !silent),
     categoryId === 'microdrama' && !silent && dramaSpeech(inputs.dialogLanguage || inputs.voiceoverLanguage || 'indonesian'),
     categoryId === 'microdrama' && 'Di Urutan Adegan, tampilkan aksi terpisah dari Nama tokoh — “Dialog”. Pada reaksi diam cukup tulis aksi. Pertahankan sapaan serta ucapan terakhir dari episode sebelumnya dan sinkronkan dialog dengan video JSON dan prompt video.',
     buildLiveTrendDirectiveForCategory(trends, categoryId, trendMode).directiveBlock,
-    ideas ? buildVisionIdeasDirective(media) : buildVisionStoryDirective(media),
-    categoryId !== 'microdrama' && buildCameraModeDirective({
+    ideas ? buildVisionIdeasDirective(media) : buildVisionStoryDirective({ ...media, subcategoryId: animalTheme }),
+    categoryId !== 'microdrama' && (!animalTheme || (inputs.cameraMode && inputs.cameraMode !== 'auto')) && buildCameraModeDirective({
       categoryId, stage, cameraMode: inputs.cameraMode, dialogLanguage: silent ? 'none' : inputs.dialogLanguage,
     }),
+    animalTheme && (animalHumanlikeLock + ' Preserve this lock in both JSON blocks and every individual scene prompt; keep the selected camera and speech settings. Set subcategory_id to ' + animalTheme + ' in both JSON blocks.'),
     silent && 'Confirmed silent mode overrides all speech suggestions. Use visual action, music and environmental sound only.',
   ].filter(Boolean);
 }

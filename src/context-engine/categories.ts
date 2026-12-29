@@ -1,3 +1,4 @@
+import { animalHumanlikeTheme } from '@/lib/flowstoryboard/animal-humanlike.mjs';
 import type { ContentCategory } from '@/types';
 import { DEFAULT_CATEGORY_PROMPTS } from '@/lib/flowstoryboard/category-defaults.mjs';
 import { normalizeCategoryId } from '@/lib/flowstoryboard/category-aliases.mjs';
@@ -1058,6 +1059,7 @@ const RAW_CONTENT_CATEGORIES: ContentCategory[] = [
         description: 'Kucing oranye yang saat ditinggal kerja ternyata jadi agen rahasia penyelamat dunia',
         descriptionEn: 'Orange tabby embarking on high-stakes secret agent operations when owners leave',
       },
+      { ...animalHumanlikeTheme },
     ],
     creativeFramework: "A short story or inner monologue from the viewpoint of one animal (pet or wildlife), funny and relatable or heartwarming. Arc: normal moment → trigger (a sound, food, a visitor) → the animal's dramatic interpretation → escalation → punchline or heartwarming payoff. One animal, one situation. Wildlife variant: one remarkable behavior shown with a simple narrative.",
     creativeFrameworkEn: "A short story or inner monologue from the viewpoint of one animal (pet or wildlife), funny and relatable or heartwarming. Arc: normal moment → trigger (a sound, food, a visitor) → the animal's dramatic interpretation → escalation → punchline or heartwarming payoff. One animal, one situation. Wildlife variant: one remarkable behavior shown with a simple narrative.",

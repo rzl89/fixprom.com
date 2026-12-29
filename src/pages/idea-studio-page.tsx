@@ -15,6 +15,7 @@ import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
 import { productFields } from '../lib/flowstoryboard/product-production.mjs';
 import { CreativeBrief, newDraft } from '@/components/studio/CreativeBrief';
+import { animalHumanlikeSelection } from '@/lib/flowstoryboard/animal-humanlike.mjs';
 import { CategoryTemplatePicker } from '@/components/studio/CategoryTemplatePicker';
 import {
   buildTemplateVariationDirective,
@@ -958,7 +959,7 @@ const StudioSession: React.FC = () => {
   const automatic = !isMicrodramaCategory && !isTravel && !isAffiliate && draft.mode !== 'own';
   const brief = compileBrief(activeCategory.id, automatic ? {} : draft, automatic ? '' : additionalTheme);
   const validSubcatId = !automatic && !isMicrodramaCategory && !isTravel && activeCategory.subcategories.some(s=>s.id===selectedSubcatId)
-    ? selectedSubcatId : '';
+    ? selectedSubcatId : automatic ? animalHumanlikeSelection(activeCategory.id, '', selectedTemplateId) : '';
   const activeSubcatObj = validSubcatId
     ? activeCategory.subcategories.find((s) => s.id === validSubcatId)
     : undefined;

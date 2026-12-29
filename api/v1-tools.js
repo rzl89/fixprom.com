@@ -2,6 +2,7 @@ import { createMeter } from '../src/lib/flowstoryboard/openai-meter.mjs';
 import { reviewRule, reviewTravelIdeas } from '../src/lib/flowstoryboard/time-travel-review.mjs';
 import { COMMERCIAL_STORY, FRAME_RULE } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { directionGuide, compileBrief, fieldsFor } from '../src/lib/creative-brief.mjs';
+import { isAnimalHumanlike, animalHumanlikeDirection } from '../src/lib/flowstoryboard/animal-humanlike.mjs';
 import { topics } from '../src/lib/studio-topics.mjs';
 
 function selectedTopic(category, body) {
@@ -1022,13 +1023,13 @@ export default async function handler(req, res) {
         message: `System Prompt kategori "${category || 'tidak dipilih'}" tidak ditemukan atau tidak valid. Gunakan salah satu dari 24 kategori Fixprom.`,
       });
     }
-    const categorySystemPrompt = buildCategorySystemPrompt(ideaCategoryPrompt);
+    const categorySystemPrompt = buildCategorySystemPrompt(ideaCategoryPrompt, { subcategoryId });
     const { directiveBlock: mcpTrendDirective } = buildLiveTrendDirectiveForCategory(
       activeTrendRadar,
       category,
       'trend_first'
     );
-    const ideaCameraDir = isMicrodramaIdeas
+    const ideaCameraDir = isAnimalHumanlike(category, subcategoryId) && resolvedIdeaCameraMode === 'auto' ? animalHumanlikeDirection.camera : isMicrodramaIdeas
       ? ''
       : buildCameraModeDirective({
           cameraMode: resolvedIdeaCameraMode,
@@ -1037,7 +1038,7 @@ export default async function handler(req, res) {
           stage: 'ideas',
         });
     const isWhatIfIdea = category === 'what-if';
-    const ideaViralArcDir = isWhatIfIdea || isMicrodramaIdeas ? '' : buildCategoryViralArcDirective({
+    const ideaViralArcDir = isWhatIfIdea || isMicrodramaIdeas || isAnimalHumanlike(category, subcategoryId) ? '' : buildCategoryViralArcDirective({
       categoryId: category,
       tropeArchetype,
       cliffhangerStyle,
@@ -1645,7 +1646,7 @@ Target Durasi: ${duration}`;
         message: `System Prompt kategori "${categoryId}" tidak ditemukan atau tidak valid. Storyboard tidak dibuat tanpa prompt kategori yang valid.`,
       });
     }
-    const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt);
+    const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt, { subcategoryId });
     const { directiveBlock: mcpStoryTrendBlock } = buildLiveTrendDirectiveForCategory(
       storyTrendRadar,
       categoryId,
@@ -1661,7 +1662,7 @@ Target Durasi: ${duration}`;
       categoryId === 'time-travel' && rawStoryTimeTravelLoc
         ? getTimeTravelLocationById(rawStoryTimeTravelLoc)
         : null;
-    const mcpCameraModeBlock = isMicrodramaStory
+    const mcpCameraModeBlock = isAnimalHumanlike(categoryId, subcategoryId) && resolvedMcpCameraMode === 'auto' ? animalHumanlikeDirection.camera : isMicrodramaStory
       ? ''
       : buildCameraModeDirective({
           cameraMode: resolvedMcpCameraMode,
@@ -1670,7 +1671,7 @@ Target Durasi: ${duration}`;
           stage: 'storyboard',
         });
     const isWhatIfStory = categoryId === 'what-if';
-    const storyViralArcDir = isWhatIfStory || isMicrodramaStory ? '' : buildCategoryViralArcDirective({
+    const storyViralArcDir = isWhatIfStory || isMicrodramaStory || isAnimalHumanlike(categoryId, subcategoryId) ? '' : buildCategoryViralArcDirective({
       categoryId: categoryId || 'relatable-animated',
       tropeArchetype,
       cliffhangerStyle,

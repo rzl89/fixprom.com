@@ -1,4 +1,5 @@
 // Canonical server labels. Catalog parity is enforced by the web isolation test.
+import { animalHumanlikeTheme } from './animal-humanlike.mjs';
 export const webSubcategories = {
   'time-travel': {
     'time-travel-historical': 'Sejarah & Peradaban',
@@ -105,6 +106,7 @@ export const webSubcategories = {
     'animal-wild': 'Satwa Liar Bertingkah Konyol & Menggemaskan',
     'animal-talking-interview': 'Wawancara Lucu dengan Kucing Pemalas',
     'animal-superhero': 'Jika Hewan Peliharaan Punya Misi Rahasia',
+    [animalHumanlikeTheme.id]: animalHumanlikeTheme.name,
   },
   'comedy-meme': {
     'comedy-sketch': 'Sketsa Komedi Situasi & Obrolan Konyol',

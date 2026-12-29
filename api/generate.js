@@ -13,6 +13,7 @@ import { reviewRule, reviewTravelIdeas, normalizeTravelStoryboardDraft } from '.
 import { isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { rejectionDetails } from '../src/lib/flowstoryboard/openai-diagnostics.mjs';
 import { commercialCopyDirection, commercialCopyEvidence } from '../src/lib/flowstoryboard/commercial-copy.mjs';
+import { animalHumanlikeSelection, animalHumanlikeDirection, isAnimalHumanlike } from '../src/lib/flowstoryboard/animal-humanlike.mjs';
 import { webDirection } from '../src/lib/flowstoryboard/web-category-direction.mjs';
 import {
   fetchWebOverrides, webBrief, webTrend, categoryHistory, ownTopic, categoryIssue,
@@ -278,6 +279,7 @@ function isDomainDisposable(domain) {
 export function buildStaticFirstIdeasSystemPrompt({
   categoryId = '',
   categorySystemPrompt = '',
+  subcategoryId = '',
   ideaPanelCount,
   spoken = true,
   totalSec = 30,
@@ -293,12 +295,12 @@ export function buildStaticFirstIdeasSystemPrompt({
 } = {}) {
   const resolvedPrompt = categorySystemPrompt.trim()
     ? categorySystemPrompt.trim()
-    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
+    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId), { subcategoryId });
   if (!categoryId || !resolvedPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
   const staticPrefix = [
-    webBrief(categoryId,resolvedPrompt,ideaPanelCount,spoken),
+    webBrief(categoryId,resolvedPrompt,ideaPanelCount,spoken,subcategoryId),
     liveTrendDirective ? liveTrendDirective.trim() : null,
   ].filter(Boolean).join('\n\n').trim();
   const tailBlocks = [
@@ -341,6 +343,7 @@ export function buildStaticFirstStorySystemPrompt({
   isAdOrAffiliate = false,
   categoryId = '',
   categorySystemPrompt = '',
+  subcategoryId = '',
   storyLiveTrendBlock = '',
   totalSec = 15,
   timelineSpec,
@@ -363,7 +366,7 @@ export function buildStaticFirstStorySystemPrompt({
 } = {}) {
   const resolvedCategoryPrompt = categorySystemPrompt.trim()
     ? categorySystemPrompt.trim()
-    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId));
+    : buildCategorySystemPrompt(resolveCategoryPrompt(categoryId), { subcategoryId });
   if (!categoryId || !resolvedCategoryPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
@@ -399,7 +402,7 @@ ${staticBlueprintSchema}`;
   const formatDirection = affiliateDirection(categoryId, affiliateFormat);
   const adapt = formatDirection && affiliateFormat === 'mirror' ? mirrorInstructions : text => text;
   const categoryStaticBlock = [
-    adapt(webBrief(categoryId,resolvedCategoryPrompt,activeSlotCount,includeVoiceover)),
+    adapt(webBrief(categoryId,resolvedCategoryPrompt,activeSlotCount,includeVoiceover,subcategoryId)),
     categoryId === 'affiliate-marketing' ? COMMERCIAL_STORY :
       categoryId === 'product-story' ? COMMERCIAL_STORY.replace('For affiliate content show the product in use immediately.', 'Reveal the brand through controlled framing and a precise product action.') : null,
     staticBlueprintContract,
@@ -439,7 +442,7 @@ ${staticBlueprintSchema}`;
     runtimeVoiceoverBlock,
     flowAndLongSegmentDirective || null,
     includeVoiceover && categoryId==='time-travel' ? [spec.travelSpeechProfile?.coverage, spec.travelSpeechProfile?.label].filter(Boolean).join(' ') : null,
-    panelPlan(categoryId,activeSlotCount,adaptivePanelDirective),
+    panelPlan(categoryId,activeSlotCount,adaptivePanelDirective,subcategoryId),
     storyCameraModeDirective ? storyCameraModeDirective.trim() : null,
     categoryId === 'time-travel' && timeTravelStoryLocationDirective ? timeTravelStoryLocationDirective.trim() : null,
     buildTimeTravelVlogDirective(categoryId, 'story', cameraMode, activeSlotCount, timeTravelContext),
@@ -499,7 +502,7 @@ export function buildEnhanceIdeaPrompts({
   const isMicrodramaEnhance = normalizedEnhanceCategory === 'microdrama';
   const resolvedCategorySystemPrompt =
     String(categorySystemPrompt || '').trim() ||
-    buildCategorySystemPrompt(resolveCategoryPrompt(normalizedEnhanceCategory));
+    buildCategorySystemPrompt(resolveCategoryPrompt(normalizedEnhanceCategory), { subcategoryId });
   if (!normalizedEnhanceCategory || !resolvedCategorySystemPrompt) {
     throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   }
@@ -511,7 +514,7 @@ export function buildEnhanceIdeaPrompts({
       (dialogueMode === 'auto' && SILENT_BY_DEFAULT_CATEGORIES.has(String(categoryId || '').toLowerCase())));
 
   const systemPrompt = [
-    webBrief(normalizedEnhanceCategory,resolvedCategorySystemPrompt,undefined,!isSilentNoVoice),
+    webBrief(normalizedEnhanceCategory,resolvedCategorySystemPrompt,undefined,!isSilentNoVoice,subcategoryId),
     commercialCopyDirection(normalizedEnhanceCategory, parseDurationSeconds(duration, 30), !isSilentNoVoice),
     normalizedEnhanceCategory === 'time-travel' && buildTimeTravelLocationDirective({
       categoryId: normalizedEnhanceCategory, locationId: timeTravelLocationId,
@@ -1494,7 +1497,8 @@ export default async function handler(req, res) {
       const categoryId = normalizeCategoryId(payload?.categoryId);
       const selectedTopic = ownTopic(categoryId,payload?.subcategoryId);
       if (payload?.subcategoryId && !selectedTopic) return refuseMismatch(res,'subcategory');
-      const assignedAngles = webDirection(categoryId)?.beats || [];
+      const animalTheme = isAnimalHumanlike(categoryId, selectedTopic?.id);
+      const assignedAngles = webDirection(categoryId, selectedTopic?.id)?.beats || [];
 
       const maxIdeaCount = 5; // Match UI dropdown (1–5 ide)
       const defaultIdeaCount = 1;
@@ -1620,7 +1624,7 @@ export default async function handler(req, res) {
           categoryId,
           payload?.trendApproach || 'trend_first'
         );
-      const categorySystemPrompt = buildCategorySystemPrompt(categoryPrompt);
+      const categorySystemPrompt = buildCategorySystemPrompt(categoryPrompt, { subcategoryId: selectedTopic?.id });
 
       const ideaRefImgs = Array.isArray(payload?.productReferenceImages) ? payload.productReferenceImages : [];
       const explicitIdeaProd = isSafeVisionImageSource(payload?.productImage) ? payload.productImage : '';
@@ -1666,7 +1670,7 @@ export default async function handler(req, res) {
         },
         categoryId
       );
-      const viralArcIdeasDirective = isMicrodramaIdeas
+      const viralArcIdeasDirective = isMicrodramaIdeas || animalTheme
         ? ''
         : buildCategoryViralArcDirective({
             categoryId,
@@ -1710,7 +1714,9 @@ export default async function handler(req, res) {
             dialogLanguage: effectiveIdeaDialogLanguage,
           });
 
-      const cameraModeIdeasDirective = isMicrodramaIdeas
+      const cameraModeIdeasDirective = animalTheme && resolvedCameraMode === 'auto'
+        ? animalHumanlikeDirection.camera
+        : isMicrodramaIdeas
         ? ''
         : [
             buildCameraModeDirective({
@@ -1750,6 +1756,7 @@ export default async function handler(req, res) {
       const { systemPrompt: ideaSystem } = buildStaticFirstIdeasSystemPrompt({
         categoryId,
         categorySystemPrompt,
+        subcategoryId: selectedTopic?.id,
         ideaPanelCount: ideaPanelSpec.panelCount,
         totalSec: ideaTotalSec,
         spoken: !isSilentIdeaMode,
@@ -1809,11 +1816,11 @@ export default async function handler(req, res) {
       const ideaStoryBeatsFormatRule = `Storyboard Format for This Session: ${ideaPanelSpec.badgeEn} — Write EXACTLY ${ideaPanelSpec.panelCount} concise Indonesian beat ${ideaPanelSpec.panelCount === 1 ? 'preview' : 'previews'
         } in "storyBeats" (Panel 1${ideaPanelSpec.panelCount > 1 ? `..Panel ${ideaPanelSpec.panelCount}` : ' Master Continuous Shot / Loop'
         }).`;
-      const categoryQualityDirective = isMicrodramaIdeas
+      const categoryQualityDirective = animalTheme ? animalHumanlikeDirection.subject : isMicrodramaIdeas
         ? ''
         : buildCategoryQualityDirective(categoryId);
 
-      const activeShardLenses = webDirection(categoryId).choices || assignedAngles;
+      const activeShardLenses = webDirection(categoryId, selectedTopic?.id).choices || assignedAngles;
 
       const ideaCast=dramaReferences(categoryId,payload.dramaCast,ideaModelImg,ideaCoStarImg,isSafeVisionImageSource);
       const ideaVisionParts = [
@@ -2122,6 +2129,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         if (isTimeTravelIdea) delete publicIdea.timeTravelDialogueLinks;
         const withPanelHint = {
           ...publicIdea,
+          ...(animalTheme ? { subcategoryId: selectedTopic.id } : {}),
           ...(effectiveTopic ? { userBrief: effectiveTopic } : {}),
           ...(storyRules(categoryId, rawTopic) ? { storySource: rawTopic } : {}),
           recommendedPanelCount: ideaPanelSpec.panelCount,
@@ -2194,7 +2202,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       const resolvedUserBrief = String(customTopic || idea?.userBrief || '').trim();
       const ideaCatId = normalizeCategoryId(idea?.categoryId);
       if (payload?.categoryId && normalizeCategoryId(payload.categoryId)!==ideaCatId) return refuseMismatch(res,'category');
-      const storyTopic = ownTopic(ideaCatId, payload?.subcategoryId || idea?.subcategoryId);
+      const storyTopic = ownTopic(ideaCatId, payload?.subcategoryId || idea?.subcategoryId || animalHumanlikeSelection(ideaCatId, '', payload?.templateId));
+      const animalStoryTheme = isAnimalHumanlike(ideaCatId, storyTopic?.id);
       if (ideaCatId && webDirection(ideaCatId) && (categoryIssue(ideaCatId,idea) ||
           (payload?.subcategoryId && !storyTopic))) return refuseMismatch(res,'topic');
       if (!DEFAULT_CATEGORY_PROMPTS[ideaCatId]) {
@@ -2252,7 +2261,9 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         resolveIdeaCategoryFamily(ideaCatId) === 'time_travel' && requestedStoryCamera === 'auto'
           ? normalizeCameraMode(idea?.cameraMode)
           : requestedStoryCamera;
-      const storyCameraModeDirective = isMicrodramaStory
+      const storyCameraModeDirective = animalStoryTheme && resolvedStoryCameraMode === 'auto'
+        ? animalHumanlikeDirection.camera
+        : isMicrodramaStory
         ? ''
         : buildCameraModeDirective({
             cameraMode: resolvedStoryCameraMode,
@@ -2334,7 +2345,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         },
         ideaCatId
       );
-      const viralArcStoryDirective = isMicrodramaStory
+      const viralArcStoryDirective = isMicrodramaStory || animalStoryTheme
         ? ''
         : buildCategoryViralArcDirective({
             categoryId: ideaCatId,
@@ -2459,7 +2470,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           message: `System Prompt kategori "${ideaCatId}" tidak ditemukan atau tidak valid. Storyboard dihentikan tanpa fallback global.`,
         });
       }
-      const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt);
+      const categorySystemPrompt = buildCategorySystemPrompt(storyCategoryPrompt, { subcategoryId: storyTopic?.id });
       const { directiveBlock: storyLiveTrendBlock } = webTrend(
         activeStoryTrendRadar,
         ideaCatId,
@@ -2468,6 +2479,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
 
       const visionDirectives = buildVisionStoryDirective({
         categoryId: ideaCatId,
+        subcategoryId: storyTopic?.id,
         isAdOrAffiliate,
         hasModelImg: Boolean(primaryModelImg),
         hasCoStarImg: Boolean(primaryCoStarImg),
@@ -2547,6 +2559,7 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         isAdOrAffiliate,
         categoryId: ideaCatId,
         categorySystemPrompt,
+        subcategoryId: storyTopic?.id,
         storyLiveTrendBlock,
         totalSec,
         timelineSpec,
@@ -2592,7 +2605,8 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
       // Its original brief and exact witness/panel plan are the creative source, not
       // the fallback outline's count. Preserve outlines from selected generated ideas.
       const isDirectTravel = ideaCatId === 'time-travel' && (idea?.isDirectUserBrief === true || String(idea?.id || '').startsWith('idea_manual_'));
-      const hasStoryBeats = !isDirectTravel && (Array.isArray(idea?.storyBeats)
+      const isDirectAnimalTheme = animalStoryTheme && (idea?.isDirectUserBrief === true || String(idea?.id || '').startsWith('idea_manual_'));
+      const hasStoryBeats = !isDirectTravel && !isDirectAnimalTheme && (Array.isArray(idea?.storyBeats)
         ? idea.storyBeats.length > 0
         : Boolean(String(idea?.storyBeats || '').trim()));
 
@@ -2749,7 +2763,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         delete draft.imagePromptJson;
         const parsed = compileCanonicalStoryboardBlueprint(draft, {
           narrationPlan,
-          idea,
+          idea: animalStoryTheme ? { ...idea, subcategoryId: storyTopic.id } : idea,
           categoryId: ideaCatId,
           isAdOrAffiliate,
           styleSpec,
@@ -2910,7 +2924,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       const { systemPrompt, userMsg } = buildEnhanceIdeaPrompts({
         rawIdea,
         categoryId,
-        categorySystemPrompt: buildCategorySystemPrompt(enhanceCategoryPrompt),
+        categorySystemPrompt: buildCategorySystemPrompt(enhanceCategoryPrompt, { subcategoryId: rawEnhanceSubcatId }),
         platform,
         visualStyle,
         dialogLanguage,

@@ -1,4 +1,4 @@
-export function webDirection(id: string): {
+export function webDirection(id: string, subcategoryId?: string): {
   subject: string;
   camera: string;
   voice: string;

@@ -103,10 +103,10 @@ export function resolveWebCategory(category, overrides = {}) {
   return entry;
 }
 
-export function webBrief(id, base = '', count, spoken = true) {
-  const p = webDirection(id);
+export function webBrief(id, base = '', count, spoken = true, subcategoryId = '') {
+  const p = webDirection(id, subcategoryId);
   if (!p) return base;
-  let original = base || buildCategorySystemPrompt(resolveWebCategory(id));
+  let original = base || buildCategorySystemPrompt(resolveWebCategory(id), { subcategoryId });
   if (!original || foreignDirective(id, original)) throw new Error('CATEGORY_SYSTEM_PROMPT_REQUIRED');
   // Preserve every category rule (identity, safety, camera, world, claims, audio, consistency).
   // When using an adaptive panel count smaller/different than the legacy full format, tell the
@@ -140,8 +140,8 @@ export function webBrief(id, base = '', count, spoken = true) {
     .join('\n');
 }
 
-export function panelPlan(id, count, override) {
-  const p = webDirection(id);
+export function panelPlan(id, count, override, subcategoryId = '') {
+  const p = webDirection(id, subcategoryId);
   if (!p) return override;
   if (count === 1) return 'EXACTLY 1 MASTER SCENE. One continuous take. ' + p.camera + ' ' + p.subject;
   if (count === 2)

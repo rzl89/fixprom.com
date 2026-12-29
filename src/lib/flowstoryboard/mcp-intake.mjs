@@ -9,6 +9,7 @@ import { resolveCategoryDialogueLanguage } from './category-experience-engine.mj
 import { TIME_TRAVEL_LOCATIONS } from '../../data/time-travel-locations.mjs';
 import { MCP_TARGET_VIDEO_MODELS, resolveMcpCategorySmartDefaults } from './mcp-quick-pick-catalog.mjs';
 import { getSharedTemplateIdeasForCategory } from './category-template-ideas.mjs';
+import { animalHumanlikeSelection } from './animal-humanlike.mjs';
 import { sha256hex } from './crypto.mjs';
 
 export const hostGuide =
@@ -100,6 +101,8 @@ export function intake(category, args, styles, durations) {
   if (!['ideas', 'storyboard', 'render'].includes(a.action)) a.action = 'render';
   const media = getCategoryMediaRule(id, 'clip');
   const topics = category.subcategories || [];
+  const animalTheme = animalHumanlikeSelection(id, a.subcategoryId, '', a.topic);
+  if (animalTheme) a.subcategoryId = animalTheme;
   const fields = fieldsFor(id).filter((k) => a['brief.' + k] && a['brief.' + k] !== 'skip');
   const slots = [
     media.supportsProductUpload && ['imageBRef', media.productSlotLabel, 'productRef', 'upload'],

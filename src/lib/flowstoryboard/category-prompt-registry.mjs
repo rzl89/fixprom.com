@@ -6,6 +6,7 @@ import {
   DEFAULT_CATEGORY_PROMPTS,
   getCategoryDialogueGuidance,
 } from './category-defaults.mjs';
+import { animalHumanlikePrompt, isAnimalHumanlike } from './animal-humanlike.mjs';
 import { normalizeCategoryId } from './category-aliases.mjs';
 import {
   KIDS_ANIMATION_IDEAS_SYSTEM_PROMPT,
@@ -177,6 +178,8 @@ export function buildCategorySystemPrompt(categoryPrompt = {}, options = {}) {
   const id = String(categoryPrompt?.id || '').trim();
   if (!id || !DEFAULT_CATEGORY_PROMPTS[id]) return '';
   const subcategoryId = String(options?.subcategoryId || categoryPrompt?.subcategoryId || '').trim();
+  // The explicit fictional theme replaces the ordinary pet creative defaults, not the safety/negative policy.
+  if (isAnimalHumanlike(id, subcategoryId)) categoryPrompt = { ...categoryPrompt, ...animalHumanlikePrompt };
   const fields = [
     ['CREATIVE FRAMEWORK', categoryPrompt.creativeFramework],
     ['HOOK STYLE', categoryPrompt.hookStyle],

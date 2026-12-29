@@ -729,6 +729,7 @@ export interface StoryboardIngredientRef {
 }
 
 export interface StoryboardImagePromptJSON {
+  subcategory_id?: string;
   affiliate_format?: string;
   camera_direction?: string;
   task: string;
@@ -787,6 +788,7 @@ export interface StoryboardVideoPromptJSON {
   camera_direction?: string;
   task: string;
   category_id?: string;
+  subcategory_id?: string;
   storyboard_reference_rule?: string;
   single_frame_i2v_rule?: string;
   source_image: string;
