@@ -1,0 +1,181 @@
+import {test, vi, afterEach} from 'vitest';
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { parseEndpoint, config, acceptsAuth } from './connect/rules.js';
+const ep = parseEndpoint({
+  type: 'HTTP',
+  host: '8.8.8.8',
+  port: '3128',
+  user: 'demo',
+  password: 'test',
+});
+test('PAC covers Muse and subdomains only, never uses DIRECT on expiry', () => {
+  const pac = config(ep, Date.now() + 10000);
+  const find = runInNewContext(pac.pacScript.data + ';FindProxyForURL');
+  assert.equal(pac.pacScript.mandatory, true);
+  for (const host of ['muse.ai', 'assets.muse.ai', 'MUSE.AI.'])
+    assert.equal(find('', host), 'PROXY 8.8.8.8:3128');
+  for (const host of ['notmuse.ai', 'muse.ai.example.com', 'fixprom.com', 'www.facebook.com'])
+    assert.equal(find('', host), 'DIRECT');
+  assert.doesNotMatch(pac.pacScript.data, /demo|test/);
+  assert.notEqual(
+    runInNewContext(config(null, 0).pacScript.data + ';FindProxyForURL')('', 'muse.ai'),
+    'DIRECT',
+  );
+});
+test('Reject private IP, injected input and invalid port', () => {
+  for (const host of [
+    '127.0.0.1',
+    '10.0.0.2',
+    '169.254.169.254',
+    '172.16.2.4',
+    '8.8.8.8; DIRECT',
+    '192.168.1.1',
+    '::1',
+  ])
+    assert.throws(() => parseEndpoint({ ...ep, host }));
+  for (const port of ['0', 'abc', '65536']) assert.throws(() => parseEndpoint({ ...ep, port }));
+});
+test('Only exact proxy challenges on Muse receive credentials', () => {
+  const d = { url: 'https://muse.ai/', isProxy: true, challenger: { host: ep.host, port: ep.port } };
+  assert.ok(acceptsAuth(d, ep));
+  for (const patch of [
+    { isProxy: false },
+    { challenger: { host: ep.host, port: 123 } },
+    { url: 'https://notmuse.ai/' },
+  ])
+    assert.ok(!acceptsAuth({ ...d, ...patch }, ep));
+});
+test('API checks verified testers, admin RPC, nonce and signatures', async () => {
+  vi.stubEnv('FIXPROM_CONNECT_SECRET','unit-test-only');
+  vi.stubEnv('FIXPROM_CONNECT_TESTERS','00000000-0000-0000-0000-000000000001');
+  const handler = (await import('../api/connect.js')).default;
+  const site = 'https://www.fixprom.com',
+    addon = 'chrome-extension://gbemmbcgokclkkhookacboepdopbhkkf';
+  const nonce = 'b'.repeat(64);
+  let admin = false,
+    uid = '00000000-0000-0000-0000-000000000002';
+  vi.stubGlobal('fetch', async (url) =>
+    Response.json(String(url).includes('is_admin') ? admin : { id: uid }),
+  );
+  async function call(origin, body) {
+    const res = {
+      code: 200,
+      setHeader() {},
+      status(c) {
+        this.code = c;
+        return this;
+      },
+      end() {},
+      json(data) {
+        this.data = data;
+      },
+    };
+    await handler({ headers: { origin, authorization: 'Bearer fake' }, body, method: 'POST' }, res);
+    return res;
+  }
+  assert.equal((await call(site, { nonce })).code, 403);
+  admin = true;
+  assert.equal((await call(site, { nonce })).code, 200);
+  admin = false;
+  uid = process.env.FIXPROM_CONNECT_TESTERS;
+  const { grant } = (await call(site, { nonce })).data;
+  assert.equal((await call(addon, { nonce, grant })).data.uid, uid);
+  assert.equal((await call(addon, { nonce: 'a'.repeat(64), grant })).code, 403);
+  assert.equal(
+    (await call(addon, { nonce, grant: grant.replace(uid, uid.replace('1', '2')) })).code,
+    403,
+  );
+  assert.equal((await call('https://fake.fixprom.com', { nonce })).code, 403);
+});
+test('Worker pairs, connects, fails closed, and clears credentials', async () => {
+  const store = () => {
+    const values = {};
+    return {
+      values,
+      async get(keys) {
+        return Object.fromEntries([keys].flat().map((k) => [k, values[k]]));
+      },
+      async set(v) {
+        Object.assign(values, v);
+      },
+      async remove(keys) {
+        for (const key of [keys].flat()) delete values[key];
+      },
+    };
+  };
+  const session = store(),
+    local = store(),
+    events = {};
+  function event(name) {
+    return {
+      addListener(fn) {
+        events[name] = fn;
+      },
+    };
+  }
+  let current = { levelOfControl: 'controllable_by_this_extension', value: { mode: 'system' } };
+  const settings = {
+    async get() {
+      return current;
+    },
+    async set({ value }) {
+      current = { levelOfControl: 'controlled_by_this_extension', value };
+    },
+    async clear() {
+      current = { levelOfControl: 'controllable_by_this_extension', value: { mode: 'system' } };
+    },
+    onChange: event('change'),
+  };
+  globalThis.chrome = {
+    storage: { session, local },
+    proxy: { settings },
+    action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+    runtime: {
+      id: 'id',
+      onMessage: event('local'),
+      onMessageExternal: event('web'),
+      onStartup: event('startup'),
+      onInstalled: event('install'),
+    },
+    alarms: { create() {}, onAlarm: event('expire') },
+    webRequest: {
+      onAuthRequired: event('auth'),
+      onCompleted: event('done'),
+      onErrorOccurred: event('failed'),
+    },
+  };
+  let fail = false;
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.endsWith('/api/connect')) return Response.json({ uid: 'a', expires: Date.now() + 360000 });
+    if (fail) throw Error('offline');
+    return new Response('ok');
+  });
+  await import('./connect/worker.js');
+  const sender = {
+    id: 'id',
+    url: 'https://www.fixprom.com/connect',
+    origin: 'https://www.fixprom.com',
+    frameId: 0,
+  };
+  const send = (kind, action) =>
+    new Promise((resolve) => events[kind]({ action, grant: 'approved', endpoint: ep }, sender, resolve));
+  assert.ok((await send('local', 'connect')).error);
+  await send('web', 'challenge');
+  assert.ok((await send('web', 'link')).linked);
+  assert.equal((await send('local', 'connect')).active, true);
+  assert.equal(local.values.saved.password, undefined);
+  assert.equal((await send('web', 'status')).saved, undefined);
+  assert.ok((await send('web', 'connect')).error);
+  fail = true;
+  assert.ok((await send('local', 'test')).error);
+  assert.equal((await send('local', 'status')).active, false);
+  assert.equal(current.value.mode, 'pac_script');
+  await send('web', 'logout');
+  assert.equal(session.values.endpoint, undefined);
+  assert.equal(session.values.access, undefined);
+  await send('local', 'disconnect');
+  assert.equal(current.value.mode, 'system');
+  delete globalThis.chrome;
+});

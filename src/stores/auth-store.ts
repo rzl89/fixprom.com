@@ -343,6 +343,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const ensureAuthStateListener = () => {
       if (authStateSubscription) return;
       const { data: listenerData } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || (session?.user && get().user && session.user.id !== get().user?.id)) {
+          const runtime = (window as Window & { chrome?: { runtime?: { sendMessage: (id: string, message: unknown) => Promise<unknown> } } }).chrome?.runtime;
+          void runtime?.sendMessage('gbemmbcgokclkkhookacboepdopbhkkf', { action: 'logout' }).catch(() => {});
+        }
         // When signIn() or signUp() is actively awaiting profile/subscription hydration,
         // let that action commit { session, user, profile } atomically so UI never flashes stale state.
         if (

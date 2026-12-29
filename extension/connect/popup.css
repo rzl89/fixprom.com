@@ -1,0 +1,137 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #f6f4ee;
+  color: #141413;
+  margin: 0;
+  min-width: 360px;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+main {
+  margin: auto;
+  max-width: 430px;
+  padding: 20px;
+}
+header,
+footer,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1 {
+  font-size: 19px;
+  letter-spacing: -0.7px;
+  margin: 0;
+}
+h1 span,
+label span {
+  font-weight: 400;
+  color: #686258;
+}
+section {
+  background: #171716;
+  border-radius: 16px;
+  padding: 18px;
+  color: white;
+  margin: 18px 0 12px;
+  position: relative;
+}
+small {
+  font: bold 10px monospace;
+  letter-spacing: 1px;
+  color: #efaf46;
+}
+h2 {
+  margin: 3px 0 0;
+  font-size: 25px;
+}
+strong {
+  position: absolute;
+  right: 15px;
+  bottom: 21px;
+  font-size: 12px;
+  color: #f5c87c;
+}
+strong.ok {
+  color: #8bdfb8;
+}
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 10px 0 0;
+}
+input,
+select,
+button,
+a {
+  width: 100%;
+  border-radius: 10px;
+  padding: 11px 10px;
+  border: 1px solid #d8d3c8;
+  display: block;
+  margin-top: 6px;
+  background: white;
+  font: inherit;
+  color: inherit;
+}
+input,
+select {
+  font-size: 14px;
+  font-weight: 400;
+  min-width: 0;
+  height: 42px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 90px 1fr 66px;
+  gap: 7px;
+}
+p,
+footer {
+  color: #625d53;
+  font-size: 12px;
+}
+button,
+a {
+  background: #171716;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  margin-top: 10px;
+  border-color: transparent;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.secondary {
+  background: white;
+  color: #161616;
+  border-color: #ddd6c9;
+}
+footer {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+footer button {
+  background: none;
+  color: #994813;
+  width: auto;
+  padding: 3px;
+  margin: 0;
+}
+#message:empty,
+footer:empty,
+[hidden] {
+  display: none !important;
+}
+#message.error {
+  color: #a52a22;
+}

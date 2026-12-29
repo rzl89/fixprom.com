@@ -24,6 +24,7 @@ import { NotFoundPage } from '@/pages/not-found-page';
 import { DynamicSeoHead } from '@/components/seo/DynamicSeoHead';
 import { PublicAnalyticsBoundary } from '@/components/seo/PublicAnalytics';
 
+const ConnectPage = lazy(() => import('@/pages/connect-page'));
 // Lazy-loaded feature, admin, and secondary public pages (keeps mobile initial JS minimal)
 const PricingPage = lazy(() =>
   import('@/pages/pricing-page').then((m) => ({ default: m.PricingPage }))
@@ -258,6 +259,7 @@ export function App() {
             <Route path="byok" element={<ByokPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="connect" element={<ConnectPage />} />
             <Route path="developer-tools" element={<DeveloperToolsPage />} />
             <Route path="index" element={<Navigate to="/studio" replace />} />
           </Route>
