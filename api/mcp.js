@@ -1,3 +1,4 @@
+import { buildVideoTextExport } from '../src/lib/flowstoryboard/video-text-export.mjs';
 import { DRAMA_TEXT_RULE } from '../src/lib/flowstoryboard/drama-text.mjs';
 import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-catalog.mjs';
 import { customResearchRule, travelDurations, isMovedTimeTravelLocation, fantasyOnlyMessage } from '../src/lib/flowstoryboard/time-travel-events.mjs';
@@ -233,6 +234,19 @@ const TOOLS = [
           description: 'Array 2 string jendela voiceover, contoh: ["1.5s-3.0s", "12.0s-13.5s"]',
         },
       },
+    },
+  },
+  {
+    name: 'flowstoryboard_format_video_text',
+    description: 'Ubah Video JSON final menjadi prompt teks natural lengkap dan per panel/klip tanpa mengubah isi, dialog, durasi atau JSON. Gunakan setelah storyboard selesai; bekerja untuk semua jumlah panel, termasuk drama.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video_json: { type: 'object', description: 'Video JSON final untuk episode/proyek yang sedang dikerjakan' },
+        image_json: { type: 'object', description: 'Image JSON final, opsional untuk konteks visual yang sama' },
+        include_voiceover: { type: 'boolean', description: 'False hanya bila pengguna memilih tanpa ucapan' },
+      },
+      required: ['video_json'],
     },
   },
   // 5. Tool Validator Deterministik (+ Auto-Canonicalizer)
@@ -680,7 +694,10 @@ const workflow = {
   video_json_rules: spec.sections.video_json_rules.replace(/selected in the widget[^.]+/g,'confirmed in chat'),
 };
 
+const naturalVideoDelivery = 'Setelah Video JSON final siap, panggil flowstoryboard_format_video_text dengan JSON video dan gambar final serta mode suara pilihan pengguna. Tampilkan prompt video teks natural lengkap dan prompt terpisah per panel/klip dari hasil tool, tanpa menulis ulang isi, mengganti dialog, atau menghapus CODE BLOCK 1/2. Jika memakai referensi gambar, unggah satu frame bersih per klip (start/end hanya bila model mendukung). Sesuaikan parameter durasi, rasio dan audio pada generator; jangan menganggap semua model mendukungnya.';
+
 function hostGeneration(task, instructions, data) {
+  if (task === 'storyboard') instructions += ' ' + naturalVideoDelivery;
   return {
     content: [{ type: 'text', text: instructions + '\n\n' + JSON.stringify(data) }],
     structuredContent: { view: 'host_generation', task, execution: 'chat_host', instructions, ...data },
@@ -755,6 +772,26 @@ export async function executeTool(toolName, args) {
       return { isError: true, content: [{ type: 'text', text: `Gagal menghitung timeline: ${r.error}` }] };
     }
     return { content: [{ type: 'text', text: `### ⏱️ Timeline Sequence (${r.total_seconds} Detik):\n\n\`\`\`json\n${JSON.stringify(r, null, 2)}\n\`\`\`` }] };
+  }
+
+  if (toolName === 'flowstoryboard_format_video_text') {
+    const video = args?.video_json;
+    const image = args?.image_json;
+    if (!Array.isArray(video?.timeline) || !video.timeline.length ||
+        video.timeline.length > 40 || JSON.stringify({ video, image }).length > 200_000) {
+      return { isError: true, content: [{ type: 'text', text: 'Gunakan Video JSON final berisi 1–40 panel untuk satu proyek/episode; kirim konteks gambar tanpa data berkas atau URL privat.' }] };
+    }
+    const result = buildVideoTextExport(video, image, { includeVoiceover: args?.include_voiceover });
+    return {
+      content: [{ type: 'text', text: [
+        'PROMPT VIDEO TEKS (salin sebagai teks biasa):',
+        result.fullText,
+        ...result.clips.map(clip => 'PANEL ' + clip.panel + (clip.endPanel ? '–' + clip.endPanel : '') + ':\n' + clip.promptText),
+        ...(result.editingSpeechText ? ['VOICEOVER UNTUK EDITING (bukan untuk generator):\n' + result.editingSpeechText] : []),
+        ...result.warnings,
+      ].join('\n\n') }],
+      structuredContent: result,
+    };
   }
 
   // Tool 5: Validate Storyboard (+ Deterministic Canonical Sync)
@@ -1046,7 +1083,7 @@ export async function executeTool(toolName, args) {
       blueprint: blueprint.structuredContent,
       delivery: {
         textBeforeImageRender: true,
-        textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
+        textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel'],
         quotaExhausted: 'text_only_no_fixprom_offer',
         safetyRefusal: 'safe_text_only_no_provider_fallback',
         unknownFailure: 'text_only_no_fixprom_offer',
@@ -1395,6 +1432,7 @@ export async function executeTool(toolName, args) {
       visualStyle: isTimeTravelBlueprint ? { ...styleObj, description: contextualizeWitnessStyle(styleObj.description, { lunar: lunarWitness }) } : styleObj,
       negativePrompts: negatives,
       strictValidatorRules: [
+        naturalVideoDelivery,
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',

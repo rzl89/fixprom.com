@@ -33,6 +33,7 @@ import {
   parseDurationSeconds,
   synchronizeVideoJsonDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import { buildVideoTextExport } from '@/lib/flowstoryboard/video-text-export.mjs';
 import { formatTtsExportLine } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
   developStoryFromIdea,
@@ -150,6 +151,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
   const [production, setProduction] = useState(false);
   const [activeTab, setActiveTab] = useState<'image_json' | 'video_json'>('image_json');
+  const [videoPromptFormat, setVideoPromptFormat] = useState<'text' | 'json'>('text');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [isReRenderingImage, setIsReRenderingImage] = useState(false);
@@ -288,6 +290,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.contextProfile?.visualStyle ||
     'cinematic_realistic') as VisualStyle;
   const includeVo = shouldIncludeVoiceoverInVideo(currentProject);
+  const naturalVideo = buildVideoTextExport(masterVideoJson, masterImageJson, { includeVoiceover: includeVo });
 
   const activeEpisodeNumber = Math.max(
     1,
@@ -2002,7 +2005,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                       : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  {hasActiveMicrodramaScenes ? '2. Prompt Video' : '2. Prompt Video + VO JSON (CODE BLOCK 2)'}
+                  2. Prompt Video
                 </button>
               </div>
             )}
@@ -2047,6 +2050,10 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
             {effectiveResultTab === 'video_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Format prompt video">
+                  <Button size="sm" variant={videoPromptFormat === 'text' ? 'ink' : 'secondary'} onClick={() => setVideoPromptFormat('text')} aria-pressed={videoPromptFormat === 'text'}>Prompt Teks</Button>
+                  <Button size="sm" variant={videoPromptFormat === 'json' ? 'ink' : 'secondary'} onClick={() => setVideoPromptFormat('json')} aria-pressed={videoPromptFormat === 'json'}>JSON (CODE BLOCK 2)</Button>
+                </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-ink">
@@ -2054,7 +2061,13 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </h4>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
-                    <Button
+                    {videoPromptFormat === 'text' ? <Button
+                      variant="ink" size="sm" icon={<Copy className="w-3.5 h-3.5" />}
+                      disabled={!naturalVideo.fullText}
+                      onClick={() => copyWithFeedback('vid_text', naturalVideo.fullText, 'Prompt Video Teks')}
+                    >
+                      {copiedKey === 'vid_text' ? 'Teks Tersalin!' : 'Salin Prompt Teks'}
+                    </Button> : <Button
                       variant="ink"
                       size="sm"
                       icon={
@@ -2081,7 +2094,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                         : copiedKey === 'vid_json'
                         ? 'JSON Video Tersalin!'
                         : 'Salin JSON Video'}
-                    </Button>
+                    </Button>}
                     {!hasActiveMicrodramaScenes && (<Button
                       variant="secondary"
                       size="sm"
@@ -2100,6 +2113,32 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </Button>)}
                   </div>
                 </div>
+
+                {videoPromptFormat === 'text' && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-ink">Salin ke generator video. Atur durasi, rasio dan audio menurut kemampuan model yang dipilih. Untuk video panjang, gunakan prompt per klip atau segmen. Format ini tidak memakai kredit tambahan. Panjang prompt: {naturalVideo.fullText.length.toLocaleString('id-ID')} karakter.</p>
+                    {naturalVideo.warnings.map(warning => <p key={warning} className="text-xs text-amber-800">{warning}</p>)}
+                    <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] text-xs whitespace-pre-wrap break-words max-h-96 overflow-auto">{naturalVideo.fullText || 'Prompt teks belum tersedia.'}</pre>
+                    {naturalVideo.editingSpeechText && <details className="rounded-lg border border-paper-line p-3 text-xs">
+                      <summary className="cursor-pointer font-semibold">Voiceover untuk editing (bukan untuk generator video)</summary>
+                      <pre className="mt-2 whitespace-pre-wrap break-words">{naturalVideo.editingSpeechText}</pre>
+                      <Button size="sm" variant="secondary" onClick={() => copyWithFeedback('vid_text_editing_vo', naturalVideo.editingSpeechText || '', 'Voiceover untuk editing')}>Salin Voiceover Editing</Button>
+                    </details>}
+                    {naturalVideo.clips.length > 1 && <details className="rounded-xl border border-paper-line p-3 space-y-2">
+                      <summary className="cursor-pointer text-xs font-semibold">Prompt teks per panel ({naturalVideo.clips.length})</summary>
+                      {naturalVideo.clips.map(clip => <div key={clip.panel} className="p-2 rounded-lg border border-paper-line space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold">Panel {clip.panel}{clip.durationSeconds !== null ? ` · ${clip.durationSeconds} detik` : ''} · {clip.promptText.length} karakter</span>
+                          <div className="flex flex-wrap gap-2">
+                            {activeStoryboardImage && panelCount > 1 && <Button size="sm" variant="secondary" onClick={() => void handleDownloadSegmentFrames(clip.panel, clip.endPanel || clip.panel, clip.panel)}>Unduh Frame</Button>}
+                            <Button size="sm" variant="secondary" onClick={() => copyWithFeedback(`vid_text_panel_${clip.panel}`, clip.promptText, `Prompt Panel ${clip.panel}`)}>{copiedKey === `vid_text_panel_${clip.panel}` ? 'Tersalin!' : 'Salin Prompt'}</Button>
+                          </div>
+                        </div>
+                        <pre className="p-2.5 rounded-lg bg-[#161513] text-[#f3efe6] text-xs whitespace-pre-wrap break-words max-h-64 overflow-auto">{clip.promptText}</pre>
+                      </div>)}
+                    </details>}
+                  </div>
+                )}
 
                 {dramaReport && (
                   <details className="rounded-xl border border-line bg-paper p-3 text-xs text-ink">
@@ -2462,9 +2501,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   </div>
                 )}
 
-                <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
+                {videoPromptFormat === 'json' && <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
                   {JSON.stringify(masterVideoJson, null, 2)}
-                </pre>
+                </pre>}
               </div>
             )}
           </div>
