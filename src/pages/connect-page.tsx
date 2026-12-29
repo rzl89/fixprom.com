@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldCheck, Monitor, ArrowUpRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
+import { useConnectAvailability } from '@/hooks/useConnectAvailability';
 
 const extensionId = 'gbemmbcgokclkkhookacboepdopbhkkf';
 type Reply = { linked: boolean; active: boolean; controlled: boolean; nonce?: string; error?: string };
@@ -15,6 +16,11 @@ async function message(action: string, grant?: string): Promise<Reply> {
   if (!result || result.error) throw Error(result?.error || 'Ekstensi belum terdeteksi.');
   return result;
 }
+class ConnectAccessError extends Error {
+  constructor(public readonly reason: string, message: string) {
+    super(message);
+  }
+}
 async function check(nonce?: string) {
   const {
     data: { session },
@@ -25,12 +31,17 @@ async function check(nonce?: string) {
     headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ nonce }),
   });
+  if (response.status === 403) {
+    const body = await response.json().catch(() => ({}));
+    if (body.error === 'CONNECT_PAID_REQUIRED')
+      throw new ConnectAccessError(
+        'paid',
+        'Fixprom Connect tersedia untuk paket Creator Pro dan Studio Business yang aktif.',
+      );
+    throw new ConnectAccessError('internal', 'Fixprom Connect masih dalam tahap pengujian internal.');
+  }
   if (!response.ok)
-    throw Error(
-      response.status === 403
-        ? 'Akses terbatas untuk admin dan akun uji terdaftar.'
-        : 'Verifikasi gagal. Periksa koneksi atau hubungi admin.',
-    );
+    throw Error('Verifikasi gagal. Periksa koneksi atau hubungi admin.');
   return response.json();
 }
 export default function ConnectPage() {
@@ -38,30 +49,35 @@ export default function ConnectPage() {
   return <ConnectPanel key={uid} />;
 }
 function ConnectPanel() {
+  const paidEnabled = useConnectAvailability();
   const [allowed, setAllowed] = useState(false);
   const [state, setState] = useState<Reply>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
   useEffect(() => {
     let disposed = false;
-    const refresh = () =>
-      message('status')
-        .then((s) => {
-          if (!disposed) setState(s);
-        })
-        .catch(() => {
-          if (!disposed) setState(undefined);
-        });
-    check()
-      .then(() => {
-        if (!disposed) {
-          setAllowed(true);
-          void refresh();
-        }
-      })
-      .catch((e) => {
-        if (!disposed) setError(e.message);
-      });
+    let sequence = 0;
+    const refresh = async () => {
+      const current = ++sequence;
+      try {
+        await check();
+        if (disposed || current !== sequence) return;
+        setAllowed(true);
+        setUpgradeRequired(false);
+        setError('');
+        const next = await message('status').catch(() => undefined);
+        if (!disposed && current === sequence) setState(next);
+      } catch (e) {
+        if (disposed || current !== sequence) return;
+        setAllowed(false);
+        setState(undefined);
+        setError((e as Error).message);
+        setUpgradeRequired(e instanceof ConnectAccessError && e.reason === 'paid');
+        if (e instanceof ConnectAccessError) void message('logout').catch(() => {});
+      }
+    };
+    void refresh();
     window.addEventListener('focus', refresh);
     return () => {
       disposed = true;
@@ -80,6 +96,12 @@ function ConnectPanel() {
       setState(await message('status'));
     } catch (e) {
       setError((e as Error).message);
+      if (e instanceof ConnectAccessError) {
+        setAllowed(false);
+        setState(undefined);
+        setUpgradeRequired(e.reason === 'paid');
+        void message('logout').catch(() => {});
+      }
     } finally {
       setBusy(false);
     }
@@ -96,7 +118,17 @@ function ConnectPanel() {
           {error}
         </p>
       )}
+      {upgradeRequired && (
+        <a className={primary + ' inline-block'} href="/pricing">Lihat paket berlangganan</a>
+      )}
       {!allowed && !error && <p>Memeriksa akses…</p>}
+      {(paidEnabled || allowed) && (
+        <section className="rounded-2xl border border-paper-line bg-white p-5 space-y-3">
+          <h2 className="font-semibold">Unduh Fixprom Connect untuk Chrome</h2>
+          <p className="text-sm text-stone-700">Instalasi manual melalui ZIP. {paidEnabled ? 'Pengguna paket Free dapat mengunduh, tetapi aktivasi memerlukan paket berbayar aktif.' : 'Aktivasi masih terbatas untuk pengujian internal.'}</p>
+          <a className={primary + ' inline-block'} href="/downloads/fixprom-connect.zip" download>Unduh ZIP</a>
+        </section>
+      )}
       {allowed && (
         <>
           <section className="rounded-3xl bg-[#141413] text-white p-6 sm:p-8 space-y-5">
@@ -117,14 +149,15 @@ function ConnectPanel() {
             </h2>
             {!state ? (
               <ol className="list-decimal pl-5 text-sm space-y-2">
-                <li>Ekstrak ZIP Fixprom Connect dari admin.</li>
+                <li>Ekstrak ZIP Fixprom Connect yang sudah diunduh.</li>
                 <li>Buka chrome://extensions dan aktifkan Mode pengembang.</li>
                 <li>Klik Muat yang belum dipaketkan dan pilih folder berisi manifest.json.</li>
               </ol>
             ) : (
               <p className="text-stone-300">
                 Masukkan proxy pribadi di ekstensi. Buka Muse.ai dari sana untuk login dan mengunduh
-                video langsung ke perangkat.
+                video langsung ke perangkat. Proxy dan layanan pihak ketiga ditanggung pengguna;
+                koneksi ini tidak memakai kredit AI Fixprom.
               </p>
             )}
             <div className="flex flex-wrap gap-3">
@@ -164,7 +197,7 @@ function ConnectPanel() {
             </p>
             <p>
               Gunakan profil Chrome khusus tanpa VPN atau proxy lain. Tutup tab Muse.ai sebelum
-              memutuskan koneksi. Akses berlaku 8 jam atau sampai Chrome ditutup. Pilih Hapus data di
+              memutuskan koneksi. Akses berlaku maksimal 8 jam, hingga langganan berakhir, atau sampai Chrome ditutup. Pilih Hapus data di
               ekstensi setelah memakai perangkat bersama.
             </p>
           </section>

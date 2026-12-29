@@ -273,6 +273,10 @@
       "destination": "/api/auth-shield?scope=welcome-credits"
     },
     {
+      "source": "/api/connect",
+      "destination": "/api/auth-shield?scope=connect"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

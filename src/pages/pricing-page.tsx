@@ -32,6 +32,7 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useAdminStore } from '@/stores/admin-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
+import { useConnectAvailability } from '@/hooks/useConnectAvailability';
 import { supabase } from '@/lib/supabase';
 import {
   useSubscriptionStore,
@@ -45,6 +46,7 @@ import type { BillingCycle, PlanTier, PaymentMethodType, SubscriptionOrder, TopU
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
+  const connectEnabled = useConnectAvailability();
   const location = useLocation();
   const { showToast } = useToast();
   const { t } = useLanguageStore();
@@ -662,6 +664,7 @@ export const PricingPage: React.FC = () => {
                     'MCP uses the chat app AI: 0 Fixprom credits'
                   ),
                   t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
+                  ...(connectEnabled ? [t('Fixprom Connect (ZIP): proxy pribadi, tanpa potong kredit AI', 'Fixprom Connect (ZIP): personal proxy, no AI credit deduction')] : []),
                   ...(catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-start gap-2 text-xs text-ink">
@@ -755,6 +758,7 @@ export const PricingPage: React.FC = () => {
                     'MCP uses the chat app AI: 0 Fixprom credits'
                   ),
                   t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
+                  ...(connectEnabled ? [t('Fixprom Connect (ZIP): proxy pribadi, tanpa potong kredit AI', 'Fixprom Connect (ZIP): personal proxy, no AI credit deduction')] : []),
                   t(
                     'Jalur Dukungan Prioritas Studio Business di Pusat Bantuan',
                     'Dedicated Studio Business Priority Support Queue'
