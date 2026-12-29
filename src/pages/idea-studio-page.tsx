@@ -1145,7 +1145,7 @@ const StudioSession: React.FC = () => {
     allCustomTimeTravelLocations.some((l) => l.id === activeTimeTravelPreset.id)
       ? activeTimeTravelPreset
       : undefined;
-  const travelPostEventMode = isTravel && isDrasticTimeTravelEvent({
+  const travelSpectacleMode = isTravel && isDrasticTimeTravelEvent({
     locationId: effectiveTimeTravelLocationId || activeTimeTravelPreset?.id || '',
     customLocation: activeCustomTimeTravelLocation || activeTimeTravelPreset || null,
     userBrief: [additionalTheme, travelTopic].filter(Boolean).join('\n'),
@@ -4855,8 +4855,8 @@ const StudioSession: React.FC = () => {
                     <aside className="rounded-xl bg-paper-subtle p-4 text-sm space-y-2 break-words">
                       <strong>{moment?.label || (travelTopic ? travelLabel(travelTopic) : 'Pilih peristiwa atau tulis sendiri')}</strong>
                       {travelTopic && <p>{moment ? [moment.place,moment.era,moment.peak].join(' · ') : travelTopic}</p>}
-                      <p>9 panel · {duration} · {travelPostEventMode ? '1 menit setelah puncak' : 'Puncak di panel 7'} · {travelCameras.find(([id])=>id===travelCamera)?.[1]}</p>
-                      {travelPostEventMode && <p>Peristiwa drastis · seluruh cerita dimulai 1 menit setelah puncak · dialog dan akting host panik, takut, atau was-was.</p>}
+                      <p>9 panel · {duration} · {travelSpectacleMode ? 'Puncak peristiwa di panel 7' : 'Puncak di panel 7'} · {travelCameras.find(([id])=>id===travelCamera)?.[1]}</p>
+                      {travelSpectacleMode && <p>Peristiwa intens · awal kejadian, puncak visual dan dampak · reaksi host mengikuti kejadian.</p>}
                       {travelReading}
                       {hasVisualBundleAccess ? <><p className="font-bold">Total storyboard · {activeStoryboardCost} kredit</p><p>Generate gambar storyboard tersedia terpisah setelah naskah siap · 15 kredit.</p></>
                         : <GuardedNavLink to="/pricing" className="underline">Lihat paket yang mendukung render gambar</GuardedNavLink>}

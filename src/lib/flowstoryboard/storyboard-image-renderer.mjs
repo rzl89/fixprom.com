@@ -10,6 +10,9 @@ import {
   postEventRule,
   isDrasticTimeTravelEvent,
   getPostEventDetail,
+  spectacleRule,
+  getSpectacleDetail,
+  spectaclePanelDetail,
 } from './time-travel-events.mjs';
 import { isCommercialCategory, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessDirection, eventDirection, witnessShot, witnessContinuityAt, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment } from './time-travel-witness.mjs';
@@ -53,7 +56,7 @@ export const STORYBOARD_RENDER_CREDIT_COSTS = Object.freeze({
   medium: 15,
 });
 
-const DRASTIC_HOST_ACTING_DIRECTIVE = 'DRASTIC EVENT EMOTIONAL ACTING (ONE MINUTE AFTER THE PEAK): Every visible host face and body must read as a person still inside the danger: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, raised shoulders, tight grip, trembling hands, urgent glance toward escape or shelter. Match spoken panels with visible mouth movement. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile or relaxed posture.';
+const DRASTIC_HOST_ACTING_DIRECTIVE = 'DRASTIC EVENT EMOTIONAL ACTING: Every visible host face and body must read as a person still inside the danger: wide eyes, pinched brows, tense jaw, quick shallow breathing, flinching, covering ears or mouth, raised shoulders, tight grip, trembling hands, urgent glance toward escape or shelter. Match spoken panels with visible mouth movement. If the event is awe rather than immediate threat, show stunned, breathless, overwhelmed tension. Never a calm presenter smile or relaxed posture.';
 const TRAVEL_WARDROBE_AND_EXPOSURE = 'ERA & EVENT-ADAPTIVE WARDROBE: Do not copy the outfit from the uploaded photo. Dress the host in clothing authentic to this era and setting, then show what the current event is doing to it: soot, ash, dust, smoke, embers, rain, sea spray, mud, windblown hair, soaked or torn fabric where plausible. Keep garment design continuous while exposure accumulates naturally.';
 
 export const STORYBOARD_BUNDLE_CREDIT_COST = 15;
@@ -194,13 +197,14 @@ export function buildStoryboardRenderPrompt({
     brief: travelContextText,
     environment: imagePromptJson?.global_consistency?.environment,
   });
-  const travelDrastic = travel && isDrasticTimeTravelEvent({
+  const legacyAftermath = travel && (imagePromptJson?.event_state_plan === 'aftermath' || rawPanels.some(p => p?.event_state?.phase === 'ongoing aftermath'));
+  const travelDrastic = travel && (legacyAftermath || imagePromptJson?.event_state_plan === 'spectacle' || isDrasticTimeTravelEvent({
     locationId: ttLocation?.id || timeTravelLocationId,
     customLocation: ttLocation,
     userBrief: travelContextText,
-  });
+  }));
   const travelPostEventDetail = travelDrastic
-    ? getPostEventDetail({
+    ? (legacyAftermath ? getPostEventDetail : getSpectacleDetail)({
         locationId: ttLocation?.id || timeTravelLocationId,
         customLocation: ttLocation,
         userBrief: travelContextText,
@@ -227,7 +231,7 @@ export function buildStoryboardRenderPrompt({
 
   const cameraPerspectiveLock = travel
     ? travelDrastic
-      ? [witnessDirection(normCamMode, totalPanels, { drastic: true }), postEventRule, travelPostEventDetail].filter(Boolean).join('\n')
+      ? [witnessDirection(normCamMode, totalPanels, { drastic: true, legacyAftermath }), legacyAftermath ? postEventRule : spectacleRule, travelPostEventDetail].filter(Boolean).join('\n')
       : [witnessDirection(normCamMode,totalPanels,{ lunar: lunarWitness }), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, travelContextText)].filter(Boolean).join('\n')
     : animalTheme && normCamMode === 'auto' ? direction.camera
     : direction && normCamMode === 'cinematic_third_person' ? direction.camera
@@ -326,7 +330,7 @@ export function buildStoryboardRenderPrompt({
     const sc = Array.isArray(scenes) ? scenes[i] : null;
     const dramaBeats = categoryId === 'microdrama' && sc?.beats?.length ? sc.beats : null;
     const shot = dramaBeats?.[0]?.camera || compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
-    const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic, lunar: lunarWitness }) : null;
+    const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic, lunar: lunarWitness, legacyAftermath }) : null;
     const cam = dramaBeats?.[0]?.camera ? 'match this framing' : view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
@@ -367,8 +371,9 @@ export function buildStoryboardRenderPrompt({
       !travel && sc?.englishSetting && 'Location: ' + compactText(sc.englishSetting, 155),
       !travel && sc?.lighting && 'Light: ' + compactText(sc.lighting, 100),
     ].filter(Boolean).join('. ');
-    const temporalStill = travel ? ' EVENT STATE: ' + witnessContinuityAt(pNum, totalPanels, { drastic: travelDrastic, lunar: lunarWitness }).still +
-      (typeof actualState?.start === 'string' && actualState.start.trim() ? ' Exact opening physical state: ' + actualState.start : '') : '';
+    const panelSpectacle = travelDrastic && !legacyAftermath ? spectaclePanelDetail({locationId: ttLocation?.id || timeTravelLocationId, customLocation: ttLocation, userBrief: travelContextText}, pNum, totalPanels) : '';
+    const temporalStill = travel ? ' EVENT STATE: ' + witnessContinuityAt(pNum, totalPanels, { drastic: travelDrastic, lunar: lunarWitness, legacyAftermath }).still +
+      (panelSpectacle ? ' EVENT VISUAL: ' + panelSpectacle : '') + (typeof actualState?.start === 'string' && actualState.start.trim() ? ' Exact opening physical state: ' + actualState.start : '') : '';
     // The global location anchor alone cannot describe the changing local environment.
     const sceneDetail = travel ? [
       sc?.englishSetting && 'Specific panel setting: ' + compactText(sc.englishSetting, 280),

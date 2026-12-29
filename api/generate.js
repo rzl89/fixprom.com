@@ -316,7 +316,7 @@ export function buildStaticFirstIdeasSystemPrompt({
       customLocation: customTimeTravelLocation,
       userBrief: timeTravelUserBrief,
     }) ||
-    String(timeTravelIdeasLocationDirective || '').includes('AFTERMATH TIMING LOCK')
+    String(timeTravelIdeasLocationDirective || '').includes('DISASTER SPECTACLE TIMING LOCK')
   );
   const timeTravelContext = { drastic: timeTravelDrastic, locationId: timeTravelLocationId, customLocation: customTimeTravelLocation, userBrief: timeTravelUserBrief };
   const systemPrompt = [
@@ -380,7 +380,7 @@ export function buildStaticFirstStorySystemPrompt({
       customLocation: customTimeTravelLocation,
       userBrief: timeTravelUserBrief,
     }) ||
-    String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK')
+    String(timeTravelStoryLocationDirective || '').includes('DISASTER SPECTACLE TIMING LOCK')
   );
   const timeTravelContext = { drastic: timeTravelDrastic, locationId: timeTravelLocationId, customLocation: customTimeTravelLocation, userBrief: timeTravelUserBrief };
 
@@ -2750,7 +2750,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
             locationId: payload?.timeTravelLocationId || idea?.timeTravelLocationId || '',
             customLocation: payload?.customTimeTravelLocation || idea?.customTimeTravelLocation || null,
             userBrief: resolvedUserBrief,
-          }) || String(timeTravelStoryLocationDirective || '').includes('AFTERMATH TIMING LOCK'),
+          }) || String(timeTravelStoryLocationDirective || '').includes('DISASTER SPECTACLE TIMING LOCK'),
         });
         if (eventIssue) {
           console.warn('[Time Travel witness chain soft-warning]', eventIssue);

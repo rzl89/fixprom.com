@@ -49,7 +49,7 @@ describe('Time Travel split billing', () => {
   it('keeps the storyboard stage text-only and stores the host photo only for the later render', () => {
     const page = read('src/pages/idea-studio-page.tsx');
     expect(page).toContain('categoryId: activeCategory.id');
-    expect(page).toContain('const travelPostEventMode = isTravel && isDrasticTimeTravelEvent');
+    expect(page).toContain('const travelSpectacleMode = isTravel && isDrasticTimeTravelEvent');
     expect(page).toContain('const storyboardCost = isTravel ? 3 :');
     expect(page).toContain('Generate gambar storyboard tersedia terpisah setelah naskah siap · 15 kredit.');
     expect(page).toContain('Buat Storyboard {hasVisualBundleAccess && `(${activeStoryboardCost} kredit)`}');
@@ -151,7 +151,7 @@ describe('Time Travel split billing', () => {
   });
 });
 
-describe('Time Travel drastic-event aftermath and emotion rules', () => {
+describe('Time Travel drastic-event spectacle and emotion rules', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('detects drastic catalog events and drastic custom briefs, but not peaceful visits', () => {
@@ -188,36 +188,36 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
     expect(getPostEventDetail({ locationId: 'future_mars_dawn' })).toBe('');
   });
 
-  it('shifts the entire story to one minute after the peak for drastic events only', () => {
+  it('shows the actual defining change for drastic events only', () => {
     const titanic = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',
       locationId: 'world_titanic_1912',
       stage: 'storyboard',
     });
-    expect(titanic).toContain('AFTERMATH TIMING LOCK');
-    expect(titanic).toContain('one minute after the final plunge has begun');
+    expect(titanic).toContain('DISASTER SPECTACLE TIMING LOCK');
+    expect(titanic).toContain('hull visibly breaking into two sections');
     expect(titanic).not.toContain('Panel 6 is onset');
     const mars = buildTimeTravelLocationDirective({ categoryId: 'time-travel', locationId: 'future_mars_dawn', stage: 'storyboard' });
-    expect(mars).not.toContain('AFTERMATH TIMING LOCK');
+    expect(mars).not.toContain('DISASTER SPECTACLE TIMING LOCK');
     expect(mars).toContain('Panel 6 is onset');
     const custom = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',
       userBrief: 'Perubahan cuaca ekstrem tiba-tiba di pesisir',
       stage: 'ideas',
     });
-    expect(custom).toContain('AFTERMATH TIMING LOCK');
-    expect(custom).toContain('Every panel is set from T+1 minute onward');
+    expect(custom).toContain('DISASTER SPECTACLE TIMING LOCK');
+    expect(custom).toContain('Show the onset, an unmistakable physical peak');
   });
 
   it('adds panic/fear/anxiety dialogue direction and visual acting only for drastic events', () => {
     const context = { locationId: 'krakatau_selat_sunda_1883' };
     const vlog = buildTimeTravelVlogDirective('time-travel', 'story', 'auto', 9, context);
     const dialogue = buildTimeTravelDialogueDirective('time-travel', 'story', context);
-    expect(vlog).toContain('ONE MINUTE AFTER THE PEAK');
+    expect(vlog).toContain('ACTUAL DEFINING EVENT');
     expect(vlog).toContain('EMOTIONAL ACTING LOCK');
     expect(vlog).toContain('real fear, panic, anxiety or shock');
     expect(vlog).toContain('soaked, windblown, dusty, ashen');
-    expect(vlog).toContain('7. Most intense consequence');
+    expect(vlog).toContain('7. Defining spectacle');
     expect(dialogue).toContain('DRASTIC EVENT EMOTIONAL DIRECTIVE');
     expect(dialogue).toContain('panic, fear, anxiety, shock');
     expect(dialogue).toContain('Keep the same duration-scaled spoken panels and word limits');
@@ -225,13 +225,13 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
 
     const peacefulVlog = buildTimeTravelVlogDirective('time-travel', 'story', 'auto', 9, { locationId: 'future_mars_dawn' });
     const peacefulDialogue = buildTimeTravelDialogueDirective('time-travel', 'story', { locationId: 'future_mars_dawn' });
-    expect(peacefulVlog).not.toContain('ONE MINUTE AFTER THE PEAK');
+    expect(peacefulVlog).not.toContain('ACTUAL DEFINING EVENT');
     expect(peacefulVlog).not.toContain('EMOTIONAL ACTING LOCK');
     expect(peacefulDialogue).not.toContain('DRASTIC EVENT EMOTIONAL DIRECTIVE');
     expect(peacefulVlog).toContain('7. Iconic instant');
   });
 
-  it('wires the aftermath rules into web idea/story prompts, compiler, MCP, and image render prompt', async () => {
+  it('wires the spectacle rules into web idea/story prompts, compiler, MCP, and image render prompt', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
     const location = buildTimeTravelLocationDirective({
       categoryId: 'time-travel',
@@ -249,9 +249,9 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
       timeTravelStoryLocationDirective: location,
       cameraMode: 'auto',
     }).systemPrompt;
-    expect(ideas).toContain('AFTERMATH TIMING LOCK');
+    expect(ideas).toContain('DISASTER SPECTACLE TIMING LOCK');
     expect(ideas).toContain('DRASTIC EVENT EMOTIONAL DIRECTIVE');
-    expect(story).toContain('AFTERMATH TIMING LOCK');
+    expect(story).toContain('DISASTER SPECTACLE TIMING LOCK');
     expect(story).toContain('DRASTIC EVENT EMOTIONAL DIRECTIVE');
     expect(story).toContain('EMOTIONAL ACTING LOCK');
 
@@ -266,7 +266,7 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
         timeTravelUserBrief: 'Malam di Titanic',
       } as any
     );
-    expect(compiled.imagePromptJson.panels[6].beat).toBe('Most intense consequence');
+    expect(compiled.imagePromptJson.panels[6].beat).toBe('Defining spectacle');
     expect(compiled.imagePromptJson.panels[6].emotion).toContain('Fearful, tense');
 
     const mcp = await executeTool(
@@ -274,9 +274,9 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
       { categoryId: 'time-travel', cameraMode: 'auto', duration: '30s', timeTravelLocationId: 'world_titanic_1912' },
       {}
     );
-    expect(mcp.structuredContent.timeTravelCreativeRules).toContain('AFTERMATH TIMING LOCK');
+    expect(mcp.structuredContent.timeTravelCreativeRules).toContain('DISASTER SPECTACLE TIMING LOCK');
     expect(mcp.structuredContent.timeTravelCreativeRules).toContain('DRASTIC EVENT EMOTIONAL DIRECTIVE');
-    expect(mcp.structuredContent.templates.image_json.panels[6].beat).toBe('Most intense consequence');
+    expect(mcp.structuredContent.templates.image_json.panels[6].beat).toBe('Defining spectacle');
   });
 
   it('renders host face identity only, period/event wardrobe, and emotional acting for drastic events', () => {
@@ -297,8 +297,8 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
     expect(drastic).toContain('ERA & EVENT-ADAPTIVE WARDROBE');
     expect(drastic).toContain('soot, ash, dust');
     expect(drastic).toContain('DRASTIC EVENT EMOTIONAL ACTING');
-    expect(drastic).toContain('ONE MINUTE AFTER THE PEAK');
-    expect(drastic).toContain('7. Most intense consequence');
+    expect(drastic).toContain('ACTUAL DEFINING EVENT');
+    expect(drastic).toContain('7. Defining spectacle');
     expect(drastic).toContain('15 April 1912');
     expect(drastic).not.toContain('UPLOADED MODEL ANATOMICAL IDENTITY LOCK');
 
@@ -310,7 +310,7 @@ describe('Time Travel drastic-event aftermath and emotion rules', () => {
       hasModelImage: true,
       imagePromptJson,
     });
-    expect(mars).not.toContain('AFTERMATH TIMING LOCK');
+    expect(mars).not.toContain('DISASTER SPECTACLE TIMING LOCK');
     expect(mars).not.toContain('DRASTIC EVENT EMOTIONAL ACTING');
     expect(mars).toContain('7. Iconic instant');
     expect(mars).toContain('HOST FACE IDENTITY LOCK');

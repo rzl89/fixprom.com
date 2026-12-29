@@ -3,8 +3,8 @@ import {
   momentDetails,
   travelLabel,
   isDrasticTimeTravelEvent,
-  postEventRule,
-  getPostEventDetail,
+  spectacleRule,
+  getSpectacleDetail,
   isMovedTimeTravelLocation,
   fantasyOnlyMessage,
 } from '../lib/flowstoryboard/time-travel-events.mjs';
@@ -392,8 +392,8 @@ export function buildTimeTravelLocationDirective({
   });
   const event = drasticEvent
     ? [
-        postEventRule,
-        getPostEventDetail({
+        spectacleRule,
+        getSpectacleDetail({
           locationId: chosen?.id || locationId,
           customLocation: chosen || customLocation,
           userBrief: cleanUserBrief,
