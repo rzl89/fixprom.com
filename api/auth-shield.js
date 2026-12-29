@@ -677,12 +677,14 @@ export function resolveAuthShieldScope(req) {
     explicitScope === 'email' ||
     explicitScope === 'device' ||
     explicitScope === 'turnstile' ||
-    explicitScope === 'welcome-credits'
+    explicitScope === 'welcome-credits' ||
+    explicitScope === 'connect'
   ) {
     return explicitScope;
   }
 
   const urlStr = String(req.url || '');
+  if (urlStr.split('?')[0] === '/api/connect') return 'connect';
   if (urlStr.includes('claim-welcome-credits')) return 'welcome-credits';
   if (urlStr.includes('check-email')) return 'email';
   if (urlStr.includes('check-device')) return 'device';
@@ -696,6 +698,10 @@ export function resolveAuthShieldScope(req) {
 
 export default async function handler(req, res) {
   const scope = resolveAuthShieldScope(req);
+  if (scope === 'connect') {
+    const { default: connectHandler } = await import('../src/lib/fixprom-connect-api.mjs');
+    return connectHandler(req, res);
+  }
   if (scope === 'welcome-credits') {
     return handleClaimWelcomeCredits(req, res);
   }

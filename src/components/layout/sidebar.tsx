@@ -24,6 +24,7 @@ import { useAdminStore, getWebDeletedCategoryIds } from '@/stores/admin-store';
 import { CONTENT_CATEGORIES } from '@/context-engine';
 import { FixpromLogo } from '@/components/ui/fixprom-logo';
 import { useAiImageToolsVisibility } from '@/hooks/useAiImageToolsVisibility';
+import { useConnectAvailability } from '@/hooks/useConnectAvailability';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -40,6 +41,7 @@ interface SidebarNavItem {
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate }) => {
   const guardedNavigate = useGuardedNavigate();
+  const connectEnabled = useConnectAvailability();
   const hasUnsavedSettings = useNavigationGuardStore((s) => s.unsavedSettings.isDirty);
   const { subscription, isSyncingProfile, getRemainingTrialHours } = useSubscriptionStore();
   const { user, profile, signOut } = useAuthStore();
@@ -106,6 +108,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           icon: <KeyRound className="w-4 h-4" />,
           badge: isPaidTier(subscription.tier) ? 'BYOK' : 'PRO',
         },
+        ...(connectEnabled ? [{
+          to: '/connect',
+          label: 'Fixprom Connect',
+          icon: <ShieldCheck className="w-4 h-4" />,
+          badge: 'PRO',
+        }] : []),
         {
           to: '/developer-tools',
           label: t('Developer Tools', 'Developer Tools'),

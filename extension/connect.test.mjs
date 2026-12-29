@@ -54,7 +54,7 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
   vi.stubEnv('FIXPROM_CONNECT_SECRET', 'unit-test-only');
   vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'false');
   vi.stubEnv('FIXPROM_CONNECT_TESTERS', '00000000-0000-0000-0000-000000000001');
-  const handler = (await import('../api/connect.js')).default;
+  const handler = (await import('../src/lib/fixprom-connect-api.mjs')).default;
   const site = 'https://www.fixprom.com',
     addon = 'chrome-extension://gbemmbcgokclkkhookacboepdopbhkkf';
   const nonce = 'b'.repeat(64);
@@ -64,14 +64,14 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
   vi.stubGlobal('fetch', async (url) => {
     const path = String(url);
     if (path.includes('is_admin'))
-      return adminFailure ? Response.json({ message: 'unavailable' }, { status: 503 }) : Response.json(admin);
+      return adminFailure ? Response.json({ message: 'unavailable' }, { status: 400 }) : Response.json(admin);
     if (path.includes('/rest/v1/profiles')) {
-      if (profileFailure) return Response.json({ message: 'unavailable' }, { status: 503 });
+      if (profileFailure) return Response.json({ message: 'unavailable' }, { status: 400 });
       return Response.json(profile ? [profile] : []);
     }
     return authFailure ? Response.json({ message: 'unauthorized' }, { status: 401 }) : Response.json({ id: uid });
   });
-  async function call(origin, body) {
+  async function call(origin, body, method = 'POST') {
     const res = {
       code: 200,
       setHeader() {},
@@ -84,9 +84,10 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
         this.data = data;
       },
     };
-    await handler({ headers: { origin, authorization: 'Bearer fake' }, body, method: 'POST' }, res);
+    await handler({ headers: { origin, authorization: 'Bearer fake' }, body, method }, res);
     return res;
   }
+  assert.deepEqual((await call(undefined, {}, 'GET')).data, { paidEnabled: false });
   assert.equal((await call(site, { nonce })).code, 403);
   admin = true;
   assert.equal((await call(site, { nonce })).code, 200);
@@ -103,6 +104,8 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
 
   // Paid mode removes the tester bypass and checks server-side plan/status/expiry.
   vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'true');
+  assert.deepEqual((await call(undefined, {}, 'GET')).data, { paidEnabled: true });
+  assert.equal((await call('https://fake.fixprom.com', {}, 'GET')).code, 403);
   assert.equal((await call(site, {})).data.error, 'CONNECT_PAID_REQUIRED');
   const paidUntil = Date.now() + 5 * 60000;
   const active = { plan_tier: 'pro', subscription_status: 'active', subscription_expires_at: new Date(paidUntil).toISOString(), credits_balance: 0 };
@@ -293,4 +296,16 @@ test('Reject ambiguous commands, unsupported endpoints and malformed input witho
       () => importProxy(line),
       (e) => !e.message.includes('SECRET'),
     );
+});
+
+test('ZIP contains only installable extension files at the root', async () => {
+  const { buildConnectZip, CONNECT_ZIP_FILES } = await import('../scripts/build-connect-zip.mjs');
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const entries = unzipSync(buildConnectZip());
+  assert.deepEqual(Object.keys(entries).sort(), [...CONNECT_ZIP_FILES].sort());
+  const manifest = JSON.parse(strFromU8(entries['manifest.json']));
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(entries[manifest.background.service_worker]);
+  assert.ok(entries[manifest.action.default_popup]);
+  assert.ok(entries[manifest.icons['128']]);
 });

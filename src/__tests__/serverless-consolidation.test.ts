@@ -56,7 +56,7 @@ function createMockRes() {
 }
 
 describe('Serverless Consolidation — 8/12 Vercel Function Footprint & Backward Compatibility', () => {
-  it('keeps total api/*.js serverless function count strictly at 8 and maps all 6 legacy routes in vercel.json', () => {
+  it('keeps total api/*.js serverless function count strictly at 8 and maps all compatibility routes in vercel.json', () => {
     const apiDir = path.resolve(process.cwd(), 'api');
     const jsFiles = fs
       .readdirSync(apiDir)
@@ -86,6 +86,7 @@ describe('Serverless Consolidation — 8/12 Vercel Function Footprint & Backward
     expect(sources.get('/api/check-device')).toBe('/api/auth-shield?scope=device');
     expect(sources.get('/api/verify-turnstile')).toBe('/api/auth-shield?scope=turnstile');
     expect(sources.get('/api/claim-welcome-credits')).toBe('/api/auth-shield?scope=welcome-credits');
+    expect(sources.get('/api/connect')).toBe('/api/auth-shield?scope=connect');
   });
 
   it('routes all 3 Duitku scopes cleanly (return 302 redirect preserving params, create price validation, callback signature guard)', async () => {
@@ -149,6 +150,16 @@ describe('Serverless Consolidation — 8/12 Vercel Function Footprint & Backward
     expect(resolveAuthShieldScope({ url: '/api/check-device?deviceHash=123', query: {} })).toBe('device');
     expect(resolveAuthShieldScope({ url: '/api/verify-turnstile', method: 'POST', body: { token: 't' } })).toBe('turnstile');
     expect(resolveAuthShieldScope({ url: '/api/claim-welcome-credits', method: 'POST', body: {} })).toBe('welcome-credits');
+
+    expect(resolveAuthShieldScope({ url: '/api/connect', query: {} })).toBe('connect');
+    expect(resolveAuthShieldScope({ url: '/api/auth-shield?scope=connect', query: { scope: 'connect' } })).toBe('connect');
+    const resConnect = createMockRes();
+    await authShieldHandler({ method: 'GET', url: '/api/connect', headers: {} }, resConnect);
+    expect(resConnect.state.statusCode).toBe(200);
+    expect(typeof resConnect.state.jsonBody.paidEnabled).toBe('boolean');
+    const resConnectForbidden = createMockRes();
+    await authShieldHandler({ method: 'POST', url: '/api/connect', headers: { origin: 'https://invalid.example' }, body: {} }, resConnectForbidden);
+    expect(resConnectForbidden.state.statusCode).toBe(403);
 
     // 1. Disposable email check blocks yopmail.com and allows gmail.com
     const resTempMail = createMockRes();

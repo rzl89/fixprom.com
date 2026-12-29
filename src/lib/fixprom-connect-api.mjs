@@ -17,6 +17,11 @@ function signature(payload, secret) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   const source = req.headers.origin;
+  // Public, non-sensitive release availability only; never grants an entitlement.
+  if (req.method === 'GET') {
+    if (source && source !== origin && source !== 'https://fixprom.com') return res.status(403).end();
+    return res.json({ paidEnabled: process.env.FIXPROM_CONNECT_PAID_ENABLED === 'true' });
+  }
   if (source !== origin && source !== extension) return res.status(403).end();
   res.setHeader('Access-Control-Allow-Origin', source);
   res.setHeader('Vary', 'Origin');

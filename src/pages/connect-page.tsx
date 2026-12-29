@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldCheck, Monitor, ArrowUpRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
+import { useConnectAvailability } from '@/hooks/useConnectAvailability';
 
 const extensionId = 'gbemmbcgokclkkhookacboepdopbhkkf';
 type Reply = { linked: boolean; active: boolean; controlled: boolean; nonce?: string; error?: string };
@@ -48,6 +49,7 @@ export default function ConnectPage() {
   return <ConnectPanel key={uid} />;
 }
 function ConnectPanel() {
+  const paidEnabled = useConnectAvailability();
   const [allowed, setAllowed] = useState(false);
   const [state, setState] = useState<Reply>();
   const [error, setError] = useState('');
@@ -120,6 +122,13 @@ function ConnectPanel() {
         <a className={primary + ' inline-block'} href="/pricing">Lihat paket berlangganan</a>
       )}
       {!allowed && !error && <p>Memeriksa akses…</p>}
+      {(paidEnabled || allowed) && (
+        <section className="rounded-2xl border border-paper-line bg-white p-5 space-y-3">
+          <h2 className="font-semibold">Unduh Fixprom Connect untuk Chrome</h2>
+          <p className="text-sm text-stone-700">Instalasi manual melalui ZIP. {paidEnabled ? 'Pengguna paket Free dapat mengunduh, tetapi aktivasi memerlukan paket berbayar aktif.' : 'Aktivasi masih terbatas untuk pengujian internal.'}</p>
+          <a className={primary + ' inline-block'} href="/downloads/fixprom-connect.zip" download>Unduh ZIP</a>
+        </section>
+      )}
       {allowed && (
         <>
           <section className="rounded-3xl bg-[#141413] text-white p-6 sm:p-8 space-y-5">
@@ -140,7 +149,7 @@ function ConnectPanel() {
             </h2>
             {!state ? (
               <ol className="list-decimal pl-5 text-sm space-y-2">
-                <li>Ekstrak ZIP Fixprom Connect dari admin.</li>
+                <li>Ekstrak ZIP Fixprom Connect yang sudah diunduh.</li>
                 <li>Buka chrome://extensions dan aktifkan Mode pengembang.</li>
                 <li>Klik Muat yang belum dipaketkan dan pilih folder berisi manifest.json.</li>
               </ol>
