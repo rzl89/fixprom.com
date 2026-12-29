@@ -37,7 +37,8 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(hello.body.result.capabilities).toEqual({ tools: {}, resources: {} });
     expect(hello.body.result.instructions).toContain('Tampilkan tiga pilihan awal');
     const list = (await rpc('tools/list')).body.result.tools;
-    expect(list).toHaveLength(17);
+    expect(list).toHaveLength(18);
+    expect(list.some(tool => tool.name === 'flowstoryboard_format_video_text')).toBe(true);
     expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
     expect(hello.body.result.instructions).toContain('Di Gemini gunakan hanya akun Gemini pengguna');
     expect(hello.body.result.instructions).toContain('Jangan tambahkan catatan biaya');
@@ -159,7 +160,7 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(story.structuredContent.instructions).toContain('Extend atau frame terakhir');
     expect(story.structuredContent.delivery).toEqual({
       textBeforeImageRender: true,
-      textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Kode per gambar/panel'],
+      textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel'],
       quotaExhausted: 'text_only_no_fixprom_offer',
       safetyRefusal: 'safe_text_only_no_provider_fallback',
       unknownFailure: 'text_only_no_fixprom_offer',
