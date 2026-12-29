@@ -52,6 +52,7 @@ test('Only exact proxy challenges on Muse receive credentials', () => {
 });
 test('API checks verified testers, admin RPC, nonce and signatures', async () => {
   vi.stubEnv('FIXPROM_CONNECT_SECRET', 'unit-test-only');
+  vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'false');
   vi.stubEnv('FIXPROM_CONNECT_TESTERS', '00000000-0000-0000-0000-000000000001');
   const handler = (await import('../api/connect.js')).default;
   const site = 'https://www.fixprom.com',
@@ -59,9 +60,17 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
   const nonce = 'b'.repeat(64);
   let admin = false,
     uid = '00000000-0000-0000-0000-000000000002';
-  vi.stubGlobal('fetch', async (url) =>
-    Response.json(String(url).includes('is_admin') ? admin : { id: uid }),
-  );
+  let profile = null, profileFailure = false, authFailure = false, adminFailure = false;
+  vi.stubGlobal('fetch', async (url) => {
+    const path = String(url);
+    if (path.includes('is_admin'))
+      return adminFailure ? Response.json({ message: 'unavailable' }, { status: 503 }) : Response.json(admin);
+    if (path.includes('/rest/v1/profiles')) {
+      if (profileFailure) return Response.json({ message: 'unavailable' }, { status: 503 });
+      return Response.json(profile ? [profile] : []);
+    }
+    return authFailure ? Response.json({ message: 'unauthorized' }, { status: 401 }) : Response.json({ id: uid });
+  });
   async function call(origin, body) {
     const res = {
       code: 200,
@@ -91,6 +100,59 @@ test('API checks verified testers, admin RPC, nonce and signatures', async () =>
     403,
   );
   assert.equal((await call('https://fake.fixprom.com', { nonce })).code, 403);
+
+  // Paid mode removes the tester bypass and checks server-side plan/status/expiry.
+  vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'true');
+  assert.equal((await call(site, {})).data.error, 'CONNECT_PAID_REQUIRED');
+  const paidUntil = Date.now() + 5 * 60000;
+  const active = { plan_tier: 'pro', subscription_status: 'active', subscription_expires_at: new Date(paidUntil).toISOString(), credits_balance: 0 };
+  for (const tier of ['pro', 'studio']) {
+    profile = { ...active, plan_tier: tier };
+    assert.equal((await call(site, {})).data.allowed, true);
+    const paidGrant = (await call(site, { nonce })).data.grant;
+    assert.deepEqual((await call(addon, { nonce, grant: paidGrant })).data, { uid, expires: paidUntil });
+    const parts = paidGrant.split(':');
+    parts[3] = String(paidUntil + 3600000);
+    assert.equal((await call(addon, { nonce, grant: parts.join(':') })).code, 403);
+  }
+  profile = { ...active, subscription_expires_at: new Date(Date.now() + 48 * 3600000).toISOString() };
+  const before = Date.now();
+  const longGrant = (await call(site, { nonce })).data.grant;
+  const longExpiry = (await call(addon, { nonce, grant: longGrant })).data.expires;
+  assert.ok(longExpiry >= before + 8 * 3600000 && longExpiry <= Date.now() + 8 * 3600000);
+
+  for (const invalid of [
+    null,
+    { ...active, plan_tier: 'free' },
+    { ...active, plan_tier: 'unknown' },
+    { ...active, subscription_status: 'trial' },
+    { ...active, subscription_status: 'expired' },
+    { ...active, subscription_expires_at: new Date(Date.now() - 1).toISOString() },
+    { ...active, subscription_expires_at: null },
+    { ...active, subscription_expires_at: 'invalid' },
+  ]) {
+    profile = invalid;
+    assert.equal((await call(site, { nonce })).code, 403);
+  }
+  profile = active;
+  assert.equal((await call(site, { nonce: '' })).code, 400);
+  profileFailure = true;
+  assert.equal((await call(site, {})).code, 503);
+  profileFailure = false;
+  adminFailure = true;
+  assert.equal((await call(site, {})).code, 503);
+  adminFailure = false;
+  authFailure = true;
+  assert.equal((await call(site, {})).code, 401);
+  authFailure = false;
+  admin = true;
+  profile = null;
+  assert.equal((await call(site, {})).code, 200);
+  admin = false;
+  uid = '00000000-0000-0000-0000-000000000002';
+  profile = active;
+  vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'false');
+  assert.equal((await call(site, {})).data.error, 'CONNECT_INTERNAL_ONLY');
 });
 test('Worker pairs, connects, fails closed, and clears credentials', async () => {
   const store = () => {

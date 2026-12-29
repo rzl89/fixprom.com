@@ -5,9 +5,12 @@ const origin = 'https://www.fixprom.com';
 const extension = 'chrome-extension://gbemmbcgokclkkhookacboepdopbhkkf';
 const url = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 
+const SESSION_MS = 8 * 60 * 60 * 1000;
+const GRANT_MS = 60 * 1000;
+
 function signature(payload, secret) {
   return createHmac('sha256', secret)
-    .update('fixprom-connect-v1:' + payload)
+    .update('fixprom-connect-v2:' + payload)
     .digest('hex');
 }
 
@@ -28,17 +31,20 @@ export default async function handler(req, res) {
   if (!secret || !publicKey) return res.status(503).end();
   const { nonce, grant } = req.body || {};
   if (source === extension) {
-    if (typeof grant !== 'string' || !/^[a-f0-9-]{36}:[a-f0-9]{64}:[0-9]{13}:[a-f0-9]{64}$/.test(grant))
+    if (typeof grant !== 'string' || !/^[a-f0-9-]{36}:[a-f0-9]{64}:[0-9]{13}:[0-9]{13}:[a-f0-9]{64}$/.test(grant))
       return res.status(403).end();
-    const [uid, challenge, deadline, mac] = grant.split(':');
-    const payload = [uid, challenge, deadline].join(':');
+    const [uid, challenge, deadline, expires, mac] = grant.split(':');
+    const payload = [uid, challenge, deadline, expires].join(':');
+    const now = Date.now();
     if (
       !timingSafeEqual(Buffer.from(signature(payload, secret)), Buffer.from(mac)) ||
       challenge !== nonce ||
-      Number(deadline) <= Date.now()
+      Number(deadline) <= now ||
+      Number(expires) <= now ||
+      Number(expires) > now + SESSION_MS
     )
       return res.status(403).end();
-    return res.json({ uid, expires: Date.now() + 8 * 3600000 });
+    return res.json({ uid, expires: Number(expires) });
   }
   const auth = req.headers.authorization || '';
   if (!auth.startsWith('Bearer ')) return res.status(401).end();
@@ -53,14 +59,36 @@ export default async function handler(req, res) {
     } = await client.auth.getUser(auth.slice(7));
     if (error || !user) return res.status(401).end();
     const testers = (process.env.FIXPROM_CONNECT_TESTERS || '').split(',').map((s) => s.trim());
-    if (!testers.includes(user.id)) {
+    const paidEnabled = process.env.FIXPROM_CONNECT_PAID_ENABLED === 'true';
+    // Test accounts are only an exception during the internal pilot.
+    let expires = Date.now() + SESSION_MS;
+    if (paidEnabled || !testers.includes(user.id)) {
       const admin = await client.rpc('is_admin');
       if (admin.error) return res.status(503).end();
-      if (admin.data !== true) return res.status(403).end();
+      if (admin.data !== true) {
+        if (!paidEnabled) return res.status(403).json({ error: 'CONNECT_INTERNAL_ONLY' });
+        const { data: profile, error: profileError } = await client
+          .from('profiles')
+          .select('plan_tier, subscription_status, subscription_expires_at')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profileError) return res.status(503).end();
+        const paidUntil = Date.parse(profile?.subscription_expires_at || '');
+        const now = Date.now();
+        if (
+          !['pro', 'studio'].includes(profile?.plan_tier) ||
+          profile.subscription_status !== 'active' ||
+          !Number.isFinite(paidUntil) ||
+          paidUntil <= now
+        ) return res.status(403).json({ error: 'CONNECT_PAID_REQUIRED' });
+        // No credit checks: Connect uses the user's own proxy, not Fixprom AI.
+        expires = Math.min(now + SESSION_MS, paidUntil);
+      }
     }
-    if (!nonce) return res.json({ allowed: true });
+    if (expires <= Date.now()) return res.status(403).json({ error: 'CONNECT_PAID_REQUIRED' });
+    if (nonce === undefined) return res.json({ allowed: true });
     if (typeof nonce !== 'string' || !/^[a-f0-9]{64}$/.test(nonce)) return res.status(400).end();
-    const payload = [user.id, nonce, Date.now() + 60000].join(':');
+    const payload = [user.id, nonce, Math.min(Date.now() + GRANT_MS, expires), expires].join(':');
     return res.json({ grant: payload + ':' + signature(payload, secret) });
   } catch {
     return res.status(503).end();
