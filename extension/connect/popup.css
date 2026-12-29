@@ -13,7 +13,7 @@ body {
 main {
   margin: auto;
   max-width: 430px;
-  padding: 20px;
+  padding: 10px 18px;
 }
 header,
 footer,
@@ -35,9 +35,9 @@ label span {
 section {
   background: #171716;
   border-radius: 16px;
-  padding: 18px;
+  padding: 10px 16px;
   color: white;
-  margin: 18px 0 12px;
+  margin: 10px 0;
   position: relative;
 }
 small {
@@ -52,7 +52,7 @@ h2 {
 strong {
   position: absolute;
   right: 15px;
-  bottom: 21px;
+  bottom: 14px;
   font-size: 12px;
   color: #f5c87c;
 }
@@ -63,7 +63,7 @@ label {
   display: block;
   font-size: 12px;
   font-weight: 600;
-  margin: 10px 0 0;
+  margin: 6px 0 0;
 }
 input,
 select,
@@ -71,7 +71,7 @@ button,
 a {
   width: 100%;
   border-radius: 10px;
-  padding: 11px 10px;
+  padding: 8px 9px;
   border: 1px solid #d8d3c8;
   display: block;
   margin-top: 6px;
@@ -84,7 +84,7 @@ select {
   font-size: 14px;
   font-weight: 400;
   min-width: 0;
-  height: 42px;
+  height: 38px;
 }
 .row {
   display: grid;
@@ -104,7 +104,7 @@ a {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  margin-top: 10px;
+  margin-top: 6px;
   border-color: transparent;
 }
 button:disabled {
@@ -118,7 +118,7 @@ button:disabled {
 }
 footer {
   justify-content: space-between;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 footer button {
   background: none;
@@ -134,4 +134,12 @@ footer:empty,
 }
 #message.error {
   color: #a52a22;
+}
+
+#paste {
+  border: 1px dashed #b85d14;
+  background: #fffaf0;
+}
+#message {
+  margin: 6px 0;
 }

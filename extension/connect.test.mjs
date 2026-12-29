@@ -1,5 +1,8 @@
-import {test, vi, afterEach} from 'vitest';
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+import { test, vi, afterEach } from 'vitest';
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { parseEndpoint, config, acceptsAuth } from './connect/rules.js';
@@ -48,8 +51,8 @@ test('Only exact proxy challenges on Muse receive credentials', () => {
     assert.ok(!acceptsAuth({ ...d, ...patch }, ep));
 });
 test('API checks verified testers, admin RPC, nonce and signatures', async () => {
-  vi.stubEnv('FIXPROM_CONNECT_SECRET','unit-test-only');
-  vi.stubEnv('FIXPROM_CONNECT_TESTERS','00000000-0000-0000-0000-000000000001');
+  vi.stubEnv('FIXPROM_CONNECT_SECRET', 'unit-test-only');
+  vi.stubEnv('FIXPROM_CONNECT_TESTERS', '00000000-0000-0000-0000-000000000001');
   const handler = (await import('../api/connect.js')).default;
   const site = 'https://www.fixprom.com',
     addon = 'chrome-extension://gbemmbcgokclkkhookacboepdopbhkkf';
@@ -178,4 +181,54 @@ test('Worker pairs, connects, fails closed, and clears credentials', async () =>
   await send('local', 'disconnect');
   assert.equal(current.value.mode, 'system');
   delete globalThis.chrome;
+});
+
+import { importProxy } from './connect/import-proxy.js';
+
+test('Read the proxy scheme from a Webshare command, independently of the target', () => {
+  const expected = { host: '8.8.8.8', port: '5092', type: 'HTTP', user: 'tester', password: 'demo' };
+  for (const line of [
+    'curl --proxy "http://tester:demo@8.8.8.8:5092/" https://ipv4.webshare.io/',
+    String.raw`curl --proxy "http\://tester:demo@8.8.8.8:5092/" https\://ipv4.webshare.io/`,
+    "curl -x 'http://tester:demo@8.8.8.8:5092' https://example.org/",
+    'http://tester:demo@8.8.8.8:5092',
+  ])
+    assert.deepEqual(importProxy(line), expected);
+  assert.deepEqual(importProxy('HTTPS://tester:d%40m%3Ao%2F@8.8.8.8:5092/'), {
+    ...expected,
+    type: 'HTTPS',
+    password: 'd@m:o/',
+  });
+});
+
+test('Keep raw password characters and ask for a missing scheme', () => {
+  assert.deepEqual(importProxy('8.8.8.8:443:user:p@ss:word%'), {
+    host: '8.8.8.8',
+    port: '443',
+    user: 'user',
+    password: 'p@ss:word%',
+    type: '',
+  });
+  assert.equal(importProxy('user:pass@8.8.8.8:443').type, '');
+  assert.equal(importProxy('8.8.8.8:80').type, '');
+  assert.equal(importProxy('https://8.8.8.8:443').password, '');
+});
+
+test('Reject ambiguous commands, unsupported endpoints and malformed input without echoing credentials', () => {
+  for (const line of [
+    'curl --proxy http://8.8.8.8:80 ; echo SECRET',
+    'socks5://8.8.8.8:80',
+    'http://user:SECRET@127.0.0.1:8080',
+    '8.8.8.8:65536',
+    '8.8.8.8:80\n1.1.1.1:80',
+    'https://user:SECRET%0A@8.8.8.8:80',
+    'https://user:SECRET%xx@8.8.8.8:80',
+    'http://8.8.8.8:8080/path',
+    '8.8.8.8:80:user',
+    'http://user:@8.8.8.8:8080',
+  ])
+    assert.throws(
+      () => importProxy(line),
+      (e) => !e.message.includes('SECRET'),
+    );
 });
