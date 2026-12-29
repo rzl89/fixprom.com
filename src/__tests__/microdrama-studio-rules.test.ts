@@ -636,7 +636,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
 
   it('adapts the first usable master script without a rejection loop', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'api/generate.js'), 'utf8');
-    expect(source).toContain('content:writer');
+    expect(source).toContain('content:episodeWriter(totalSec, targetAspectRatio)');
     expect(source).not.toContain('checkScript(');
     expect(source).not.toContain('timing.panelWordLimits[panelIndex]');
     expect(source.indexOf('const book=fitDrama(')).toBeLessThan(source.indexOf('rawParsed=storyboard('));

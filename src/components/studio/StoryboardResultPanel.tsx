@@ -344,6 +344,8 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         currentProject.storyboardRenderedImage
       : undefined;
 
+  const exportRatio = hasActiveMicrodramaScenes ? masterImageJson.aspect_ratio : undefined;
+  const exportColumns = hasActiveMicrodramaScenes ? sourceImageJson.grid_layout?.columns : undefined;
   const activeModelRefImg =
     currentProject.modelReferenceImage ||
     currentProject.selectedIdea?.modelReferenceImage ||
@@ -519,7 +521,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
 
     setSplittingGridPanel(mode);
     try {
-      const panels = await splitStoryboardGridPanels(activeStoryboardImage, panelCount);
+      const panels = await splitStoryboardGridPanels(activeStoryboardImage, panelCount, exportRatio, exportColumns);
       setCroppedGridPanels(panels);
 
       const slug =
@@ -573,7 +575,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       const panels =
         croppedGridPanels.length >= panelCount
           ? croppedGridPanels
-          : await splitStoryboardGridPanels(activeStoryboardImage, panelCount);
+          : await splitStoryboardGridPanels(activeStoryboardImage, panelCount, exportRatio, exportColumns);
       if (croppedGridPanels.length < panelCount) {
         setCroppedGridPanels(panels);
       }
@@ -702,6 +704,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       const updatedActiveSnap = existingCompleted[activeEpisodeNumber]
         ? {
             ...existingCompleted[activeEpisodeNumber],
+            ...(hasActiveMicrodramaScenes ? { masterStoryboardImagePrompt: masterImageJson } : {}),
             storyboardRenderedImage: compactImg,
             storyboardRenderedAt: renderedNow,
             storyboardRenderedModel: rendered.modelUsed,
@@ -711,6 +714,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       useProjectStore.getState().updateCurrentProject({
         pendingStoryboardBundleToken: undefined,
         status: 'completed',
+        ...(hasActiveMicrodramaScenes ? { masterStoryboardImagePrompt: masterImageJson } : {}),
         storyboardRenderedImage: compactImg,
         storyboardRenderedAt: renderedNow,
         storyboardRenderedModel: rendered.modelUsed,
@@ -818,6 +822,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           globalGuidance: currentProject.globalGuidance || fallbackIdea.globalGuidance,
           includeVoiceoverInVideo: activeIncludeVo,
           dialogueMode: activeDialogueMode,
+          ...(exportRatio ? { aspectRatio: exportRatio } : {}),
           modelImage: effectiveBundleMode || dramaTextRefs ? activeModelRefImg : undefined,
           coStarImage: effectiveBundleMode || dramaTextRefs ? activeCoStarRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
@@ -1022,7 +1027,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       scenes: currentProject.scenes,
       characters: currentProject.characters,
       worldBible: currentProject.worldBible,
-      imagePromptJson: masterImageJson,
+      imagePromptJson: activeStoryboardImage && hasActiveMicrodramaScenes ? sourceImageJson : masterImageJson,
       videoPromptJson: masterVideoJson,
       planSummary: currentProject.storyboardPlanSummary,
       validationReport: currentProject.storyboardValidationReport,
@@ -1100,7 +1105,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       scenes: currentProject.scenes,
       characters: currentProject.characters,
       worldBible: currentProject.worldBible,
-      imagePromptJson: masterImageJson,
+      imagePromptJson: activeStoryboardImage && hasActiveMicrodramaScenes ? sourceImageJson : masterImageJson,
       videoPromptJson: masterVideoJson,
       planSummary: currentProject.storyboardPlanSummary,
       validationReport: currentProject.storyboardValidationReport,
@@ -1208,6 +1213,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           globalGuidance: currentProject.globalGuidance || baseIdea?.globalGuidance,
           includeVoiceoverInVideo: activeIncludeVo,
           dialogueMode: activeDialogueMode,
+          ...(exportRatio ? { aspectRatio: exportRatio } : {}),
           modelImage: effectiveBundleMode || dramaTextRefs ? activeModelRefImg : undefined,
           coStarImage: effectiveBundleMode || dramaTextRefs ? activeCoStarRefImg : undefined,
           productImage: effectiveBundleMode ? activeProductRefImg : undefined,
@@ -1495,7 +1501,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                   : currentProject.name}
               </h3>
               <Badge variant="amber">
-                {panelCount === 1
+                {exportColumns && panelCount > 1
+                  ? `${panelCount} Panel (Grid ${exportColumns}×${panelCount / exportColumns})`
+                  : panelCount === 1
                   ? '1-Shot Master / Loop (1×1)'
                   : panelCount === 2
                   ? `2-Keyframe (${masterImageJson.grid_layout?.rows === 2 ? '2×1' : '1×2'})`
@@ -1891,7 +1899,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                                   <img
                                     src={item.dataUrl}
                                     alt={`Panel ${item.panelNumber}`}
-                                    className="w-full h-24 object-cover"
+                                    className="w-full h-24 object-contain"
                                   />
                                   <div className="px-2 py-1 flex items-center justify-between text-[10px] font-semibold text-ink bg-paper">
                                     <span>Panel {item.panelNumber}</span>
@@ -2096,9 +2104,13 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 {dramaReport && (
                   <details className="rounded-xl border border-line bg-paper p-3 text-xs text-ink">
                     <summary className="cursor-pointer font-semibold">
-                      Validasi dialog · {dramaReport.panels} panel · {dramaReport.shots} shot · {dramaReport.turns} ucapan
+                      Validasi dialog · {dramaReport.panels} panel · {dramaReport.shots} shot · {dramaReport.turns} ucapan · {dramaReport.words} kata
+                      {dramaReport.wordStatus !== 'within' && <span className="ml-2 text-amber-800">
+                        {dramaReport.wordStatus === 'below' ? 'Di bawah target' : dramaReport.wordStatus === 'above' ? 'Di atas target' : 'Melebihi batas kata'}
+                      </span>}
                       {dramaReport.issues.length > 0 && <span className="ml-2 text-amber-800">{dramaReport.issues.length} perlu diperiksa</span>}
                     </summary>
+                    <p className="mt-2">Target {dramaReport.budget.seconds} detik · {dramaReport.budget.minWords}–{dramaReport.budget.maxWords} kata dialog · Batas {dramaReport.budget.ceiling} kata</p>
                     {dramaReport.issues.map((issue, i) => <p className="mt-2 text-amber-800" key={i}>{issue}</p>)}
                     <p className="my-2">Perkiraan waktu bicara mengikuti panjang ucapan, cara penyampaian dan jeda. Durasi dan dialog asli tetap dipertahankan.</p>
                     <ol className="max-h-52 overflow-auto tabular-nums">

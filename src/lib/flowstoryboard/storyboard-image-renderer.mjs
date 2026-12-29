@@ -1,3 +1,4 @@
+import { dramaGrid } from './drama-grid.mjs';
 import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { affiliateDirection, affiliateExclusions } from './affiliate-video.mjs';
 import { webDirection } from './web-category-direction.mjs';
@@ -76,7 +77,8 @@ function normalizeSafeReferenceImage(raw) {
  * Supports 9:16 vertical (1024x1536), 16:9 widescreen (1536x1024), and 1:1 square (1024x1024)
  * across both 8-panel and 9-panel storyboard grids.
  */
-export function resolveStoryboardCanvasSize({ panelCount = 8, aspectRatio = '9:16' } = {}) {
+export function resolveStoryboardCanvasSize({ panelCount = 8, aspectRatio = '9:16', categoryId = '' } = {}) {
+  if (categoryId === 'microdrama') return dramaGrid(panelCount, aspectRatio).size;
   const ratio = String(aspectRatio || '9:16').trim();
   // For 2-Keyframe diptychs: 1x2 side-by-side on 1536x1024 produces two vertical portrait (768x1024) keyframes for 9:16,
   // while 2x1 top-bottom on 1024x1536 produces two horizontal widescreen (1024x768) keyframes for 16:9!
@@ -457,12 +459,12 @@ export async function generateStoryboardGridImage({
   const resolvedQuality = 'medium';
   const resolvedLockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
   const size = resolveStoryboardCanvasSize({
-    panelCount,
+    panelCount, categoryId,
     aspectRatio: resolvedAspectRatio,
   });
 
   const promptUsed = buildStoryboardRenderPrompt({
-    imagePromptJson,
+    imagePromptJson: { ...imagePromptJson, aspect_ratio:resolvedAspectRatio },
     scenes,
     categoryId,
     referenceLockMode: resolvedLockMode,

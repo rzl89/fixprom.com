@@ -1,6 +1,6 @@
 import { deliveryRequest } from '../src/lib/flowstoryboard/studio-delivery.mjs';
 import { fitDrama, fitScenes } from '../src/lib/flowstoryboard/delivery.mjs';
-import { writer, storyboard } from '../src/lib/flowstoryboard/master-narrative.mjs';
+import { episodeWriter, storyboard } from '../src/lib/flowstoryboard/master-narrative.mjs';
 import { connectScript } from '../src/lib/flowstoryboard/drama-output.mjs';
 import { affiliateDirection, affiliateExclusions, mirrorInstructions } from '../src/lib/flowstoryboard/affiliate-video.mjs';
 import { isOpenRouterKey, makeOpenRouterFetch } from '../src/lib/openrouter-byok.mjs';
@@ -2296,6 +2296,10 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
         targetAspectRatio = payload.aspectRatio;
       }
 
+      if (ideaCatId === 'microdrama' && ['9:16','16:9','1:1'].includes(payload.aspectRatio)) {
+        targetAspectRatio = payload.aspectRatio;
+      }
+
       // Duration resolution (supports 5s, 10s, 15s, 30s, 60s, 90s, 1-3min, and ranges cleanly)
       const totalSec = parseDurationSeconds(
         payload?.duration || idea?.estimatedDuration,
@@ -2688,7 +2692,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         };
         const text=JSON.stringify(context);
         const response=await callOpenAI([
-          {role:'system',content:writer + fidelity},
+          {role:'system',content:episodeWriter(totalSec, targetAspectRatio) + fidelity},
           {role:'user',content:visionImageParts.length?[{type:'text',text},...visionImageParts]:text},
         ],temperature,'',{phase:'text',hasVisionImages:!!visionImageParts.length,totalBudgetMs:235000});
         modelUsed=response.modelUsed;

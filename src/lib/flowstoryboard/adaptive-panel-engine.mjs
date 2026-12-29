@@ -1,3 +1,4 @@
+import { dramaGrid } from './drama-grid.mjs';
 import { isCommercialCategory } from './commercial-continuity.mjs';
 import { resolveStickmanRecommendedPanels } from './stickman-profile-registry.mjs';
 import { witnessShot } from './time-travel-witness.mjs';
@@ -575,6 +576,17 @@ export function resolveEffectivePanelSpec({
         : '');
   }
 
+  if (normalizedCategory === 'microdrama') {
+    const grid = dramaGrid(panelCount, ratio);
+    rows = grid.rows;
+    columns = grid.columns;
+    taskDescription = grid.task;
+    readingOrder = 'left to right, top to bottom';
+    panelNumbers = 'none';
+    panelBorders = panelCount === 1 ? 'none' : 'thin white gutters';
+    badgeId = badgeEn = panelCount + ' Panel (' + columns + '×' + rows + ')';
+    negativeGridGuardrails = 'missing, merged or extra panels, visible panel numbers';
+  }
   return {
     mode: cleanMode,
     panelCount,
@@ -832,6 +844,7 @@ export function buildAdaptiveImageRenderGridInstruction({
 } = {}) {
   const count = normalizeSupportedPanelCount(panelCount, panelCount === 9);
   const isWidescreen = String(aspectRatio || '9:16').trim() === '16:9';
+  if (categoryId === 'microdrama') return dramaGrid(count, aspectRatio).task;
 
   if (count === 1) {
     return [

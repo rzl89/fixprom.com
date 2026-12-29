@@ -1,3 +1,4 @@
+import { fitDramaSheet } from './keyframe-splitter';
 import {activeDeliveries,awaitDelivery} from './studio-delivery';
 import { affiliateExclusions } from './flowstoryboard/affiliate-video.mjs';
 import {fetchWithOpenRouter} from '@/lib/openrouter-selection';
@@ -1797,14 +1798,18 @@ export async function renderStoryboardImageForProject(params: {
       .syncCreditsBalance(data.newBalance, data.bundledFromStoryboard ? 'generate_storyboard_bundle' : 'storyboard_render_medium', charged);
   }
 
+  const count = Number(data.panelCount || params.imagePromptJson.grid_layout?.total_panels) || 8;
+  const ratio = data.aspectRatio || params.aspectRatio || params.imagePromptJson.aspect_ratio || '9:16';
+  const sheet = params.categoryId === 'microdrama' && typeof document !== 'undefined'
+    ? await fitDramaSheet(data.imageDataUrl, count, ratio).catch(() => null) : null;
   return {
-    imageDataUrl: data.imageDataUrl,
+    imageDataUrl: sheet?.imageDataUrl || data.imageDataUrl,
     promptUsed: data.promptUsed || '',
     modelUsed: data.modelUsed || 'gpt-6.1-terra',
     quality: 'medium',
-    panelCount: Number(data.panelCount) || 8,
-    aspectRatio: data.aspectRatio || '9:16',
-    size: data.size || '1024x1536',
+    panelCount: count,
+    aspectRatio: ratio,
+    size: sheet?.size || data.size || '1024x1536',
     usedModelReference: Boolean(data.usedModelReference),
     usedCoStarReference: Boolean(data.usedCoStarReference),
     usedProductReference: Boolean(data.usedProductReference),

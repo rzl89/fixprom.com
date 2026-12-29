@@ -1072,6 +1072,14 @@ export function generateStoryboardNaturalPrompt(project: Project): string {
       : platformVal === 'multi_platform'
       ? '16:9'
       : existingImgJson?.aspect_ratio || (isPlaybook ? '9:16' : '16:9');
+  if (project.categoryId === 'microdrama') {
+    const image = existingImgJson ? dramaImage(existingImgJson, project.scenes, project.characters) : generateStoryboardImageJson(project);
+    const { columns, rows } = image.grid_layout;
+    const [w,h] = image.aspect_ratio.split(':').map(Number);
+    return [image.task, cleanStyle, charAnchor, DRAMA_TEXT_RULE,
+      ...image.panels.map((p,i) => 'Panel ' + (i+1) + ' — ' + [p.camera,p.action].filter(Boolean).join(' ')),
+      '--ar ' + (w*columns) + ':' + (h*rows)].join('\n');
+  }
   const ratioOrientationLabel =
     resolvedAspectRatio === '9:16'
       ? '9:16 vertical'

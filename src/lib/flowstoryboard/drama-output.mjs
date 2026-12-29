@@ -1,3 +1,4 @@
+import { dramaGrid } from './drama-grid.mjs';
 import { dramaIdentity, dramaLock, shotDirection, visualAction } from './drama-continuity.mjs';
 import { panelRange, validateDrama } from './drama-validation.mjs';
 export { dramaLock } from './drama-continuity.mjs';
@@ -102,6 +103,7 @@ export function dramaVideo(base, scenes, characters = []) {
 }
 
 export function dramaImage(image, scenes, characters) {
+  const grid = dramaGrid(image.panels.length, image.aspect_ratio || '9:16');
   const previous = image.global_consistency?.anchor_description;
   const lock = dramaLock(characters, previous);
   const panels = image.panels.map((panel, i) => {
@@ -131,7 +133,10 @@ export function dramaImage(image, scenes, characters) {
       ...(beats[0].camera ? { camera: beats[0].camera } : {}),
       ...(Number.isFinite(duration) ? { time_hint: Number(duration.toFixed(6)) + 's' } : {}) };
   });
-  return { ...image, panels, negative_prompt:dramaTextNegative('microdrama', image.negative_prompt),
+  return { ...image, panels, task:grid.task,
+    grid_layout:{ ...image.grid_layout, total_panels:panels.length, columns:grid.columns, rows:grid.rows,
+      reading_order:'left to right, top to bottom', panel_numbers:'none', panel_borders:panels.length > 1 ? 'thin white gutters' : 'none' },
+    negative_prompt:dramaTextNegative('microdrama', image.negative_prompt),
     global_consistency: { ...image.global_consistency, anchor_description:lock },
     ingredients_references:image.ingredients_references?.map(ref => {
       const index = Number(/^REF_CHARACTER_(\d+)$/.exec(ref.id)?.[1]) - 1;
