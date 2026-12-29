@@ -1,0 +1,11 @@
+{
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["https://muse.ai", "https://meta.com", "https://facebook.com", "https://accounts.google.com"],
+  "DeveloperToolsAvailability": 2,
+  "ExtensionInstallBlocklist": ["*"],
+  "PasswordManagerEnabled": false,
+  "PrintingEnabled": false,
+  "BrowserSignin": 0,
+  "DownloadDirectory": "/home/seluser/Downloads",
+  "PromptForDownloadLocation": false
+}

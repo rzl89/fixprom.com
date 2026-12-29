@@ -24,6 +24,7 @@ import { NotFoundPage } from '@/pages/not-found-page';
 import { DynamicSeoHead } from '@/components/seo/DynamicSeoHead';
 import { PublicAnalyticsBoundary } from '@/components/seo/PublicAnalytics';
 
+const MusePage = React.lazy(() => import("@/pages/muse-page"));
 // Lazy-loaded feature, admin, and secondary public pages (keeps mobile initial JS minimal)
 const PricingPage = lazy(() =>
   import('@/pages/pricing-page').then((m) => ({ default: m.PricingPage }))
@@ -252,6 +253,7 @@ export function App() {
             }
           >
             <Route path="studio" element={<StudioEntry />} />
+            <Route path="muse-ai" element={<MusePage />} />
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
             <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />
