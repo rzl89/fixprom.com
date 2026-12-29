@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Fixprom Connect",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtKxT67Cn19cQ1REbMcwzwd9SsQ2VufDCVRhaZPTKgT7yt3vXhS4keCJA5vlXWH5/HocsUx205gU7vMiay7z5or966U7VQyYJjGQAxnijc+76QnSZHl69yZGA8XzvIIGm1LuRmFgFEnpzrLvRRaxTZf8hwLle9V3fkQWjcEprM/s5ta0oezb8bKCSDYfxlpX6APh+VWrgngdUCxTjZEn6chGpzM7XknyVVc16U8UGjp33E/USng3qEEm9eFn7iR3bd4XIsKvMyGz1tOcCIBaKENea8aduDKeXthvPPogRz4W5bCI2lgzIGxrkLWmzV052HKkn/BdQxIPUk+uHwODP0wIDAQAB",
+  "description": "Kelola proxy pribadi khusus domain Muse.ai dari profil Chrome Anda.",
+  "permissions": [
+    "proxy",
+    "storage",
+    "webRequest",
+    "webRequestAuthProvider",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.fixprom.com/*",
+    "https://*.muse.ai/*",
+    "http://*.muse.ai/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://www.fixprom.com/*"
+    ]
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "128": "icon.png"
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  }
+}

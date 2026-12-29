@@ -197,7 +197,7 @@
       ]
     },
     {
-      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|byok|projects|settings|developer-tools|admin|mstr-ype9-91ek)",
+      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|byok|projects|settings|connect|developer-tools|admin|mstr-ype9-91ek)",
       "headers": [
         {
           "key": "X-Robots-Tag",

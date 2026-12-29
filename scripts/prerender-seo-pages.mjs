@@ -325,6 +325,7 @@ function run() {
     '/projects',
     '/settings',
     '/developer-tools',
+    '/connect',
   ];
   for (const appPath of nonIndexableAppRoutes) {
     const appMeta = resolveRouteSeoMeta(appPath, 'id');

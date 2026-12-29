@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fixprom Connect</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.png" width="34" height="34" alt="" />
+        <h1>Fixprom <span>Connect</span></h1>
+      </header>
+      <section>
+        <small>PROXY PRIBADI</small>
+        <h2>Muse.ai</h2>
+        <strong id="status">Memeriksa…</strong>
+      </section>
+      <p id="message" role="status"></p>
+      <a id="link" href="https://www.fixprom.com/connect" target="_blank" rel="noopener"
+        >Verifikasi di Fixprom ↗</a
+      >
+      <form hidden autocomplete="off">
+        <div class="row">
+          <label
+            >Jenis<select id="type">
+              <option>HTTP</option>
+              <option>HTTPS</option>
+            </select></label
+          >
+          <label>Alamat IPv4<input id="host" placeholder="IP proxy" required maxlength="15" /></label
+          ><label
+            >Port<input id="port" required inputmode="numeric" placeholder="8080" maxlength="5"
+          /></label>
+        </div>
+        <label
+          >Username proxy <span>· opsional</span><input id="user" maxlength="256" autocomplete="off"
+        /></label>
+        <label
+          >Password proxy<input id="password" type="password" maxlength="256" autocomplete="off"
+        /></label>
+        <p>
+          Hanya alamat, port dan jenis yang diingat. Untuk HTTP, gunakan izin IP bila tersedia karena
+          autentikasi proxy bisa terbaca di jaringan.
+        </p>
+        <button>Hubungkan &amp; uji</button>
+      </form>
+      <div id="controls" hidden>
+        <button id="open">Buka Muse.ai ↗</button><button id="test" class="secondary">Uji ulang</button>
+      </div>
+      <button class="secondary" id="disconnect" hidden>Putuskan proxy</button>
+      <footer><span id="expiry"></span><button id="forget" hidden>Hapus data</button></footer>
+    </main>
+  </body>
+</html>
