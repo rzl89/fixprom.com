@@ -1,7 +1,10 @@
+import { shotCost, visualAction } from './drama-continuity.mjs';
 import { DRAMA_TEXT_RULE } from './drama-text.mjs';
 export const masterNarrative = `# MASTER NARRATIVE SYSTEM — MICRODRAMA
 
 ${DRAMA_TEXT_RULE}
+
+Pisahkan ciri setiap tokoh dalam englishAnchor masing-masing. Ikuti referensi untuk wajah, rambut, bentuk, proporsi, kostum, aksesori, warna dan material yang tersedia. Catat perubahan yang diminta dalam state. Jaga arah pandang, posisi, cahaya, kepemilikan dan kondisi benda antarmomen. Salin tulisan pada benda persis dari sumber ke action dan englishAction tanpa diterjemahkan. Tampilkan daftar tanpa mengarang isinya. Jaga ejaan, angka dan kapitalisasi saat teks muncul lagi. Pertahankan semua dialog yang ditentukan persis dan urut. Hanya line yang terdengar, semua arahan terpisah. Gunakan pauseSeconds untuk jeda yang perlu dipertahankan.
 
 ## PERAN AI
 
@@ -270,9 +273,7 @@ export const editor = writer + `
 Tahap penyuntingan. Evaluasi seluruh 11 butir I secara internal. Perbaiki semua kelemahan yang ditemukan, khususnya konsekuensi keputusan, pergantian pembicara, pengetahuan karakter, fakta, kesinambungan dan durasi. Pertahankan bagian yang sudah tepat. Hanya setelah naskah lolos, lengkapi arahan produksi, aksi visual dan suara untuk tiap beat. Kembalikan naskah lengkap terkoreksi dalam struktur yang sama tanpa evaluasi.`;
 
 const str = x => typeof x === 'string' ? x.trim() : '';
-const cost = t => str(t.line).split(/\s+/).length / (/bisik|lelah|ragu|sedih/i.test(t.delivery) ? 1.9 : 2.5)
-  + 0.2 + (t.gesture ? .25 : 0) + (/[.…]{2,}|…/.test(t.line) ? .4 : 0);
-const weight = b => Math.max(0.8, Number(b.pauseSeconds) || 0.5) + b.turns.reduce((n,t)=>n+cost(t),0);
+const weight = b => Math.max(0.8, Number(b.pauseSeconds) || 0.5) + b.turns.reduce((n,t)=>n+shotCost(t),0);
 
 export function checkScript(book, count, seconds) {
   if (!Array.isArray(book?.characters) || !Array.isArray(book.scenes)) return ['Lengkapi characters dan scenes sesuai skema.'];
@@ -327,7 +328,7 @@ export function storyboard(book,count,seconds,continuing) {
     const turns=group.flatMap(b=>b.turns);
     const people=[...new Set(group.flatMap(b=>[...(Array.isArray(b.visibleCharacters)?b.visibleCharacters:[]),...b.turns.map(t=>t.speaker)]))];
     return {sceneNumber:i+1,beatTitle:first.title,action:first.action,summary:group.map(b=>b.action).join(' '),
-      englishAction:first.englishAction,englishSetting:first.place,englishReaction:first.reaction,englishSfx:first.englishSfx,
+      englishAction:visualAction(first),englishSetting:first.place,englishReaction:first.reaction,englishSfx:first.englishSfx,
       reaction:first.reaction,props:group.flatMap(b=>Array.isArray(b.props)?b.props:[]),visibleCharacters:people,
       location:{description:first.place,timeOfDay:first.time},script:{...first,state:last.state,transition:last.transition},
       dialogueSpeaker:turns[0]?.speaker||'',dialogue:turns[0]?.line||'',dialogueIntent:first.action,

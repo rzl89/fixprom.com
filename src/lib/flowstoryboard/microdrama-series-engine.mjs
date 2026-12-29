@@ -1,3 +1,5 @@
+import { dramaIdentity, individualAnchor, shotCost, shotDirection, visualAction } from './drama-continuity.mjs';
+import { DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { moments } from './drama-output.mjs';
 import { affiliateDirection } from './affiliate-video.mjs';
 import { motionCue } from './visual-continuity.mjs';
@@ -957,14 +959,15 @@ export function buildEpisodeStoryboardSnapshot({
 export function buildPreviousEpisodeBridgeContext(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return null;
   const lockedCharacters = Array.isArray(snapshot.characters)
-    ? snapshot.characters.slice(0, 4).map((c) => ({
+    ? snapshot.characters.map((c) => ({
         name: c?.name || '',
         role: c?.role || '',
         appearance: c?.appearance || '',
         clothing: c?.clothing || '',
         voiceStyle: c?.voiceStyle || '',
         consistencyAnchors: Array.isArray(c?.consistencyAnchors) ? c.consistencyAnchors : [],
-        englishAnchor: c?.englishAnchor || '',
+        englishAnchor: individualAnchor(c),
+        ...(c?.age != null ? { age: c.age } : {}),
       }))
     : [];
 
@@ -1007,8 +1010,8 @@ export function buildCharacterTurnaroundSheetPrompts({
   hasModelImg = false,
   hasCoStarImg = false,
 } = {}) {
-  const safeChars = Array.isArray(characters) && characters.length > 0 ? characters.slice(0, 4) : [];
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
+  const safeChars = Array.isArray(characters) ? (isMicrodrama ? characters : characters.slice(0, 4)) : [];
   const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
   const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
   const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|ink|graphic novel|halftone|paper cutout|felt|diorama|faceless|illustration|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
@@ -1031,7 +1034,7 @@ export function buildCharacterTurnaroundSheetPrompts({
       .split(/\s+AND\s+\[?IMAGE_COSTAR/i)[0]
       .trim();
 
-    const identitySpec =
+    const identitySpec = isMicrodrama ? dramaIdentity(ch, idx) :
       rawAnchor ||
       [
         name,
@@ -1046,6 +1049,7 @@ export function buildCharacterTurnaroundSheetPrompts({
         .filter(Boolean)
         .join(', ');
 
+    const nonHuman = isMicrodrama && /\b(robot|android|machine|animal|creature|hewan|makhluk|satwa|benda|automaton)\b/i.test([ch.role, ch.appearance, individualAnchor(ch)].join(' '));
     const mediumPrefix = isStylizedMedium
       ? `Consistent stylized character turnaround reference sheet (${visualStyleLabel || 'expressive animation style'})`
       : isKDrama
@@ -1056,7 +1060,9 @@ export function buildCharacterTurnaroundSheetPrompts({
       ? ` [Attached Reference Photo Identity Lock: preserve 100% exact facial bone structure, eye shape, skin tone, and hair/hijab identity from ${idx === 0 ? 'IMAGE_A' : 'IMAGE_COSTAR'} across every turnaround view and facial expression.]`
       : '';
 
-    const promptText = [
+    const promptText = nonHuman
+      ? [visualStyleLabel, identitySpec, 'Match the storyboard silhouette, scale, materials, colors and articulation from front, side and rear. Keep only the features shown in the reference.'].filter(Boolean).join(' ')
+      : [
       `${mediumPrefix}, full-body character turnaround sheet, front view, back view, left side view, right side view, walking pose, professional portrait, and 4 distinct facial expression callouts (happy facial expression, sad facial expression, angry facial expression, surprised facial expression).`,
       `Character Identity (${name}): ${identitySpec}.${photoNote}`,
       visualStyleLabel && 'Preserve the selected medium: ' + visualStyleLabel + '. Keep accessory placement, handedness, finger count and garment seams stable across views.',
@@ -1136,7 +1142,7 @@ export function buildIndividualSceneVideoPromptsBatch({
       .trim();
     return {
       name: cleanName,
-      anchor:
+      anchor: isMicrodrama ? dramaIdentity(c, idx) :
         singleAnchor ||
         `${cleanName} (consistent facial structure, apparent age, hairstyle, skin tone, proportions, and canonical outfit matching approved Character Sheet)`,
     };
@@ -1350,7 +1356,7 @@ export function buildContinuousClipSegmentsPack({
       .trim();
     return {
       name: cleanName,
-      anchor:
+      anchor: isMicrodrama ? dramaIdentity(c, idx) :
         singleAnchor ||
         `${cleanName} (100% locked facial bone structure, hair, skin tone, and exact wardrobe continuity across all cuts)`,
     };
@@ -1492,12 +1498,13 @@ export function buildContinuousClipSegmentsPack({
     const spokenOnlyWords = isAffiliateOrCommercial
       ? speechCost(stripSpeakerPrefix(voiceoverText))
       : stripSpeakerPrefix(voiceoverText).split(/\s+/).filter(Boolean).length;
-    const estimatedSpeechSeconds =
-      spokenOnlyWords > 0
+    const estimatedSpeechSeconds = scriptedDrama && includeVoiceover
+      ? Number(beats.flatMap(b => b.turns).reduce((n, t) => n + shotCost(t), 0).toFixed(2))
+      : spokenOnlyWords > 0
         ? Number(Math.min(segSec - 0.5, Math.max(1.2, spokenOnlyWords / 1.85)).toFixed(1))
         : 0;
     const breathingBufferSeconds = Number(
-      Math.max(0.6, segSec - estimatedSpeechSeconds).toFixed(1)
+      Math.max(scriptedDrama ? 0 : 0.6, segSec - estimatedSpeechSeconds).toFixed(1)
     );
 
     const startAction = String(
@@ -1556,7 +1563,7 @@ export function buildContinuousClipSegmentsPack({
         : `Final Closing Hold: Settle smoothly onto Panel ${endPanelNumber} hero composition (${endAction}) with a clean >= ${breathingBufferSeconds.toFixed(1)}s visual hold.`;
 
     const audioPromptBlock = scriptedDrama && voiceoverText
-      ? `Only the named speaker articulates each line. Preserve this exact exchange in order, without narration or spoken labels:\n${voiceoverText}\n`
+      ? `Only the visible named speaker articulates. Speak each line once in order. Keep speaker labels, delivery and gestures silent. No narration. Duck music by 8 dB during dialogue.\n${voiceoverText}\n`
       : voiceoverText
       ? `${
           delivery.faceVisible
@@ -1586,10 +1593,10 @@ export function buildContinuousClipSegmentsPack({
             .join(' | ')}. Environment: ${envAnchor}.`
         : `Strict Visual & Style Lock (${visualStyleKeywords}): ${envAnchor}.`;
 
-    const dramaAction = beats.map(beat =>
-      [beat.camera, beat.englishAction || beat.action, beat.directionEn, beat.englishSfx || beat.sfx]
-        .filter(Boolean).join(' ')
-    ).join(' ');
+    const dramaAction = beats.map(beat => [
+      visualAction(beat), shotDirection(beat, true), beat.englishSfx || beat.sfx,
+      ...beat.turns.map(turn => [turn.speaker, turn.delivery, turn.gesture].filter(Boolean).join(' — ')),
+    ].filter(Boolean).join(' ')).join(' ');
     const promptText = [
       modelHeader,
       consistencyBlock,
@@ -1602,9 +1609,9 @@ export function buildContinuousClipSegmentsPack({
         : `Camera & Action: ${shot}, ${angle}, ${movement}. Lighting: ${lighting}. Action sequence: ${startAction}${
         endPanelNumber !== startPanelNumber ? `, progressing cleanly into ${endAction}` : ''
       }.`,
-      continuityOut,
+      scriptedDrama ? DRAMA_TEXT_RULE : continuityOut,
       audioPromptBlock,
-      isMicrodrama && safeScenes.slice(startPanelNumber-1,endPanelNumber).map(s => s.script?.directionEn).filter(Boolean).join(' '),
+      !scriptedDrama && isMicrodrama && safeScenes.slice(startPanelNumber-1,endPanelNumber).map(s => s.script?.directionEn).filter(Boolean).join(' '),
       formatDirection,
       isAffiliateOrCommercial && !mirrorView
         ? 'STRICT GUARDRAILS: Zero background mirrors (no mirror-selfie clones), zero collage grid borders, zero corner numbers, zero on-screen text overlays or captions.'

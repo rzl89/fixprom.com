@@ -1,5 +1,5 @@
 import { dramaTextNegative, DRAMA_TEXT_RULE } from './flowstoryboard/drama-text.mjs';
-import { dramaVideo, scriptText } from './flowstoryboard/drama-output.mjs';
+import { dramaImage, dramaLock, dramaVideo, scriptText, validateDrama } from './flowstoryboard/drama-output.mjs';
 import { applyAffiliateFormat } from './flowstoryboard/affiliate-video.mjs';
 import { visualExclusions, mergeVisualExclusions, motionCue } from './flowstoryboard/visual-continuity.mjs';
 import { commercialImage, commercialVideo, isCommercialCategory, PRODUCT_CONTINUITY } from './flowstoryboard/commercial-continuity.mjs';
@@ -615,6 +615,7 @@ export function getProjectAnchorDescription(project: Project): string {
       : '[IMAGE_A Full Subject & Outfit Lock] '
     : '';
 
+  if (project.categoryId === 'microdrama') return dramaLock(project.characters, lockPrefix);
   if (project.characters && project.characters.length > 0) {
     const primary = project.characters[0];
     if (primary.englishAnchor && primary.englishAnchor.trim()) {
@@ -707,6 +708,7 @@ export function generateStoryboardImageJson(project: Project): StoryboardImagePr
   const image = compileImage(project);
   const style = project.selectedIdea?.visualStyle || project.contextProfile?.visualStyle;
   image.negative_prompt = dramaTextNegative(project.categoryId, mergeVisualExclusions(image.negative_prompt, visualExclusions(project.categoryId,style,project.scenes)));
+  if (project.categoryId === 'microdrama' && project.scenes.some(s => s.beats?.length)) return dramaImage(image, project.scenes, project.characters);
   if (project.categoryId === 'microdrama') image.panels.forEach(panel => { panel.description += ' ' + DRAMA_TEXT_RULE; });
   applyAffiliateFormat(image, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialImage(image) : image;
@@ -1133,7 +1135,15 @@ export function generateStoryboardVideoJson(
     return { ...entry, action: [entry.action, sc?.englishEquipment, motionCue(sc), sc?.script?.directionEn,
       state && ('Start with ' + state.start + '. End with ' + state.end + '.')].filter(Boolean).join(' ') };
   });
-  if (project.categoryId==='microdrama' && project.scenes[0]?.beats?.length) return dramaVideo(video,project.scenes);
+  if (project.categoryId==='microdrama' && project.scenes.some(s => s.beats?.length)) {
+    const saved = project.masterStoryboardVideoPrompt;
+    if (saved && typeof saved === 'object' && saved.category_id === 'microdrama') {
+      const { music_mood, sfx_layers } = saved.audio_design || {};
+      video.audio_design.music_mood = music_mood ?? video.audio_design.music_mood;
+      video.audio_design.sfx_layers = sfx_layers ?? video.audio_design.sfx_layers;
+    }
+    return dramaVideo(video, project.scenes, project.characters);
+  }
   applyAffiliateFormat(video, project.categoryId, project.selectedIdea?.affiliateFormat);
   return isCommercialCategory(project.categoryId) ? commercialVideo(video) : video;
 }
@@ -1582,7 +1592,7 @@ export function applyVoiceoverModeToVideoJson(
         !voQualityNegTokens.includes(s.toLowerCase())
     );
 
-  if (project.categoryId === 'microdrama' && project.scenes[0]?.beats?.length) return dramaVideo(videoJson,project.scenes);
+  if (project.categoryId === 'microdrama' && project.scenes.some(s => s.beats?.length)) return dramaVideo(videoJson, project.scenes, project.characters);
   if (project.categoryId === 'microdrama') includeVoiceover = true;
 
   if (!includeVoiceover) {
@@ -1842,7 +1852,9 @@ export function applyVoiceoverModeToVideoJson(
 
 export function validateStoryboardPackage(
   imageJson: StoryboardImagePromptJSON,
-  videoJson: StoryboardVideoPromptJSON
+  videoJson: StoryboardVideoPromptJSON,
+  scenes?: Scene[],
+  characters?: CharacterBible[]
 ): StoryboardValidationReport {
   const totalPanels = normalizeSupportedPanelCount(
     imageJson.grid_layout?.total_panels || videoJson.timeline?.length || 8,
@@ -1891,13 +1903,22 @@ export function validateStoryboardPackage(
   const voiceoverRuleCompliant =
     voWords <= maxAllowedWords && !hasStageDirectionLeak && !hasLateCutoffRisk;
 
+  const report = videoJson.category_id === 'microdrama' && videoJson.timeline?.[0]?.shots
+    ? validateDrama(videoJson, scenes, characters) : null;
   return {
-    timingTotal10s,
+    timingTotal10s: report?.timelineValid ?? timingTotal10s,
+    ...(report && {
+      microdramaValidation: report,
+      microdramaDialogueRuleCompliant: report.dialogueValid,
+      microdramaDialogueSpeakers: report.speakers,
+      microdramaDialogueTurns: report.turns,
+      microdramaQualityRuleCompliant: !report.issues.length,
+    }),
     anchorConsistent,
     ingredientRefsMatch,
     styleAspectIdentical,
     onScreenTextRuleCompliant,
-    voiceoverRuleCompliant,
+    voiceoverRuleCompliant: report ? !report.issues.length : voiceoverRuleCompliant,
     timestamp: new Date().toISOString(),
   };
 }
@@ -1947,7 +1968,7 @@ export function applyVisualStyleToProject(
   const nextVideoJson = generateStoryboardVideoJson(projectWithUpdatedScenes, nextImageJson, {
     includeVoiceover: includeVo,
   });
-  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson);
+  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson, updatedScenes, project.characters);
 
   return {
     ...(updatedContextProfile ? { contextProfile: updatedContextProfile } : {}),
@@ -1986,6 +2007,16 @@ export function applyDurationToProject(
     rawImageJson.grid_layout?.total_panels || project.scenes?.length || 8,
     rawImageJson.grid_layout?.total_panels === 9
   );
+  if (project.categoryId === 'microdrama' && project.scenes.some(scene => scene.beats?.length)) {
+    const image = dramaImage(rawImageJson, project.scenes, project.characters);
+    const video = generateStoryboardVideoJson(project, image, { durationOverride:totalSec });
+    return {
+      ...(updatedSelectedIdea ? { selectedIdea:updatedSelectedIdea } : {}),
+      masterStoryboardImagePrompt:image, masterStoryboardVideoPrompt:video,
+      storyboardValidationReport:validateStoryboardPackage(image, video, project.scenes, project.characters),
+      storyboardPlanSummary:synchronizePlanSummaryDuration(project.storyboardPlanSummary, totalSec),
+    };
+  }
   const spec = buildPanelTimelineSpec(totalSec, panelCount, project.categoryId);
   const nextImageJson: StoryboardImagePromptJSON =
     panelCount !== 9
@@ -2129,7 +2160,7 @@ export function applyReferenceSettingsToProject(
   const nextVideoJson = generateStoryboardVideoJson(projectWithScenes, nextImageJson, {
     includeVoiceover: includeVo,
   });
-  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson);
+  const nextValidationReport = validateStoryboardPackage(nextImageJson, nextVideoJson, updatedScenes, nextCharacters);
 
   return {
     characters: nextCharacters,

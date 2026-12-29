@@ -164,7 +164,7 @@ export function buildStoryboardRenderPrompt({
   const anchor = compactText(
     imagePromptJson?.global_consistency?.anchor_description ||
       direction?.subject || 'Maintain consistent subject features',
-    340
+    categoryId === 'microdrama' ? Infinity : 340
   );
   const lighting = compactText(
     imagePromptJson?.global_consistency?.lighting || 'Natural cinematic directional lighting with soft depth',
@@ -317,9 +317,10 @@ export function buildStoryboardRenderPrompt({
     const pNum = i + 1;
     const p = rawPanels[i] || {};
     const sc = Array.isArray(scenes) ? scenes[i] : null;
-    const shot = compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
+    const dramaBeats = categoryId === 'microdrama' && sc?.beats?.length ? sc.beats : null;
+    const shot = dramaBeats?.[0]?.camera || compactText(p.shot_type || sc?.camera?.shot || 'Medium Shot', 48);
     const view = travel && totalPanels===9 ? witnessShot(pNum, normCamMode, { drastic: travelDrastic, lunar: lunarWitness }) : null;
-    const cam = view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
+    const cam = dramaBeats?.[0]?.camera ? 'match this framing' : view?.angle || compactText(p.camera || (sc?.camera ? `${sc.camera.angle}, ${sc.camera.movement}` : 'Eye-level'), 60);
     const beat = compactText(p.beat || sc?.beatTitle || `Beat ${pNum}`, 48);
     const emotionCue = compactText(p.emotion || sc?.emotion || '', 32);
     const reactCue = compactText(p.reaction || sc?.reaction || '', 75);
@@ -334,7 +335,10 @@ export function buildStoryboardRenderPrompt({
         `Sequential story beat ${pNum}`,
       categoryId === 'microdrama' ? 1800 : travel || isCommercialCategory(categoryId) ? 500 : 180
     );
-    const actingTag = !travel && direction && (categoryId!=='microdrama' && !sc?.dialogue)
+    const actingTag = dramaBeats
+      ? [dramaBeats[0].turns?.[0]?.speaker && 'Active speaker if visible — ' + dramaBeats[0].turns[0].speaker,
+        dramaBeats[0].reaction, 'Respect the reference anatomy and keep listeners silent.'].filter(Boolean).join(' ')
+      : !travel && direction && (categoryId!=='microdrama' && !sc?.dialogue)
       ? '' : view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
       emotionCue ? `Emotion: ${emotionCue}` : null,
       totalPanels === 2
@@ -349,6 +353,7 @@ export function buildStoryboardRenderPrompt({
 
     const actualState = p.event_state || sc?.fightState || sc?.eventState;
     const physicalDetails = [
+      dramaBeats?.[0]?.visibleCharacters?.length && 'In frame — ' + dramaBeats[0].visibleCharacters.join(', '),
       !travel && actualState?.start && 'Opening pose: ' + compactText(actualState.start, 220),
       sc?.englishEquipment && 'Equipment: ' + compactText(sc.englishEquipment, 210),
       !travel && sc?.englishSetting && 'Location: ' + compactText(sc.englishSetting, 155),

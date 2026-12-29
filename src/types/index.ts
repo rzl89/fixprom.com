@@ -766,6 +766,13 @@ export interface StoryboardImagePromptJSON {
 }
 
 export interface StoryboardTimelineEntry {
+  shots?: Array<{
+    action: string;
+    direction: string;
+    duration_seconds: number;
+    sound: string;
+    dialogue: Array<{speaker: string; line: string; gesture?: string; delivery?: string}>;
+  }>;
   frame_ref: string;
   time: string;
   action: string;
@@ -849,6 +856,7 @@ export interface StoryboardValidationReport {
   microdramaDialogueRuleCompliant?: boolean;
   microdramaWardrobeRuleCompliant?: boolean;
   microdramaQualityRuleCompliant?: boolean;
+  microdramaValidation?: ReturnType<typeof import('../lib/flowstoryboard/drama-output.mjs').validateDrama>;
   microdramaDialogueTurns?: number;
   microdramaDialogueSpeakers?: number;
   timestamp: string;

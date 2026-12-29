@@ -1,5 +1,5 @@
 import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
-import { dramaVideo, scriptText } from '@/lib/flowstoryboard/drama-output.mjs';
+import { dramaImage, dramaVideo, scriptText, validateDrama } from '@/lib/flowstoryboard/drama-output.mjs';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
 import { useEffect, useRef, useState } from 'react';
 import {useOpenRouterEnabled} from '@/lib/openrouter-selection';
@@ -232,7 +232,9 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
       ? currentProject.masterStoryboardImagePrompt
       : generateStoryboardImageJson(currentProject);
 
-  const rawImageJson = commercial ? commercialImage(sourceImageJson) : sourceImageJson;
+  const rawImageJson = currentProject.categoryId === 'microdrama'
+    ? dramaImage(sourceImageJson, scenes, currentProject.characters)
+    : commercial ? commercialImage(sourceImageJson) : sourceImageJson;
   const panelCount = rawImageJson.grid_layout?.total_panels || scenes.length || 8;
   const isPlaybook = panelCount !== 9;
   const expectedDurationSec = parseDurationSeconds(
@@ -250,7 +252,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         ...rawImageJson,
         panels: rawImageJson.panels.map((p, idx) => ({
           ...p,
-          time_hint: scenes[idx]?.beats?.length ? scenes[idx].timeHint : `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
+          time_hint: scenes[idx]?.beats?.length ? p.time_hint : `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
         })),
       }
     : rawImageJson;
@@ -264,7 +266,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   // A saved timeline can have valid timestamps while containing audio from another story.
   const rawVideoJson: StoryboardVideoPromptJSON =
     hasActiveMicrodramaScenes
-      ? generateStoryboardVideoJson(currentProject, masterImageJson)
+      ? generateStoryboardVideoJson(currentProject, masterImageJson, {durationOverride:expectedDurationSec})
       : typeof currentProject.masterStoryboardVideoPrompt === 'object' &&
         currentProject.masterStoryboardVideoPrompt &&
         Array.isArray(currentProject.masterStoryboardVideoPrompt.timeline) &&
@@ -273,13 +275,15 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
         : generateStoryboardVideoJson(currentProject, masterImageJson);
 
   const masterVideoJson: StoryboardVideoPromptJSON = hasActiveMicrodramaScenes
-    ? dramaVideo(rawVideoJson, scenes)
+    ? rawVideoJson.timeline[0]?.shots ? rawVideoJson : dramaVideo(rawVideoJson, scenes, currentProject.characters)
     : synchronizeVideoJsonDuration(
     commercial ? commercialVideo({ ...rawVideoJson, category_id: currentProject.categoryId }) : rawVideoJson,
     expectedDurationSec,
     panelCount
   );
 
+  const dramaReport = hasActiveMicrodramaScenes
+    ? validateDrama(masterVideoJson, scenes, currentProject.characters) : null;
   const activeVisualStyle = (currentProject.selectedIdea?.visualStyle ||
     currentProject.contextProfile?.visualStyle ||
     'cinematic_realistic') as VisualStyle;
@@ -2088,6 +2092,22 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                     </Button>)}
                   </div>
                 </div>
+
+                {dramaReport && (
+                  <details className="rounded-xl border border-line bg-paper p-3 text-xs text-ink">
+                    <summary className="cursor-pointer font-semibold">
+                      Validasi dialog · {dramaReport.panels} panel · {dramaReport.shots} shot · {dramaReport.turns} ucapan
+                      {dramaReport.issues.length > 0 && <span className="ml-2 text-amber-800">{dramaReport.issues.length} perlu diperiksa</span>}
+                    </summary>
+                    {dramaReport.issues.map((issue, i) => <p className="mt-2 text-amber-800" key={i}>{issue}</p>)}
+                    <p className="my-2">Perkiraan waktu bicara mengikuti panjang ucapan, cara penyampaian dan jeda. Durasi dan dialog asli tetap dipertahankan.</p>
+                    <ol className="max-h-52 overflow-auto tabular-nums">
+                      {dramaReport.cues.map((cue, i) => (
+                        <li key={i} className="py-1">Panel {cue.panel} · Shot {cue.shot} · {cue.speaker || 'Pembicara belum diketahui'} · {cue.start == null ? 'Periksa durasi' : cue.start + '–' + cue.end + ' dtk'}</li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
 
                 {masterVideoJson.continuous_shot_spec && (
                   <div className="p-3.5 rounded-xl bg-[#fbf7f2] border border-cinema-accent/35 space-y-2 text-xs">

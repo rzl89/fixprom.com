@@ -745,10 +745,10 @@ export async function developStoryFromIdea(
             ? { age: Math.round(Number(c.age)) }
             : {}),
           role: c.role || (idx === 0 ? 'Protagonis Utama' : 'Protagonis Pendukung'),
-          appearance: c.appearance || 'Karakter utama dengan penampilan khas.',
-          clothing: c.clothing || 'Kostum kanonis karakter.',
+          appearance: c.appearance || (isMicrodramaCategory ? '' : 'Karakter utama dengan penampilan khas.'),
+          clothing: c.clothing || (isMicrodramaCategory ? '' : 'Kostum kanonis karakter.'),
           personality: c.personality || 'Ekspresif dan berkarakter kuat.',
-          voiceStyle: c.voiceStyle || 'Bicara alami dan ekspresif.',
+          voiceStyle: c.voiceStyle || (isMicrodramaCategory ? '' : 'Bicara alami dan ekspresif.'),
           ...(idx === 0 && effectiveModelImage
             ? { photoReference: effectiveModelImage }
             : idx === 1 && effectiveCoStarImage
@@ -759,7 +759,7 @@ export async function developStoryFromIdea(
             : [`Karakter ${idx + 1} kanonis`, 'Kostum konsisten antar panel'],
           ...(typeof c.englishAnchor === 'string' && c.englishAnchor.trim()
             ? { englishAnchor: c.englishAnchor.trim() }
-            : idx === 0 && typeof pkg.imagePromptJson?.global_consistency?.anchor_description === 'string'
+            : !isMicrodramaCategory && idx === 0 && typeof pkg.imagePromptJson?.global_consistency?.anchor_description === 'string'
             ? { englishAnchor: pkg.imagePromptJson.global_consistency.anchor_description }
             : {}),
         });
@@ -981,7 +981,7 @@ export async function developStoryFromIdea(
 
         const validationReport: StoryboardValidationReport = validateStoryboardPackage(
           imagePromptJson,
-          videoPromptJson
+          videoPromptJson, scenes, parsedCharacters
         );
 
         const rawPlanSummary: string[] = Array.isArray(pkg.planSummary)

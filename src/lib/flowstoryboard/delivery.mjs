@@ -2,18 +2,6 @@
 const list = (x) => (Array.isArray(x) ? x : []);
 const string = (...items) => items.find((x) => typeof x === 'string' && x.trim())?.trim() || '';
 const fields = (s, keys) => Object.fromEntries(keys.split(' ').map((k) => [k, string(s[k])]));
-function splitLine(t) {
-  let words = t.line.split(/\s+/);
-  const parts = [];
-  while (words.length > 14) {
-    let n = 14;
-    while (n > 6 && !/[.!?,…]$/.test(words[n - 1])) n--;
-    parts.push({ ...t, line: words.splice(0, n === 6 ? 14 : n).join(' ') });
-    t = { ...t, gesture: '' };
-  }
-  return [...parts, { ...t, line: words.join(' ') }];
-}
-
 function expand(rows, count, drama) {
   const source = rows.slice();
   for (let i = 0; rows.length < count; i++) {
@@ -59,19 +47,18 @@ export function fitDrama(input, count, previous) {
     for (const b of list(s.beats).length ? s.beats : [s]) {
       if (!b) continue;
       const turns = [];
-      for (const t of list(b.turns).length ? b.turns : [{ speaker: b.dialogueSpeaker, line: b.dialogue }]) {
-        const line = string(t?.line, t?.text, t).replace(/^(?:\[[^\]]+\]\s*)+/, '');
+      const explicitTurns = list(b.turns);
+      for (const t of explicitTurns.length ? explicitTurns : [{ speaker: b.dialogueSpeaker, line: b.dialogue }]) {
+        const raw = string(t?.line, t?.text, t);
+        const line = raw.replace(/^(?:\[[^\]]+\]\s*)+/, '');
         if (!line) continue;
-        const name = string(
-          t?.speaker,
-          b.dialogueSpeaker,
-          characters[0]?.name,
-          previous?.lockedCharacters?.[0]?.name,
-          'Tokoh',
-        );
+        const prefix = !explicitTurns.length && line.match(/^([^:"“\n]{1,64}):\s*["“]/);
+        const name = string(t?.speaker, b.dialogueSpeaker, prefix?.[1]);
         const key = name.toLowerCase();
-        if (!cast.has(key)) cast.set(key, { name, englishAnchor: name });
-        turns.push(...splitLine({ speaker: cast.get(key).name, line, ...fields(t, 'gesture delivery') }));
+        if (name && !cast.has(key)) cast.set(key, { name, englishAnchor: name });
+        const spoken = prefix && prefix[1].trim() === name ? line.slice(prefix[0].length).replace(/["”]$/, '') : line;
+        const delivery = [raw.slice(0, raw.length - line.length).trim(), string(t.delivery)].filter(Boolean).join(' ');
+        turns.push({ speaker: name, line: spoken, gesture: string(t.gesture), delivery });
       }
       const action = string(
         b.action,
@@ -92,7 +79,7 @@ export function fitDrama(input, count, previous) {
         props: list(b.props).filter((x) => typeof x === 'string'),
         state: string(b.state, b.script?.state, action),
         visibleCharacters: list(b.visibleCharacters).filter((x) => typeof x === 'string'),
-        pauseSeconds: Math.max(0, Math.min(10, Number(b.pauseSeconds) || 0)),
+        pauseSeconds: Math.max(0, Number(b.pauseSeconds) || 0),
       });
     }
     if (beats.length)
