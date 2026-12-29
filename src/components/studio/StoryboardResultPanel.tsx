@@ -33,6 +33,8 @@ import {
   parseDurationSeconds,
   synchronizeVideoJsonDuration,
 } from '@/lib/flowstoryboard/video-duration.mjs';
+import { CharacterSheetPanel } from './CharacterSheetPanel';
+import { characterSheetsForProject } from '@/lib/flowstoryboard/character-sheet-export.mjs';
 import { buildVideoTextExport } from '@/lib/flowstoryboard/video-text-export.mjs';
 import { formatTtsExportLine } from '@/lib/flowstoryboard/category-defaults.mjs';
 import {
@@ -1419,6 +1421,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
     currentProject.categoryId
   );
   const activeStyleMeta = getVisualStyleById(activeVisualStyle);
+  const characterSheets = characterSheetsForProject(currentProject, activeStyleMeta.name);
 
   const continuousClipsPack = buildContinuousClipSegmentsPack({
     affiliateFormat: currentProject.selectedIdea?.affiliateFormat,
@@ -1973,6 +1976,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
           </div>
 
           <div className="lg:col-span-12 space-y-3 min-w-0">
+            <CharacterSheetPanel sheets={characterSheets} english={language === 'en'} copiedKey={copiedKey} onCopy={copyWithFeedback} />
             {isAffiliateCategory ? (
               <div className="flex items-center gap-1.5 p-1 rounded-xl bg-paper border border-paper-line">
                 <button

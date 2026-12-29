@@ -1009,25 +1009,30 @@ export function buildCharacterTurnaroundSheetPrompts({
   visualStyleLabel = '',
   hasModelImg = false,
   hasCoStarImg = false,
+  referenceLockMode = '',
+  allCharacters = false,
+  series = false,
 } = {}) {
   const isMicrodrama = isPrimaryMicrodramaCategory(categoryId);
-  const safeChars = Array.isArray(characters) ? (isMicrodrama ? characters : characters.slice(0, 4)) : [];
+  const safeChars = Array.isArray(characters) ? (isMicrodrama || allCharacters ? characters : characters.slice(0, 4)) : [];
   const normCultural = normalizeMicrodramaCulturalStylePreset(culturalStylePreset, categoryId);
   const isKDrama = isMicrodrama && normCultural === 'korean_drama_realistic';
-  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|ink|graphic novel|halftone|paper cutout|felt|diorama|faceless|illustration|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli)\b/i.test(
+  const isStylizedMedium = /\b(?:stickman|2d|anime|cartoon|ink|graphic novel|halftone|paper cutout|felt|diorama|faceless|illustration|3d[\s_-]?animation|pixar|claymation|webtoon|manhwa|ghibli|watercolor|gouache|oil painting|charcoal|sketch|manga|pixel art|rotoscope|low.poly|vector|cel animation|stop.motion|collage|motion graphic|stylized|artistic|animation)\b/i.test(
     `${categoryId} ${visualStyleLabel}`
   );
 
   const items = safeChars.map((ch, idx) => {
     const name = String(ch?.name || `Character ${idx + 1}`).trim();
     const role = String(ch?.role || (idx === 0 ? 'Lead Protagonist' : 'Co-Star / Supporting')).trim();
-    const hasPhotoLock = (idx === 0 && Boolean(hasModelImg)) || (idx === 1 && Boolean(hasCoStarImg));
-    const slotLabel =
+    const referenceSlot = /^(?:IMAGE_A|IMAGE_COSTAR|REF_CHARACTER_0[1-4])$/.test(String(ch?.referenceSlot || '')) ? ch.referenceSlot : idx===0 && hasModelImg ? 'IMAGE_A' : idx===1 && hasCoStarImg ? 'IMAGE_COSTAR' : '';
+    const hasPhotoLock = Boolean(referenceSlot);
+    const mappedSlot = referenceSlot === 'IMAGE_A' ? 'REF_CHARACTER_01' : referenceSlot === 'IMAGE_COSTAR' ? 'REF_CHARACTER_02' : referenceSlot;
+    const slotLabel = mappedSlot || (
       idx === 0
         ? 'REF_CHARACTER_01 (Pemeran Utama)'
         : idx === 1
         ? 'REF_CHARACTER_02 (Lawan Main / Antagonis)'
-        : `REF_CHARACTER_0${idx + 1} (Pendukung)`;
+        : `REF_CHARACTER_${String(idx + 1).padStart(2,'0')} (Pendukung)`);
 
     const rawAnchor = String(ch?.englishAnchor || '')
       .replace(/^\[IMAGE_[^\]]+\]\s*/i, '')
@@ -1035,8 +1040,8 @@ export function buildCharacterTurnaroundSheetPrompts({
       .trim();
 
     const identitySpec = isMicrodrama ? dramaIdentity(ch, idx) :
-      rawAnchor ||
       [
+        rawAnchor,
         name,
         ch?.age ? `approximate age ${ch.age}` : '',
         ch?.gender ? String(ch.gender) : '',
@@ -1049,19 +1054,27 @@ export function buildCharacterTurnaroundSheetPrompts({
         .filter(Boolean)
         .join(', ');
 
-    const nonHuman = isMicrodrama && /\b(robot|android|machine|animal|creature|hewan|makhluk|satwa|benda|automaton)\b/i.test([ch.role, ch.appearance, individualAnchor(ch)].join(' '));
+    const nonHuman = ['animal','stickman','object','subject'].includes(ch?.subjectKind) || (!ch?.subjectKind && (categoryId === 'animal-pet' || categoryId === 'stickman')) || (!ch?.subjectKind && isMicrodrama) && /\b(robot|android|machine|animal|creature|hewan|makhluk|satwa|benda|automaton)\b/i.test([ch.role, ch.appearance, individualAnchor(ch)].join(' '));
     const mediumPrefix = isStylizedMedium
       ? `Consistent stylized character turnaround reference sheet (${visualStyleLabel || 'expressive animation style'})`
       : isKDrama
       ? 'Ultra-realistic human, photorealistic contemporary South Korean live-action drama actor, authentic Korean facial proportions and natural Korean skin texture (strictly no anime, no cartoon, no plastic CGI)'
       : 'Ultra-realistic human, photorealistic live-action cinema actor, natural human facial proportions and realistic skin texture (strictly no anime, no cartoon, no plastic CGI)';
 
+    const adaptive = categoryId === 'time-travel' || referenceLockMode === 'face_only_adaptive' || (isMicrodrama && referenceLockMode !== 'face_and_outfit');
     const photoNote = hasPhotoLock
-      ? ` [Attached Reference Photo Identity Lock: preserve 100% exact facial bone structure, eye shape, skin tone, and hair/hijab identity from ${idx === 0 ? 'IMAGE_A' : 'IMAGE_COSTAR'} across every turnaround view and facial expression.]`
+      ? nonHuman
+        ? ` Attach ONLY the matching reference (${referenceSlot}); preserve visible species, silhouette, geometry, markings and colors, not human traits.`
+        : ` [Attached Reference Photo Identity Lock: preserve 100% exact facial bone structure, eye shape, skin tone, and hair/hijab identity from ${referenceSlot} across every turnaround view and facial expression. ${adaptive ? 'Reference face only; use the canonical storyboard wardrobe, appropriate to its era and setting, not the photo outfit.' : 'Keep the canonical matching wardrobe.'}]`
       : '';
+    const nonHumanRule = ch?.subjectKind === 'animal' || !ch?.subjectKind && categoryId === 'animal-pet'
+      ? 'Preserve species, breed, coat pattern, muzzle, eyes, ears, tail, natural paws and limb count; show front, three-quarter, profile and rear views plus species-appropriate expressions and poses. Never convert to a human face, hands or anatomy; disregard generic human placeholders; no invented accessories.'
+      : ch?.subjectKind === 'stickman' || !ch?.subjectKind && categoryId === 'stickman'
+      ? 'Preserve simple stick-figure proportions, head shape, line weight, marks, palette and silhouette; front, three-quarter, side and back with consistent drawn expressions. No realistic human skin, anatomy, hair or fingers unless established canon.'
+      : 'Show front, profile, three-quarter and rear views of ONLY the established subject. Preserve its exact silhouette, geometry, materials, palette, articulation and identifiers. If an object, show detail callouts, never facial expressions or human limbs; if a creature, retain its own anatomy. Do not invent missing features or extra actors.';
 
     const promptText = nonHuman
-      ? [visualStyleLabel, identitySpec, 'Match the storyboard silhouette, scale, materials, colors and articulation from front, side and rear. Keep only the features shown in the reference.'].filter(Boolean).join(' ')
+      ? ['Create ONE standalone subject/character reference sheet on a plain neutral background, no text labels or storyboard panels.', visualStyleLabel && 'Preserve selected medium: ' + visualStyleLabel, identitySpec, photoNote, nonHumanRule, series && 'Reuse this approved canon throughout all episodes; do not redesign returning subjects.'].filter(Boolean).join(' ')
       : [
       `${mediumPrefix}, full-body character turnaround sheet, front view, back view, left side view, right side view, walking pose, professional portrait, and 4 distinct facial expression callouts (happy facial expression, sad facial expression, angry facial expression, surprised facial expression).`,
       `Character Identity (${name}): ${identitySpec}.${photoNote}`,
@@ -1070,7 +1083,9 @@ export function buildCharacterTurnaroundSheetPrompts({
         ? 'Retain the exact drawn anatomy, line weight, palette, silhouette and material in every pose. Use the selected medium on a plain background with no labels.'
         : 'Mandatory Turnaround Continuity: natural human anatomy, 100% consistent facial identity across all angles and expressions, consistent hairstyle and hair color, consistent skin tone, consistent height and body proportions, consistent canonical costume and accessories, personality expressed naturally through posture.',
       isStylizedMedium ? '' : 'Studio Presentation: clean solid white studio background, even professional studio key and rim lighting, neutral standing turnaround poses alongside expression portraits, highly detailed natural texture, realistic expressive eyes, 8K production-ready character design reference sheet, zero text watermarks.',
-    ].join(' ');
+      series && 'Reuse this approved character canon throughout all episodes; do not redesign returning characters.',
+      'Create ONE standalone reference sheet for this character only; no other actors, no storyboard panels, no floating text or watermarks.',
+    ].filter(Boolean).join(' ');
 
     return {
       index: idx + 1,
