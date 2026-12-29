@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Fixprom Connect</title>
     <link rel="stylesheet" href="popup.css" />
-    <script src="popup.js" defer></script>
+    <script src="popup.js" type="module"></script>
   </head>
   <body>
     <main>
@@ -23,10 +23,18 @@
         >Verifikasi di Fixprom ↗</a
       >
       <form hidden autocomplete="off">
+        <label for="paste">Tempel konfigurasi proxy <span>· opsional</span></label>
+        <input
+          id="paste"
+          type="password"
+          placeholder="URL proxy, IP:port atau curl Webshare"
+          autocomplete="off"
+        />
         <div class="row">
           <label
-            >Jenis<select id="type">
-              <option>HTTP</option>
+            >Jenis<select id="type" required>
+              <option disabled value="">Pilih</option>
+              <option selected>HTTP</option>
               <option>HTTPS</option>
             </select></label
           >
