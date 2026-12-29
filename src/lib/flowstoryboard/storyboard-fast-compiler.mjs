@@ -1,3 +1,4 @@
+import { dramaIdentity, dramaLock, individualAnchor } from './drama-continuity.mjs';
 import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { shotNotes } from './screenplay.mjs';
 import { affiliateDirection, affiliateExclusions, applyAffiliateFormat } from './affiliate-video.mjs';
@@ -579,6 +580,7 @@ export function compileCanonicalStoryboardBlueprint(
     ? [...pkg.characters]
     : pkg.character && typeof pkg.character === 'object'
     ? [pkg.character]
+    : isMicrodrama ? []
     : subjectOnly ? [{name:idea?.title || 'Subjek', role:'Subjek utama', englishAnchor:direction.subject}]
     : [
         {
@@ -593,7 +595,7 @@ export function compileCanonicalStoryboardBlueprint(
         },
       ];
 
-  if ((isCharacterDialogueMode || (hasCoStarImg && !isAdOrAffiliate)) && baseRawChars.length < 2) {
+  if (!isMicrodrama && (isCharacterDialogueMode || (hasCoStarImg && !isAdOrAffiliate)) && baseRawChars.length < 2) {
     baseRawChars.push({
       name: 'Lawan Bicara',
       role: 'Karakter Pendamping / Lawan Main',
@@ -617,6 +619,18 @@ export function compileCanonicalStoryboardBlueprint(
     for (let cIdx = 0; cIdx < prevLockedChars.length; cIdx++) {
       const locked = prevLockedChars[cIdx];
       if (!locked) continue;
+      if (isMicrodrama) {
+        const match = baseRawChars.findIndex(c => c.name?.trim().toLowerCase() === locked.name?.trim().toLowerCase());
+        if (match < 0) baseRawChars.push({ ...locked });
+        else {
+          const current = baseRawChars[match];
+          baseRawChars[match] = { ...locked, ...current };
+          for (const key of ['appearance', 'clothing', 'englishAnchor', 'voiceStyle']) {
+            if (!current[key]) baseRawChars[match][key] = locked[key];
+          }
+        }
+        continue;
+      }
       if (!baseRawChars[cIdx]) {
         baseRawChars[cIdx] = { ...locked };
       } else {
@@ -631,7 +645,9 @@ export function compileCanonicalStoryboardBlueprint(
       }
     }
   }
-  const rawChars = baseRawChars;
+  const rawChars = isMicrodrama
+    ? baseRawChars.map(c => ({ ...c, englishAnchor: individualAnchor(c) }))
+    : baseRawChars;
 
   const lockPrefix = hasModelImg
     ? mediaRule.mediaMode === 'location_scene'
@@ -667,13 +683,17 @@ export function compileCanonicalStoryboardBlueprint(
       }${rawChars[1]?.clothing ? ` Canonical wardrobe locked across all ${isMicrodrama ? 'Microdrama ' : ''}shots: ${String(rawChars[1].clothing).trim()}.` : ''}`
     : '';
 
-  const combinedAnchor = `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
+  const combinedAnchor = isMicrodrama ? dramaLock(rawChars) : `${baseEnglishAnchor}${secondaryEnglishAnchor}`.trim();
   const canonicalAnchor =
     lockPrefix && !combinedAnchor.includes('IMAGE_A')
       ? `${lockPrefix}${combinedAnchor}`
       : combinedAnchor;
 
-  const normalizedCharacters = rawChars.map((ch, idx) => ({
+  const normalizedCharacters = rawChars.map((ch, idx) => isMicrodrama ? {
+    ...ch,
+    consistencyAnchors: [...new Set((Array.isArray(ch.consistencyAnchors) ? ch.consistencyAnchors : [])
+      .filter(value => !/^WARDROBE LOCK:/i.test(value))), ...(ch.clothing ? [`WARDROBE LOCK: ${ch.clothing}`] : [])],
+  } : ({
     ...ch,
     name: ch?.name || (idx === 0 ? 'Protagonis Utama' : `Karakter ${idx + 1}`),
     role: ch?.role || (idx === 0 ? 'Protagonis Utama' : 'Karakter Pendukung'),
@@ -681,14 +701,8 @@ export function compileCanonicalStoryboardBlueprint(
     clothing: ch?.clothing || 'Busana kanonis konsisten.',
     personality: ch?.personality || 'Ekspresif dan natural.',
     voiceStyle: ch?.voiceStyle || 'Intonasi natural dan jelas.',
-    consistencyAnchors: [
-      ...(Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length > 0
-        ? ch.consistencyAnchors
-        : ['Identitas visual konsisten antar panel']),
-      ...(String(categoryId || '').trim().toLowerCase() === 'microdrama' && ch?.clothing
-        ? [`WARDROBE LOCK: ${String(ch.clothing).trim()}`]
-        : []),
-    ],
+    consistencyAnchors: Array.isArray(ch?.consistencyAnchors) && ch.consistencyAnchors.length
+      ? ch.consistencyAnchors : ['Identitas visual konsisten antar panel'],
     englishAnchor: idx === 0 ? canonicalAnchor : ch?.englishAnchor || undefined,
   }));
 
@@ -940,7 +954,8 @@ export function compileCanonicalStoryboardBlueprint(
     const stillDirection = fight ? ' Opening pose: ' + fight.start + '.' : travelState ? ` EVENT STATE: ${travelState.still}${suppliedState ? ' Exact opening physical state: ' + suppliedState.start + '.' : ''}` : '';
     const motionDirection = fight ? ' Begin with ' + fight.start + '. Finish with ' + fight.end + '.' : travelState ? ` EVENT STATE: ${travelState.motion}${suppliedState ? ' Physical start: ' + suppliedState.start + '. Physical end: ' + suppliedState.end + '.' : ''}` : '';
     const hostPov = isTimeTravelVlog && (effectiveCameraMode === 'first_person_pov' || angle.startsWith('Eye-level POV'));
-    const visibleSubject = hostPov ? 'host behind lens, no host face, hands or sleeve at frame edge only' : canonicalAnchor;
+    const visibleSubject = isMicrodrama && rawScene?.visibleCharacters?.length
+      ? rawScene.visibleCharacters.join(', ') : hostPov ? 'host behind lens, no host face, hands or sleeve at frame edge only' : canonicalAnchor;
     const imagePrompt =
       !isTravel && typeof rawScene?.imagePrompt === 'string' && rawScene.imagePrompt.trim().length > 35
         ? (subjectRefTag && !rawScene.imagePrompt.includes('IMAGE_')
@@ -1024,7 +1039,7 @@ export function compileCanonicalStoryboardBlueprint(
       continuityAnchors:
         Array.isArray(rawScene?.continuityAnchors) && rawScene.continuityAnchors.length > 0
           ? rawScene.continuityAnchors
-          : normalizedCharacters[0].consistencyAnchors,
+          : normalizedCharacters[0]?.consistencyAnchors || [],
       imagePrompt: isAdOrAffiliate ? `${imagePrompt} ${PRODUCT_CONTINUITY} No added labels or panel numbers.` : imagePrompt,
       videoPrompt: isAdOrAffiliate ? `One full-screen shot. ${videoPrompt} ${PRODUCT_CONTINUITY} No grid or overlay text.` : videoPrompt,
       negativePrompt: mergeVisualExclusions(negativePrompt, sceneNegativeBase,
@@ -1172,7 +1187,7 @@ export function compileCanonicalStoryboardBlueprint(
     {
       id: 'REF_CHARACTER_01',
       ...(hasModelImg ? { source_image: 'IMAGE_A (Uploaded Visual Reference)' } : {}),
-      description: canonicalAnchor,
+      description: isMicrodrama && rawChars.length ? dramaIdentity(primaryChar) : canonicalAnchor,
       used_in_panels: panelNums,
     },
   ];

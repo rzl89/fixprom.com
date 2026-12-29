@@ -766,7 +766,11 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
 export function synchronizeVideoJsonDuration(videoJson, totalSecondsInput, panelCountInput) {
   if (!videoJson || typeof videoJson !== 'object') return videoJson;
 
-  if (videoJson.category_id === 'microdrama' && videoJson.timeline?.[0]?.shots && Number(videoJson.duration_seconds) === parseDurationSeconds(totalSecondsInput)) return videoJson;
+  // Scripted shots carry absolute edit points. Expose a changed target for validation without redistributing them.
+  if (videoJson.category_id === 'microdrama' && videoJson.timeline?.[0]?.shots) {
+    const target = parseDurationSeconds(totalSecondsInput, videoJson.duration_seconds);
+    return target === videoJson.duration_seconds ? videoJson : { ...videoJson, duration_seconds: target };
+  }
   const existingTimeline = Array.isArray(videoJson.timeline) ? videoJson.timeline : [];
   const resolvedPanelCount =
     panelCountInput ||

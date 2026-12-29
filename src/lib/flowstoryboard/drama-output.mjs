@@ -1,16 +1,25 @@
-import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
+import { dramaIdentity, dramaLock, shotDirection, visualAction } from './drama-continuity.mjs';
+import { panelRange, validateDrama } from './drama-validation.mjs';
+export { dramaLock } from './drama-continuity.mjs';
+export { validateDrama } from './drama-validation.mjs';
+import { dramaVideoNegative, dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 const text = v => typeof v === 'string' ? v.trim() : '';
 export function moments(scene) {
   if (scene.beats?.length) return scene.beats;
-  const raw = text(scene.dialogue || scene.voiceoverLine).replace(/^(?:\d+\.\s*)?(?:\[[^\]]+\]\s*)+/, '');
-  const prefix = raw.match(/^([^:]{1,64}):\s*/);
-  const line = raw.slice(prefix?.[0].length || 0).replace(/^["“]|["”]$/g,'');
+  const raw = text(scene.dialogue || scene.voiceoverLine);
+  const turns = raw.split(/\r?\n(?=[^:\n]{1,64}:\s*["“])/).filter(Boolean).map(part => {
+    const value = part.replace(/^(?:\d+\.\s*)?(?:\[[^\]]+\]\s*)+/, '');
+    const prefix = value.match(/^([^:\n]{1,64}):\s*/);
+    const hasPrefix = prefix && (!scene.dialogueSpeaker || prefix[1] === scene.dialogueSpeaker || /^["“]/.test(value.slice(prefix[0].length)));
+    const line = (hasPrefix ? value.slice(prefix[0].length) : value).replace(/^["“]([\s\S]*)["”]$/, '$1');
+    return { speaker:hasPrefix ? prefix[1] : scene.dialogueSpeaker || '', line, delivery:scene.script?.delivery };
+  });
   return [{ ...scene.script, title:scene.script?.title || scene.beatTitle,
     place:scene.location?.description, time:scene.location?.timeOfDay,
     action:scene.action||scene.summary||scene.characterActions, reaction:scene.reaction,
     englishAction:scene.englishAction, props:scene.props,
     camera:scene.script?.camera || [scene.camera?.shot,scene.camera?.movement].filter(Boolean).join(', '),
-    turns:line?[{speaker:scene.dialogueSpeaker||prefix?.[1]||'',line,delivery:scene.script?.delivery}]:[] }];
+    englishSfx:scene.englishSfx, turns }];
 }
 export function scriptText(project, production=false) {
   const ep=project.activeEpisodeNumber||project.episodicConfig?.episodeNumber||1;
@@ -41,21 +50,93 @@ export function scriptText(project, production=false) {
   return lines.join('\n').trim();
 }
 
-export function dramaVideo(base, scenes) {
-  const {voiceover, ...sound}=base.audio_design||{};
-  const timeline=scenes.map((s,i)=>{
-    const beats=moments(s);
-    return {frame_ref:'panel '+(i+1),time:beats[0].start!=null?beats[0].start+'s-'+beats.at(-1).end+'s':base.timeline?.[i]?.time,
-      action:beats.map(b=>[b.englishAction||b.action,b.directionEn].filter(Boolean).join(' ')).join(' '),
-      camera_move:beats[0].camera, transition_to_next:beats.at(-1).transition,
-      audio:beats.map(b=>b.englishSfx||b.sfx).filter(Boolean).join(' '),
-      shots:beats.map(b=>({action:b.englishAction||b.action, direction:b.directionEn, duration_seconds:b.end!=null?Number((b.end-b.start).toFixed(2)):undefined,
-        sound:b.englishSfx||b.sfx,dialogue:b.turns}))};
+const task = 'Use panels in order as references only. Fill the frame with one continuous cinematic scene at a time. Match blocking, gaze, screen direction, scale, light, prop state and costume across cuts unless the script changes them. Follow the specified camera and transitions. Keep speakers and story details visible as framed. Match unspecified features to the storyboard. ' + DRAMA_TEXT_RULE + ' Do not translate lettering or invent list entries, names, dates or numbers.';
+
+const speech = 'Foreground character dialogue. Speak only shots[].dialogue[].line verbatim, in order, with the supplied language, accent and delivery. Sync lips only on the visible named speaker, respecting their anatomy. Never invent a mouth. Listeners react silently. Never read speaker labels, directions or gestures. Respect pauses and scripted interruptions. Allow natural turns without unscripted overlap or clipping.';
+
+function dramaSound(audio = {}) {
+  const { voiceover: _voiceover, dialogue_for_cinematic: _excerpt, ...sound } = audio;
+  const layers = String(sound.sfx_layers || '').replace(/ — Dynamic mix: foreground (?:crisp environmental )?Foley during speech pauses; duck background bed -8 dB beneath spoken VO\.$/i, '');
+  const mix = 'Match ambience to location, Foley to visible contact and SFX to shot cues. Duck music by about 8 dB during dialogue. Leave clean audio tails.';
+  const custom = layers.replace(/spoken VO/gi, 'character dialogue')
+    .replace(/^Crisp Foley: footsteps, kinetic impacts, environment ambience$/, 'Environment ambience. Footsteps and impacts only when visible.');
+  return { ...sound, sfx_layers: custom.includes(mix) ? custom : [custom, mix].filter(Boolean).join(' '), dialogue: speech };
+}
+
+export function dramaVideo(base, scenes, characters = []) {
+  let previousSetting = [];
+  const timeline = scenes.map((scene,i) => {
+    const beats = moments(scene);
+    const first = beats[0], last = beats.at(-1);
+    const time = first.start != null && last.end != null ? first.start + 's-' + last.end + 's' : base.timeline?.[i]?.time;
+    const [start,end] = panelRange(time) || [];
+    const shots = beats.map(b => ({
+      action: visualAction(b),
+      direction: shotDirection(b, beats.length > 1),
+      duration_seconds: Number.isFinite(b.start) && Number.isFinite(b.end)
+        ? Number((b.end - b.start).toFixed(6))
+        : beats.length === 1 && end > start ? Number((end-start).toFixed(6)) : undefined,
+      sound: b.englishSfx || b.sfx || '',
+      dialogue: b.turns || [],
+    }));
+    const setting = [...new Set([...beats.flatMap(b => [b.place, b.time]), scene.lighting].filter(Boolean))];
+    const props = [...new Set(beats.flatMap(b => Array.isArray(b.props) ? b.props : []))];
+    const context = [...setting.filter(value => !previousSetting.includes(value)), props.join(', '), scene.englishEquipment,
+      scene.fightState && [scene.fightState.start, scene.fightState.end].filter(Boolean).join(' → ')].filter(Boolean);
+    previousSetting = setting;
+    const actions = beats.filter((b,j) => b.action && b.action !== shots[j].action).map(b => b.action);
+    return {
+      frame_ref: 'panel ' + (i + 1), time,
+      action: [...context, ...(actions.length ? actions : shots.map(s => s.action))].join(' / '),
+      camera_move: first.camera || '', transition_to_next: last.transition || '',
+      audio: shots.map(s => s.sound).filter(Boolean).join(' '), shots,
+    };
   });
-  return {category_id:'microdrama',task:'Use each storyboard frame as a reference in order. Only the named speaker articulates each line. Keep gestures and delivery cues silent. ' + DRAMA_TEXT_RULE,
-    aspect_ratio:base.aspect_ratio,style:base.style,duration_seconds:base.duration_seconds,dialogue_mode:'character_dialogue',
-    dialogue_language:base.dialogue_language,negative_prompt:dramaTextNegative('microdrama',base.negative_prompt),consistency_lock:base.consistency_lock,
-    audio_design:{...sound,dialogue:'Use the exact exchanges in shots, including pauses, interruptions and silent reactions.'},timeline};
+  return {
+    category_id: 'microdrama', task, aspect_ratio: base.aspect_ratio, style: base.style,
+    duration_seconds: base.duration_seconds, dialogue_mode: 'character_dialogue',
+    dialogue_language: base.dialogue_language, negative_prompt: dramaVideoNegative(base.negative_prompt),
+    consistency_lock: dramaLock(characters, base.consistency_lock),
+    audio_design: dramaSound(base.audio_design), timeline,
+  };
+}
+
+export function dramaImage(image, scenes, characters) {
+  const previous = image.global_consistency?.anchor_description;
+  const lock = dramaLock(characters, previous);
+  const panels = image.panels.map((panel, i) => {
+    const beats = scenes[i]?.beats;
+    if (!beats?.length) return panel;
+    const cues = beats.map(visualAction);
+    const action = cues.join(' ');
+    let description = panel.description || '';
+    const visible = [...new Set(beats.flatMap(b => b.visibleCharacters || []))];
+    if (previous && previous !== lock) description = description.replaceAll(previous, () => visible.join(', ') || lock);
+    for (const beat of beats) {
+      if (beat.englishAction && visualAction(beat) !== beat.englishAction)
+        description = description.replaceAll(beat.englishAction, () => visualAction(beat));
+    }
+    description = description.split(DRAMA_TEXT_RULE).join('').trim();
+    for (const cue of new Set(cues.filter(Boolean))) {
+      const index = description.indexOf(cue);
+      if (index < 0) description += ' ' + cue;
+      else if (cue.length > 12) {
+        const end = index + cue.length;
+        description = description.slice(0, end) + description.slice(end).replaceAll(cue, '');
+      }
+    }
+    description = description.trim() + ' ' + DRAMA_TEXT_RULE;
+    const duration = beats.at(-1).end - beats[0].start;
+    return { ...panel, action, description:description.trim(),
+      ...(beats[0].camera ? { camera: beats[0].camera } : {}),
+      ...(Number.isFinite(duration) ? { time_hint: Number(duration.toFixed(6)) + 's' } : {}) };
+  });
+  return { ...image, panels, negative_prompt:dramaTextNegative('microdrama', image.negative_prompt),
+    global_consistency: { ...image.global_consistency, anchor_description:lock },
+    ingredients_references:image.ingredients_references?.map(ref => {
+      const index = Number(/^REF_CHARACTER_(\d+)$/.exec(ref.id)?.[1]) - 1;
+      return characters?.[index] ? { ...ref, description:dramaIdentity(characters[index], index) } : ref;
+    }) };
 }
 
 export function connectScript(pkg,draft){
@@ -65,19 +146,19 @@ export function connectScript(pkg,draft){
     s.dialogue=beats.flatMap(b=>b.turns).map(t=>t.speaker+': “'+t.line+'”').join('\n');
     s.voiceoverLine='';
     s.narration='';
-    s.videoPrompt=beats.map(b=>[b.englishAction,b.directionEn,b.englishSfx,...b.turns.map(t=>t.speaker+' says “'+t.line+'”')].join(' ')).join(' ');
+    s.videoPrompt=beats.map(b=>[visualAction(b),shotDirection(b, true),b.englishSfx,...b.turns.map(t=>t.speaker+' says “'+t.line+'”')].join(' ')).join(' ');
     s.timeHint=Number((beats.at(-1).end-beats[0].start).toFixed(2))+'s';
-    const panel = pkg.imagePromptJson.panels[i];
-    panel.time_hint=s.timeHint;
-    const actions = beats.map(b=>[b.englishAction,b.action].filter(Boolean).join(' ')).join(' ');
-    if (actions) {
-      panel.action = [panel.action, actions].filter(Boolean).join(' ');
-      panel.description = [panel.description,actions,DRAMA_TEXT_RULE].filter(Boolean).join(' ');
-    }
   });
-  pkg.videoPromptJson=dramaVideo(pkg.videoPromptJson,pkg.scenes);
-  const turns=pkg.scenes.flatMap(s=>s.beats.flatMap(b=>b.turns));
-  pkg.validationReport={...pkg.validationReport,microdramaDialogueTurns:turns.length,microdramaDialogueSpeakers:new Set(turns.map(t=>t.speaker)).size};
+  const characters = pkg.characters || draft.characters || [];
+  pkg.imagePromptJson = dramaImage(pkg.imagePromptJson, pkg.scenes, characters);
+  pkg.videoPromptJson = dramaVideo(pkg.videoPromptJson, pkg.scenes, characters);
+  const report = validateDrama(pkg.videoPromptJson, pkg.scenes, characters);
+  pkg.validationReport = { ...pkg.validationReport, timingTotal10s:report.timelineValid,
+    voiceoverRuleCompliant:report.timing, microdramaDialogueRuleCompliant:report.dialogueValid,
+    microdramaNoDialogueDropRuleCompliant:report.dialogueValid,
+    microdramaWardrobeRuleCompliant:characters.every(c => !c.clothing || pkg.videoPromptJson.consistency_lock.includes(c.clothing)),
+    microdramaDialogueTurns:report.turns, microdramaDialogueSpeakers:report.speakers,
+    microdramaQualityRuleCompliant:!report.issues.length, microdramaValidation:report };
   pkg.planSummary=[draft.title,draft.genre,draft.subgenre].filter(Boolean);
   return pkg;
 }
