@@ -66,6 +66,7 @@ export function buildVisionIdeasDirective(params?: {
 
 export function buildVisionStoryDirective(params?: {
   categoryId?: string;
+  subcategoryId?: string;
   isAdOrAffiliate?: boolean;
   hasModelImg?: boolean;
   hasProductImg?: boolean;

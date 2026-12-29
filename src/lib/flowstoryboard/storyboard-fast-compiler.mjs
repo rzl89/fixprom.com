@@ -3,6 +3,7 @@ import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { shotNotes } from './screenplay.mjs';
 import { affiliateDirection, affiliateExclusions, applyAffiliateFormat } from './affiliate-video.mjs';
 import { linkFightState, motionCue, visualExclusions, mergeVisualExclusions } from './visual-continuity.mjs';
+import { isAnimalHumanlike, animalHumanlikeLock } from './animal-humanlike.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { commercialImage, commercialVideo, PRODUCT_CONTINUITY } from './commercial-continuity.mjs';
 import { witnessShot, witnessContinuityAt, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from './time-travel-witness.mjs';
@@ -574,14 +575,15 @@ export function compileCanonicalStoryboardBlueprint(
   const lockMode = normalizeReferenceLockMode(referenceLockMode, categoryId);
 
   // 1. Normalize Characters & Canonical English Anchor
-  const direction = webDirection(categoryId);
+  const animalTheme = isAnimalHumanlike(categoryId, idea?.subcategoryId);
+  const direction = webDirection(categoryId, idea?.subcategoryId);
   const subjectOnly = direction && !isCharacterDialogueMode && !hasModelImg && !hasCoStarImg && !isMicrodrama;
   const baseRawChars = Array.isArray(pkg.characters) && pkg.characters.length > 0
     ? [...pkg.characters]
     : pkg.character && typeof pkg.character === 'object'
     ? [pkg.character]
     : isMicrodrama ? []
-    : subjectOnly ? [{name:idea?.title || 'Subjek', role:'Subjek utama', englishAnchor:direction.subject}]
+    : animalTheme || subjectOnly ? [{name:idea?.title || 'Subjek', role:'Subjek utama', englishAnchor:direction.subject}]
     : [
         {
           name: idea?.title || 'Protagonist',
@@ -605,7 +607,7 @@ export function compileCanonicalStoryboardBlueprint(
       voiceStyle: 'Warna suara kontras dengan karakter utama untuk dialog dua arah yang jelas.',
       consistencyAnchors: ['Identitas wajah & busana lawan bicara konsisten di seluruh panel interaksi'],
       englishAnchor:
-        hasCoStarImg && !isAdOrAffiliate
+        animalTheme ? 'Distinct fictional animal or story companion matching the scene and any supplied reference, never changing the main animal identity.' : hasCoStarImg && !isAdOrAffiliate
           ? '[IMAGE_COSTAR Co-Star Lock] Distinct secondary lead / scene partner matching uploaded second character photo with consistent facial identity and wardrobe across every shared frame.'
           : 'Distinct secondary conversation partner with contrasting wardrobe and consistent facial traits across every shared dialogue shot.',
     });
@@ -1256,6 +1258,11 @@ export function compileCanonicalStoryboardBlueprint(
 
   if (direction) {
     imagePromptJson.category_id = categoryId;
+    if (animalTheme) {
+      imagePromptJson.subcategory_id = idea.subcategoryId;
+      const anchor = imagePromptJson.global_consistency.anchor_description || '';
+      if (!anchor.includes(animalHumanlikeLock)) imagePromptJson.global_consistency.anchor_description = [anchor, animalHumanlikeLock].filter(Boolean).join(' ');
+    }
     imagePromptJson.camera_mode = effectiveCameraMode;
     imagePromptJson.speech_enabled = includeVoiceover;
     if (isTravel && preparedPanels.every(p => p.rawScene?.eventState)) imagePromptJson.event_state_plan = travelDrastic ? 'aftermath' : 'eyewitness';
@@ -1426,6 +1433,7 @@ export function compileCanonicalStoryboardBlueprint(
   const finalVideoPromptJson = {
     ...baseVideoPromptJson,
     category_id: categoryId,
+    ...(animalTheme ? { subcategory_id: idea.subcategoryId, consistency_lock: imagePromptJson.global_consistency.anchor_description } : {}),
     ...(isMicrodrama && expectedPanelCount > 1
       ? {
           task: `image-to-video, single continuous ${totalSec}-second sequential full-screen Microdrama built from the storyboard grid as a non-rendered visual reference, optimized for ${effectiveTargetModel}`,

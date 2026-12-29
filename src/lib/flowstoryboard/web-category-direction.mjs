@@ -1,5 +1,6 @@
 // Web Studio only. Each entry owns its creative decisions. Do not infer a category
 // from a topic, a panel count, a previous project or the presence of a photograph.
+import { animalHumanlikeDirection, isAnimalHumanlike } from './animal-humanlike.mjs';
 const entries = {
   'time-travel': {
     subject: 'Witness on site, with a fixed landmark and a physically plausible sightline to the event',
@@ -290,7 +291,8 @@ const entries = {
   },
 };
 
-export function webDirection(id) {
+export function webDirection(id, subcategoryId) {
+  if (isAnimalHumanlike(id, subcategoryId)) return animalHumanlikeDirection;
   return Object.hasOwn(entries, id) ? entries[id] : null;
 }
 

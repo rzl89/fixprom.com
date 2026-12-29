@@ -25,6 +25,7 @@ import {
   WHAT_IF_IDEA_GROUPS,
   WHAT_IF_IDEAS,
 } from '../../data/what-if-ideas.mjs';
+import { animalHumanlikeTheme, isAnimalHumanlike } from './animal-humanlike.mjs';
 import { webSubcategories } from './web-subcategories.mjs';
 
 export const VARIATION_AXES = Object.freeze({
@@ -295,8 +296,8 @@ export function getSharedTemplateIdeasForCategory(categoryId = '', lang = 'id') 
         id: `${id}::sub::${subId}`,
         groupId: `${id}__subcategories`,
         groupLabel: id,
-        label: String(subName),
-        description: String(subName),
+        label: isAnimalHumanlike(id, subId) && lang === 'en' ? animalHumanlikeTheme.nameEn : String(subName),
+        description: isAnimalHumanlike(id, subId) ? (lang === 'en' ? animalHumanlikeTheme.descriptionEn : animalHumanlikeTheme.description) : String(subName),
       })),
     },
   ];
@@ -324,6 +325,12 @@ function hashSeed(seed = '') {
 
 export function buildTemplateVariationDirective(categoryId = '', template = null, seed = '') {
   if (!template || typeof template !== 'object' || !template.label) return '';
+  if (categoryId === 'animal-pet' && template.id === 'animal-pet::sub::' + animalHumanlikeTheme.id) {
+    const choices = ['komedi profesi sehari-hari', 'drama emosional dan persahabatan', 'tarian dan gestur lucu', 'kegiatan rumah yang aman', 'peran profesi yang kreatif', 'kisah inspiratif atau haru'];
+    const focus = choices[hashSeed(seed || makeVariationSeed()) % choices.length];
+    return 'KONTEKS TEMPLATE WAJIB (animal-pet): ' + animalHumanlikeTheme.name + '. ' + animalHumanlikeTheme.description +
+      '\nARAHAN VARIASI UNIK [animal-humanlike]: Jika belum ada premis pengguna, eksplorasi satu aksi dalam ' + focus + '. Awali dengan aksi atau emosi yang langsung terlihat, kembangkan situasi secara koheren dan tutup sesuai mood cerita (lucu, sedih, haru atau inspiratif); jangan memaksakan dialog atau konflik antar manusia.';
+  }
   const archetype = resolveVariationArchetype(categoryId);
   const axes = VARIATION_AXES[archetype];
   const entries = Object.entries(axes);

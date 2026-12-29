@@ -152,3 +152,14 @@ it('keeps generator settings out of the form and falls back to Universal for an 
       .toBe('google-veo-3-1');
   }
 });
+
+it('keeps the exact human-like animal theme selected through review and confirmation', () => {
+  const id = 'animal-pet';
+  const theme = topics[id].find(t => t.id === 'animal-humanlike');
+  const step = run(id, { answers: { topic: theme.name, action:'storyboard', references:'skip' } }).structuredContent;
+  expect(step.stage).toBe('review');
+  expect(step.answers.subcategoryId).toBe(theme.id);
+  expect(run(id, step.choices[0].next.arguments).inputs).toMatchObject({
+    categoryId:id, subcategoryId:theme.id, subcatName:theme.name, renderImage:false,
+  });
+});

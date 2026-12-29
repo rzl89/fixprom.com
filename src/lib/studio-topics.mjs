@@ -1,4 +1,5 @@
 // Category IDs and labels for Node consumers. Verified against the Studio catalog in tests.
+import { animalHumanlikeTheme } from './flowstoryboard/animal-humanlike.mjs';
 export const topics = {
   "time-travel": [
     {
@@ -338,7 +339,8 @@ export const topics = {
     {
       "id": "animal-superhero",
       "name": "Jika Hewan Peliharaan Punya Misi Rahasia"
-    }
+    },
+    { id: animalHumanlikeTheme.id, name: animalHumanlikeTheme.name }
   ],
   "comedy-meme": [
     {

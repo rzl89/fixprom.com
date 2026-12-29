@@ -1,6 +1,7 @@
 import { dramaGrid } from './drama-grid.mjs';
 import { dramaTextNegative, DRAMA_TEXT_RULE } from './drama-text.mjs';
 import { affiliateDirection, affiliateExclusions } from './affiliate-video.mjs';
+import { isAnimalHumanlike, animalHumanlikeLock } from './animal-humanlike.mjs';
 import { webDirection } from './web-category-direction.mjs';
 import { getCategoryNegativePrompt } from './category-defaults.mjs';
 import { dramaReferences } from './drama-production.mjs';
@@ -155,7 +156,8 @@ export function buildStoryboardRenderPrompt({
     Number(imagePromptJson?.grid_layout?.total_panels) || rawPanels.length || 8;
   const totalPanels = normalizeSupportedPanelCount(rawTotalPanels, rawTotalPanels === 9);
   const isPlaybook8 = totalPanels !== 9;
-  const direction = webDirection(categoryId);
+  const animalTheme = isAnimalHumanlike(categoryId, imagePromptJson?.subcategory_id);
+  const direction = webDirection(categoryId, imagePromptJson?.subcategory_id);
   const travel = categoryId === 'time-travel';
 
   const style = compactText(
@@ -227,6 +229,7 @@ export function buildStoryboardRenderPrompt({
     ? travelDrastic
       ? [witnessDirection(normCamMode, totalPanels, { drastic: true }), postEventRule, travelPostEventDetail].filter(Boolean).join('\n')
       : [witnessDirection(normCamMode,totalPanels,{ lunar: lunarWitness }), momentDetails[ttLocation?.id], eventDirection(ttLocation?.id, travelContextText)].filter(Boolean).join('\n')
+    : animalTheme && normCamMode === 'auto' ? direction.camera
     : direction && normCamMode === 'cinematic_third_person' ? direction.camera
     : normCamMode === 'first_person_pov'
       ? 'CAMERA PERSPECTIVE LOCK (FIRST-PERSON EYE-LEVEL POV): Render EVERY panel strictly from first-person eye-level POV looking out through the protagonist’s own eyes (natural hands/forearms may enter the lower edge when interacting; NEVER show the POV owner from an external third-person angle!). Characters in the scene make direct eye contact with the camera lens.'
@@ -238,7 +241,9 @@ export function buildStoryboardRenderPrompt({
 
   const refDirectives = castLock ? [castLock] : [];
   if (hasModelImage) {
-    if (mediaRule.mediaMode === 'location_scene') {
+    if (animalTheme) {
+      refDirectives.push('UPLOADED ANIMAL IDENTITY LOCK (INPUT IMAGE 1): Preserve the exact species, breed, coat markings, eye color, muzzle, ears, paws, tail and accessory. ' + animalHumanlikeLock);
+    } else if (mediaRule.mediaMode === 'location_scene') {
       refDirectives.push(
         'UPLOADED LOCATION LOCK (INPUT IMAGE 1): Replicate the exact architecture, terrain, lighting mood, and color palette from Input Image 1 consistently across all panels.'
       );
@@ -277,7 +282,7 @@ export function buildStoryboardRenderPrompt({
       cameraMode: normCamMode,
     });
     refDirectives.push(
-      formatDirection ? 'Maintain the same creator and wardrobe whenever visible.' :
+      animalTheme ? animalHumanlikeLock : formatDirection ? 'Maintain the same creator and wardrobe whenever visible.' :
       travel ? 'Keep the host recognizable when visible. Show the physical response through posture, grip, gaze and clothing.' : `ACTING & CATEGORY CONTINUITY: Render expressive, candid mid-dialogue facial expressions and accurate eye-lines in every panel without stiff posed smiles in full fidelity to "${style}". ${specNoImg.isolationGuardrailEn}`
     );
   }
@@ -296,7 +301,7 @@ export function buildStoryboardRenderPrompt({
     refDirectives.push(
       [
         `UPLOADED CO-STAR / 2ND CHARACTER ANATOMICAL IDENTITY LOCK (INPUT IMAGE ${coStarImgIdx} = SECONDARY LEAD / ANTAGONIST / SCENE PARTNER — REF_CHARACTER_02):`,
-        isStylized
+        animalTheme ? 'Preserve the actual identity and anatomy of the secondary reference, including species and markings if it is an animal; never merge it with the protagonist.' : isStylized
           ? `- Translate recognizable facial traits, hairstyle/hijab, glasses, and color cues from Input Image ${coStarImgIdx} faithfully into the selected stylized art style (${style}) for Character 2.`
           : `- Lock 100% recognizable facial bone structure, eye shape, nose bridge, jawline, skin tone, and hair/hijab identity from Input Image ${coStarImgIdx} for Character 2.`,
         `- STRICT ANTI-FACE-MERGE & ANTI-SWAP GUARDRAIL: Whenever Character 1 (Protagonist) and Character 2 (Input Image ${coStarImgIdx}) appear in the same two-shot or across shot-reverse-shot panels, keep BOTH facial identities 100% anatomically distinct—NEVER blend, average, or swap faces between Character 1 and Character 2!`,
@@ -310,7 +315,7 @@ export function buildStoryboardRenderPrompt({
       (hasCoStarImage && mediaRule.mediaMode !== 'commercial_ad' ? 1 : 0) +
       1;
     refDirectives.push(
-      travel ? `Use Input Image ${prodImgIdx} for period location, artifact or background continuity only.` : `UPLOADED PRODUCT/OBJECT LOCK (INPUT IMAGE ${prodImgIdx}): Render the exact product packaging, shape, material, colors, and brand silhouette from Input Image ${prodImgIdx}${productBrandName ? ` (${productBrandName})` : ''} consistently without distorting proportions.`
+      animalTheme ? `Use Input Image ${prodImgIdx} as the supplied safe prop or scene reference; retain its shape and position consistently.` : travel ? `Use Input Image ${prodImgIdx} for period location, artifact or background continuity only.` : `UPLOADED PRODUCT/OBJECT LOCK (INPUT IMAGE ${prodImgIdx}): Render the exact product packaging, shape, material, colors, and brand silhouette from Input Image ${prodImgIdx}${productBrandName ? ` (${productBrandName})` : ''} consistently without distorting proportions.`
     );
   }
 
@@ -340,6 +345,7 @@ export function buildStoryboardRenderPrompt({
     const actingTag = dramaBeats
       ? [dramaBeats[0].turns?.[0]?.speaker && 'Active speaker if visible — ' + dramaBeats[0].turns[0].speaker,
         dramaBeats[0].reaction, 'Respect the reference anatomy and keep listeners silent.'].filter(Boolean).join(' ')
+      : animalTheme ? 'Expressive species anatomy and continuous paw/body pose; no human teeth or speech-mouth shapes.'
       : !travel && direction && (categoryId!=='microdrama' && !sc?.dialogue)
       ? '' : view?.pov ? 'Host behind lens. Show the event unobstructed, no host portrait.' : [
       emotionCue ? `Emotion: ${emotionCue}` : null,
