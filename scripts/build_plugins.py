@@ -21,7 +21,7 @@ description: Authenticated Fixprom FlowStoryboard-Pro MCP chat workflow v2.15 wi
    - `start_flowstoryboard` / `start_product_ad` *(returns guided choices in chat)*
    - `product_ad_list_models` / `product_ad_recommend_models`
    - `list_categories` / `list_visual_styles` / `list_time_travel_locations`
-   - `generate_viral_ideas` *(1–5 ideas per batch)*
+   - `generate_viral_ideas` *(10 ideas per batch)*
    - `flowstoryboard_prepare_blueprint` / `flowstoryboard_pro` *(Fixprom blueprint; chat host creates JSON and handles native rendering)*
    - Keep all AI generation in the host chat account. Never offer a paid fallback or mention pricing.
    - `flowstoryboard_build_timeline`, `flowstoryboard_build_negative_prompts`, `flowstoryboard_validate`
@@ -31,9 +31,8 @@ description: Authenticated Fixprom FlowStoryboard-Pro MCP chat workflow v2.15 wi
    - **NEVER** simulate, reconstruct, or generate 9-panel JSON storyboards, negative prompts, or Fixprom outputs from memory when server authentication fails or is absent.
 
 ## Chat workflow
-- Call `start_flowstoryboard` (or `start_product_ad` for product ads). For a generic start, call start_flowstoryboard without arguments and show only its two entry choices: Produk Affiliate & Iklan or the current number of viral idea categories. Show only choices from the selected path and continue through the returned tool and arguments. Use native client choices if supported; otherwise use brief chat labels. Do not render an interactive widget.
-- Do not re-ask a category or preference the user already supplied. For an open-ended request, offer the category and the next action in chat before generating.
-  2. **UNIFIED PARAMETER + USER BRIEF LOCK (PRIORITY #1):** Whenever the user selects `subcategoryId` / `subcatName`, `tropeArchetype`, `cliffhangerStyle`, and/or types a custom description (`premise` / `topic`), forward ALL of them intact to `generate_viral_ideas` and `flowstoryboard_pro` (and forward `dialoguePsychology` — `auto`, `escalating_curious_to_panic`, `panic_urgent`, `fear_dread`, `awe_wonder`, `curious_puzzled` — to `flowstoryboard_pro` for `time-travel`, `mystery-horror`, `what-if`, and `microdrama`) so user choices and typed description fuse seamlessly as Priority #1.
+1. Call `start_flowstoryboard` without arguments for a generic start. Show the returned choices for Affiliate Vlog UGC, Iklan Cinematic Professional and Kategori Ide Konten Viral. Follow choices.next. For viral, show the active categories.
+2. Present the complete parameter form in one widget or a single numbered chat message. Preserve supplied values including cameraMode, dialoguePsychology, tropeArchetype and cliffhangerStyle in answers. Send submitted=yes in answers. Follow the returned step. Write exactly 10 numbered ideas or 10 variations of the user's premise in the selected genre. Wait for selection. Use resume.arguments with answers.ideaNumber and answers.selectedIdea. Request photos only after selection. Keep attachments in the host and pass short descriptions only.
   3. **CATEGORY ENGINE RULES SYNC (DEC 2026):**
      - `what-if`: Unlimited Infinite-Probability & immersive lived-in scenes with real humans (zero textbook physics/molecule diagrams).
      - **14 Storytelling categories** (`time-travel`, `microdrama`, `relatable-animated`, etc.): Pure high-dopamine "wow" narrative honoring chosen camera format (`vlog_host`, `first_person_pov`, or `cinematic_third_person`) — zero rigid academic research limits.
@@ -41,13 +40,13 @@ description: Authenticated Fixprom FlowStoryboard-Pro MCP chat workflow v2.15 wi
      - `stickman`: Default to zero-dialogue expressive visual pantomime (`dialogueMode: "none"`) unless the user requests voiceover.
      - `affiliate-marketing`: Focus strictly on honest product proof, features, creator voiceover, and conversion CTA (no fictional storytelling subplots).
   4. **STRICT NO-AUTO-SKIP RULE:** If the user only chose a group name (e.g., `B. Storytelling & Hiburan Viral`) without selecting a specific `categoryId`, **NEVER** auto-pick or guess a single category and **NEVER** call `generate_viral_ideas` or `flowstoryboard_pro` prematurely!
-  5. Follow the returned questions and review. For products collect settings before name and product photo. Model and verified benefits are optional. After Buat Sekarang use only native account tools for storyboard images, then Video JSON and one prompt per segment. Follow the returned adaptive plan and speech limits. Explain unavailable image generation and supply a safe image prompt instead. Never use Fixprom AI. Stop here for products. All remaining template rules apply only to noncommercial storyboards.
+  5. Show the complete review with SETUJUI PRODUKSI, UBAH PARAMETER, GANTI IDE and UBAH REFERENSI. Send confirmReview only for explicit approval of the latest review. Changes invalidate approval. Use only the current chat account. Deliver only selected formats. For products follow the returned segment plan and speech limits. Apply the following checks internally to applicable noncommercial templates.
 - **DETERMINISTIC VALIDATOR & CANONICAL ANCHOR SYNC (`0 Gagal, 0 Peringatan`):**
   - Always copy `global_consistency.anchor_description` **verbatim** at the beginning of all 9 `image_json.panels[].description` entries, into `video_json.consistency_lock`, and at the beginning of all 9 `video_json.timeline[].action` entries.
   - Keep `templates.image_json.negative_prompt` and `templates.video_json.negative_prompt` from `flowstoryboard_prepare_blueprint` verbatim without stripping base/style/language clauses.
-  - When calling `flowstoryboard_validate`, pass `duration_preset` (`"5s"|"10s"|"15s"|"30s"|"60s"`), `style_code` (`"01"`..`"26"`), `voiceover_language` (`"ID"|"EN"|"NONE"`), and `category_id` (e.g. `"scenic-aesthetic"`), then output the returned `canonical_image_json` and `canonical_video_json` as the final validated JSON blocks.
+  - When calling `flowstoryboard_validate`, pass `duration_preset` (`"5s"|"10s"|"15s"|"30s"|"60s"`), `style_code` (`"01"`..`"26"`), `voiceover_language` (`"ID"|"EN"|"NONE"`), and `category_id` (e.g. `"scenic-aesthetic"`), then use the returned `canonical_image_json` and `canonical_video_json` as the final validated JSON blocks.
 - **PAIRED PER-PANEL PROMPTS (`PANEL 01`–`PANEL 09`: IMAGE + VIDEO + VOICEOVER + NEGATIVE PROMPTS):**
-  - In addition to **CODE BLOCK 1** (`image_json` 9-panel grid) and **CODE BLOCK 2** (`video_json`), **ALWAYS** present the complete per-panel prompts for **`PANEL 01` through `PANEL 09`**, where each panel includes: **(1) Single-Frame Image Prompt** (with verbatim character/subject anchor & panel-to-panel continuity bridge), **(2) Image Negative Prompt**, **(3) Image-to-Video Prompt** (referencing that panel's generated image), **(4) Voiceover & Audio/SFX**, and **(5) Video Negative Prompt**.
+  - Only when selected, present the requested types of per-panel prompts for **`PANEL 01` through `PANEL 09`**, where each panel includes: **(1) Single-Frame Image Prompt** (with verbatim character/subject anchor & panel-to-panel continuity bridge), **(2) Image Negative Prompt**, **(3) Image-to-Video Prompt** (referencing that panel's generated image), **(4) Voiceover & Audio/SFX**, and **(5) Video Negative Prompt**.
 - **SCENIC-AESTHETIC SMOOTH TRANSITIONS (`categoryId === "scenic-aesthetic"`):**
   - Exclusively for `Visual Scenic & Estetik` (`scenic-aesthetic`), enforce soft cross-dissolves, gentle rack-focus dissolves, matched horizon/light temperature, and ultra-slow unidirectional floating camera glides across `timeline[0..7].transition_to_next` (never use `"cut"`, `"hard cut"`, or `"jump cut"`; keep `timeline[8].transition_to_next = "end"`).
 """
@@ -132,8 +131,8 @@ def main():
 3. Klik **Connect** lalu selesaikan login OAuth 2.1 menggunakan akun Fixprom Creator Pro atau API Key (`fxp_...`).
 
 ## 3. Pilihan di chat dan pengaturan awal
-- **Produk Affiliate & Iklan** — Pilih mode dan pengaturan, isi nama dan unggah foto produk. Foto model opsional. Setelah Buat Sekarang, buat gambar storyboard, Video JSON dan prompt setiap segmen.
-- Untuk kategori viral, isi ide dan referensi opsional lalu periksa ringkasan. Gunakan hanya AI aplikasi chat. Jika gambar tidak tersedia, jelaskan kendala dan berikan prompt pengganti serta keluaran teks yang aman.
+- Pilih Affiliate Vlog UGC, Iklan Cinematic Professional atau Kategori Ide Konten Viral. Lengkapi parameter dan pilih satu dari 10 ide. Unggah referensi yang diperlukan di chat setelah memilih ide.
+- Tinjau pilihan dan tekan SETUJUI PRODUKSI untuk membuat hasil yang dipilih dengan akun AI Anda.
 """
     write_zip(PUBLIC / "FlowStoryboard_Pro-Claude.zip", {
         "SKILL.md": THIN_SKILL_MD,

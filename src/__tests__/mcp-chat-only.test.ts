@@ -66,55 +66,67 @@ describe('Fixprom remote MCP chat flow', () => {
       const { structuredContent: form } = await follow(choice);
       expect(form.form).toBe(true);
       expect(form.questions.map(q => q.id)).toEqual([
-        'aspectRatio','visualStyleId','duration','dialogueMode','action','productName','imageBRef',
+        'promptLanguage','dialogLanguage','categoryId','duration','visualStyleId','subcategoryId','photo',
+        'source','topic','productName','aspectRatio','speech','format','outputs',
       ]);
-      expect(form.questions.find(q => q.id === 'dialogueMode').options.map(o => o.id)).toContain('none');
-      const submitted = await call(form.nextTool, {
-        categoryId: form.categoryId,
-        answers: { ...form.answers, productName: 'Tumbler', duration: '30s', aspectRatio: '16:9', dialogueMode: 'none' },
-      });
-      expect(submitted.structuredContent.questions.map(q => q.id)).toEqual(['imageBRef']);
-      expect(submitted.structuredContent.answers).toMatchObject({
-        duration: '30s', aspectRatio: '16:9', dialogueMode: 'none', dialogLanguage: 'indonesian', targetModel: 'universal-neutral',
-      });
+      expect(form.questions.find(q=>q.id==='speech').options.map(o=>o.id)).toContain('off');
+      expect(form.questions.find(q=>q.id==='visualStyleId').options.length).toBeGreaterThanOrEqual(21);
     }
     const categories = await follow(viral);
     expect(categories.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
     const picked = await follow(categories.structuredContent.choices[0]);
     expect(picked.structuredContent.form).toBe(true);
-    expect(picked.structuredContent.questions.map(q => q.id)).toEqual([
-      'timeTravelLocationId','duration','aspectRatio','visualStyleId','cameraMode','dialogueMode','action',
-    ]);
-    expect(picked.structuredContent.answers.action).toBe('render');
-    expect(picked.content[0].text).toContain('Detik terakhir Titanic');
+    expect(picked.structuredContent.questions.find(q=>q.id==='dialogLanguage').options).toHaveLength(1);
+    expect(picked.content[0].text).toContain('1. Bahasa prompt');
   });
 
-  it('keeps supplied parameters, requests selected attachments and binds confirmation to the review', async () => {
+  it('preserves settings and invalidates review after edits', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({data:catalog})));
-    const answers = {mode:'guided',duration:'30s',aspectRatio:'16:9',action:'storyboard',modelMode:'custom',
-      timeTravelLocationId:'world_hell_creek_dinosaurs',topic:'Dinosaurus',dialogLanguage:'none'};
-    const ask = async (confirmReview?) => (await rpc('tools/call',{name:'start_flowstoryboard',
-      arguments:{categoryId:'time-travel',answers,confirmReview}})).body.result.structuredContent;
-    let result = await ask();
-    const asked = [];
-    for(let i=0;i<24 && result.stage!=='review';i++){
-      for(const q of result.questions){
-        asked.push(q.id);
-        answers[q.id]=q.id==='imageARef'?'Wajah dan rambut ikal':q.options[0].id;
-      }
-      result=await ask();
-    }
-    expect(result.stage).toBe('review');
-    expect(asked).toContain('imageARef');
-    expect(asked).not.toContain('duration');
-    expect(asked).not.toContain('dialogueMode');
-    answers.duration='60s';
-    const change=await ask(result.review);
-    expect(change.stage).toBe('review');
-    const done=await ask(change.review);
-    expect(done.inputs).toMatchObject({duration:'60s',aspectRatio:'16:9',voiceoverLanguage:'NONE',renderImage:false,
-      imageARef:'Wajah dan rambut ikal',timeTravelLocationId:answers.timeTravelLocationId});
+    const ask = async (args={}) => (await rpc('tools/call',{name:'start_flowstoryboard',
+      arguments:{categoryId:'time-travel',...args}})).body.result.structuredContent;
+    const form=await ask();
+    const ideas=await ask({answers:{...form.answers,photo:'yes',format:'developer',speech:'off',
+      timeTravelLocationId:'world_hell_creek_dinosaurs',topic:'Dinosaurus',aspectRatio:'16:9'}});
+    expect(ideas.inputs.count).toBe(10);
+    const answers={...ideas.resume.arguments.answers,ideaNumber:'4',selectedIdea:'Dinosaurus di sungai'};
+    expect((await ask({answers})).questions[0].id).toBe('imageARef');
+    answers.imageARef='Wajah dan rambut ikal';
+    const review=await ask({answers,generateNow:true});
+    expect(review.choices.map(c=>c.label)).toEqual(['SETUJUI PRODUKSI','UBAH PARAMETER','GANTI IDE','UBAH REFERENSI']);
+    expect((await ask(review.choices[1].next.arguments)).form).toBe(true);
+    expect((await ask(review.choices[2].next.arguments)).stage).toBe('idea');
+    const again=await ask(review.choices[3].next.arguments);
+    expect(again.stage).toBe('photo');
+    const noPhoto=await ask({answers:{...again.answers,photo:'auto'},confirmReview:review.review});
+    expect(noPhoto.stage).toBe('review');
+    expect(noPhoto.answers.selectedIdea).toBe(answers.selectedIdea);
+    expect(noPhoto.answers.imageARef).toBeUndefined();
+    answers.imageARef='Rambut lurus';
+    const edited=await ask({answers,confirmReview:review.review});
+    expect(edited.stage).toBe('review');
+    const done=await ask(edited.choices[0].next.arguments);
+    expect(done.inputs).toMatchObject({aspectRatio:'16:9',voiceoverLanguage:'NONE',renderImage:false,
+      imageARef:'Rambut lurus',timeTravelLocationId:answers.timeTravelLocationId});
     expect(done.instructions).toContain('jangan merender');
+    expect(done.delivery.formats).toEqual(['Image JSON','Video JSON']);
+  });
+
+  it('requires a custom genre, an original theme and nonempty output selection',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({data:catalog})));
+    const ask=async (args={})=>(await rpc('tools/call',{name:'start_flowstoryboard',arguments:{categoryId:'microdrama',...args}})).body.result.structuredContent;
+    const form=await ask();
+    expect(form.questions.find(q=>q.id==='genre').options).toHaveLength(20);
+    const answers={...form.answers,photo:'auto',source:'own',genre:'custom',format:'custom',outputs:''};
+    for(const [k,v] of Object.entries({customGenre:'Komedi romantis',topic:'Di pasar',outputs:'7'})){
+      expect((await ask({answers})).form).toBe(true);
+      answers[k]=v;
+    }
+    const ideas=await ask({answers});
+    expect(ideas.inputs).toMatchObject({count:10,genre:'Komedi romantis',mode:'own',formats:['Character Sheet']});
+    const review=await ask({answers:{...ideas.resume.arguments.answers,ideaNumber:'10',selectedIdea:'Penjual lupa harga'}});
+    const result=await ask(review.choices[0].next.arguments);
+    expect(result.plan.genre).toBe('Komedi romantis');
+    expect(result.delivery).toEqual({formats:['Character Sheet'],renderImage:false});
   });
 
   it('routes direct requests back to the same intake',async()=>{
@@ -122,10 +134,10 @@ describe('Fixprom remote MCP chat flow', () => {
     for (const name of ['generate_viral_ideas','flowstoryboard_pro','start_product_ad']) {
       const step = (await rpc('tools/call',{name,arguments:{categoryId:'product-story',productName:'Sabun'}})).body.result;
       expect(JSON.stringify(step)).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
-      expect(step.structuredContent.stage).toBe('product');
-      expect(step.structuredContent.questions.map(q=>q.id)).toEqual(['imageBRef']);
+      expect(step.structuredContent.stage).toBe('parameters');
+      expect(step.structuredContent.questions.map(q=>q.id)).not.toContain('imageBRef');
       expect(step.structuredContent.answers).toMatchObject({
-        productName: 'Sabun', aspectRatio: '9:16', duration: '15s', dialogLanguage: 'indonesian',
+        productName: 'Sabun', aspectRatio: '9:16', duration: '30s', dialogLanguage: 'indonesian',
       });
     }
   });
@@ -192,21 +204,19 @@ describe('Production plan in chat', () => {
     const ask = async (args) => (await rpc('tools/call',{name:'start_flowstoryboard',
       arguments:{categoryId,...args}})).body.result.structuredContent;
     const details = await ask({});
-    const answers = { ...details.answers };
-    expect(answers.visualStyleId).toBe('auto');
-    expect(details.questions.map(q=>q.id)).toEqual(['productName','imageBRef']);
-    Object.assign(answers,{productName:'Lensa',imageBRef:'skip'});
-    expect((await ask({answers})).stage).toBe('product');
+    const ideas = await ask({answers:{...details.answers,productName:'Lensa',photo:'product',duration:'45s',format:'full'}});
+    expect(ideas.inputs.count).toBe(10);
+    const answers={...ideas.resume.arguments.answers,ideaNumber:'1',selectedIdea:'Detail lensa',imageBRef:'skip'};
+    expect((await ask({answers})).stage).toBe('references');
     answers.imageBRef='Lensa hitam';
-    const review = await ask({answers});
-    answers.duration='45s';
-    const edited = await ask({answers,confirmReview:review.review});
+    const edited=await ask({answers});
     expect(edited.stage).toBe('review');
+    expect((await ask({answers:{...answers,duration:'30s'},confirmReview:edited.review})).task).toBe('ideas');
     const result = await ask(edited.choices[0].next.arguments);
     expect(result.execution).toBe('chat_host');
     expect(result.plan.duration).toBe(45);
     expect(result.plan.segments).toHaveLength(6);
-    expect(result.instructions).toContain('prompt gambar pengganti');
+    expect(result.delivery.formats).toHaveLength(7);
     expect(result.templates).toBeUndefined();
   });
 });

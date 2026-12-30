@@ -43,6 +43,10 @@ export function buildIntakeWidgetResource() {
   label { display: grid; gap: 4px; }
   input, select { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid GrayText; border-radius: 8px; padding: 7px 10px; font: inherit; color: inherit; background: Field; }
   input:focus-visible, select:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  fieldset { grid-column: 1 / -1; min-width: 0; border: 1px solid GrayText; border-radius: 8px; }
+  fieldset label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  input[type=checkbox] { width: 18px; min-height: 18px; accent-color: #b54809; }
+  [hidden] { display: none !important; }
   form > button { justify-self: start; }
   button:disabled { opacity: .6; cursor: default; }
   button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
@@ -103,6 +107,20 @@ function addForm(questions, output) {
   var parameters = element('div', '');
   parameters.className = 'parameters';
   var controls = [];
+  var menus = {};
+  var boxes = [];
+  function refresh() {
+    controls.forEach(function (c) {
+      var q = c.question;
+      if (q.when) {
+        c.input.disabled = menus[q.when[0]].value !== q.when[1];
+        c.input.parentElement.hidden = c.input.disabled;
+      }
+      if (q.requiredWhen) c.input.required = menus[q.requiredWhen[0]].value === q.requiredWhen[1];
+    });
+    if (menus.speech) menus.dialogLanguage.disabled = menus.speech.value === 'off';
+    if (boxes.length) boxes[0].setCustomValidity(boxes.some(function(b) { return b.checked; }) ? '' : 'Pilih minimal satu hasil.');
+  }
   questions.forEach(function (question) {
     if (question.attachment) {
       parameters.append(element('p', question.label + ' di chat.'));
@@ -110,10 +128,33 @@ function addForm(questions, output) {
     }
     var menu;
     var input;
+    if (question.multiple) {
+      var group = element('fieldset','');
+      group.append(element('legend',question.label));
+      question.options.forEach(function(o) {
+        var row = element('label',o.label);
+        var box = element('input','');
+        box.type = 'checkbox';
+        box.value = o.id;
+        box.checked = question.value.split(',').includes(o.id);
+        box.onchange = function() { menus.format.value = 'custom'; refresh(); };
+        boxes.push(box);
+        row.prepend(box);
+        group.append(row);
+      });
+      menus.format.onchange = function() {
+        var preset = question.presets[menus.format.value];
+        if (preset) boxes.forEach(function(b) { b.checked = preset.split(',').includes(b.value); });
+        refresh();
+      };
+      parameters.append(group);
+      return;
+    }
     if (question.options.length) {
       var menuLabel = element('label', question.label);
       menu = element('select', '');
-      menu.append(new Option('Pilih', ''));
+      menus[question.id] = menu;
+      if (!question.value) menu.append(new Option('Pilih', ''));
       question.options.forEach(function (choice) {
         menu.append(new Option(choice.label, choice.id));
       });
@@ -126,7 +167,8 @@ function addForm(questions, output) {
       var inputLabel = element('label', menu ? 'Atau tulis ide sendiri' : question.label);
       input = element('input', '');
       input.type = 'text';
-      input.maxLength = 6000;
+      input.maxLength = question.id === 'customGenre' ? 60 : 6000;
+      if (!menu) input.value = question.value || '';
       input.required = !menu && question.required === true;
       inputLabel.append(input);
       parameters.append(inputLabel);
@@ -134,16 +176,20 @@ function addForm(questions, output) {
     controls.push({ question: question, menu: menu, input: input });
   });
   form.append(parameters);
-  var submit = element('button', 'Lanjutkan');
+  form.addEventListener('change', refresh);
+  refresh();
+  var submit = element('button', output.submitLabel || 'Lanjutkan');
   submit.type = 'submit';
   form.append(submit);
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     var updates = {};
+    if (boxes.length) updates.outputs = boxes.filter(function(b){ return b.checked; }).map(function(b){return b.value;}).join(',');
     controls.forEach(function (control) {
       var question = control.question;
       var picked = control.menu && control.menu.value;
       var written = control.input && control.input.value.trim();
+      if (control.input && !control.menu) updates[question.id] = written;
       if (written && question.textKey) {
         updates[question.textKey] = written;
         updates[question.id] = question.customChoice;
@@ -162,6 +208,7 @@ function addForm(questions, output) {
       }
     }, function () {
       Array.from(form.elements).forEach(function (control) { control.disabled = false; });
+      refresh();
     });
   });
   fields.append(form);

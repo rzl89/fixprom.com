@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildTemplateVariationDirective,
   findCategoryTemplateById,
@@ -98,7 +98,9 @@ describe('Category template ideas & isolated variation axes', () => {
     expect(variants.size).toBeGreaterThan(1);
   });
 
-  it('syncs template ideas and unique variations into MCP Quick Studio widget and blueprint tool', async () => {
+  it('syncs template ideas and unique variations into MCP Quick Studio widget and blueprint tool', async ({ onTestFinished }) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    onTestFinished(() => vi.unstubAllGlobals());
     const html = buildMcpQuickStudioHtml({
       categories: [{ id: 'stickman', name: 'Animasi Stickman' }],
     });
