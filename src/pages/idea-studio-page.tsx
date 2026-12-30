@@ -10,6 +10,7 @@ import { DramaPicker } from '@/components/studio/DramaPicker';
 import { initialDrama, premise, genreOf } from '@/lib/drama-draft';
 import { dramaBrief } from '@/lib/flowstoryboard/drama-catalog.mjs';
 import { TimeTravelPicker } from '@/components/TimeTravelPicker';
+import { studioCategoryDurations, STUDIO_STANDARD_DURATIONS } from '@/lib/flowstoryboard/studio-category-options.mjs';
 import { travelEvents, travelLabel, travelDurations, isDrasticTimeTravelEvent, isMovedTimeTravelLocation, fantasyOnlyMessage } from '@/lib/flowstoryboard/time-travel-events.mjs';
 import { researchTravel, researchBrief } from '@/lib/flowstoryboard/time-travel-research.mjs';
 import { affiliateFacts } from '../lib/flowstoryboard/affiliate-brief.mjs';
@@ -1443,8 +1444,7 @@ const StudioSession: React.FC = () => {
     setSelectedEpisodeCountMode(saved?.selectedEpisodeCountMode ?? (nextCategoryId === 'microdrama' ? 'manual' : 'auto'));
     setSelectedStoryType(saved?.selectedStoryType ?? 'auto');
     setSelectedCulturalStylePreset(saved?.selectedCulturalStylePreset ?? 'indonesia_modern');
-    const supported = nextCategoryId==='microdrama' ? ['30s','45s','60s','90s','1-3min','180s']
-      : nextCategoryId==='time-travel' ? travelDurations : ['8s','10s','15s','30s','45s','60s'];
+    const supported = studioCategoryDurations(nextCategoryId);
     if (!supported.includes(duration)) setDuration(nextPreset.duration);
     setCameraMode(saved?.generalCameraMode ?? nextPreset.cameraMode);
     if (nextPreset.dialogLanguage==='none' || preferredDialogLanguage==='none') setDialogLanguage(nextPreset.dialogLanguage);
@@ -4746,9 +4746,9 @@ const StudioSession: React.FC = () => {
                       label={t('Durasi video', 'Video duration')}
                       value={duration}
                       onChange={(event) => setDuration(event.target.value as DurationRange)}
-                      options={[8, 10, 15, 30, 45, 60].map(seconds => ({
-                        value: seconds + 's',
-                        label: seconds + t(' detik', ' seconds'),
+                      options={STUDIO_STANDARD_DURATIONS.map(value => ({
+                        value,
+                        label: parseInt(value, 10) + t(' detik', ' seconds'),
                       }))}
                     />
                   )}

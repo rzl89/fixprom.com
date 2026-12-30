@@ -4,9 +4,9 @@ import {
   dramas, fightStyles, findDrama,
   dramaStyles,
   runtimes,
-  seasons,
   type DramaRole,
 } from '@/lib/flowstoryboard/drama-catalog.mjs';
+import { studioCategoryEpisodes } from '@/lib/flowstoryboard/studio-category-options.mjs';
 import { castLabels as labels, premise, type DramaDraft } from '@/lib/drama-draft';
 import { drawCard } from '@/lib/flowstoryboard/surprise.mjs';
 import { compressImageToDataUrl } from '@/lib/image-compress';
@@ -238,7 +238,7 @@ export function DramaPicker({
         {[
           {
             title: 'Jumlah episode',
-            values: (episodes>6?[...seasons,episodes]:seasons).map((n) => [String(n), String(n)]),
+            values: studioCategoryEpisodes('microdrama').map((n) => [String(n), String(n)]),
             value: String(episodes),
             set: (v: string) => format(+v, duration, style),
           },
