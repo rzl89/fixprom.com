@@ -8,6 +8,7 @@
  * Table: api_keys (id, user_id, key_hash, key_prefix, created_at, last_used_at, is_active)
  */
 
+import { readFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
@@ -167,6 +168,33 @@ export default async function handler(req, res) {
   const sessionUser = await verifySession(authHeader);
   if (!sessionUser) {
     return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Login required.' });
+  }
+
+  if (action === 'prompt_assistant') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).end();
+    try {
+      const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: profile, error } = await client.from('profiles')
+        .select('plan_tier, subscription_status, subscription_expires_at')
+        .eq('id', sessionUser.id).maybeSingle();
+      if (error) return res.status(503).end();
+      const active = ['pro', 'studio'].includes(profile?.plan_tier) &&
+        profile.subscription_status === 'active' &&
+        Date.parse(profile.subscription_expires_at) > Date.now();
+      if (!active) {
+        const admin = await client.rpc('is_admin');
+        if (admin.error) return res.status(503).end();
+        if (admin.data !== true) return res.status(403).end();
+      }
+      const html = await readFile(process.cwd() + '/assistant/generated/index.html', 'utf8');
+      return res.status(200).json({ html });
+    } catch {
+      return res.status(503).end();
+    }
   }
 
   // Pastikan user adalah Pro (atau admin) sebelum generate API key

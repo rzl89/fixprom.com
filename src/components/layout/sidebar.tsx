@@ -4,6 +4,7 @@ import { GuardedNavLink, useGuardedNavigate } from './navigation-guard-modal';
 import { useNavigationGuardStore } from '@/stores/navigation-guard-store';
 import {
   Lightbulb,
+  ClipboardList,
   FolderKanban,
   KeyRound,
   Settings,
@@ -78,6 +79,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           label: t('Content Idea Studio', 'Content Idea Studio'),
           icon: <Lightbulb className="w-4 h-4" />,
           badge: `${activeCategoryCount}`,
+        },
+        {
+          to: '/asisten-prompt',
+          label: t('Asisten Prompt AI', 'AI Prompt Assistant'),
+          icon: <ClipboardList className="w-4 h-4" />,
+          badge: isPaidTier(subscription.tier) ? '0 kredit' : 'PRO',
         },
         {
           to: '/tools',

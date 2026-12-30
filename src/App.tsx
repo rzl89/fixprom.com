@@ -71,6 +71,7 @@ const ImageToPromptPage = lazy(() =>
 const AdminPanelPage = lazy(() =>
   import('@/pages/admin-panel-page').then((m) => ({ default: m.AdminPanelPage }))
 );
+const PromptAssistantPage = lazy(() => import('@/pages/prompt-assistant-page'));
 const DeveloperToolsPage = lazy(() =>
   import('@/pages/developer-tools-page').then((m) => ({
     default: m.DeveloperToolsPage,
@@ -260,6 +261,7 @@ export function App() {
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="connect" element={<ConnectPage />} />
+            <Route path="asisten-prompt" element={<PromptAssistantPage />} />
             <Route path="developer-tools" element={<DeveloperToolsPage />} />
             <Route path="index" element={<Navigate to="/studio" replace />} />
           </Route>

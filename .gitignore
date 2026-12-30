@@ -38,3 +38,6 @@ remotion-video/
 
 # Temporary legacy prompt export; never commit production overrides
 /overrides.json
+
+# Private prompt workspace, rebuilt before serving and never in dist
+/assistant/generated/
