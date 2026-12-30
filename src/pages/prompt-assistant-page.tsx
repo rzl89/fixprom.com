@@ -2,12 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth-store';
 import { supabase } from '@/lib/supabase';
+import { CONTENT_CATEGORIES } from '@/context-engine/categories';
+import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
 
 type View = 'loading' | 'upgrade' | 'error' | { html: string };
 
 function Assistant() {
   const [view, setView] = useState<View>('loading');
   const [attempt, setAttempt] = useState(0);
+  const settings = useAdminStore(state => state.settings);
+  const deleted = getWebDeletedCategoryIds(settings.categoryDeleteRules, settings.deletedCategoryIds);
+  const activeIds = sortCategoriesWithHighlights(
+    CONTENT_CATEGORIES.filter(c => !deleted.includes(c.id) && !settings.categoryVisibility?.[c.id]?.studio),
+    settings.categoryHighlights,
+    settings.categoryOrder,
+  ).map(c => c.id);
   useEffect(() => {
     const controller = new AbortController();
     async function load(): Promise<View> {
@@ -38,7 +47,7 @@ function Assistant() {
           title="Asisten Prompt AI"
           sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
-          srcDoc={view.html}
+          srcDoc={view.html.replace('/*ACTIVE_CATEGORY_IDS*/null', () => JSON.stringify(activeIds).replaceAll('<', '\\u003c'))}
         />
       </div>
     );

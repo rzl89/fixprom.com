@@ -24,7 +24,8 @@ h2{font:700 23px Bric;letter-spacing:-.5px}.label{display:flex;align-items:cente
 .options svg{width:21px;height:21px}.cats{grid-template-columns:repeat(4,1fr)}
 .cats button{position:relative;display:block;overflow:hidden;border:0;padding:0;background:#171714;height:107px;color:white}
 .cats img{width:100%;height:100%;object-fit:cover;opacity:.9;transition:transform .2s}.cats button:hover img{transform:scale(1.06)}
-.cats span{position:absolute;inset:auto 0 0;padding:35px 2px 9px;background:linear-gradient(transparent,#000e);font-size:14px}
+.cats .thumb{position:absolute;inset:0;background-image:url('@categorySprite');opacity:.9;transition:transform .2s}.cats button:hover .thumb{transform:scale(1.04)}
+.cats{max-height:340px;overflow:auto;padding:5px;margin:-5px;scrollbar-color:#bbb4a6 transparent}.cats .caption{position:absolute;inset:auto 0 0;padding:35px 2px 9px;background:linear-gradient(transparent,#000e);font-size:12px;line-height:1.2;overflow-wrap:anywhere}
 .cats [aria-pressed=true]{outline:3px solid #b65313;outline-offset:2px;background:#151515}
 .cats [aria-pressed=true]:after{content:'✓';background:white;color:#9b4005;border-radius:100%;position:absolute;right:7px;top:7px;width:22px}
 textarea,select{width:100%;border:1px solid #d7d3ca;border-radius:9px;padding:11px;background:white;display:block}
@@ -61,9 +62,9 @@ footer{text-align:center;color:#625f57;font-size:14px;margin-top:24px}
 <p class="note">Inggris disarankan untuk istilah kamera dan visual. Ide yang Anda tulis tetap dalam bahasa asli.</p>
 <p class="note" id="lock" role="status"></p>
 <div class="label">@icon(Clapperboard) Kategori konten</div>
-<div class="options cats" id="cats"><button><img src="@image(05)" alt=""><span>Microdrama</span></button><button><img src="@image(01)" alt=""><span>Time Travel</span></button><button><img src="@image(09)" alt=""><span>Fantasi</span></button><button><img src="@image(20)" alt=""><span>Iklan Produk</span></button></div>
+<p class="note" id="categoryCount"></p><div class="options cats" id="cats" aria-label="Kategori konten"></div>
 <div class="languages specs"><label>Durasi<select id="seconds"></select></label><label>Gaya visual<select id="style"></select></label></div>
-<div class="languages"><label>Subkategori<select id="sub"></select></label><label>Punya foto model?<select id="photo"></select></label></div>
+<div class="languages"><label>Subkategori<select id="sub"></select></label><label><span id="refLabel">Punya foto referensi?</span><select id="photo"></select></label></div>
 <p class="note" id="privacy"></p>
 <details id="more"><summary>Parameter lanjutan Web Studio</summary><div class="languages" id="extras"></div>
 <p class="note">Biarkan kosong untuk menerima saran AI di formulir chat.</p></details>
@@ -86,25 +87,47 @@ footer{text-align:center;color:#625f57;font-size:14px;margin-top:24px}
 <dialog id="guide"><h2>Cara memakai prompt</h2><ol><li>Isi setelan awal. Tentukan apakah Anda memiliki foto model.</li><li>Salin prompt ke chat baru. Lengkapi formulir di chat melalui pilihan klik atau jawaban teks.</li><li>Pilih satu dari 10 ide. Setelah memilih, unggah foto yang diizinkan langsung di chat AI atau pilih cara membuat karakter tanpa foto.</li><li>Periksa ringkasan. Balas SETUJUI PRODUKSI dalam pesan baru. AI kemudian diminta menyusun, memeriksa dan mengoreksi hasil di chat yang sama.</li></ol><button type="button" id="closeGuide" class="primary">Mengerti</button></dialog>
 <script>
 const studio=@studio
+// The authenticated parent supplies the same ordered, active IDs as Web Studio.
+const activeCategoryIds=/*ACTIVE_CATEGORY_IDS*/null
+const categories=activeCategoryIds===null?studio.categories:activeCategoryIds.map(id=>studio.categories.find(c=>c.id===id)).filter(Boolean)
 const $=id=>document.getElementById(id)
 @prompts
 studio.styles.forEach((s,i)=>$('style').add(new Option(s.name,i)))
-let app=0,cat=0,drafts,plain
+let app=0,cat=Math.max(0,categories.findIndex(c=>c.id==='microdrama')),drafts,plain
+const current=()=>categories[cat]
+$('categoryCount').textContent=categories.length+' kategori aktif'
+for(const c of categories){
+ const button=document.createElement('button');button.type='button';button.dataset.categoryId=c.id
+ const pos=studio.thumbs.index[c.thumbnail]
+ if(Number.isInteger(pos)){
+  const thumb=document.createElement('div');thumb.className='thumb'
+  const {columns,rows}=studio.thumbs
+  thumb.style.backgroundSize=(columns*100)+'% '+(rows*100)+'%'
+  thumb.style.backgroundPosition=(pos%columns)/(columns-1)*100+'% '+Math.floor(pos/columns)/(rows-1)*100+'%'
+  button.append(thumb)
+ }
+ const caption=document.createElement('span');caption.className='caption';caption.textContent=c.name
+ button.append(caption);$('cats').append(button)
+}
+const subVariant=(id,sub)=>['stickman','animal-pet'].includes(id)?sub||'':sub?'selected':''
+const keyFor=(id,sub,ratio,seconds,speech,episodes)=>[id,subVariant(id,sub),ratio,seconds,speech,episodes>1?'series':'single'].join(',')
+
 const boxes=formats.map(([name])=>{const label=document.createElement('label'), box=document.createElement('input');box.type='checkbox';label.append(box,name);$('checks').append(label);box.onchange=()=>{if(!boxes.some(b=>b.checked)){box.checked=true;$('status').textContent='Pilih minimal satu hasil.';return}render()};return box})
 $('setup').onsubmit=e=>e.preventDefault()
 for(const button of $('setup').querySelectorAll('button'))button.type='button'
 
 const fill=(select,options)=>select.replaceChildren(...options.map(v=>Array.isArray(v)?new Option(v[1],v[0]):new Option(v,v)))
 function configure(){
- const photo=$('photo').value
- fill($('photo'),[['ask','Tanyakan di chat'],['yes','Ya, unggah nanti'],['auto','Tidak • karakter otomatis'],['describe','Tidak • deskripsi sendiri'],['choose','Tidak • pilih rekomendasi AI'],...(cat===3?[['product','Hanya produk']]:[])])
- if(photo && (cat===3||photo!=='product'))$('photo').value=photo
- fill($('sub'),[['','Rekomendasi AI'],...studio.subcategories[cat]])
- fill($('seconds'),studio.durations[cat].map(n=>[n,n+' detik']))
- $('seconds').value='30'
- fill($('episodes'),studio.seasons.map(n=>[n,n+' episode']))
- $('episodes').value='3'
- $('ep').hidden=cat!==0
+ const c=current(),drama=c.id==='microdrama',travel=c.id==='time-travel',fantasy=c.id==='fantasy-mythology'
+ $('refLabel').textContent=c.nonHuman?'Punya foto subjek/referensi?':'Punya foto model/referensi?'
+ fill($('photo'),[['ask','Tanyakan di chat'],['yes','Ya, unggah nanti'],['auto','Tanpa foto • otomatis'],['describe','Tanpa foto • deskripsi sendiri'],['choose','Tanpa foto • rekomendasi AI'],...(c.commercial?[['product','Hanya produk']]:[])])
+ fill($('sub'),[['','Rekomendasi AI'],...c.subcategories.map(s=>[s.id,s.name])])
+ fill($('seconds'),c.durations.map(n=>[n,n+' detik']))
+ $('seconds').value=String(c.defaultDuration)
+ fill($('episodes'),c.episodes.map(n=>[n,n===1?'1 episode · Tuntas':n+' episode'+(drama&&n===4?' · Rekomendasi':drama&&[8,12].includes(n)?' · Mini Seri':drama&&!studio.recommendedEpisodes.includes(n)?' · opsi lama':'')]))
+ $('episodes').value=String(c.defaultEpisodes)
+ $('ep').hidden=!c.episodic
+ $('speech').checked=c.defaultSpeech||drama
  $('extras').replaceChildren()
  function field(key,values){
   const label=document.createElement('label')
@@ -117,13 +140,13 @@ function configure(){
   $('extras').append(label)
  }
  field('Aplikasi video tujuan',studio.models)
- field('Kamera',cat===1?['Campuran Vlog + POV','Vlog Host Handheld','POV Mata Host']:['Sinematik orang ketiga','Vlog Host Handheld','POV mata tokoh'])
- field('Penguncian referensi',['Wajah dan busana','Wajah saja, busana adaptif'])
- if(cat===2)field('Format audio',['Dialog antar karakter','Narasi'])
+ field('Kamera',travel?['Campuran Vlog + POV','Vlog Host Handheld','POV Mata Host']:['Sinematik orang ketiga','Vlog Host Handheld','POV mata tokoh'])
+ if(!c.nonHuman)field('Penguncian referensi',travel?['Wajah saja, busana adaptif']:['Wajah dan busana','Wajah saja, busana adaptif'])
+ if(fantasy)field('Format audio',['Dialog antar karakter','Narasi'])
  field('Psikologi dialog',studio.emotions.slice(1))
- if(cat===0)field('Gaya drama',studio.dramaStyles)
- if(cat===3)field('Nama produk / merek',[])
- for(const [key,choices] of studio.fields[cat])field(key,choices)
+ if(drama)field('Gaya drama',studio.dramaStyles)
+ if(c.commercial)field('Nama produk / merek',[])
+ for(const [key,choices] of c.fields)field(key,choices)
 }
 $('extras').oninput=render
 $('speech').onchange=render
@@ -134,43 +157,45 @@ for(const button of $('presets').children)button.onclick=()=>{
 for(const id of ['episodes','sub','photo','source'])$(id).onchange=render
 
 function render(){
+ const c=current(),drama=c.id==='microdrama',travel=c.id==='time-travel'
  const name=$('apps').children[app].textContent.trim()
  for(const [id,selected] of [['apps',app],['cats',cat]])Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
  const english=$('lang').value==='en'
- $('speech').disabled=cat===0
- if(cat===0) $('speech').checked=true
+ $('speech').disabled=drama
+ if(drama) $('speech').checked=true
  const speech=$('speech').checked
- $('spoken').disabled=!speech||cat===1
- $('lock').textContent=!speech?'Dialog dan narasi dinonaktifkan.':cat===1?'Time Travel memakai tuturan bahasa Indonesia sesuai aturan Fixprom.':''
+ $('spoken').disabled=!speech||travel
+ $('lock').textContent=!speech?'Dialog dan narasi dinonaktifkan.':travel?'Time Travel memakai tuturan bahasa Indonesia sesuai aturan Fixprom.':''
  const seconds=Number($('seconds').value),ratio=$('ratio').value.split(' ')[0]
- const spec=studio.contracts[[cat,ratio,seconds,speech]]
+ const episodes=Number($('episodes').value),subcategoryId=$('sub').value
+ const spec=studio.records[studio.contracts[keyFor(c.id,subcategoryId,ratio,seconds,speech,episodes)]]
  const panels=spec.n
  const selected=boxes.map(box=>box.checked)
  for(const button of $('presets').children){
   const match=presets[button.dataset.mode].every((flag,i)=>flag===selected[i])
   button.setAttribute('aria-pressed',String(match))
  }
- $('summary').textContent=selected.filter(Boolean).length+' format · '+panels+' panel · '+seconds+' detik · '+spec.columns+' × '+spec.rows
- if(cat===0)$('lock').textContent='Microdrama memakai dialog langsung. Durasi berlaku per episode.'
- boxes[6].parentNode.lastChild.textContent=cat===3?'Acuan produk':'Character Sheet'
- $('voiceLabel').textContent=cat===0?'Dialog langsung':cat===3?'Narasi produk':cat===1?'Narasi host':'Dialog dan narasi'
+ $('summary').textContent=selected.filter(Boolean).length+' format · '+panels+' panel · '+seconds+' detik · '+spec.columns+' × '+spec.rows+(c.episodic?' · '+episodes+' episode':'')
+ if(drama)$('lock').textContent='Microdrama memakai dialog langsung. Durasi berlaku per episode.'
+ boxes[6].parentNode.lastChild.textContent='Character Sheet'
+ $('voiceLabel').textContent=drama?'Dialog langsung':c.commercial?'Narasi produk':travel?'Narasi host':'Dialog dan narasi'
  const own=$('source').value==='own'
  $('topicLabel').textContent=own?'Ide pribadi':'Tema (opsional)'
  $('topic').required=own
  if(!own)$('topic').setCustomValidity('')
- $('privacy').textContent=($('photo').value==='yes'?'Unggah foto model yang diizinkan langsung di chat AI setelah memilih ide.':'Fixprom tidak menerima foto. Anda bisa mengubah pilihan di chat.')+(cat===3?' Foto produk diminta terpisah setelah pemilihan.':'')
- const settings={Subkategori:$('sub').value||'Auto'}
+ $('privacy').textContent=($('photo').value==='yes'?'Unggah foto referensi yang diizinkan langsung di chat AI setelah memilih ide.':'Fixprom tidak menerima foto. Anda bisa mengubah pilihan di chat.')+(c.commercial?' Foto produk diminta terpisah setelah pemilihan.':'')
+ const settings={Subkategori:c.subcategories.find(s=>s.id===subcategoryId)?.name||'Auto'}
  for(const input of $('extras').querySelectorAll('select,input')){
   const key=input.dataset.label
   input.disabled=(!speech&&['Psikologi dialog','Format audio'].includes(key))||($('photo').value==='product'&&key==='Penguncian referensi')
   if(!input.disabled&&input.value.trim())settings[input.dataset.label]=input.value.trim()
  }
- if(cat===0)settings['Format audio']='Dialog langsung'
- if(cat===1&&speech)settings['Format audio']='Narasi host'
- if(cat===3&&speech)settings['Format audio']='Narasi produk'
+ if(drama)settings['Format audio']='Dialog langsung'
+ if(travel&&speech)settings['Format audio']='Narasi host'
+ if(c.commercial&&speech)settings['Format audio']='Narasi produk'
  const setup={photo:$('photo').value,episodes:Number($('episodes').value),settings,source:$('source').value,
-  fields:studio.fields[cat].map(([key])=>key).filter(key=>!settings[key]),language:$('spoken').selectedOptions[0].text}
- const blocks=compose({setup,cat,app:name,english,spoken:cat!==1&&$('spoken').value==='en',topic:$('topic').value.trim(),ratio,seconds,spec,style:studio.styles[$('style').value],schema:studio.schemas[spec.schema],speech,on:selected})
+  fields:c.fields.map(([key])=>key).filter(key=>!settings[key]),language:travel?'Bahasa Indonesia':$('spoken').selectedOptions[0].text,subcategoryId}
+ const blocks=compose({setup,category:c,app:name,english,spoken:!travel&&$('spoken').value==='en',topic:$('topic').value.trim(),ratio,seconds,spec,style:studio.styles[$('style').value],schema:studio.schemas[spec.schema],speech,on:selected})
  $('result').lang=english?'en':'id'
  plain=blocks.map(([h,p])=>h.toUpperCase()+'\n'+p).join('\n\n')
  $('result').replaceChildren()
@@ -184,13 +209,13 @@ function render(){
 let preferred='id'
 function loadTopic(){
  $('topic').value=drafts[cat]??''
- $('spoken').value=cat===1?'id':preferred
+ $('spoken').value=current().id==='time-travel'?'id':preferred
  render()
  $('result').scrollTop=0
 }
 $('lang').onchange=loadTopic
 $('spoken').onchange=()=>{preferred=$('spoken').value;render()}
-function reset(){app=cat=0;preferred='id';$('lang').value='id';drafts=[];HTMLFormElement.prototype.reset.call($('setup'));$('topic').setCustomValidity('');configure();$('ratio').selectedIndex=0;$('seconds').value='30';$('style').selectedIndex=0;boxes.forEach((b,i)=>b.checked=presets.standard[i]);loadTopic()}
+function reset(){app=0;cat=Math.max(0,categories.findIndex(c=>c.id==='microdrama'));preferred='id';$('lang').value='id';drafts=[];HTMLFormElement.prototype.reset.call($('setup'));$('topic').setCustomValidity('');configure();$('ratio').selectedIndex=0;$('style').selectedIndex=0;boxes.forEach((b,i)=>b.checked=presets.standard[i]);loadTopic()}
 Array.from($('apps').children).forEach((b,i)=>b.onclick=()=>{app=i;render()})
 Array.from($('cats').children).forEach((b,i)=>b.onclick=()=>{if(cat!==i){cat=i;configure();loadTopic()}})
 $('topic').oninput=()=>{$('topic').setCustomValidity('');drafts[cat]=$('topic').value;render()}
@@ -223,5 +248,5 @@ function ready(){
 $('copy').onclick=()=>ready()&&copy(plain,$('result'),ok=>$('status').textContent=ok?'Prompt disalin. Tempel di chat baru.':'Teks dipilih. Gunakan menu Salin atau unduh TXT.')
 $('copyUrl').onclick=()=>copy($('endpoint').textContent,$('endpoint'),ok=>$('copyUrl').textContent=ok?'Alamat disalin':'Salin alamat yang dipilih')
 $('save').onclick=()=>{if(!ready())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([plain],{type:'text/plain;charset=utf-8'}));a.download='Fixprom-'+$('cats').children[cat].textContent+'-'+$('lang').value+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-reset()
+if(categories.length)reset();else{$('editor').hidden=true;$('categoryCount').textContent='Tidak ada kategori aktif';const notice=document.createElement('p');notice.className='sub';notice.textContent='Tidak ada kategori Studio yang tersedia saat ini.';$('editor').before(notice)}
 </script></html>
