@@ -359,9 +359,9 @@ const originalStyles = [
     name: '21 — Isometric Diagram / Motion Graphic Explainer',
     category: 'Commercial',
     description:
-      'Miniatur 3D isometrik dengan potongan melintang untuk menjelaskan cara kerja alat, aliran energi, dan hubungan antarbagian. Latar biru muda, bayangan lembut, serta jalur toska dan amber membantu penonton mengikuti proses satu langkah demi satu langkah.',
+      'Kamera bergerak dari tampilan utuh miniatur 3D isometrik ke detail tiap komponen, lalu kembali ke tampilan utuh. Jalur toska dan amber menunjukkan alur proses. Cahaya berubah saat komponen aktif.',
     promptKeywords:
-      'Bright 3D isometric explainer with a stable three-quarter camera, readable cutaway miniatures on mist-blue backgrounds, matte materials, and soft shadows. Preserve the orientation and placement of components across shots. Reveal one component or process step at a time, tracing its connections with restrained teal and amber accents and clear directional arrows. Use short high-contrast labels with space around them. Keep key objects in the safe area for both portrait 9:16 and landscape 16:9.',
+      'Cinematic 3D isometric explainer with readable cutaway miniatures on mist-blue backgrounds, matte materials, and soft shadows. Start wide, glide into close-ups of working parts, then pull back to reveal the result. Preserve spatial continuity and let lighting respond to each activation. Reveal one component or process step at a time, tracing its connections with restrained teal and amber accents and clear directional arrows. Use short high-contrast labels with space around them. Keep key objects in the safe area for both portrait 9:16 and landscape 16:9.',
     negativePrompt:
       'cluttered cutaways, tiny unreadable labels, misleading process arrows, inconsistent component geometry, abrupt camera rotations, harsh neon glow, film grain',
     mcpNegativePrompt:
@@ -525,6 +525,9 @@ export function findVisualStyleEntry(idOrCode = 'cinematic_realistic') {
   const raw = String(idOrCode || '').trim();
   if (!raw) return VISUAL_STYLES_REGISTRY[0];
   const lower = raw.toLowerCase();
+  if (/^(?:21\s*[—-]\s*)?motion graphic \/ infographic explainer$/.test(lower)) {
+    return VISUAL_STYLES_REGISTRY.find(style => style.id === 'motion_explainer');
+  }
 
   const exact = VISUAL_STYLES_REGISTRY.find(
     (s) =>

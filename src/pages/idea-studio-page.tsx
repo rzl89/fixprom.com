@@ -3069,6 +3069,16 @@ const StudioSession: React.FC = () => {
                         </p>
                       </div>
                     </div>
+                    {cur.id === 'motion_explainer' && (
+                      <a
+                        href="/previews/studio/style-21-cinematic.mp4"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block py-1 text-xs font-semibold text-cinema-accent hover:underline"
+                      >
+                        {t('Tonton contoh animasi · 15 detik', 'Watch animation preview · 15 seconds')}
+                      </a>
+                    )}
                     <div
                       className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs leading-snug ${
                         isUsingRecommended
