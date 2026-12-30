@@ -5313,7 +5313,9 @@ const StudioSession: React.FC = () => {
                     <img
                       src={style.sampleImageUrl}
                       alt={style.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      className={`w-full h-full group-hover:scale-105 transition-transform duration-200 ${
+                        style.id === 'motion_explainer' ? 'object-contain bg-[#c8e4f8]' : 'object-cover'
+                      }`}
                     />
                     <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-ink/85 text-paper border border-white/15">
                       {style.category}

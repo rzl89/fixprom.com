@@ -99,7 +99,7 @@ Once Category + Topic/Idea are locked, present all 4 remaining production choice
    - `18` Dark Moody Editorial / 3D Glassmorphism
    - `19` Cozy Isometric / Tilt-Shift Diorama
    - `20` Paper Cutout / Felt Craft Stop-Motion
-   - `21` Motion Graphic / Infographic Explainer
+   - `21` Isometric Diagram / Motion Graphic Explainer
    - `22` Dark Atmospheric Noir / Mystery
 2. **Video Duration:** `10s` (Standard Omni Flash), `15s`, `30s`, or `60s`
 3. **Aspect Ratio:** `9:16` (TikTok / Reels / Shorts), `16:9` (YouTube / Widescreen), or `1:1` (Square Feed)
