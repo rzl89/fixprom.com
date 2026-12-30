@@ -1,3 +1,4 @@
+import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
 import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
@@ -544,31 +545,31 @@ export const PricingPage: React.FC = () => {
           <div className="rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs uppercase font-semibold text-ink-secondary tracking-wider">
+                <span className="font-sans text-sm uppercase font-semibold text-ink-secondary tracking-wider">
                   {t('Tahap Coba', 'Free Exploration')}
                 </span>
                 <Badge variant="editorial">
                   {t(`${trialDurationHours} Jam`, `${trialDurationHours} Hours`)}
                 </Badge>
               </div>
-              <h2 className="font-display text-xl font-bold text-ink mb-1.5">
+              <h2 className="font-sans text-xl font-bold text-ink mb-1.5">
                 {t(`Free Trial (${trialDurationHours} Jam)`, `Free Trial (${trialDurationHours} Hours)`)}
               </h2>
-              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
+              <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   'Coba susun ide dan storyboard dengan kredit uji coba.',
                   'Trial access to explore script ideas and multi-scene storyboards.'
                 )}
               </p>
               <div className="mb-6 tabular-nums">
-                <span className="font-display text-3xl font-bold text-ink">Rp 0</span>
-                <span className="text-ink-secondary text-xs ml-1">
+                <span className="font-sans text-3xl font-bold text-ink">Rp 0</span>
+                <span className="text-ink-secondary text-sm ml-1">
                   {t(`/ ${trialDurationHours} jam`, `/ ${trialDurationHours} hours`)}
                 </span>
               </div>
 
               <div className="space-y-2.5 pt-4 border-t border-[#E5DFD3]">
-                <p className="font-mono text-xs font-semibold text-ink-secondary uppercase tracking-wider">
+                <p className="font-sans text-base font-bold text-ink-secondary">
                   {t('Termasuk:', 'Included:')}
                 </p>
                 {[
@@ -578,7 +579,7 @@ export const PricingPage: React.FC = () => {
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
                   t('Ekspor Storyboard JSON & Markdown', 'Storyboard JSON & Markdown export'),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
+                  <div key={i} className="flex items-start gap-2 text-base font-medium leading-6 text-ink">
                     <Check className="w-4 h-4 text-[#1F6F4A] mt-0.5 shrink-0" />
                     <span>{feat}</span>
                   </div>
@@ -606,15 +607,15 @@ export const PricingPage: React.FC = () => {
           <div id="plan-pro" tabIndex={-1} data-selected={plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs uppercase font-semibold text-cinema-accent tracking-wider">
+                <span className="font-sans text-sm uppercase font-semibold text-cinema-accent tracking-wider">
                   {t('Kreator Aktif', 'Daily Creators')}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-ink text-paper text-xs font-medium">
+                <span className="px-2.5 py-0.5 rounded-md bg-ink text-paper text-sm font-medium">
                   {t('Paling Populer', 'Most Popular')}
                 </span>
               </div>
-              <h2 className="font-display text-2xl font-bold text-ink mb-1.5">Creator Pro</h2>
-              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
+              <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Creator Pro</h2>
+              <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.pro.description,
                   'Ideal for daily short-form creators producing on TikTok, Reels & Shorts.'
@@ -624,18 +625,18 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
+                    <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
                       Rp {proPriceMonthly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-ink-secondary text-xs ml-1">{t('/ bulan', '/ month')}</span>
+                    <span className="text-ink-secondary text-sm ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
+                    <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
                       Rp {proPriceYearly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-ink-secondary text-xs ml-1">{t('/ tahun', '/ year')}</span>
-                    <p className="text-xs text-[#1F6F4A] mt-1 font-medium">
+                    <span className="text-ink-secondary text-sm ml-1">{t('/ tahun', '/ year')}</span>
+                    <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {yearlySavings > 0
                         ? t(
                             `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${yearlySavings.toLocaleString('id-ID')})`,
@@ -647,27 +648,24 @@ export const PricingPage: React.FC = () => {
                 )}
               </div>
 
+              <PaidPlanBenefits />
               <div className="space-y-2.5 pt-4 border-t border-[#E5DFD3]">
-                <p className="font-mono text-xs font-semibold text-ink uppercase tracking-wider">
+                <p className="font-sans text-base font-bold text-ink">
                   {t('Semua Fitur Kreator:', 'Creator Features:')}
                 </p>
                 {[
                   t(`${proCredits} kredit per bulan · hingga ${Math.floor(proCredits / bundleCost)} paket storyboard bergambar`, `${proCredits} monthly credits · up to ${Math.floor(proCredits / bundleCost)} storyboard bundles`),
                   t(
-                    `Semua ${activeCategoryCount} Kategori Konten Terbuka Penuh`,
+                    `Akses ke seluruh ${activeCategoryCount} kategori konten`,
                     `All ${activeCategoryCount} Content Categories Unlocked`
                   ),
                   ...(displayAiToolCount ? [t(`${displayAiToolCount} alat gambar aktif`,`${displayAiToolCount} active image tools`)] : []),
                   ...(tools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
-                  t(
-                    'MCP pakai AI di aplikasi chat: 0 kredit Fixprom',
-                    'MCP uses the chat app AI: 0 Fixprom credits'
-                  ),
                   t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   ...(connectEnabled ? [t('Fixprom Connect (ZIP): proxy pribadi, tanpa potong kredit AI', 'Fixprom Connect (ZIP): personal proxy, no AI credit deduction')] : []),
                   ...(catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-ink">
+                  <div key={i} className="flex items-start gap-2 text-base font-medium leading-6 text-ink">
                     <Check className="w-4 h-4 text-cinema-accent mt-0.5 shrink-0" />
                     <span className="font-medium">{feat}</span>
                   </div>
@@ -680,7 +678,7 @@ export const PricingPage: React.FC = () => {
               size="lg"
               onClick={() => handleSelectPlan('pro')}
               icon={<ArrowRight className="w-4 h-4" />}
-              className="w-full tabular-nums"
+              className="w-full tabular-nums whitespace-normal"
             >
               {billingCycle === 'yearly'
                 ? t(
@@ -698,15 +696,15 @@ export const PricingPage: React.FC = () => {
           <div id="plan-studio" tabIndex={-1} data-selected={plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs uppercase font-semibold text-[#1F6F4A] tracking-wider">
+                <span className="font-sans text-sm uppercase font-semibold text-[#1F6F4A] tracking-wider">
                   {t('Brand & Agensi', 'Brands & Agencies')}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-mono font-semibold tabular-nums">
+                <span className="px-2 py-0.5 rounded-md bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-sm font-sans font-semibold tabular-nums">
                   {studioCredits.toLocaleString("id-ID")} Kredit
                 </span>
               </div>
-              <h2 className="font-display text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
-              <p className="text-xs text-ink-secondary mb-5 leading-relaxed">
+              <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
+              <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.studio.description,
                   'Built for e-commerce brands, product catalogs, and high-volume creative teams.'
@@ -716,18 +714,18 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
+                    <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
                       Rp {studioPriceMonthly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-ink-secondary text-xs ml-1">{t('/ bulan', '/ month')}</span>
+                    <span className="text-ink-secondary text-sm ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-ink">
+                    <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
                       Rp {studioPriceYearly.toLocaleString('id-ID')}
                     </span>
-                    <span className="text-ink-secondary text-xs ml-1">{t('/ tahun', '/ year')}</span>
-                    <p className="text-xs text-[#1F6F4A] mt-1 font-medium">
+                    <span className="text-ink-secondary text-sm ml-1">{t('/ tahun', '/ year')}</span>
+                    <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {studioYearlySavings > 0
                         ? t(
                             `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
@@ -739,8 +737,9 @@ export const PricingPage: React.FC = () => {
                 )}
               </div>
 
+              <PaidPlanBenefits />
               <div className="space-y-2.5 pt-4 border-t border-[#E5DFD3]">
-                <p className="font-mono text-xs font-semibold text-[#1F6F4A] uppercase tracking-wider">
+                <p className="font-sans text-base font-bold text-[#1F6F4A]">
                   {t('Kapasitas Skala Bisnis:', 'Business Scale:')}
                 </p>
                 {[
@@ -753,10 +752,6 @@ export const PricingPage: React.FC = () => {
                     'Kelola produksi konten untuk beberapa merek',
                     'Manage multi-brand productions'
                   ),
-                  t(
-                    'MCP pakai AI di aplikasi chat: 0 kredit Fixprom',
-                    'MCP uses the chat app AI: 0 Fixprom credits'
-                  ),
                   t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   ...(connectEnabled ? [t('Fixprom Connect (ZIP): proxy pribadi, tanpa potong kredit AI', 'Fixprom Connect (ZIP): personal proxy, no AI credit deduction')] : []),
                   t(
@@ -764,7 +759,7 @@ export const PricingPage: React.FC = () => {
                     'Dedicated Studio Business Priority Support Queue'
                   ),
                 ].map((feat, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-ink-secondary">
+                  <div key={i} className="flex items-start gap-2 text-base font-medium leading-6 text-ink">
                     <Check className="w-4 h-4 text-[#1F6F4A] mt-0.5 shrink-0" />
                     <span>{feat}</span>
                   </div>
@@ -777,7 +772,7 @@ export const PricingPage: React.FC = () => {
               size="lg"
               onClick={() => handleSelectPlan('studio')}
               icon={<ArrowRight className="w-4 h-4" />}
-              className="w-full tabular-nums"
+              className="w-full tabular-nums whitespace-normal"
             >
               {billingCycle === 'yearly'
                 ? t(
@@ -792,9 +787,7 @@ export const PricingPage: React.FC = () => {
           </div>
         </div>
 
-        <p className="mt-4 px-4 text-center text-xs text-ink-secondary">
-            {t('Pakai AI bawaan aplikasi chat lewat MCP tanpa potong kredit Fixprom. Render cadangan Fixprom (15 kredit) memerlukan persetujuan dan tidak berlaku jika kuota gambar habis atau gambar ditolak demi keamanan. Tarif Web Studio dan Developer API tetap.', 'Use the chat app’s built-in AI through MCP without spending Fixprom credits. Optional Fixprom rendering costs 15 credits with your approval and is not offered when image quota is exhausted or a safety rule blocks rendering. Web Studio and Developer API rates are unchanged.')}
-        </p>
+        <PlanUsageNote />
 
         {/* Top-Up Credit Boosters */}
         <section className="max-w-4xl mx-auto space-y-5 pt-4">
@@ -867,7 +860,7 @@ export const PricingPage: React.FC = () => {
                   variant={pkg.popular ? 'ink' : 'editorial-secondary'}
                   size="md"
                   onClick={() => handleSelectTopUp(pkg)}
-                  className="w-full tabular-nums"
+                  className="w-full tabular-nums whitespace-normal"
                 >
                   {t(
                     `Checkout ${pkg.name} (Rp ${Math.round(pkg.price / 1000)}rb)`,
