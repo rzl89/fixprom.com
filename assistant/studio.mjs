@@ -84,7 +84,7 @@ export function studioData(categories){
    contracts[contractKey(c.id,sub,ratio,seconds,voice,episodes)]=recordIndexes.get(sig)
   }
  }
- return {categories:entries,contracts,schemas,records,recommendedEpisodes:MICRODRAMA_EPISODE_PRESETS}
+ return {genres:[...new Set(dramas.map(d=>d.genre))],categories:entries,contracts,schemas,records,recommendedEpisodes:MICRODRAMA_EPISODE_PRESETS}
 }
 export function controls(models){
  return {dramaStyles:Object.values(dramaStyles),models:models.map(m=>m.displayName),
