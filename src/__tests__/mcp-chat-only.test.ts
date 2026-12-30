@@ -160,7 +160,7 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(story.structuredContent.instructions).toContain('Extend atau frame terakhir');
     expect(story.structuredContent.delivery).toEqual({
       textBeforeImageRender: true,
-      textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel'],
+      textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel', 'Character Sheet'],
       quotaExhausted: 'text_only_no_fixprom_offer',
       safetyRefusal: 'safe_text_only_no_provider_fallback',
       unknownFailure: 'text_only_no_fixprom_offer',

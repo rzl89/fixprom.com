@@ -1,3 +1,4 @@
+import { buildStoryboardCharacterSheets } from '../src/lib/flowstoryboard/character-sheet-export.mjs';
 import { buildVideoTextExport } from '../src/lib/flowstoryboard/video-text-export.mjs';
 import { DRAMA_TEXT_RULE } from '../src/lib/flowstoryboard/drama-text.mjs';
 import { dramaDirection, dramaStyles } from '../src/lib/flowstoryboard/drama-catalog.mjs';
@@ -238,13 +239,24 @@ const TOOLS = [
   },
   {
     name: 'flowstoryboard_format_video_text',
-    description: 'Ubah Video JSON final menjadi prompt teks natural lengkap dan per panel/klip tanpa mengubah isi, dialog, durasi atau JSON. Gunakan setelah storyboard selesai; bekerja untuk semua jumlah panel, termasuk drama.',
+    description: 'Ubah Video JSON final menjadi prompt teks natural lengkap dan per panel/klip tanpa mengubah isi, dialog, durasi atau JSON. Gunakan setelah storyboard selesai; bekerja untuk semua jumlah panel, termasuk drama. Sertakan canon karakter untuk menghasilkan prompt Character Sheet terpisah.',
     inputSchema: {
       type: 'object',
       properties: {
         video_json: { type: 'object', description: 'Video JSON final untuk episode/proyek yang sedang dikerjakan' },
         image_json: { type: 'object', description: 'Image JSON final, opsional untuk konteks visual yang sama' },
         include_voiceover: { type: 'boolean', description: 'False hanya bila pengguna memilih tanpa ucapan' },
+        category_id: { type: 'string', description: 'ID kategori storyboard final' },
+        characters: { type: 'array', items: { type: 'object', properties: {
+          name: { type: 'string' }, role: { type: 'string' }, appearance: { type: 'string' }, clothing: { type: 'string' }, englishAnchor: { type: 'string' },
+          subjectKind: { type: 'string', enum: ['human','animal','stickman','object','subject'] },
+          referenceSlot: { type: 'string', enum: ['IMAGE_A','IMAGE_COSTAR','REF_CHARACTER_01','REF_CHARACTER_02','REF_CHARACTER_03','REF_CHARACTER_04'] },
+          consistencyAnchors: { type: 'array', items: { type: 'string' } },
+        }, required: ['name'] }, description: 'Daftar tokoh/subjek dengan canon visual final; [] jika tidak ada. Jangan sertakan berkas foto atau URL.' },
+        series_characters: { type: 'array', items: { type: 'object' }, description: 'Canon pemeran yang telah disetujui dari episode sebelumnya, episode 1 dahulu. Tanpa foto, URL atau data berkas.' },
+        series: { type: 'boolean', description: 'True untuk miniseri atau drama multi-episode' },
+        cultural_style_preset: { type: 'string', description: 'Preset budaya dari proyek drama, bila ada' },
+        reference_lock_mode: { type: 'string', enum: ['face_only_adaptive','face_and_outfit'], description: 'Mode kunci referensi yang dipilih pengguna' },
       },
       required: ['video_json'],
     },
@@ -694,7 +706,7 @@ const workflow = {
   video_json_rules: spec.sections.video_json_rules.replace(/selected in the widget[^.]+/g,'confirmed in chat'),
 };
 
-const naturalVideoDelivery = 'Setelah Video JSON final siap, panggil flowstoryboard_format_video_text dengan JSON video dan gambar final serta mode suara pilihan pengguna. Tampilkan prompt video teks natural lengkap dan prompt terpisah per panel/klip dari hasil tool, tanpa menulis ulang isi, mengganti dialog, atau menghapus CODE BLOCK 1/2. Jika memakai referensi gambar, unggah satu frame bersih per klip (start/end hanya bila model mendukung). Sesuaikan parameter durasi, rasio dan audio pada generator; jangan menganggap semua model mendukungnya.';
+const naturalVideoDelivery = 'Setelah Video JSON final siap, panggil flowstoryboard_format_video_text dengan JSON video dan gambar final, category_id, mode suara pilihan pengguna, serta characters berisi canon visual setiap tokoh/subjek yang benar-benar ada (nama, peran, appearance, clothing, englishAnchor, subjectKind, referenceSlot bila foto milik tokoh itu; jangan kirim URL atau foto). Untuk miniseri/drama, sertakan series=true dan series_characters yang telah disetujui, episode 1 dahulu; pertahankan canonical wardrobe dan identitas. Tampilkan bagian Character Sheet dari characterSheets.items sebagai blok prompt terpisah per tokoh, termasuk pada kategori affiliate; bila kosong jelaskan tidak ada tokoh/subjek yang perlu lembar referensi. Jangan merender Character Sheet; bila storyboard dirender, jangan memasukkan Character Sheet ke grid storyboard atau mengirim render tambahan. Tampilkan prompt video teks natural lengkap dan prompt terpisah per panel/klip dari hasil tool, tanpa menulis ulang isi, mengganti dialog, atau menghapus CODE BLOCK 1/2. Jika memakai referensi gambar, unggah satu frame bersih per klip (start/end hanya bila model mendukung). Sesuaikan parameter durasi, rasio dan audio pada generator; jangan menganggap semua model mendukungnya.';
 
 function hostGeneration(task, instructions, data) {
   if (task === 'storyboard') instructions += ' ' + naturalVideoDelivery;
@@ -778,10 +790,13 @@ export async function executeTool(toolName, args) {
     const video = args?.video_json;
     const image = args?.image_json;
     if (!Array.isArray(video?.timeline) || !video.timeline.length ||
-        video.timeline.length > 40 || JSON.stringify({ video, image }).length > 200_000) {
+        video.timeline.length > 40 || JSON.stringify({ video, image, characters:args?.characters, series_characters:args?.series_characters }).length > 200_000 || (args?.characters?.length || 0) > 64 || (args?.series_characters?.length || 0) > 64) {
       return { isError: true, content: [{ type: 'text', text: 'Gunakan Video JSON final berisi 1–40 panel untuk satu proyek/episode; kirim konteks gambar tanpa data berkas atau URL privat.' }] };
     }
     const result = buildVideoTextExport(video, image, { includeVoiceover: args?.include_voiceover });
+    const characterSheets = buildStoryboardCharacterSheets({categoryId:args?.category_id || video?.category_id || image?.category_id,
+      characters:args?.characters, seriesCharacters:args?.series_characters, visualStyleLabel:image?.style || video?.style,
+      culturalStylePreset:args?.cultural_style_preset, referenceLockMode:args?.reference_lock_mode, series:args?.series === true});
     return {
       content: [{ type: 'text', text: [
         'PROMPT VIDEO TEKS (salin sebagai teks biasa):',
@@ -789,8 +804,9 @@ export async function executeTool(toolName, args) {
         ...result.clips.map(clip => 'PANEL ' + clip.panel + (clip.endPanel ? '–' + clip.endPanel : '') + ':\n' + clip.promptText),
         ...(result.editingSpeechText ? ['VOICEOVER UNTUK EDITING (bukan untuk generator):\n' + result.editingSpeechText] : []),
         ...result.warnings,
+        ...(characterSheets.items.length ? ['CHARACTER SHEET (prompt referensi, bukan panel storyboard; jangan render otomatis):', ...characterSheets.items.map(item=>item.characterName+' — '+item.role+'\n'+item.promptText)] : []),
       ].join('\n\n') }],
-      structuredContent: result,
+      structuredContent: args?.characters !== undefined || args?.series_characters !== undefined ? {...result, characterSheets} : result,
     };
   }
 
@@ -1084,7 +1100,7 @@ export async function executeTool(toolName, args) {
       blueprint: blueprint.structuredContent,
       delivery: {
         textBeforeImageRender: true,
-        textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel'],
+        textBlocks: ['CODE BLOCK 1: Image JSON', 'CODE BLOCK 2: Video JSON', 'Prompt Video Teks', 'Kode per gambar/panel', 'Character Sheet'],
         quotaExhausted: 'text_only_no_fixprom_offer',
         safetyRefusal: 'safe_text_only_no_provider_fallback',
         unknownFailure: 'text_only_no_fixprom_offer',
