@@ -320,7 +320,7 @@ ${SHARED_RESULT_CSS}
   {id:'18_dark_editorial_3d',name:'18 — Dark Editorial 3D'},
   {id:'19_isometric_diorama',name:'19 — Isometric Diorama'},
   {id:'20_paper_felt_craft',name:'20 — Paper / Felt Craft'},
-  {id:'21_motion_explainer',name:'21 — Motion Graphic'},
+  {id:'21_motion_explainer',name:'21 — Isometric Diagram / Motion Graphic Explainer'},
   {id:'22_dark_noir_mystery',name:'22 — Dark Noir Mystery'}
  ];
 

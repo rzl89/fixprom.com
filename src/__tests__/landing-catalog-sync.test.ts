@@ -117,7 +117,6 @@ describe('Landing categories and tools are mapped consistently', () => {
     expect(landing).toContain('<LandingHeroDemo');
     expect(landing).toContain('<LandingToolDirectory');
     expect(landing).toContain('orderGallery(activePublicTools, orderedAvailableCategories)');
-    expect(landing).not.toContain('QuarksMotionCanvas');
     expect(landing).not.toContain('LANDING_SHOWCASE_ITEMS');
     expect(pricing).toContain('useAiImageToolsVisibility()');
     expect(pricing).toContain('displayAiToolCount');

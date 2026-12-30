@@ -450,10 +450,10 @@ export const LONGTAIL_VIRAL_CATEGORY_GUIDES = [
         syntaxCue: 'Clean 3D Studio Cutaway + Smooth Camera Zoom-In + Crisp Educational VO',
       },
       {
-        model: '21 — Motion Graphic / Kurzgesagt Explainer',
-        strengthId: 'Visualisasi vektor 2.5D cerah kontras zamrud-amber untuk topik luar angkasa, ekonomi & sejarah sains',
-        strengthEn: 'Vibrant emerald-amber 2.5D geometric metaphors for space, economics, and macro history',
-        syntaxCue: 'Gaya 21: 2.5D Vector Infographic + Visual Scale Comparison + Zero ClutterText',
+        model: '21 — Isometric Diagram / Motion Graphic Explainer',
+        strengthId: 'Miniatur isometrik dan potongan melintang untuk menjelaskan hubungan komponen serta aliran energi',
+        strengthEn: 'Isometric miniatures and cutaways for showing how components connect and energy flows',
+        syntaxCue: 'Style 21: 3D Isometric Cutaway + Step-by-Step Flow + High-Contrast Labels',
       },
     ],
     sections: [

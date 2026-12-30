@@ -355,18 +355,18 @@ const originalStyles = [
     code: '21',
     id: 'motion_explainer',
     mcpId: '21_motion_explainer',
-    label: 'Motion Graphic / Infographic Explainer',
-    name: '21 — Motion Graphic / Infographic Explainer',
+    label: 'Isometric Diagram / Motion Graphic Explainer',
+    name: '21 — Isometric Diagram / Motion Graphic Explainer',
     category: 'Commercial',
     description:
-      'Visualisasi edukasi, dokumenter & sains 2.5D/3D modern terinspirasi Vox, Kurzgesagt, Fern, 3Blue1Brown, dan Branch Education: ikonografi geometris tajam, diagram cutaway berlapis, peta/data bergerak dengan easing halus, pergantian fokus tiap 3,5–5 detik, dan kontras warna zamrud-amber yang jernih di 9:16 maupun 16:9.',
+      'Kamera bergerak dari tampilan utuh miniatur 3D isometrik ke detail tiap komponen, lalu kembali ke tampilan utuh. Jalur toska dan amber menunjukkan alur proses. Cahaya berubah saat komponen aktif.',
     promptKeywords:
-      'High-clarity 2.5D/3D modern motion-graphics explainer inspired by Vox, Kurzgesagt, Fern, 3Blue1Brown, and Branch Education, deep slate studio canvas, luminous geometric visual metaphors, crisp layered cutaway diagrams and animated maps, clean data-viz callout motion with smooth cubic-bezier easing, volumetric orbital particle streams, purposeful focal state change every 3.5–5 seconds, emerald and amber accent glow, native portrait 9:16 and 16:9 safe framing, zero unreadable tiny text or gibberish chart labels',
+      'Cinematic 3D isometric explainer with readable cutaway miniatures on mist-blue backgrounds, matte materials, and soft shadows. Start wide, glide into close-ups of working parts, then pull back to reveal the result. Preserve spatial continuity and let lighting respond to each activation. Reveal one component or process step at a time, tracing its connections with restrained teal and amber accents and clear directional arrows. Use short high-contrast labels with space around them. Keep key objects in the safe area for both portrait 9:16 and landscape 16:9.',
     negativePrompt:
-      'photorealistic human skin pores, messy hand-drawn comic ink, gibberish unreadable chart labels, tiny cluttered text, shaky handheld camera, jarring static lecture slides',
+      'cluttered cutaways, tiny unreadable labels, misleading process arrows, inconsistent component geometry, abrupt camera rotations, harsh neon glow, film grain',
     mcpNegativePrompt:
-      'no photorealistic human skin, no messy cluttered backgrounds, no gibberish chart labels, no film grain, no handheld camera shake',
-    sampleImageUrl: '/previews/studio/style-21.webp',
+      'no cluttered cutaways, no tiny unreadable labels, no misleading process arrows, no inconsistent component geometry, no abrupt camera rotations, no harsh neon glow, no film grain',
+    sampleImageUrl: '/previews/studio/style-21-isometric.webp',
   },
   {
     code: '22',
@@ -525,6 +525,9 @@ export function findVisualStyleEntry(idOrCode = 'cinematic_realistic') {
   const raw = String(idOrCode || '').trim();
   if (!raw) return VISUAL_STYLES_REGISTRY[0];
   const lower = raw.toLowerCase();
+  if (/^(?:21\s*[—-]\s*)?motion graphic \/ infographic explainer$/.test(lower)) {
+    return VISUAL_STYLES_REGISTRY.find(style => style.id === 'motion_explainer');
+  }
 
   const exact = VISUAL_STYLES_REGISTRY.find(
     (s) =>
