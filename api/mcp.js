@@ -9,7 +9,8 @@ import { commercialCopyDirection, commercialCopyEvidence, commercialSpeechProfil
 import { COMMERCIAL_STORY, FRAME_RULE, commercialImage, commercialVideo, groupShots, isCommercialCategory } from '../src/lib/flowstoryboard/commercial-continuity.mjs';
 import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextualizeWitnessStyle, isLunarWitness, lunarWitnessEnvironment, lunarWitnessAudio } from '../src/lib/flowstoryboard/time-travel-witness.mjs';
 import { isDrasticTimeTravelEvent, getSpectacleDetail, spectacleRule, spectaclePanelDetail } from '../src/lib/flowstoryboard/time-travel-events.mjs';
-import { intake, intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
+import { parameterIntake } from '../src/lib/flowstoryboard/mcp-parameters.mjs';
+import { intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
 import { buildIntakeWidgetResource, intakeWidgetResource, intakeWidgetToolMeta } from '../src/lib/flowstoryboard/mcp-intake-widget.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 import {
@@ -128,7 +129,7 @@ const SECTION_INDEX = {
   overview: 'Peran, batas teks-saja, aturan bahasa',
   intake_step1_questions: 'Produk Affiliate & Iklan atau Ide Konten Viral',
   intake_step2_path_inputs: 'Pertanyaan berkelompok dan konfirmasi pilihan pengguna',
-  path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (1–5 ide per ronde)',
+  path_a_ads: 'Jalur A: iklan/komersial dan Idea Mode (10 ide per ronde)',
   path_b_cinematic: 'Jalur B: film/drama/klip animasi (terintegrasi seluruh kategori ide viral realistis)',
   reference_images: 'Penanganan gambar referensi dan anchor_description',
   negative_prompts: 'Komposisi negative prompt (per gaya dan bahasa voiceover)',
@@ -526,7 +527,7 @@ const TOOLS = [
   {
     name: 'generate_viral_ideas',
     _meta: intakeWidgetToolMeta,
-    description: 'Mulai melalui start_flowstoryboard. Siapkan arahan Fixprom untuk 1–5 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
+    description: 'Mulai melalui start_flowstoryboard. Siapkan arahan Fixprom untuk 10 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -544,7 +545,7 @@ const TOOLS = [
         episodeNumber: { type: 'number', description: 'Episode aktif (khusus seri)' },
         totalEpisodes: { type: 'number', description: 'Total episode termasuk cerita tunggal (1, 3, 4, 5, 7, 8, 12)' },
         timeTravelLocationId: { type: 'string', description: 'KHUSUS category="time-travel": ID lokasi sejarah Nusantara / masa depan dari list_time_travel_locations' },
-        count: { type: 'number', description: 'Jumlah ide (1-5)' },
+        count: { type: 'number', description: 'Selalu 10 ide' },
         tone: { type: 'string' },
         targetAudience: { type: 'string' },
         duration: { type: 'string' },
@@ -696,7 +697,7 @@ async function authenticateMcpRequest(authHeader, req) {
 // ─── Eksekusi Tools ──────────────────────────────────────────────────────────
 const workflow = {
   ...spec.sections,
-  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Produk memakai gambar dahulu, Video JSON dan prompt per segmen. Kategori viral memakai JSON dahulu. '+hostGuide),
+  overview: spec.sections.overview.replace(/^\*\*Text-only boundary.*$/m, 'Write ideas and storyboard in chat. Tampilkan hanya format yang disetujui. '+hostGuide),
   intake_step1_questions: 'Tampilkan menu awal dari start_flowstoryboard, lalu kategori viral jika pengguna memilih jalur viral. '+guide,
   intake_step2_path_inputs: guide,
   path_a_ads: 'Gunakan start_product_ad untuk iklan produk dan start_flowstoryboard untuk Affiliate. '+guide,
@@ -709,7 +710,12 @@ const workflow = {
 const naturalVideoDelivery = 'Setelah Video JSON final siap, panggil flowstoryboard_format_video_text dengan JSON video dan gambar final, category_id, mode suara pilihan pengguna, serta characters berisi canon visual setiap tokoh/subjek yang benar-benar ada (nama, peran, appearance, clothing, englishAnchor, subjectKind, referenceSlot bila foto milik tokoh itu; jangan kirim URL atau foto). Untuk miniseri/drama, sertakan series=true dan series_characters yang telah disetujui, episode 1 dahulu; pertahankan canonical wardrobe dan identitas. Tampilkan bagian Character Sheet dari characterSheets.items sebagai blok prompt terpisah per tokoh, termasuk pada kategori affiliate; bila kosong jelaskan tidak ada tokoh/subjek yang perlu lembar referensi. Jangan merender Character Sheet; bila storyboard dirender, jangan memasukkan Character Sheet ke grid storyboard atau mengirim render tambahan. Tampilkan prompt video teks natural lengkap dan prompt terpisah per panel/klip dari hasil tool, tanpa menulis ulang isi, mengganti dialog, atau menghapus CODE BLOCK 1/2. Jika memakai referensi gambar, unggah satu frame bersih per klip (start/end hanya bila model mendukung). Sesuaikan parameter durasi, rasio dan audio pada generator; jangan menganggap semua model mendukungnya.';
 
 function hostGeneration(task, instructions, data) {
-  if (task === 'storyboard') instructions += ' ' + naturalVideoDelivery;
+  if (task === 'storyboard' && data.inputs.formats) {
+    const { formats, renderImage } = data.inputs;
+    data.delivery = { formats, renderImage };
+    instructions += ' ' + hostGuide + ' Ikuti promptLanguage, bahasa ucapan, genre dan semua parameter. Untuk seri jaga kontinuitas, produksi episode pertama saja lalu tunggu. Validasi struktur secara internal. Gunakan flowstoryboard_format_video_text untuk prompt video dan Character Sheet bila dipilih. Jangan render Character Sheet. Tampilkan hanya: ' + formats.join(', ') + '. ' +
+      (renderImage ? 'Gunakan fitur gambar bawaan untuk storyboard. Jika tidak tersedia, jelaskan kendalanya.' : 'Dalam mode ini jangan merender gambar.');
+  } else if (task === 'storyboard') instructions += ' ' + naturalVideoDelivery;
   return {
     content: [{ type: 'text', text: instructions + '\n\n' + JSON.stringify(data) }],
     structuredContent: { view: 'host_generation', task, execution: 'chat_host', instructions, ...data },
@@ -1010,7 +1016,7 @@ export async function executeTool(toolName, args) {
       arguments: { ...arguments_, ...carried },
     });
     const menu = (stage, question, choices, extra = {}) => ({
-      content: [{ type: 'text', text: [question, '', ...choices.map(({ label }) => `• ${label}`)].join('\n') }],
+      content: [{ type: 'text', text: [question, '', ...choices.map(({ label },i) => `${i+1}. ${label}`)].join('\n') }],
       structuredContent: {
         view: 'chat_category_picker', stage, question, choices, awaitingCategorySelection: true, smartDefaults: null, ...extra,
       },
@@ -1053,9 +1059,11 @@ export async function executeTool(toolName, args) {
     if (!category) {
       return { isError: true, content: [{ type: 'text', text: 'Pilih kategori yang tersedia di katalog.' }] };
     }
-    const step = intake(category, args, FLOWSTORYBOARD_STYLES, Object.keys(DURATION_PRESETS));
+    const step = parameterIntake(category, args, FLOWSTORYBOARD_STYLES_REGISTRY);
+    if (step.resume) return executeTool('generate_viral_ideas', { ...step.inputs, resume: step.resume });
     if (step.product) {
       const { instructions, ...plan } = step.product;
+      step.inputs = mcpHostInputs(step.inputs);
       const directives = await hostCreativeGuidance(adminSupabase, step.inputs, 'storyboard');
       return hostGeneration('storyboard', hostGuide+' '+instructions, { inputs: step.inputs, plan, directives });
     }
@@ -1077,7 +1085,7 @@ export async function executeTool(toolName, args) {
         hostGuide, dramaDirection,
         'Gunakan rencana drama ini sebagai pengganti templat sembilan panel. Tampilkan garis besar semua episode terlebih dahulu, dengan pembuka, konflik, perubahan dan penutup. Produksi hanya episode yang dipilih (standar episode 1), lalu berhenti untuk ditinjau. Lanjutkan atas permintaan dengan mempertahankan rencana dan keadaan terakhir.',
         'Pertahankan masing-masing wajah sesuai urutan sampai empat foto di chat, nama, peran, hubungan dan busana. Dialog langsung satu pembicara per panel, maksimal 2,2 kata per detik. Buat delapan panel dalam grid 2 kolom × 4 baris untuk format vertikal. Gunakan waktu pada plan.slots untuk gambar, Video JSON dan prompt per segmen. Periksa kesinambungan dan perbaiki sekali sebelum menampilkan kode.',
-        inputs.renderImage?'Setelah Image JSON, Video JSON, dan prompt per segmen, render storyboard episode ini dengan fitur gambar akun pengguna bila tersedia.':'Tampilkan kode tanpa render gambar.'
+        inputs.formats ? '' : inputs.renderImage?'Setelah Image JSON, Video JSON, dan prompt per segmen, render storyboard episode ini dengan fitur gambar akun pengguna bila tersedia.':'Tampilkan kode tanpa render gambar.'
       ].join(' '),{inputs,plan,directions});
     }
     const blueprint = await executeTool('flowstoryboard_prepare_blueprint', {
@@ -1085,6 +1093,9 @@ export async function executeTool(toolName, args) {
       visionNotes: inputs.visionNotes || inputs.referenceImageNotes,
     });
     if (blueprint.isError) return blueprint;
+    if (inputs.formats) return hostGeneration('storyboard',
+      'Gunakan creativeGuidance dan template blueprint secara internal. Patuhi referensi, waktu dan audio. Periksa dengan flowstoryboard_validate.',
+      { inputs, blueprint: blueprint.structuredContent });
     return hostGeneration('storyboard', [
       'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Gunakan creativeGuidance dari blueprint terbaru untuk cerita, gambar dan video. Patuhi pilihan pengguna, durasi, bahasa dan pengaturan suara yang sudah dikonfirmasi. Jangan panggil AI server Fixprom untuk teks, analisis foto, atau render.',
       'Susun dan cek dengan flowstoryboard_validate. Tampilkan CODE BLOCK 1 (Image JSON), CODE BLOCK 2 (Video JSON), lalu blok kode terpisah per gambar/panel seperti storyboard Fixprom. Gunakan lampiran chat bila ada. Untuk iklan fashion dengan model, pertahankan REF_OUTFIT_3QV_01 di Image JSON saja.',
@@ -1120,7 +1131,9 @@ export async function executeTool(toolName, args) {
   if (toolName === 'generate_viral_ideas') {
     const inputs = mcpHostInputs(args);
     const category = inputs.category || inputs.categoryId || 'relatable-animated';
-    const count = Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 5);
+    const { resume } = inputs;
+    delete inputs.resume;
+    const count = resume ? 10 : Math.min(Math.max(Math.trunc(Number(inputs.count) || 3), 1), 10);
     const travelContext = {
       locationId: inputs.timeTravelLocationId || '',
       customLocation: inputs.customTimeTravelLocation || args?.customTimeTravelLocation || null,
@@ -1137,8 +1150,9 @@ export async function executeTool(toolName, args) {
       buildTimeTravelDialogueDirective(category, 'ideas', travelContext),
     ].filter(Boolean);
     return hostGeneration('ideas',
+      (resume ? hostGuide + ' Buat tepat 10 ' + (inputs.source === 'own' ? 'variasi ide pengguna' : 'ide berbeda') + ' bernomor 1–10. Semua wajib mengikuti genre atau subkategori pilihan. Jika auto, rekomendasikan yang relevan. Ikuti promptLanguage. Jangan minta foto dulu. Tunggu pilihan, panggil resume.tool dengan resume.arguments dan tambahkan answers.ideaNumber serta answers.selectedIdea berisi ide terpilih lengkap. ' : '') +
       'Tentukan alur, hook dan penutup yang belum ditentukan tanpa bertanya. Tulis ide langsung di chat sesuai jumlah, kategori, seluruh parameter dan brief. Tawarkan pilihan ide untuk lanjut ke storyboard. Untuk tiap ide tampilkan judul, hook, premis, dan CTA. Jangan mengarang skor analitik atau mengklaim riset yang tidak dilakukan.',
-      { inputs: { ...inputs, category, count }, directives });
+      { inputs: { ...inputs, category, count }, directives, ...(resume && { resume }) });
   }
 
   // Tool 11: Categories
@@ -1455,13 +1469,13 @@ export async function executeTool(toolName, args) {
       visualStyle: isTimeTravelBlueprint ? { ...styleObj, description: contextualizeWitnessStyle(styleObj.description, { lunar: lunarWitness }) } : styleObj,
       negativePrompts: negatives,
       strictValidatorRules: [
-        naturalVideoDelivery,
+        ...(args.formats ? [] : [naturalVideoDelivery]),
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',
         'Keep image_json.negative_prompt and video_json.negative_prompt verbatim from templates (do not remove base or style clauses).',
         ...(args?.categoryId === 'microdrama' ? [DRAMA_TEXT_RULE] : []),
         `When calling flowstoryboard_validate, pass style_code="${styleCode}", duration_preset="${durKey}", voiceover_language="${voLang}", and category_id="${args?.categoryId || ''}".`,
-        'After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.',
+        ...(args.formats ? [] : ['After CODE BLOCK 1 (image_json) and CODE BLOCK 2 (video_json), ALWAYS output paired per-panel blocks PANEL 01..PANEL 09 containing: (1) Single-Frame Image Prompt with verbatim anchor & continuity bridge, (2) Image Negative Prompt, (3) Image-to-Video Prompt, (4) Voiceover & Audio SFX, and (5) Video Negative Prompt.']),
         ...(copyProfile ? ['Use only productFacts and visible reference details as claim evidence. Write benefit-led spoken lines only in the supplied windows; omit genuinely silent slots, never fabricate filler, and retain a complete CTA in the last spoken slot. Respect commercialCopyProfile.panelWordCaps.'] : []),
         ...(isTimeTravelBlueprint ? ['Fill every event_state.start/end with concrete physical event states, not camera angle; copy the preceding end verbatim into the next start. Keep phase as provided and event_state identical between image/clip. The climax visibly changes the physical state before the cut. Preserve event_state_plan. Each frame description and clip action must identify the same distinct era-specific visual discovery, setting and focal subject; no repeated minor prop or background with only a different host expression.'] : []),
         ...(isScenicBlueprint
@@ -1679,14 +1693,12 @@ export default async function handler(req, res) {
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan tiga pilihan awal yang tersedia: Affiliate Vlog UGC, Iklan Cinematic Professional, dan Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan tombol dari aplikasi MCP atau fitur pilihan bawaan host bila tersedia. Di chat tanpa tombol, terima nama pilihan atau maksud pengguna dalam bahasa biasa tanpa meminta nomor atau pengulangan perintah.
   2. Jika pengguna memilih Affiliate atau Iklan, buka formulir pengaturannya langsung. Untuk jalur viral, tampilkan kategori aktif lalu buka formulir kategori terpilih. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
-  4. Sesudah ide dibuat, tawarkan pilihan ide. Bawa parameter lama ke start_flowstoryboard dengan mode own dan topic ide terpilih. Gunakan hasil standar kecuali pengguna meminta format tertentu. Minta konfirmasi hanya bila maksud pembuatan belum jelas.
-- Hanya untuk storyboard kategori viral, tampilkan kedua JSON dan kode per gambar sebelum render.
 - TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Use Campuran Vlog + POV (auto) by default. Honor Vlog Host Handheld (vlog_host) or POV Mata Host (first_person_pov) when requested. In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
   - \`stickman\`: Defaults to zero-dialogue expressive visual pantomime (\`dialogueMode: "none"\`) unless user enables voiceover.
   - \`affiliate-marketing\`: Respect selected audio, focus on creator demonstration & I2V product showcase without fictional storytelling.
-  - For both commercial categories follow the returned product plan. ${FRAME_RULE} Give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Speak from the extracted user product facts: explain feature, appearance, functionality and buyer benefit, not a step-by-step tutorial. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
+  - For both commercial categories follow the returned product plan. ${FRAME_RULE} If selected, give a separate prompt for each clip with every intermediate action, the exact ending state and the matching next start. No numbers or overlays on the storyboard. Speak from the extracted user product facts: explain feature, appearance, functionality and buyer benefit, not a step-by-step tutorial. Only use user-confirmed claims. Read technical ratings in full and allow a pause before each cut.
   - Long durations (>= 30s) & Google Flow (\`google-veo-3-1\` > 8s): Auto-segments into continuous <= 8s clips with natural sentence-complete VO scripts.
   - For legacy templates only, deterministically preserve \`OUTFIT 3 QUARTER VIEW\` inside CODE BLOCK 1 ONLY for Fashion Product Ads WITH Model (\`productCategory === "4"\`), never output CODE BLOCK 0.`,
       },
@@ -1739,11 +1751,11 @@ export default async function handler(req, res) {
             answers: {
               ...Object.fromEntries(Object.entries(mcpHostInputs(input)).filter(([,v])=>typeof v==='string')),
               ...Object.fromEntries(Object.entries(input.creativeBrief?.values || {}).map(([k,v])=>['brief.'+k,v])),
-              ...(input.count && {count:String(input.count)}),
+              ...(Array.isArray(input.productFacts) && {benefits:input.productFacts.join(' ')}),
               ...(input.totalEpisodes && {totalEpisodes:String(input.totalEpisodes)}),
               ...(input.includeModel===false && {modelMode:'none'}),
               ...(input.voiceoverLanguage && !input.dialogLanguage && {dialogLanguage:({ID:'indonesian',EN:'english',NONE:'none',JV:'javanese',SU:'sundanese',MIX:'mixed'})[input.voiceoverLanguage]}),
-              ...(input.premise && {topic:input.premise}),
+              ...(input.premise && {topic:input.premise,source:'own'}),
               action: toolName==='generate_viral_ideas'?'ideas':input.renderImage?'render':'storyboard',
             },
           })
