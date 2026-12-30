@@ -1,4 +1,4 @@
-# Fixprom Connect 0.2.0
+# Fixprom Connect 0.2.1
 
 Chrome desktop 120+. Akses berbayar disiapkan dengan sakelar rilis; tetap uji internal sampai diaktifkan. Gunakan profil Chrome khusus tanpa pengaturan proxy organisasi, VPN, atau ekstensi pengatur jaringan lain. Aturan PAC mengembalikan DIRECT untuk domain di luar muse.ai dan subdomainnya sehingga dapat menggantikan proxy sistem. Login federasi, penyimpanan eksternal dan WebRTC dapat menggunakan jaringan biasa.
 
@@ -14,6 +14,6 @@ Chrome desktop 120+. Akses berbayar disiapkan dengan sakelar rilis; tetap uji in
 1. Ekstrak ZIP, buka chrome://extensions, aktifkan Mode pengembang dan pilih Load unpacked pada folder hasil ekstraksi.
 2. Login sebagai admin di www.fixprom.com/connect lalu klik Hubungkan akun dan Kelola proxy. Uji pada profil terpisah: Free aktif/berakhir, Pro dan Studio aktif (termasuk saldo nol), paket kedaluwarsa, pencabutan paket, serta kegagalan Supabase. Uji kedua mode sakelar. Setelah CI dan tes manual lulus, gunakan distribusi ZIP dari Fixprom dan persetujuan rilis sebelum mengaktifkan mode produksi.
 3. Tempel satu URL seperti `http://user:password@IP:port/`, contoh `curl --proxy "URL" https://ipv4.webshare.io/`, atau `IP:port:user:password` ke kolom tempel. Tanpa awalan protokol, pilih jenis sesuai penyedia. Periksa alamat sebelum klik Hubungkan & uji. Teks diproses lokal. Hapus salinan dari clipboard setelah digunakan. Alternatifnya, isi kolom secara manual dengan IPv4 publik dan port proxy pribadi. Untuk HTTP gunakan otorisasi IP jika tersedia. HTTP Basic dapat dibaca pada jalur menuju proxy HTTP. HTTPS memerlukan sertifikat valid untuk alamat IP proxy.
-4. Klik Hubungkan & uji. Cek transaksi di dashboard penyedia untuk memastikan Muse.ai melewati proxy. Tes hanya memeriksa respons web. Uji juga proxy yang berhenti merespons. Pastikan situs lain masih terbuka dan koneksi baru ke Muse.ai gagal.
+4. Klik Hubungkan & uji. Jika tes gagal, klik Uji di tab Chrome dan buka kembali popup untuk melihat hasil navigasi. Cek transaksi di dashboard penyedia untuk memastikan Muse.ai melewati proxy. Tes hanya memeriksa respons web. Uji juga proxy yang berhenti merespons. Pastikan situs lain masih terbuka dan koneksi baru ke Muse.ai gagal.
 5. Buka Muse.ai, login sendiri, lalu unduh MP4 ke laptop. Periksa pemutaran, nama dan ukuran file. Periksa domain pendukung yang benar-benar diperlukan sebelum memperluas cakupan.
 6. Tutup tab Muse.ai sebelum memutus proxy. Saat logout atau masa akses berakhir, aturan memblokir domain Muse sampai tersambung kembali atau tombol Putuskan proxy dipilih. Tutup profil untuk membersihkan cache autentikasi yang dikelola Chrome.
