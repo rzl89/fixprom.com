@@ -18,6 +18,7 @@
       "maxDuration": 30
     },
     "api/manage-apikey.js": {
+      "includeFiles": "assistant/generated/index.html",
       "regions": [
         "sin1"
       ]
@@ -197,7 +198,7 @@
       ]
     },
     {
-      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|byok|projects|settings|connect|developer-tools|admin|mstr-ype9-91ek)",
+      "source": "/(login|signup|aktivasi-langganan|index|studio|tools|byok|projects|settings|connect|asisten-prompt|developer-tools|admin|mstr-ype9-91ek)",
       "headers": [
         {
           "key": "X-Robots-Tag",

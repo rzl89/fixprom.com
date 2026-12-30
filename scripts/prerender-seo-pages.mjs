@@ -326,6 +326,7 @@ function run() {
     '/settings',
     '/developer-tools',
     '/connect',
+    '/asisten-prompt',
   ];
   for (const appPath of nonIndexableAppRoutes) {
     const appMeta = resolveRouteSeoMeta(appPath, 'id');

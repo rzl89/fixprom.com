@@ -1,0 +1,227 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>Fixprom • Asisten Prompt</title><link rel="icon" href="@logo">
+<style>
+@font-face{font-family:Geist;src:url('@font(geist)')}@font-face{font-family:Bric;src:url('@font(bricolage-grotesque)')}
+*{box-sizing:border-box}body{margin:0;background:#f6f4ee;color:#191916;font:15px/1.5 Geist,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit;accent-color:#a84b0e}button,select,label{cursor:pointer}
+button,a,.row,.brand,header nav,label{display:flex;align-items:center;gap:9px}
+button,a{justify-content:center;border:1px solid #ddd9ce;background:white;border-radius:10px;padding:11px 14px;font-weight:600;text-decoration:none;color:inherit}
+button:hover,a:hover{border-color:#b75a19}button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #db823e;outline-offset:2px}svg{flex:none}
+header{background:#fffefa;border-bottom:1px solid #dedbd2}nav,main{max-width:1200px;margin:auto;padding:0 32px}
+nav{height:72px;justify-content:space-between}.brand{font:800 25px Bric;letter-spacing:-1px}.brand img{width:35px}
+.tag{background:#f5ecda;color:#87440c;font:600 13px Geist;letter-spacing:0;padding:4px 10px;border-radius:7px;margin-left:5px}
+nav button,#reset{background:none;border:0;font-size:14px;padding:8px 0}
+main{padding-block:32px}.row{justify-content:space-between}h1,h2,p,h3{margin:0}h1{font:750 clamp(33px,4vw,48px)/1.1 Bric;letter-spacing:-1.6px}
+.sub{color:#56544d;margin-top:8px;font-size:16px}.tabs{padding:4px;border:1px solid #dad5c9;border-radius:13px;background:#edeae1}
+.tabs button{background:none;border:0;color:#615f57}.tabs [aria-pressed=true]{background:#fff;color:#181814;box-shadow:0 2px 4px #271e091c}
+.grid{display:grid;grid-template-columns:1.13fr 1fr;gap:24px;margin-top:26px;align-items:start}
+section,aside,dialog{background:#fff;border:1px solid #dedad0;border-radius:18px;padding:25px;min-width:0}
+h2{font:700 23px Bric;letter-spacing:-.5px}.label{display:flex;align-items:center;gap:9px;font-weight:650;margin:21px 0 10px}
+.label svg,#reset{color:#9f460e}.options{display:grid;gap:10px;grid-template-columns:repeat(3,1fr)}
+.options button{padding:11px 4px}.options [aria-pressed=true]{background:#fff6e9;border-color:#b65313;box-shadow:inset 0 0 0 1px #b65313}
+.options svg{width:21px;height:21px}.cats{grid-template-columns:repeat(4,1fr)}
+.cats button{position:relative;display:block;overflow:hidden;border:0;padding:0;background:#171714;height:107px;color:white}
+.cats img{width:100%;height:100%;object-fit:cover;opacity:.9;transition:transform .2s}.cats button:hover img{transform:scale(1.06)}
+.cats span{position:absolute;inset:auto 0 0;padding:35px 2px 9px;background:linear-gradient(transparent,#000e);font-size:14px}
+.cats [aria-pressed=true]{outline:3px solid #b65313;outline-offset:2px;background:#151515}
+.cats [aria-pressed=true]:after{content:'✓';background:white;color:#9b4005;border-radius:100%;position:absolute;right:7px;top:7px;width:22px}
+textarea,select{width:100%;border:1px solid #d7d3ca;border-radius:9px;padding:11px;background:white;display:block}
+textarea{resize:vertical;min-height:82px}select{width:auto;font-weight:500;font-size:14px;padding:5px 8px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px}input{margin:0;width:18px;height:18px;flex:none}
+aside{background:#1c1d1b;color:#faf8f1;border:0;position:sticky;top:14px}
+aside h2{display:flex;align-items:center;gap:10px}aside svg{color:#efb369}small{font-size:13px}
+#count,.hint{color:#c4c4bb}article{margin:19px 0;max-height:390px;overflow:auto;scrollbar-color:#777770 transparent;border-block:1px solid #41413c;padding-right:10px}
+article h3{font-size:13px;text-transform:uppercase;letter-spacing:1.3px;color:#f2b876;margin:18px 0 6px}
+article p{font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:16px}
+.actions button:first-child,.primary{background:#f6b152;color:#22180b;border-color:transparent;flex:1}
+.actions button:last-child{background:#323330;color:white;border-color:#50514b}.actions svg{color:inherit}
+.hint{font-size:14px;margin-top:14px}.open{margin-top:16px;border-color:#53534d;background:transparent}
+#status{color:#ffcc87;margin-top:8px}#status:empty,[hidden]{display:none!important}
+dialog{max-width:min(480px,92vw);color:inherit}dialog::backdrop{background:#12120eb0}
+li{margin:13px 0}ol{padding-left:23px}code{overflow-wrap:anywhere}#mcp{max-width:720px;margin:28px auto}
+footer{text-align:center;color:#625f57;font-size:14px;margin-top:24px}
+@media(max-width:970px){.grid{grid-template-columns:1fr}main{max-width:690px}.intro{display:block}.tabs{margin-top:20px}.tabs button{flex:1}aside{position:static}}
+@media(max-width:590px){main,nav{padding-inline:15px}main{padding-top:22px}section,aside{padding:17px}nav{height:60px}.brand{font-size:21px;gap:6px}.brand img{width:30px}.tag{font-size:11px}nav button{font-size:13px}nav svg{display:none}.cats{grid-template-columns:1fr 1fr}.cats button{height:90px}.options{gap:8px}.options button,.tabs button,.checks,.actions button{font-size:13px;gap:5px}.options svg{width:16px}.tabs button,.actions button{padding:12px 5px}h2{font-size:20px}.checks{grid-template-columns:1fr 1fr}.grid{gap:16px;margin-top:18px}#count{font-size:12px}.sub{font-size:15px}textarea{font-size:16px}}
+.languages{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.languages label{display:block;font-weight:600;font-size:14px}.languages select{width:100%;margin-top:6px;height:40px}.note{font-size:13px;color:#605c53;margin-top:8px}#spoken:disabled{opacity:1;background:#f6f4ee}article{max-height:510px}@media(max-width:560px){.languages{grid-template-columns:1fr}article{max-height:340px}}
+.specs{grid-template-columns:1fr 2fr}.specs label{min-width:0}#summary{font-size:14px;color:#ffce8c;padding-top:14px}#checkinfo{margin-top:15px;color:#e9e5da;border-left:2px solid #edb463;padding-left:12px;font-size:14px}article{max-height:min(490px,46vh)}@media(max-width:460px){.specs{grid-template-columns:1fr}}
+#more{margin-top:14px;border-block:1px solid #ebe5dc;padding:12px 0}summary{cursor:pointer;font-weight:600}#extras input{margin-top:6px;padding:8px 10px;font-weight:400;height:40px;width:100%;cursor:text;border:1px solid #d7d3ca;border-radius:9px}.languages label{min-width:0}.path{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin-top:10px}.path b{color:#ffce8c}.path span{color:#a29f96}article{max-height:clamp(190px,40vh,450px)}@media(max-width:590px){.path{font-size:12px}#extras input,select{font-size:16px}}
+#checks{margin-top:14px}#checks label{align-items:start}#checks input{margin-top:3px}#presets button{font-size:14px}#checks label{font-size:14px}.sub{max-width:495px}
+</style>
+<header><nav><div class="brand"><img src="@logo" alt="">Fixprom <span class="tag">Studio</span></div><button id="help">@icon(CircleHelp) Cara pakai</button></nav></header>
+<main><div class="row intro"><div><h1>Asisten Prompt AI</h1><p class="sub">Atur proyek di sini. Pilih satu dari 10 ide dan setujui produksi di chat AI.</p></div>
+<div class="row tabs"><button id="manual" aria-pressed="true">@icon(Clipboard) Salin prompt</button><button id="remote" aria-pressed="false">@icon(Plug) Koneksi MCP</button></div></div>
+<div class="grid" id="editor">
+<section><form id="setup"><div class="row"><h2>Pengaturan konten</h2><button id="reset">@icon(RotateCcw) Atur ulang</button></div>
+<div class="label">@icon(Bot) Aplikasi AI</div>
+<div class="options" id="apps"><button>@icon(MessageCircle) ChatGPT</button><button><svg viewBox="0 0 24 24"><path stroke="#cb623d" stroke-width="2.8" d="M1 12h22M12 1v22M4 4l16 16M4 20L20 4M2 8l20 8M8 2l8 20M2 16L22 8M8 22L16 2"/></svg>Claude</button><button><svg viewBox="0 0 24 24"><path fill="#547be1" d="M12 0Q13 11 24 12Q13 13 12 24Q11 13 0 12Q11 11 12 0"/></svg>Gemini</button></div>
+<div class="languages"><label>Bahasa prompt<select id="lang"><option value="id">Indonesia</option><option value="en">English • Rekomendasi</option></select></label>
+<label>Dialog dan narasi<select id="spoken"><option value="id">Indonesia</option><option value="en">English</option><option>Bahasa Jawa</option><option>Bahasa Sunda</option><option>Indonesia + English</option></select></label></div>
+<p class="note">Inggris disarankan untuk istilah kamera dan visual. Ide yang Anda tulis tetap dalam bahasa asli.</p>
+<p class="note" id="lock" role="status"></p>
+<div class="label">@icon(Clapperboard) Kategori konten</div>
+<div class="options cats" id="cats"><button><img src="@image(05)" alt=""><span>Microdrama</span></button><button><img src="@image(01)" alt=""><span>Time Travel</span></button><button><img src="@image(09)" alt=""><span>Fantasi</span></button><button><img src="@image(20)" alt=""><span>Iklan Produk</span></button></div>
+<div class="languages specs"><label>Durasi<select id="seconds"></select></label><label>Gaya visual<select id="style"></select></label></div>
+<div class="languages"><label>Subkategori<select id="sub"></select></label><label>Punya foto model?<select id="photo"></select></label></div>
+<p class="note" id="privacy"></p>
+<details id="more"><summary>Parameter lanjutan Web Studio</summary><div class="languages" id="extras"></div>
+<p class="note">Biarkan kosong untuk menerima saran AI di formulir chat.</p></details>
+<div class="languages"><label>Sumber ide<select id="source"><option value="auto">10 ide dari AI</option><option value="own">10 variasi ide saya</option></select></label><label id="ep">Episode<select id="episodes"></select></label></div>
+<div class="row"><label class="label" for="topic">@icon(PencilLine) <span id="topicLabel">Tema (opsional)</span></label><select id="ratio" aria-label="Rasio gambar"><option>9:16 • Vertikal</option><option>16:9 • Lebar</option><option>1:1 • Persegi</option></select></div>
+<textarea id="topic" maxlength="800" rows="2" placeholder="Misalnya, surat misterius di kedai kopi saat hujan"></textarea>
+<label class="label"><input type="checkbox" id="speech" checked><span id="voiceLabel">Dialog dan narasi</span></label>
+<div class="label">@icon(ListChecks) Format hasil</div>
+<div class="options" id="presets"><button type="button" data-mode="standard">Standar</button><button type="button" data-mode="developer">Developer</button><button type="button" data-mode="full">Lengkap</button></div>
+<p class="note">Sesuaikan centang sesuai kebutuhan. Gambar memakai kuota AI Anda jika tersedia.</p>
+<div class="checks" id="checks"></div></form>
+</section>
+<aside><div class="row"><h2>@icon(FileText) Pratinjau prompt</h2><small id="count"></small></div>
+<p id="summary"></p><div class="path"><b>1</b> Formulir chat <span>→</span> <b>2</b> Pilih ide <span>→</span> <b>3</b> Referensi <span>→</span> <b>4</b> Setujui</div><article id="result" tabindex="0" aria-label="Teks prompt"></article>
+<div class="row actions"><button id="copy">@icon(Copy) Salin prompt</button><button id="save">@icon(Download) Unduh TXT</button></div>
+<p id="status" role="status"></p><a class="open" id="open" target="_blank" rel="noopener noreferrer"><span></span>@icon(ArrowUpRight)</a>
+<p id="checkinfo">Di chat, pilih satu ide lalu cek ringkasan. Balas SETUJUI PRODUKSI hanya jika sudah sesuai. Jika tombol tidak tersedia, gunakan nomor atau huruf.</p><p class="hint" id="hint"></p></aside></div>
+<section hidden id="mcp"><h2>Hubungkan dengan MCP</h2><p class="sub">Gunakan koneksi ini untuk mengambil panduan terbaru dari Fixprom di aplikasi AI yang mendukung MCP.</p><ol><li>Buka pengaturan konektor di aplikasi AI Anda.</li><li>Tambahkan alamat server resmi Fixprom.<br><code id="endpoint">https://www.fixprom.com/api/mcp</code></li><li>Berikan izin hanya di situs resmi Fixprom. Jangan kirim API key ke chat.</li></ol><button class="primary" id="copyUrl">@icon(Copy) Salin alamat MCP</button><p class="sub">Halaman ini tidak membuat koneksi. MCP memerlukan hak akses dan tetap menghubungi server Fixprom untuk autentikasi dan panduan.</p></section>
+<footer>Prompt disusun di browser · 0 kredit Fixprom · Fitur dan kuota AI mengikuti akun Anda.</footer></main>
+<dialog id="guide"><h2>Cara memakai prompt</h2><ol><li>Isi setelan awal. Tentukan apakah Anda memiliki foto model.</li><li>Salin prompt ke chat baru. Lengkapi formulir di chat melalui pilihan klik atau jawaban teks.</li><li>Pilih satu dari 10 ide. Setelah memilih, unggah foto yang diizinkan langsung di chat AI atau pilih cara membuat karakter tanpa foto.</li><li>Periksa ringkasan. Balas SETUJUI PRODUKSI dalam pesan baru. AI kemudian diminta menyusun, memeriksa dan mengoreksi hasil di chat yang sama.</li></ol><button type="button" id="closeGuide" class="primary">Mengerti</button></dialog>
+<script>
+const studio=@studio
+const $=id=>document.getElementById(id)
+@prompts
+studio.styles.forEach((s,i)=>$('style').add(new Option(s.name,i)))
+let app=0,cat=0,drafts,plain
+const boxes=formats.map(([name])=>{const label=document.createElement('label'), box=document.createElement('input');box.type='checkbox';label.append(box,name);$('checks').append(label);box.onchange=()=>{if(!boxes.some(b=>b.checked)){box.checked=true;$('status').textContent='Pilih minimal satu hasil.';return}render()};return box})
+$('setup').onsubmit=e=>e.preventDefault()
+for(const button of $('setup').querySelectorAll('button'))button.type='button'
+
+const fill=(select,options)=>select.replaceChildren(...options.map(v=>Array.isArray(v)?new Option(v[1],v[0]):new Option(v,v)))
+function configure(){
+ const photo=$('photo').value
+ fill($('photo'),[['ask','Tanyakan di chat'],['yes','Ya, unggah nanti'],['auto','Tidak • karakter otomatis'],['describe','Tidak • deskripsi sendiri'],['choose','Tidak • pilih rekomendasi AI'],...(cat===3?[['product','Hanya produk']]:[])])
+ if(photo && (cat===3||photo!=='product'))$('photo').value=photo
+ fill($('sub'),[['','Rekomendasi AI'],...studio.subcategories[cat]])
+ fill($('seconds'),studio.durations[cat].map(n=>[n,n+' detik']))
+ $('seconds').value='30'
+ fill($('episodes'),studio.seasons.map(n=>[n,n+' episode']))
+ $('episodes').value='3'
+ $('ep').hidden=cat!==0
+ $('extras').replaceChildren()
+ function field(key,values){
+  const label=document.createElement('label')
+  label.textContent=key
+  const input=document.createElement(values.length?'select':'input')
+  if(values.length)fill(input,[['','Otomatis'],...values])
+  else{input.placeholder='Opsional';input.maxLength=180}
+  input.dataset.label=key
+  label.append(input)
+  $('extras').append(label)
+ }
+ field('Aplikasi video tujuan',studio.models)
+ field('Kamera',cat===1?['Campuran Vlog + POV','Vlog Host Handheld','POV Mata Host']:['Sinematik orang ketiga','Vlog Host Handheld','POV mata tokoh'])
+ field('Penguncian referensi',['Wajah dan busana','Wajah saja, busana adaptif'])
+ if(cat===2)field('Format audio',['Dialog antar karakter','Narasi'])
+ field('Psikologi dialog',studio.emotions.slice(1))
+ if(cat===0)field('Gaya drama',studio.dramaStyles)
+ if(cat===3)field('Nama produk / merek',[])
+ for(const [key,choices] of studio.fields[cat])field(key,choices)
+}
+$('extras').oninput=render
+$('speech').onchange=render
+for(const button of $('presets').children)button.onclick=()=>{
+ boxes.forEach((box,i)=>box.checked=presets[button.dataset.mode][i])
+ render()
+}
+for(const id of ['episodes','sub','photo','source'])$(id).onchange=render
+
+function render(){
+ const name=$('apps').children[app].textContent.trim()
+ for(const [id,selected] of [['apps',app],['cats',cat]])Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
+ const english=$('lang').value==='en'
+ $('speech').disabled=cat===0
+ if(cat===0) $('speech').checked=true
+ const speech=$('speech').checked
+ $('spoken').disabled=!speech||cat===1
+ $('lock').textContent=!speech?'Dialog dan narasi dinonaktifkan.':cat===1?'Time Travel memakai tuturan bahasa Indonesia sesuai aturan Fixprom.':''
+ const seconds=Number($('seconds').value),ratio=$('ratio').value.split(' ')[0]
+ const spec=studio.contracts[[cat,ratio,seconds,speech]]
+ const panels=spec.n
+ const selected=boxes.map(box=>box.checked)
+ for(const button of $('presets').children){
+  const match=presets[button.dataset.mode].every((flag,i)=>flag===selected[i])
+  button.setAttribute('aria-pressed',String(match))
+ }
+ $('summary').textContent=selected.filter(Boolean).length+' format · '+panels+' panel · '+seconds+' detik · '+spec.columns+' × '+spec.rows
+ if(cat===0)$('lock').textContent='Microdrama memakai dialog langsung. Durasi berlaku per episode.'
+ boxes[6].parentNode.lastChild.textContent=cat===3?'Acuan produk':'Character Sheet'
+ $('voiceLabel').textContent=cat===0?'Dialog langsung':cat===3?'Narasi produk':cat===1?'Narasi host':'Dialog dan narasi'
+ const own=$('source').value==='own'
+ $('topicLabel').textContent=own?'Ide pribadi':'Tema (opsional)'
+ $('topic').required=own
+ if(!own)$('topic').setCustomValidity('')
+ $('privacy').textContent=($('photo').value==='yes'?'Unggah foto model yang diizinkan langsung di chat AI setelah memilih ide.':'Fixprom tidak menerima foto. Anda bisa mengubah pilihan di chat.')+(cat===3?' Foto produk diminta terpisah setelah pemilihan.':'')
+ const settings={Subkategori:$('sub').value||'Auto'}
+ for(const input of $('extras').querySelectorAll('select,input')){
+  const key=input.dataset.label
+  input.disabled=(!speech&&['Psikologi dialog','Format audio'].includes(key))||($('photo').value==='product'&&key==='Penguncian referensi')
+  if(!input.disabled&&input.value.trim())settings[input.dataset.label]=input.value.trim()
+ }
+ if(cat===0)settings['Format audio']='Dialog langsung'
+ if(cat===1&&speech)settings['Format audio']='Narasi host'
+ if(cat===3&&speech)settings['Format audio']='Narasi produk'
+ const setup={photo:$('photo').value,episodes:Number($('episodes').value),settings,source:$('source').value,
+  fields:studio.fields[cat].map(([key])=>key).filter(key=>!settings[key]),language:$('spoken').selectedOptions[0].text}
+ const blocks=compose({setup,cat,app:name,english,spoken:cat!==1&&$('spoken').value==='en',topic:$('topic').value.trim(),ratio,seconds,spec,style:studio.styles[$('style').value],schema:studio.schemas[spec.schema],speech,on:selected})
+ $('result').lang=english?'en':'id'
+ plain=blocks.map(([h,p])=>h.toUpperCase()+'\n'+p).join('\n\n')
+ $('result').replaceChildren()
+ for(const [h,p] of blocks){const title=document.createElement('h3'),text=document.createElement('p');title.textContent=h;text.textContent=p;$('result').append(title,text)}
+ $('status').textContent=''
+ $('count').textContent=plain.length.toLocaleString('id-ID')+' karakter'
+ $('open').href=['https://chatgpt.com/','https://claude.ai/new','https://gemini.google.com/app'][app]
+ $('open').firstElementChild.textContent='Buka '+name
+ $('hint').textContent='Tempel prompt di chat baru '+name+'. Ide Anda tetap di browser sampai Anda membagikannya.'
+}
+let preferred='id'
+function loadTopic(){
+ $('topic').value=drafts[cat]??''
+ $('spoken').value=cat===1?'id':preferred
+ render()
+ $('result').scrollTop=0
+}
+$('lang').onchange=loadTopic
+$('spoken').onchange=()=>{preferred=$('spoken').value;render()}
+function reset(){app=cat=0;preferred='id';$('lang').value='id';drafts=[];HTMLFormElement.prototype.reset.call($('setup'));$('topic').setCustomValidity('');configure();$('ratio').selectedIndex=0;$('seconds').value='30';$('style').selectedIndex=0;boxes.forEach((b,i)=>b.checked=presets.standard[i]);loadTopic()}
+Array.from($('apps').children).forEach((b,i)=>b.onclick=()=>{app=i;render()})
+Array.from($('cats').children).forEach((b,i)=>b.onclick=()=>{if(cat!==i){cat=i;configure();loadTopic()}})
+$('topic').oninput=()=>{$('topic').setCustomValidity('');drafts[cat]=$('topic').value;render()}
+$('seconds').onchange=$('style').onchange=$('ratio').onchange=render
+$('reset').onclick=reset
+$('help').onclick=()=>$('guide').showModal()
+$("closeGuide").onclick=()=>$("guide").close()
+for(const mode of ['manual','remote'])$(mode).onclick=()=>{
+ $('editor').hidden=mode==='remote';$('mcp').hidden=mode==='manual'
+ for(const id of ['manual','remote'])$(id).setAttribute('aria-pressed',String(mode===id))
+}
+async function copy(text,element,done){
+ try{
+  if(window.parent!==window){
+   const input=document.createElement('textarea')
+   input.value=text
+   input.style.cssText='position:fixed;left:0;top:0;opacity:0'
+   document.body.append(input)
+   try{input.select();if(document.execCommand('copy')){done(true);return}}
+   finally{input.remove()}
+  }
+  await navigator.clipboard.writeText(text);done(true)
+ }
+ catch{const range=document.createRange();range.selectNodeContents(element);getSelection().removeAllRanges();getSelection().addRange(range);done(false)}
+}
+function ready(){
+ $('topic').setCustomValidity($('source').value==='own'&&!$('topic').value.trim()?'Isi ide pribadi Anda terlebih dahulu.':'')
+ return $('setup').reportValidity()
+}
+$('copy').onclick=()=>ready()&&copy(plain,$('result'),ok=>$('status').textContent=ok?'Prompt disalin. Tempel di chat baru.':'Teks dipilih. Gunakan menu Salin atau unduh TXT.')
+$('copyUrl').onclick=()=>copy($('endpoint').textContent,$('endpoint'),ok=>$('copyUrl').textContent=ok?'Alamat disalin':'Salin alamat yang dipilih')
+$('save').onclick=()=>{if(!ready())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([plain],{type:'text/plain;charset=utf-8'}));a.download='Fixprom-'+$('cats').children[cat].textContent+'-'+$('lang').value+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+reset()
+</script></html>

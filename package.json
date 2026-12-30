@@ -7,12 +7,13 @@
     "node": "22.x"
   },
   "scripts": {
+    "predev": "node assistant/build.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
-    "prebuild": "node scripts/build-plugins.mjs",
+    "prebuild": "node scripts/build-plugins.mjs && node --test assistant/studio.check.mjs && node assistant/build.mjs",
     "postbuild": "node scripts/prerender-seo-pages.mjs && node scripts/build-connect-zip.mjs"
   },
   "dependencies": {
