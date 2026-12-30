@@ -47,7 +47,7 @@ footer{text-align:center;color:#625f57;font-size:14px;margin-top:24px}
 @media(max-width:590px){main,nav{padding-inline:15px}main{padding-top:22px}section,aside{padding:17px}nav{height:60px}.brand{font-size:21px;gap:6px}.brand img{width:30px}.tag{font-size:11px}nav button{font-size:13px}nav svg{display:none}.cats{grid-template-columns:1fr 1fr}.cats button{height:90px}.options{gap:8px}.options button,.tabs button,.checks,.actions button{font-size:13px;gap:5px}.options svg{width:16px}.tabs button,.actions button{padding:12px 5px}h2{font-size:20px}.checks{grid-template-columns:1fr 1fr}.grid{gap:16px;margin-top:18px}#count{font-size:12px}.sub{font-size:15px}textarea{font-size:16px}}
 .languages{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.languages label{display:block;font-weight:600;font-size:14px}.languages select{width:100%;margin-top:6px;height:40px}.note{font-size:13px;color:#605c53;margin-top:8px}#spoken:disabled{opacity:1;background:#f6f4ee}article{max-height:510px}@media(max-width:560px){.languages{grid-template-columns:1fr}article{max-height:340px}}
 .specs{grid-template-columns:1fr 2fr}.specs label{min-width:0}#summary{font-size:14px;color:#ffce8c;padding-top:14px}#checkinfo{margin-top:15px;color:#e9e5da;border-left:2px solid #edb463;padding-left:12px;font-size:14px}article{max-height:min(490px,46vh)}@media(max-width:460px){.specs{grid-template-columns:1fr}}
-#more{margin-top:14px;border-block:1px solid #ebe5dc;padding:12px 0}summary{cursor:pointer;font-weight:600}#extras input{margin-top:6px;padding:8px 10px;font-weight:400;height:40px;width:100%;cursor:text;border:1px solid #d7d3ca;border-radius:9px}.languages label{min-width:0}.path{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin-top:10px}.path b{color:#ffce8c}.path span{color:#a29f96}article{max-height:clamp(190px,40vh,450px)}@media(max-width:590px){.path{font-size:12px}#extras input,select{font-size:16px}}
+#customGenre{margin-top:6px;padding:8px 10px;font-weight:400;height:40px;width:100%;cursor:text;border:1px solid #d7d3ca;border-radius:9px}.languages label{min-width:0}.path{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin-top:10px}.path b{color:#ffce8c}.path span{color:#a29f96}article{max-height:clamp(190px,40vh,450px)}@media(max-width:590px){.path{font-size:12px}#customGenre,select{font-size:16px}}
 #checks{margin-top:14px}#checks label{align-items:start}#checks input{margin-top:3px}#presets button{font-size:14px}#checks label{font-size:14px}.sub{max-width:495px}
 </style>
 <header><nav><div class="brand"><img src="@logo" alt="">Fixprom <span class="tag">Studio</span></div><button id="help">@icon(CircleHelp) Cara pakai</button></nav></header>
@@ -64,10 +64,8 @@ footer{text-align:center;color:#625f57;font-size:14px;margin-top:24px}
 <div class="label">@icon(Clapperboard) Kategori konten</div>
 <p class="note" id="categoryCount"></p><div class="options cats" id="cats" aria-label="Kategori konten"></div>
 <div class="languages specs"><label>Durasi<select id="seconds"></select></label><label>Gaya visual<select id="style"></select></label></div>
-<div class="languages"><label>Subkategori<select id="sub"></select></label><label><span id="refLabel">Punya foto referensi?</span><select id="photo"></select></label></div>
+<div class="languages"><label><span id="subLabel">Subkategori</span><select id="sub"></select></label><label hidden id="customLabel">Genre sendiri<input id="customGenre" maxlength="60" placeholder="Misalnya, komedi romantis"></label><label><span id="refLabel">Punya foto referensi?</span><select id="photo"></select></label></div>
 <p class="note" id="privacy"></p>
-<details id="more"><summary>Parameter lanjutan Web Studio</summary><div class="languages" id="extras"></div>
-<p class="note">Biarkan kosong untuk menerima saran AI di formulir chat.</p></details>
 <div class="languages"><label>Sumber ide<select id="source"><option value="auto">10 ide dari AI</option><option value="own">10 variasi ide saya</option></select></label><label id="ep">Episode<select id="episodes"></select></label></div>
 <div class="row"><label class="label" for="topic">@icon(PencilLine) <span id="topicLabel">Tema (opsional)</span></label><select id="ratio" aria-label="Rasio gambar"><option>9:16 • Vertikal</option><option>16:9 • Lebar</option><option>1:1 • Persegi</option></select></div>
 <textarea id="topic" maxlength="800" rows="2" placeholder="Misalnya, surat misterius di kedai kopi saat hujan"></textarea>
@@ -118,37 +116,21 @@ for(const button of $('setup').querySelectorAll('button'))button.type='button'
 
 const fill=(select,options)=>select.replaceChildren(...options.map(v=>Array.isArray(v)?new Option(v[1],v[0]):new Option(v,v)))
 function configure(){
- const c=current(),drama=c.id==='microdrama',travel=c.id==='time-travel',fantasy=c.id==='fantasy-mythology'
+ const c=current(),drama=c.id==='microdrama'
  $('refLabel').textContent=c.nonHuman?'Punya foto subjek/referensi?':'Punya foto model/referensi?'
  fill($('photo'),[['ask','Tanyakan di chat'],['yes','Ya, unggah nanti'],['auto','Tanpa foto • otomatis'],['describe','Tanpa foto • deskripsi sendiri'],['choose','Tanpa foto • rekomendasi AI'],...(c.commercial?[['product','Hanya produk']]:[])])
- fill($('sub'),[['','Rekomendasi AI'],...c.subcategories.map(s=>[s.id,s.name])])
+ $('subLabel').textContent=drama?'Genre':'Subkategori'
+ const choices=drama?[...studio.genres,['custom','Lainnya (tulis sendiri)']]:c.subcategories.map(s=>[s.id,s.name])
+ fill($('sub'),[['','Rekomendasi AI'],...choices])
+ $('customGenre').value=''
  fill($('seconds'),c.durations.map(n=>[n,n+' detik']))
  $('seconds').value=String(c.defaultDuration)
  fill($('episodes'),c.episodes.map(n=>[n,n===1?'1 episode · Tuntas':n+' episode'+(drama&&n===4?' · Rekomendasi':drama&&[8,12].includes(n)?' · Mini Seri':drama&&!studio.recommendedEpisodes.includes(n)?' · opsi lama':'')]))
  $('episodes').value=String(c.defaultEpisodes)
  $('ep').hidden=!c.episodic
  $('speech').checked=c.defaultSpeech||drama
- $('extras').replaceChildren()
- function field(key,values){
-  const label=document.createElement('label')
-  label.textContent=key
-  const input=document.createElement(values.length?'select':'input')
-  if(values.length)fill(input,[['','Otomatis'],...values])
-  else{input.placeholder='Opsional';input.maxLength=180}
-  input.dataset.label=key
-  label.append(input)
-  $('extras').append(label)
- }
- field('Aplikasi video tujuan',studio.models)
- field('Kamera',travel?['Campuran Vlog + POV','Vlog Host Handheld','POV Mata Host']:['Sinematik orang ketiga','Vlog Host Handheld','POV mata tokoh'])
- if(!c.nonHuman)field('Penguncian referensi',travel?['Wajah saja, busana adaptif']:['Wajah dan busana','Wajah saja, busana adaptif'])
- if(fantasy)field('Format audio',['Dialog antar karakter','Narasi'])
- field('Psikologi dialog',studio.emotions.slice(1))
- if(drama)field('Gaya drama',studio.dramaStyles)
- if(c.commercial)field('Nama produk / merek',[])
- for(const [key,choices] of c.fields)field(key,choices)
 }
-$('extras').oninput=render
+$('customGenre').oninput=render
 $('speech').onchange=render
 for(const button of $('presets').children)button.onclick=()=>{
  boxes.forEach((box,i)=>box.checked=presets[button.dataset.mode][i])
@@ -167,7 +149,7 @@ function render(){
  $('spoken').disabled=!speech||travel
  $('lock').textContent=!speech?'Dialog dan narasi dinonaktifkan.':travel?'Time Travel memakai tuturan bahasa Indonesia sesuai aturan Fixprom.':''
  const seconds=Number($('seconds').value),ratio=$('ratio').value.split(' ')[0]
- const episodes=Number($('episodes').value),subcategoryId=$('sub').value
+ const episodes=Number($('episodes').value),subcategoryId=drama?'':$('sub').value
  const spec=studio.records[studio.contracts[keyFor(c.id,subcategoryId,ratio,seconds,speech,episodes)]]
  const panels=spec.n
  const selected=boxes.map(box=>box.checked)
@@ -184,12 +166,13 @@ function render(){
  $('topic').required=own
  if(!own)$('topic').setCustomValidity('')
  $('privacy').textContent=($('photo').value==='yes'?'Unggah foto referensi yang diizinkan langsung di chat AI setelah memilih ide.':'Fixprom tidak menerima foto. Anda bisa mengubah pilihan di chat.')+(c.commercial?' Foto produk diminta terpisah setelah pemilihan.':'')
- const settings={Subkategori:c.subcategories.find(s=>s.id===subcategoryId)?.name||'Auto'}
- for(const input of $('extras').querySelectorAll('select,input')){
-  const key=input.dataset.label
-  input.disabled=(!speech&&['Psikologi dialog','Format audio'].includes(key))||($('photo').value==='product'&&key==='Penguncian referensi')
-  if(!input.disabled&&input.value.trim())settings[input.dataset.label]=input.value.trim()
- }
+ const custom=drama&&$('sub').value==='custom'
+ const input=$('customGenre')
+ $('customLabel').hidden=input.disabled=!custom
+ input.required=custom
+ const genre=custom?input.value.trim():$('sub').value
+ input.setCustomValidity(custom&&!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} &,'’/()-]{0,59}$/u.test(genre)?'Isi nama genre, misalnya komedi romantis.':'')
+ const settings=drama?(genre?{Genre:genre}:{}):{Subkategori:c.subcategories.find(s=>s.id===subcategoryId)?.name||'Auto'}
  if(drama)settings['Format audio']='Dialog langsung'
  if(travel&&speech)settings['Format audio']='Narasi host'
  if(c.commercial&&speech)settings['Format audio']='Narasi produk'

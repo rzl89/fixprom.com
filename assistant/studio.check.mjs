@@ -9,7 +9,7 @@ import {studioCategoryEpisodes,studioCategoryDurations} from '../src/lib/flowsto
 import {parseDurationSeconds} from '../src/lib/flowstoryboard/video-duration.mjs'
 const load=createJiti(import.meta.url,{alias:{'@':process.cwd()+'/src'},fsCache:false})
 const {CONTENT_CATEGORIES}=await load.import('../src/context-engine/categories.ts')
-const {categories,contracts,records,schemas}=studioData(CONTENT_CATEGORIES)
+const {categories,contracts,records,schemas,genres}=studioData(CONTENT_CATEGORIES)
 const compose=runInNewContext(readFileSync(new URL('./prompts.js',import.meta.url),'utf8')+'\ncompose')
 const lookup=(id,sub,ratio,seconds,speech,episodes)=>records[contracts[contractKey(id,sub,ratio,seconds,speech,episodes)]]
 
@@ -84,5 +84,22 @@ test('all style and output flags; 12-episode Microdrama has exact count and text
   assert.match(p,/Outline 12 episodes/)
   assert.match(p,/Produce only episode 1/)
   assert.match(p,/Do not render this sheet/)
+ }
+})
+
+test('Microdrama applies the catalog or custom genre to every idea and supports automatic selection',async()=>{
+ const {dramas}=await import('../src/lib/flowstoryboard/drama-catalog.mjs')
+ assert.deepEqual(genres,[...new Set(dramas.map(d=>d.genre))])
+ const category=categories.find(c=>c.id==='microdrama')
+ const spec=lookup(category.id,'','9:16',90,true,4)
+ for(const english of [true,false])for(const genre of ['',...genres,'Komedi romantis']){
+  const settings=genre?{Genre:genre}:{}
+  const prompt=compose({category,app:'ChatGPT',english,speech:true,topic:'',ratio:'9:16',seconds:90,spec,
+   style:styles[0],schema:schemas[spec.schema],on:Array(7).fill(true),setup:{settings}}).flat().join('\n')
+  assert.doesNotMatch(prompt,/Available subcategories|Subkategori yang tersedia/)
+  if(genre){
+   assert.ok(prompt.includes(JSON.stringify(settings)))
+   assert.match(prompt,english?/All 10 ideas/:/Semua 10 ide/)
+  }else assert.match(prompt,english?/Choose the genre automatically/:/Pilih genre secara otomatis/)
  }
 })
