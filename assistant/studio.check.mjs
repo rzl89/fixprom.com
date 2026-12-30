@@ -57,7 +57,7 @@ test('every category contract composes bilingual prompts with exact schema and n
    assert.doesNotMatch(prompt,/undefined|NaN|3 ide cerita|Propose three ideas/)
    assert.ok(prompt.includes(english?'exactly 10 numbered ideas':'tepat 10 ide'))
    assert.ok(prompt.indexOf('SETUJUI PRODUKSI')>0 && prompt.indexOf('SETUJUI PRODUKSI')<prompt.indexOf('Code Block 1'))
-   assert.match(blocks.at(-1)[1],english?/only the step 1 form/:/hanya formulir langkah 1/)
+   assert.match(blocks.at(-1)[1],english?/Show exactly 10 ideas now/:/Tampilkan sekarang tepat 10 ide/)
    assert.ok(prompt.includes(english?'Self-check and repair':'Verifikasi mandiri dan perbaikan'))
    for(const slot of spec.slots)assert.ok(prompt.includes(slot))
    const code=blocks.filter(([name])=>name.startsWith('Code Block'))
@@ -101,5 +101,20 @@ test('Microdrama applies the catalog or custom genre to every idea and supports 
    assert.ok(prompt.includes(JSON.stringify(settings)))
    assert.match(prompt,english?/All 10 ideas/:/Semua 10 ide/)
   }else assert.match(prompt,english?/Choose the genre automatically/:/Pilih genre secara otomatis/)
+ }
+})
+
+test('copied prompts start with ideas rather than another form in both languages',()=>{
+ const category=categories.find(c=>c.id==='microdrama')
+ const spec=lookup(category.id,'','9:16',60,true,4)
+ for(const english of [false,true]){
+  const blocks=compose({category,app:'ChatGPT',english,speech:true,topic:'',ratio:'9:16',seconds:60,
+   spec,style:styles[0],schema:schemas[spec.schema],on:Array(7).fill(true),setup:{photo:'ask',episodes:4}})
+  const first=blocks[0][1],last=blocks.at(-1)[1],prompt=blocks.flat().join('\n')
+  assert.match(first,english?/first reply must contain exactly 10 ideas immediately/:/Jawaban pertama LANGSUNG berisi tepat 10 ide/)
+  assert.match(last,english?/Show exactly 10 ideas now/:/Tampilkan sekarang tepat 10 ide/)
+  assert.doesNotMatch(prompt,/Show only the step 1 form|hanya formulir langkah 1|End with A\. Use settings|Akhiri dengan A\. Gunakan parameter/)
+  assert.match(prompt,/SETUJUI PRODUKSI/)
+  assert.match(prompt,english?/after idea selection/:/ide dipilih/)
  }
 })

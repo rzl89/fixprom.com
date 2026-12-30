@@ -56,3 +56,22 @@ it('matches Assistant choices and completes standard intake across the catalog',
     }
   }
 });
+
+it('returns ten ideas immediately after one submitted form and defers reference questions', () => {
+  for (const category of categoryControls(CONTENT_CATEGORIES)) {
+    const ask = (args) => parameterIntake(
+      { id: category.id, subcategories: topics[category.id] }, args, catalog,
+    );
+    const form = ask({}).structuredContent;
+    const first = ask({ answers: { ...form.answers, photo: 'ask', productName: 'Tumbler', productDescription: 'Botol merah' } });
+    expect(first.inputs.count, category.id).toBe(10);
+    expect(first.resume).toBeTruthy();
+    const selected = { ...first.resume.arguments.answers, ideaNumber: '10', selectedIdea: 'Ide pilihan' };
+    const reference = ask({ answers: selected }).structuredContent;
+    expect(reference.stage, category.id).toBe('photo');
+    expect(reference.answers.selectedIdea).toBe('Ide pilihan');
+    const review = ask({ answers: { ...reference.answers, photo: 'auto' } }).structuredContent;
+    expect(review.stage, category.id).toBe('review');
+    expect(ask({ ...review.choices[0].next.arguments }).inputs.topic).toBe('Ide pilihan');
+  }
+});
