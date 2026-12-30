@@ -237,18 +237,15 @@ export function parameterIntake(category, args, styles) {
   const settings = digest({ ...answers, photo: undefined, productDescription: undefined });
   const hasSelection =
     raw.settings === settings && /^([1-9]|10)$/.test(raw.ideaNumber) && clean(raw.selectedIdea);
-  if (answers.photo === 'ask') {
-    if (hasSelection)
-      Object.assign(answers, {
-        settings,
-        ideaNumber: String(raw.ideaNumber),
-        selectedIdea: clean(raw.selectedIdea),
-      });
+  if (answers.photo === 'ask' && hasSelection) {
+    Object.assign(answers, {
+      settings,
+      ideaNumber: String(raw.ideaNumber),
+      selectedIdea: clean(raw.selectedIdea),
+    });
     return prompt(
       'photo',
-      hasSelection
-        ? 'Pilih referensi untuk ide ini.'
-        : 'Pilih referensi sebelum membuat ide. Unggah foto hanya setelah memilih ide.',
+      'Pilih referensi untuk ide ini.',
       [
         {
           ...questions.find((q) => q.id === 'photo'),
