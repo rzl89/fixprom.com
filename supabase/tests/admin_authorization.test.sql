@@ -1,5 +1,4 @@
 BEGIN;
-CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions, pg_catalog;
 
 INSERT INTO public.admin_users (id, email, role)
@@ -12,7 +11,7 @@ GRANT SELECT ON public._admin_authorization_test TO authenticated, anon;
 CREATE POLICY admin_only ON public._admin_authorization_test
   FOR SELECT TO authenticated, anon USING (public.is_admin());
 
--- Capture results as each actual caller; run pgTAP assertions as the test owner.
+-- Capture results as each actual caller and assert them as the test owner.
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
@@ -41,15 +40,18 @@ DO $$ BEGIN
 END $$;
 
 RESET ROLE;
-SELECT plan(9);
-SELECT is(pg_catalog.current_setting('test_auth.user_admin'), 'false', 'ordinary user is not admin');
-SELECT is(pg_catalog.current_setting('test_auth.user_rows'), '0', 'ordinary user cannot read admin-only RLS rows');
-SELECT is(pg_catalog.current_setting('test_auth.caller_role'), 'authenticated', 'test used authenticated caller');
-SELECT is(pg_catalog.current_setting('test_auth.admin'), 'true', 'registered admin is recognized');
-SELECT is(pg_catalog.current_setting('test_auth.admin_rows'), '1', 'admin can read admin-only RLS rows');
-SELECT is(pg_catalog.current_setting('test_auth.anon'), 'false', 'anonymous caller is not admin');
-SELECT is(pg_catalog.current_setting('test_auth.anon_rows'), '0', 'anonymous user cannot read admin-only RLS rows');
-SELECT is(pg_catalog.current_setting('test_auth.service'), 'true', 'service role retains admin access');
-SELECT is(public.is_admin(), true, 'direct database owner retains administrative access');
-SELECT * FROM finish();
+DO $$
+BEGIN
+  IF pg_catalog.current_setting('test_auth.user_admin') IS DISTINCT FROM 'false'
+     OR pg_catalog.current_setting('test_auth.user_rows') IS DISTINCT FROM '0'
+     OR pg_catalog.current_setting('test_auth.caller_role') IS DISTINCT FROM 'authenticated'
+     OR pg_catalog.current_setting('test_auth.admin') IS DISTINCT FROM 'true'
+     OR pg_catalog.current_setting('test_auth.admin_rows') IS DISTINCT FROM '1'
+     OR pg_catalog.current_setting('test_auth.anon') IS DISTINCT FROM 'false'
+     OR pg_catalog.current_setting('test_auth.anon_rows') IS DISTINCT FROM '0'
+     OR pg_catalog.current_setting('test_auth.service') IS DISTINCT FROM 'true'
+     OR public.is_admin() IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Admin authorization or RLS assertion failed';
+  END IF;
+END $$;
 ROLLBACK;
