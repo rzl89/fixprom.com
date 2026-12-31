@@ -38,5 +38,5 @@ jobs:
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 \
             -f supabase/tests/admin_authorization_setup.sql \
-            -f supabase/migrations/20261231160000_fix_admin_authorization.sql \
+            -f supabase/migrations/20261231160101_fix_admin_authorization.sql \
             -f supabase/tests/admin_authorization.test.sql
