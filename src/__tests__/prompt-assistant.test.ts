@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+// @ts-expect-error Plain JavaScript module without a declaration file.
 import { FREE_ASSISTANT_CATEGORY_IDS } from '../../assistant/access.mjs';
 // @ts-expect-error The Vercel handler is a plain JavaScript entry point.
 import handler from '../../api/manage-apikey.js';
