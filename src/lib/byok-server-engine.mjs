@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from './connect-release.mjs';
 import crypto from 'node:crypto';
 import { verifyOpenRouterKey, publicOpenRouterCatalog, generateOpenRouterImage, submitOpenRouterVideo, pollOpenRouterVideo, signOpenRouterJob, verifyOpenRouterJob } from './openrouter-byok.mjs';
 import {
@@ -991,17 +992,25 @@ export async function pollByokVideoJob(args){
  return {status:'failed',error:'Provider selesai tanpa URL video HTTPS yang dapat digunakan.'};
 }
 export async function handleByokRequest(req, res, { adminSupabase, sessionUser, isPro }) {
-  const kms = resolveVaultMasterKey();
   const byokAction = String(req.query?.byokAction || req.body?.byokAction || 'status');
+  const isStatusRequest = req.method === 'GET' || byokAction === 'status';
+  if (!BYOK_VIDEO_CONNECT_RELEASED && !isStatusRequest) {
+    const modelType = String(req.body?.type || req.query?.type || 'text-to-image').trim();
+    if (byokAction !== 'renderful_models' || !['text-to-image', 'image-to-image'].includes(modelType)) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(404).end();
+    }
+  }
+  const kms = resolveVaultMasterKey();
 
   // 1. List Vault Status + Saved Masked Credentials + Recent Jobs
-  if (req.method === 'GET' || byokAction === 'status') {
+  if (isStatusRequest) {
     const { data: rows } = await adminSupabase
       .from('provider_credentials')
       .select('id, provider, masked_suffix, created_at, last_used_at, iv, auth_tag, encrypted_data, encrypted_data_key')
       .eq('user_id', sessionUser.id);
 
-    const { data: jobRows } = await adminSupabase
+    const { data: jobRows } = !BYOK_VIDEO_CONNECT_RELEASED ? { data: [] } : await adminSupabase
       .from('video_generation_jobs')
       .select('id, project_id, scene_number, model_id, status, provider_job_id, output_url, error_message, created_at, updated_at')
       .eq('user_id', sessionUser.id)
@@ -1009,7 +1018,9 @@ export async function handleByokRequest(req, res, { adminSupabase, sessionUser, 
       .limit(20);
 
     const savedMap = new Map((rows || []).map((r) => [r.provider, r]));
-    const providers = BYOK_PROVIDERS.filter(spec => CONNECTABLE_BYOK_PROVIDERS.includes(spec) || savedMap.has(spec.id)).map((spec) => {
+    const providers = BYOK_PROVIDERS.filter(spec => BYOK_VIDEO_CONNECT_RELEASED
+      ? CONNECTABLE_BYOK_PROVIDERS.includes(spec) || savedMap.has(spec.id)
+      : spec.id === 'renderful' && savedMap.has(spec.id)).map((spec) => {
       const row = savedMap.get(spec.id);
       return {
         id: spec.credId,

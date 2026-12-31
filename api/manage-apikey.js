@@ -10,7 +10,6 @@
 
 import { readFile } from 'node:fs/promises';
 import { getPromptAssistantAccess } from '../assistant/access.mjs';
-import { BYOK_VIDEO_CONNECT_RELEASED } from '../src/lib/connect-release.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
@@ -202,10 +201,6 @@ export default async function handler(req, res) {
 
   const scope = req.query?.scope || req.body?.scope || '';
   const isByokRequest = scope === 'byok' || String(req.url || '').startsWith('/api/byok');
-  if (isByokRequest && !BYOK_VIDEO_CONNECT_RELEASED) {
-    res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(404).end();
-  }
 
   // Pastikan user adalah Pro (atau admin) sebelum generate API key
   const { data: profile } = await adminSupabase

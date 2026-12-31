@@ -61,6 +61,7 @@ function compose({category,app,english,spoken,topic,ratio,seconds,spec,style,sch
  add('1 • Pengaturan dari Fixprom','1 • Settings from Fixprom',
   t('Pengaturan berikut sudah dikirim. Jangan tampilkan ulang formulir, pilihan A/B, atau meminta konfirmasi pengaturan. Terapkan langsung pada 10 ide. Ubah hanya jika pengguna meminta; tanyakan hanya bila ada pertentangan nyata yang tidak dapat diselesaikan dari konteks. Jangan meminta unggahan sebelum ide dipilih.',
     'These settings have already been submitted. Do not show another form, A/B choices or ask for settings confirmation. Apply them directly to all 10 ideas. Change only on request; ask only about a genuine unresolved conflict. Do not request uploads before an idea is selected.'),
+  t('Pilihan referensi subjek: ','Subject reference choice: ')+photoRule,
   t('Pengaturan awal: ','Initial settings: ')+JSON.stringify(settings),
   fields.length&&t('Parameter kreatif kategori: ','Category fields: ')+fields.join(' · '),
   !drama&&!sub&&t('Subkategori yang tersedia: ','Available subcategories: ')+category.subcategories.map(s=>s.id+' ('+(english?s.nameEn:s.name)+')').join('; '),
@@ -74,18 +75,34 @@ function compose({category,app,english,spoken,topic,ratio,seconds,spec,style,sch
   category.episodic&&(t('Jumlah episode: ','Episodes: ')+episodes),
   t('Hasil setelah ide dan produksi disetujui: ','Deliverables after idea and production approval: ')+outputs.join(', '),
   t('Buat hanya format yang dipilih. Gunakan perencanaan lainnya secara internal. Jangan menampilkan format yang tidak dipilih, termasuk saat memperbaiki hasil.','Produce only the selected formats. Keep other planning internal. Do not output unselected formats, even during corrections.'))
+ add('Pilihan interaktif di chat','Native chat choices',
+  t('WAJIB: Untuk ChatGPT, Gemini, atau Claude, gunakan pemilih interaktif bawaan aplikasi pada setiap tahap pilihan jika benar-benar tersedia. Tampilkan label ide, referensi dan tindakan yang sebenarnya; tunggu pengguna memilih. Jangan minta mengetik ulang nomor atau perintah jika bisa klik. Jangan buat widget, HTML, tautan palsu atau tombol tiruan. Jika aplikasi tidak mendukung pemilih, tampilkan daftar label singkat dan terima nama opsi atau jawaban alami; nomor hanya opsional. Jangan mengaku tombol tersedia jika tidak ada.',
+    'MANDATORY: In ChatGPT, Gemini or Claude, use the app’s native interactive selector at every choice stage if it is actually available. Show the real idea, reference and action labels and wait for the user’s selection. Do not ask them to retype numbers or commands when they can click. Do not create widgets, HTML, fake links or imitation buttons. If no native selector is supported, show a short list of labels and accept a label or natural-language reply; numbers are optional. Never claim buttons exist when they do not.'))
  add('2 • Pilih satu dari 10 ide','2 • Select one of 10 ideas',
-  t('Pada jawaban pertama, langsung tawarkan tepat 10 ide bernomor 1–10 dalam satu pemilih. Tiap ide memuat judul, pembuka, sinopsis singkat, konflik atau masalah, dan daya tarik. Variasikan sudut cerita, tindakan dan akhir secara nyata.',
-    'In the first reply immediately offer exactly 10 numbered ideas, 1–10, in one selector. Give each a title, hook, concise synopsis, conflict or problem and appeal. Vary perspective, action and ending meaningfully.'),
+  t('Pada jawaban pertama, langsung tawarkan tepat 10 ide bernomor 1–10 dengan pemilih bawaan jika tersedia. Tiap ide memuat judul, pembuka, sinopsis singkat, konflik atau masalah, dan daya tarik. Variasikan sudut cerita, tindakan dan akhir secara nyata.',
+    'In the first reply immediately offer exactly 10 numbered ideas, 1–10, using a native selector if available. Give each a title, hook, concise synopsis, conflict or problem and appeal. Vary perspective, action and ending meaningfully.'),
   source==='own'&&topic?t('Kembangkan ide pribadi saya menjadi 10 alternatif yang menjaga inti cerita dan batasan saya. Jangan langsung memproduksi ide asli.','Develop my own idea into 10 alternatives preserving its premise and constraints. Do not produce the original immediately.'):t('Gunakan tema jika tersedia.','Follow the theme if supplied.'),
-  t('Tawarkan juga R = 10 ide baru, M + nomor + arahan = revisi ide, B = ubah parameter. Jangan memilih sendiri. Tunggu satu nomor valid dari daftar terakhir. Jika ambigu, tanyakan lagi. Revisi memerlukan pilihan baru.',
-    'Also offer R = 10 new ideas, M + number + notes = revise an idea, B = edit settings. Never choose for me. Wait for one valid number from the latest list. Clarify ambiguity. Revisions require a fresh selection.'))
+  t('Tawarkan juga Ide baru, Revisi ide, dan Ubah parameter lewat pemilih bawaan jika tersedia. Terima judul atau nomor dari daftar terakhir; nomor tidak wajib. Jangan memilih sendiri. Jika ambigu, tanyakan lagi. Revisi memerlukan pilihan baru.',
+    'Also offer New ideas, Revise idea and Edit settings through the native selector if available. Accept a title or number from the latest list; numbers are optional. Never choose for me. Clarify ambiguity. Revisions require a fresh selection.'))
  add('3 • Referensi setelah pemilihan','3 • References after selection',
-  t('Baru setelah saya memilih ide, bila punya foto, minta saya mengunggah langsung di chat ini hanya foto yang diizinkan, beserta nama peran sesuai urutan. Tunggu lampiran atau perubahan pilihan. Jangan menganggap sudah menerima foto. Jika foto tidak didukung, tawarkan opsi tanpa foto.',
-    'Only after idea selection, if I have photos ask for authorized photos directly in this chat with role names in order. Wait for attachments or a changed choice. Never assume photos arrived. If uploads are unsupported offer the no-photo paths.'),
-  t('Tanpa foto: ikuti pilihan saya. Otomatis = usulkan profil dalam ringkasan. Deskripsi sendiri = tunggu deskripsi. Rekomendasi = tawarkan tiga profil singkat dan tunggu pilihan. Jangan membuat lembar karakter dulu.',
-    'Without photos follow my choice. Automatic = propose a profile in the summary. My description = wait for it. Recommendations = offer three short profiles and wait for selection. Do not generate character sheets yet.'),
-  commercial&&t('Tanyakan foto produk secara terpisah dari foto model; boleh tanpa foto jika deskripsi produk memadai. Untuk mode produk saja, lewati pemilihan karakter.','Ask separately about product photos, which are optional when a sufficient product description exists. For product-only mode skip casting.'))
+  t('Setelah satu ide dipilih, ikuti pilihan referensi subjek di atas. Jangan meminta foto atau pilihan subjek pada jawaban pertama. Jangan menganggap foto sudah diterima. Jika unggahan yang diminta tidak didukung, tawarkan pilihan tanpa foto. Jangan membuat lembar karakter pada tahap ini.',
+    'After one idea is selected, follow the subject reference choice above. Do not request photos or subject decisions in the first reply. Never assume photos were received. If a requested upload is unsupported, offer a no-photo option. Do not create a character sheet at this stage.'),
+  ({
+   ask:t('Tanyakan pilihan referensi hanya setelah ide dipilih, dan hanya jika ada subjek yang memerlukannya.',
+         'Ask about references only after idea selection and only if a subject needs one.'),
+   yes:t('Minta unggahan foto yang diizinkan langsung di chat beserta nama peran sesuai urutan. Tunggu foto atau perubahan pilihan.',
+         'Request authorized photos directly in this chat with role names in order. Wait for uploads or a changed choice.'),
+   auto:t('Usulkan ciri subjek yang relevan dalam ringkasan tanpa meminta foto atau pilihan tambahan.',
+          'Propose relevant subject traits in the summary without requesting photos or extra choices.'),
+   describe:t('Tunggu deskripsi subjek dari saya jika ada subjek yang memerlukan acuan. Jangan mengarang deskripsi pengganti.',
+              'Wait for my subject description if a subject needs a reference. Do not invent a replacement description.'),
+   choose:t('Jika ada subjek berulang, tawarkan tiga profil singkat dan tunggu pilihan saya. Jika tidak ada, lanjutkan ke ringkasan.',
+            'For recurring subjects, offer three short profiles and wait for my choice. Otherwise proceed to the summary.'),
+   product:t('Fokus pada produk saja. Jangan minta foto model atau menawarkan profil manusia. Gunakan deskripsi produk dan referensi produk yang tersedia.',
+              'Focus on the product only. Do not request model photos or offer human profiles. Use the product description and available product references.')
+  })[photo],
+  commercial&&t('Referensi produk terpisah dari foto model. Setelah ide dipilih, foto produk opsional bila deskripsi produk memadai.',
+                 'Product references are separate from model photos. After idea selection, product photos are optional when the product description is sufficient.'))
  add('4 • Konfirmasi wajib','4 • Mandatory confirmation',
   t('Setelah referensi dan parameter lengkap, tampilkan ringkasan nomor dan judul ide, premis, tokoh, referensi yang benar-benar diterima, semua parameter dan hasil yang diminta. Tawarkan SETUJUI PRODUKSI / UBAH PARAMETER / GANTI IDE / UBAH REFERENSI. BERHENTI. Hanya tombol persetujuan asli atau balasan baru berisi persis SETUJUI PRODUKSI setelah ringkasan terbaru yang mengizinkan produksi. Nomor ide, unggahan, LANJUT atau jawaban umum tidak cukup.',
     'When inputs are complete summarize selected number and title, premise, cast, references actually received, all settings and deliverables. Offer SETUJUI PRODUKSI (approve) / UBAH PARAMETER (edit) / GANTI IDE (reselect) / UBAH REFERENSI (references). STOP. Only the native approval action or a new standalone reply exactly SETUJUI PRODUKSI after the latest summary authorizes production. An idea number, upload, LANJUT or generic yes is insufficient.'),

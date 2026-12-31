@@ -11,7 +11,7 @@ import { witnessShot, witnessContinuityAt, validateWitnessStateChain, contextual
 import { isDrasticTimeTravelEvent, getSpectacleDetail, spectacleRule, spectaclePanelDetail } from '../src/lib/flowstoryboard/time-travel-events.mjs';
 import { parameterIntake } from '../src/lib/flowstoryboard/mcp-parameters.mjs';
 import { intakeProperties, guide, hostGuide } from '../src/lib/flowstoryboard/mcp-intake.mjs';
-import { buildIntakeWidgetResource, intakeWidgetResource, intakeWidgetToolMeta } from '../src/lib/flowstoryboard/mcp-intake-widget.mjs';
+import { nativeChoiceGuide } from '../src/lib/flowstoryboard/mcp-choice-policy.mjs';
 import { briefSchema } from '../src/lib/creative-brief.mjs';
 import {
   buildTemplateVariationDirective,
@@ -348,7 +348,6 @@ const TOOLS = [
   // 6. Tool Menu Pilihan Cepat Iklan Produk (Pilihan melalui chat)
   {
     name: 'start_product_ad',
-    _meta: intakeWidgetToolMeta,
     description: 'Mulai Iklan Cinematic Professional. Gunakan data dan lampiran yang sudah diberikan.',
     inputSchema: {
       type: 'object',
@@ -395,7 +394,6 @@ const TOOLS = [
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Guided Intake)
   {
     name: 'start_flowstoryboard',
-    _meta: intakeWidgetToolMeta,
     description: 'Mulai dari Affiliate Vlog UGC, Iklan Cinematic Professional, atau konten viral. Teruskan kategori dan data yang sudah disebut pengguna.',
     inputSchema: {
       type: 'object',
@@ -432,7 +430,6 @@ const TOOLS = [
   // 8. Tool Master Engine 1-Shot Generator
   {
     name: 'flowstoryboard_pro',
-    _meta: intakeWidgetToolMeta,
     description: 'Mulai melalui start_flowstoryboard. Siapkan blueprint dan aturan Fixprom agar model chat pengguna menyusun storyboard JSON. Gambar opsional dirender oleh fitur gambar bawaan aplikasi pengguna.',
     inputSchema: {
       type: 'object',
@@ -526,7 +523,6 @@ const TOOLS = [
   // 10. Tool Ide Konten Viral
   {
     name: 'generate_viral_ideas',
-    _meta: intakeWidgetToolMeta,
     description: 'Mulai melalui start_flowstoryboard. Siapkan arahan Fixprom untuk 10 ide viral. Model chat pengguna menulis ide berdasarkan hasil ini, tanpa memanggil AI Fixprom.',
     inputSchema: {
       type: 'object',
@@ -1016,7 +1012,7 @@ export async function executeTool(toolName, args) {
       arguments: { ...arguments_, ...carried },
     });
     const menu = (stage, question, choices, extra = {}) => ({
-      content: [{ type: 'text', text: [question, '', ...choices.map(({ label },i) => `${i+1}. ${label}`)].join('\n') }],
+      content: [{ type: 'text', text: [question, '', ...choices.map(({ label },i) => `${i+1}. ${label}`), '', nativeChoiceGuide].join('\n') }],
       structuredContent: {
         view: 'chat_category_picker', stage, question, choices, awaitingCategorySelection: true, smartDefaults: null, ...extra,
       },
@@ -1690,7 +1686,7 @@ export default async function handler(req, res) {
         instructions: `Fixprom FlowStoryboard-Pro MCP Server v2.15 (OAuth / MCP Entitlement Authorized — Active Category Picker + Admin Viral Highlights + Unified Parameters):
 - PANDUAN CHAT FIXPROM:
   Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
-  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan tiga pilihan awal yang tersedia: Affiliate Vlog UGC, Iklan Cinematic Professional, dan Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. Gunakan tombol dari aplikasi MCP atau fitur pilihan bawaan host bila tersedia. Di chat tanpa tombol, terima nama pilihan atau maksud pengguna dalam bahasa biasa tanpa meminta nomor atau pengulangan perintah.
+  1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan tiga pilihan awal yang tersedia: Affiliate Vlog UGC, Iklan Cinematic Professional, dan Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. ${nativeChoiceGuide}
   2. Jika pengguna memilih Affiliate atau Iklan, buka formulir pengaturannya langsung. Untuk jalur viral, tampilkan kategori aktif lalu buka formulir kategori terpilih. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
   3. ${guide}
 - TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Use Campuran Vlog + POV (auto) by default. Honor Vlog Host Handheld (vlog_host) or POV Mata Host (first_person_pov) when requested. In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
@@ -1720,16 +1716,11 @@ export default async function handler(req, res) {
   }
 
   if (method === 'resources/list' || method === 'resources/templates/list') {
-    const result = method === 'resources/list' ? { resources: [intakeWidgetResource] } : { resourceTemplates: [] };
+    const result = method === 'resources/list' ? { resources: [] } : { resourceTemplates: [] };
     return res.status(200).json({ jsonrpc: '2.0', id, result });
   }
 
   if (method === 'resources/read') {
-    if (params?.uri === intakeWidgetResource.uri) {
-      return res.status(200).json({
-        jsonrpc: '2.0', id, result: { contents: [buildIntakeWidgetResource()] },
-      });
-    }
     return res.status(404).json({
       jsonrpc: '2.0',
       id,

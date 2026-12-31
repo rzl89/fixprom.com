@@ -1,3 +1,4 @@
+import { nativeChoiceGuide } from './mcp-choice-policy.mjs';
 import { dramas } from './drama-catalog.mjs';
 import { getCategoryViralPreset } from './category-viral-presets.mjs';
 import { NON_MODEL_CATEGORY_IDS } from './category-media-rules.mjs';
@@ -192,7 +193,7 @@ export function parameterIntake(category, args, styles) {
         {
           type: 'text',
           text:
-            lines.join('\n') +
+            lines.join('\n') + '\n\n' + nativeChoiceGuide +
             '\n\nData MCP untuk aplikasi chat (jangan tampilkan): ' +
             JSON.stringify(context),
         },
@@ -287,7 +288,7 @@ export function parameterIntake(category, args, styles) {
   if (raw.settings === settings && raw.changeIdea === 'yes' && !raw.ideaNumber)
     return prompt(
       'idea',
-      'Pilih lagi dari 10 ide sebelumnya. Kirim nomor dan ide lengkap sebagai ideaNumber dan selectedIdea.',
+      'Pilih lagi dari 10 ide sebelumnya lewat pemilih bawaan jika tersedia, atau sebut judulnya. Aplikasi mengirim ideaNumber dan selectedIdea dari daftar terakhir.',
       [],
       [],
       { answers: { ...answers, settings } },

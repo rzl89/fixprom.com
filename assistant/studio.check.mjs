@@ -118,3 +118,51 @@ test('copied prompts start with ideas rather than another form in both languages
   assert.match(prompt,english?/after idea selection/:/ide dipilih/)
  }
 })
+
+test('reference choices survive copying without delaying the first ten ideas',()=>{
+ const category=categories.find(c=>c.id==='affiliate-marketing')
+ const spec=lookup(category.id,'','9:16',30,true,1)
+ const choices=['ask','yes','auto','describe','choose','product']
+ const expected=[
+  [/Tanyakan pilihan referensi hanya setelah ide dipilih/,/Ask about references only after idea selection/],
+  [/Minta unggahan foto yang diizinkan/,/Request authorized photos directly/],
+  [/Usulkan ciri subjek yang relevan/,/Propose relevant subject traits/],
+  [/Tunggu deskripsi subjek dari saya/,/Wait for my subject description/],
+  [/tawarkan tiga profil singkat/,/offer three short profiles/],
+  [/Jangan minta foto model atau menawarkan profil manusia/,/Do not request model photos or offer human profiles/]
+ ]
+ for(const english of [false,true]){
+  const prompts=[]
+  for(const [i,photo] of choices.entries()){
+   const blocks=compose({category,app:'ChatGPT',english,speech:true,topic:'Botol 500 ml',ratio:'9:16',seconds:30,
+    spec,style:styles[0],schema:schemas[spec.schema],on:Array(7).fill(true),setup:{photo,episodes:1}})
+   const prompt=blocks.flat().join('\n')
+   prompts.push(prompt)
+   const reference=blocks.find(([title])=>title.includes('Referensi setelah pemilihan')||title.includes('References after selection'))[1]
+   assert.match(reference,expected[i][english?1:0])
+   assert.match(prompt,english?/Subject reference choice: /:/Pilihan referensi subjek: /)
+   assert.match(blocks[0][1],english?/first reply must contain exactly 10 ideas immediately/:/Jawaban pertama LANGSUNG berisi tepat 10 ide/)
+   assert.match(blocks.at(-1)[1],english?/Show exactly 10 ideas now/:/Tampilkan sekarang tepat 10 ide/)
+   assert.match(prompt,/SETUJUI PRODUKSI/)
+  }
+  assert.equal(new Set(prompts).size,choices.length)
+ }
+ const html=readFileSync(new URL('./template.html',import.meta.url),'utf8')
+ assert.doesNotMatch(html,/Formulir chat|Lengkapi formulir di chat/)
+ assert.match(html,/langsung menampilkan 10 ide tanpa formulir kedua/)
+})
+
+test('all host prompts prioritize native choices without fake widgets or forced retyping',()=>{
+ const category=categories.find(c=>c.id==='microdrama')
+ const spec=lookup(category.id,'','9:16',60,true,4)
+ for(const app of ['ChatGPT','Gemini','Claude'])for(const english of [false,true]){
+  const blocks=compose({category,app,english,speech:true,topic:'',ratio:'9:16',seconds:60,
+   spec,style:styles[0],schema:schemas[spec.schema],on:Array(7).fill(true),setup:{photo:'ask',episodes:4}})
+  const policy=blocks.find(([title])=>title==='Pilihan interaktif di chat'||title==='Native chat choices')[1]
+  assert.match(policy,english?/native interactive selector/:/pemilih interaktif bawaan/)
+  assert.match(policy,english?/numbers are optional/:/nomor hanya opsional/)
+  assert.match(policy,english?/Do not create widgets/:/Jangan buat widget/)
+  assert.match(blocks.at(-1)[1],english?/Show exactly 10 ideas now/:/Tampilkan sekarang tepat 10 ide/)
+  assert.match(blocks.flat().join('\n'),/SETUJUI PRODUKSI/)
+ }
+})
