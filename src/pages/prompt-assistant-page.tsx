@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { CONTENT_CATEGORIES } from '@/context-engine/categories';
 import { useAdminStore, getWebDeletedCategoryIds, sortCategoriesWithHighlights } from '@/stores/admin-store';
 
-type View = 'loading' | 'upgrade' | 'error' | { html: string };
+type View = 'loading' | 'upgrade' | 'error' | { html: string; expiresAt: number | null };
 
 function Assistant() {
   const [view, setView] = useState<View>('loading');
@@ -22,6 +22,7 @@ function Assistant() {
     async function load(): Promise<View> {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return 'error';
+      const requestedAt = performance.now();
       const response = await fetch('/api/manage-apikey?action=prompt_assistant', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + session.access_token },
@@ -30,14 +31,37 @@ function Assistant() {
       });
       if (response.status === 403) return 'upgrade';
       if (!response.ok) return 'error';
-      const { html } = await response.json();
-      return typeof html === 'string' && html ? { html } : 'error';
+      const { html, remainingMs } = await response.json();
+      if (typeof html !== 'string' || !html ||
+          (remainingMs !== null && !Number.isFinite(remainingMs))) return 'error';
+      const expiresAt = remainingMs === null ? null : requestedAt + remainingMs;
+      return expiresAt !== null && expiresAt <= performance.now() ? 'upgrade' : { html, expiresAt };
     }
     load().catch(() => 'error' as const).then(result => {
       if (!controller.signal.aborted) setView(result);
     });
     return () => controller.abort();
   }, [attempt]);
+
+  useEffect(() => {
+    if (typeof view !== 'object' || view.expiresAt === null) return;
+    const expiresAt = view.expiresAt;
+    const checkExpiry = () => {
+      if (performance.now() >= expiresAt) setView('upgrade');
+    };
+    const timer = window.setTimeout(() => {
+      if (performance.now() >= expiresAt) checkExpiry();
+      else {
+        setView('loading');
+        setAttempt(previous => previous + 1);
+      }
+    }, Math.min(Math.max(expiresAt - performance.now(), 0), 2_147_483_647));
+    document.addEventListener('visibilitychange', checkExpiry);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', checkExpiry);
+    };
+  }, [view]);
 
   if (typeof view === 'object') {
     return (
@@ -58,7 +82,7 @@ function Assistant() {
       {view === 'loading' && <p>Memeriksa akses akun…</p>}
       {view === 'upgrade' && <>
         <p>Susun prompt untuk ChatGPT, Claude, atau Gemini. Pilih dari 10 ide di chat dan tentukan format hasil yang Anda perlukan.</p>
-        <p>Tersedia untuk Creator Pro dan Studio Business aktif tanpa memotong kredit Fixprom. Kuota aplikasi AI tetap berlaku.</p>
+        <p>Selama paket Free aktif, gunakan tiga kategori pilihan selama 24 jam tanpa memakai kredit Fixprom. Setelah masa aktif berakhir, pilih paket untuk melanjutkan. Batas pemakaian aplikasi AI yang Anda gunakan tetap berlaku.</p>
         <Link className="inline-block rounded-lg bg-ink px-5 py-3 text-white" to="/pricing">Lihat paket</Link>
         <Link className="block underline" to="/developer-tools">Sudah punya akses MCP? Buka Developer Tools</Link>
       </>}

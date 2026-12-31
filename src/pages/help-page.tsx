@@ -34,7 +34,7 @@ const CATEGORY_OPTIONS = [
   { value: 'Prompt Studio', label: 'Prompt Studio & Storyboard' },
   { value: 'Video AI', label: 'Generator Video AI & Audio' },
   { value: 'Langganan & Kredit', label: 'Langganan, Pembayaran & Kredit' },
-  { value: 'Teknis', label: 'BYOK & Teknis' },
+  { value: 'Teknis', label: 'Teknis' },
 ];
 
 export const HelpPage: React.FC = () => {
@@ -239,9 +239,9 @@ export const HelpPage: React.FC = () => {
             <p className="text-sm sm:text-base text-ink-secondary leading-relaxed">
               {t(
                 isWhatsAppEnabled
-                  ? 'Cari jawaban seputar alur Storyboard 9-Panel, kredit AI, konektor BYOK, atau hubungi tim kami melalui email resmi dan WhatsApp.'
-                  : 'Cari jawaban seputar alur Storyboard 9-Panel, kredit AI, konektor BYOK, atau kirimkan tiket langsung ke tim teknis kami.',
-                'Search answers on 9-Panel Storyboards, AI credits, and BYOK connectors, or submit a support ticket directly.'
+                  ? 'Cari jawaban seputar alur Storyboard 9-Panel, kredit AI, atau hubungi tim kami melalui email resmi dan WhatsApp.'
+                  : 'Cari jawaban seputar alur Storyboard 9-Panel, kredit AI, atau kirimkan tiket langsung ke tim teknis kami.',
+                'Search answers on 9-Panel Storyboards and AI credits, or submit a support ticket directly.'
               )}
             </p>
           </div>

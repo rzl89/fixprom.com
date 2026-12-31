@@ -1,3 +1,4 @@
+import { FIXPROM_CONNECT_RELEASED } from './connect-release.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
   // Public, non-sensitive release availability only; never grants an entitlement.
   if (req.method === 'GET') {
     if (source && source !== origin && source !== 'https://fixprom.com') return res.status(403).end();
-    return res.json({ paidEnabled: process.env.FIXPROM_CONNECT_PAID_ENABLED === 'true' });
+    return res.json({ paidEnabled: FIXPROM_CONNECT_RELEASED && process.env.FIXPROM_CONNECT_PAID_ENABLED === 'true' });
   }
   if (source !== origin && source !== extension) return res.status(403).end();
   res.setHeader('Access-Control-Allow-Origin', source);
@@ -29,6 +30,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).end();
+  if (!FIXPROM_CONNECT_RELEASED) return res.status(404).end();
   const secret = process.env.FIXPROM_CONNECT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
   const publicKey =
     process.env.VITE_SUPABASE_ANON_KEY ||

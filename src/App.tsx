@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED, FIXPROM_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { readChoice, clearChoice } from '@/lib/creator-flow';
 import React, { Component, Suspense, lazy, useEffect } from 'react';
 import {
@@ -257,10 +258,10 @@ export function App() {
             <Route path="tools" element={<ToolsPage />} />
             <Route path="tools/image-to-prompt" element={<ImageToPromptPage />} />
             <Route path="prompt-desk" element={<Navigate to="/studio?view=result" replace />} />
-            <Route path="byok" element={<ByokPage />} />
+            <Route path="byok" element={BYOK_VIDEO_CONNECT_RELEASED ? <ByokPage /> : <NotFoundPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="settings" element={<SettingsPage />} />
-            <Route path="connect" element={<ConnectPage />} />
+            <Route path="connect" element={FIXPROM_CONNECT_RELEASED ? <ConnectPage /> : <NotFoundPage />} />
             <Route path="asisten-prompt" element={<PromptAssistantPage />} />
             <Route path="developer-tools" element={<DeveloperToolsPage />} />
             <Route path="index" element={<Navigate to="/studio" replace />} />

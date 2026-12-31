@@ -2,7 +2,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { BYOK_PROVIDERS, CONNECTABLE_BYOK_PROVIDERS, supportsByokScene } from '../lib/byok-providers.mjs';
 import { handleByokRequest } from '../lib/byok-server-engine.mjs';
 
-afterEach(() => vi.unstubAllEnvs());
+const release = vi.hoisted(() => ({enabled:true}));
+vi.mock('../lib/connect-release.mjs', () => ({
+  get BYOK_VIDEO_CONNECT_RELEASED() { return release.enabled; },
+}));
+afterEach(() => {
+  release.enabled = true;
+  vi.unstubAllEnvs();
+});
 
 async function invoke(action, providerId, rows = [], error = null) {
   vi.stubEnv('KMS_MASTER_KEY', 'local-test-only-'.repeat(3));

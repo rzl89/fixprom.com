@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
@@ -2840,7 +2841,7 @@ export const PromptDeskPage: React.FC = () => {
                         <span>Prompt Video (Salin ke {activeModel.displayName})</span>
                       </label>
                       <div className="flex items-center gap-1.5">
-                        {byokEnabled && isPaidTier(subscription.tier) && supportsByokScene(activeModel.modelId) && (
+                        {BYOK_VIDEO_CONNECT_RELEASED && byokEnabled && isPaidTier(subscription.tier) && supportsByokScene(activeModel.modelId) && (
                           <Button
                             variant="secondary"
                             size="sm"

@@ -226,7 +226,7 @@ export const PRICING_PLANS = {
       'AI Image Tools (77 Tools dalam 6 Kategori — termasuk Product Advertising Storyboard, Character Turnaround, Outfit 3QV & Packshot)',
       '1 Brand Style Profile Tersimpan di Packshot Studio',
       'Integrasi Plugin MCP ke ChatGPT, Claude & Gemini + API Key',
-      'Konektor BYOK 11 Engine Video AI & Ekspor JSON/Markdown',
+      'Ekspor JSON/Markdown',
       'Top-Up Kredit kapan saja',
     ],
   },

@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import {fetchWithOpenRouter,useOpenRouterEnabled} from '@/lib/openrouter-selection';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -694,7 +695,8 @@ export const NanoBananaPromptStudio: React.FC = () => {
           >
             {perTool && <option value="inherit">Ikuti default global</option>}
             <option value="platform">Fixprom</option>
-            <option value="renderful">Renderful (API key saya)</option>
+            {(BYOK_VIDEO_CONNECT_RELEASED || renderfulConnected || imageEngine === 'renderful') &&
+              <option value="renderful" disabled={!BYOK_VIDEO_CONNECT_RELEASED && !renderfulConnected}>Renderful (API key saya)</option>}
           </select>
         </label>
         {usesOwnKey && renderfulConnected && selectedTool && (
@@ -714,9 +716,11 @@ export const NanoBananaPromptStudio: React.FC = () => {
       {imageEngine === 'renderful' ? (
         <p className="text-[11px] leading-relaxed text-ink-secondary">{renderfulConnected
           ? t('Biaya mengikuti tarif model di akun Renderful Anda.', 'Your Renderful account is billed at the model’s rate.')
-          : t('Hubungkan dan verifikasi API key Renderful di halaman BYOK untuk melanjutkan.', 'Connect and verify your Renderful API key in BYOK to continue.')}</p>
+          : BYOK_VIDEO_CONNECT_RELEASED
+            ? t('Hubungkan dan verifikasi API key Renderful di halaman BYOK untuk melanjutkan.', 'Connect and verify your Renderful API key in BYOK to continue.')
+            : t('Koneksi Renderful belum tersedia. Pilih Fixprom untuk memakai kredit Fixprom.', 'The Renderful connection is unavailable. Select Fixprom to use Fixprom credits.')}</p>
       ) : (
-        <p className="text-[11px] leading-relaxed text-ink-secondary">Render memakai kredit Fixprom. {renderfulConnected ? 'Anda dapat memilih Renderful untuk memakai API key sendiri.' : 'Hubungkan API key provider gambar di halaman BYOK untuk memakai kuota sendiri.'}</p>
+        <p className="text-[11px] leading-relaxed text-ink-secondary">Render memakai kredit Fixprom. {renderfulConnected ? 'Anda dapat memilih Renderful untuk memakai API key sendiri.' : BYOK_VIDEO_CONNECT_RELEASED ? 'Hubungkan API key provider gambar di halaman BYOK untuk memakai kuota sendiri.' : ''}</p>
       )}
     </div>
   );
