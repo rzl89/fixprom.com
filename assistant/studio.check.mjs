@@ -151,3 +151,18 @@ test('reference choices survive copying without delaying the first ten ideas',()
  assert.doesNotMatch(html,/Formulir chat|Lengkapi formulir di chat/)
  assert.match(html,/langsung menampilkan 10 ide tanpa formulir kedua/)
 })
+
+test('all host prompts prioritize native choices without fake widgets or forced retyping',()=>{
+ const category=categories.find(c=>c.id==='microdrama')
+ const spec=lookup(category.id,'','9:16',60,true,4)
+ for(const app of ['ChatGPT','Gemini','Claude'])for(const english of [false,true]){
+  const blocks=compose({category,app,english,speech:true,topic:'',ratio:'9:16',seconds:60,
+   spec,style:styles[0],schema:schemas[spec.schema],on:Array(7).fill(true),setup:{photo:'ask',episodes:4}})
+  const policy=blocks.find(([title])=>title==='Pilihan interaktif di chat'||title==='Native chat choices')[1]
+  assert.match(policy,english?/native interactive selector/:/pemilih interaktif bawaan/)
+  assert.match(policy,english?/numbers are optional/:/nomor hanya opsional/)
+  assert.match(policy,english?/Do not create widgets/:/Jangan buat widget/)
+  assert.match(blocks.at(-1)[1],english?/Show exactly 10 ideas now/:/Tampilkan sekarang tepat 10 ide/)
+  assert.match(blocks.flat().join('\n'),/SETUJUI PRODUKSI/)
+ }
+})

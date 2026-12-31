@@ -31,24 +31,25 @@ const catalog = [
 describe('Fixprom remote MCP chat flow', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it('advertises the clickable intake without serving old widget HTML', async () => {
+  it('offers host-native choices without advertising or serving widgets', async () => {
     const hello = await rpc('initialize');
     expect(hello.status).toBe(200);
     expect(hello.body.result.capabilities).toEqual({ tools: {}, resources: {} });
     expect(hello.body.result.instructions).toContain('Tampilkan tiga pilihan awal');
+    for (const host of ['ChatGPT', 'Gemini', 'Claude']) {
+      expect(hello.body.result.instructions).toContain(host);
+    }
+    expect(hello.body.result.instructions).toContain('pemilih interaktif bawaan');
     const list = (await rpc('tools/list')).body.result.tools;
     expect(list).toHaveLength(18);
     expect(list.some(tool => tool.name === 'flowstoryboard_format_video_text')).toBe(true);
+    expect(list.every(tool => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
     expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
     expect(hello.body.result.instructions).toContain('Di Gemini gunakan hanya akun Gemini pengguna');
     expect(hello.body.result.instructions).toContain('Jangan tambahkan catatan biaya');
-    const [resource] = (await rpc('resources/list')).body.result.resources;
-    expect(list.find(tool => tool.name === 'start_flowstoryboard')._meta.ui.resourceUri).toBe(resource.uri);
-    const widget = (await rpc('resources/read', { uri: resource.uri })).body.result.contents[0];
-    expect(widget.mimeType).toBe('text/html;profile=mcp-app');
-    expect(widget.text).toContain("button.addEventListener('click'");
-    expect(() => new Function(widget.text.split('<script>')[1].split('</script>')[0])).not.toThrow();
-    const old = await rpc('resources/read', { uri: 'ui://widget/flowstoryboard-quick-studio.html' });
+    expect((await rpc('resources/list')).body.result.resources).toEqual([]);
+    expect((await rpc('resources/templates/list')).body.result.resourceTemplates).toEqual([]);
+    const old = await rpc('resources/read', { uri: 'ui://widget/fixprom-intake.html' });
     expect(old.status).toBe(404);
     expect(old.body.result).toBeUndefined();
   });
@@ -61,6 +62,8 @@ describe('Fixprom remote MCP chat flow', () => {
     expect(home.structuredContent.choices.map((choice) => choice.label)).toEqual([
       'Affiliate Vlog UGC', 'Iklan Cinematic Professional', 'Kategori Ide Konten Viral',
     ]);
+    expect(home.content[0].text).toContain('pemilih interaktif bawaan');
+    expect(home.content[0].text).toContain('nomor opsional');
     const [affiliate, ads, viral] = home.structuredContent.choices;
     for (const choice of [affiliate, ads]) {
       const { structuredContent: form } = await follow(choice);
