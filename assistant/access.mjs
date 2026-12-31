@@ -1,7 +1,7 @@
 export const FREE_ASSISTANT_CATEGORY_IDS = Object.freeze([
   'microdrama',
-  'educational-facts',
   'affiliate-marketing',
+  'time-travel',
 ]);
 
 const FREE_DURATION_MS = 24 * 60 * 60 * 1000;
