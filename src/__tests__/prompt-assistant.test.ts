@@ -74,3 +74,19 @@ test('fails closed if profile lookup fails',async()=>{
   expect((await request()).code).toBe(503);
   expect(server.read).not.toHaveBeenCalled();
 });
+
+test('only a verified admin can bypass an expired Free entitlement', async () => {
+  server.profile.mockResolvedValue({data:{
+    plan_tier:'free', subscription_status:'expired',
+    trial_started_at:'2020-01-01T00:00:00Z', subscription_expires_at:null,
+  }});
+  server.admin.mockResolvedValue({data:false});
+  expect((await request()).code).toBe(403);
+  expect(server.read).not.toHaveBeenCalled();
+  server.admin.mockResolvedValue({error:true});
+  expect((await request()).code).toBe(503);
+  expect(server.read).not.toHaveBeenCalled();
+  server.admin.mockResolvedValue({data:true});
+  expect((await request()).code).toBe(200);
+  expect(server.read).toHaveBeenCalledWith(expect.stringMatching(/index\.html$/), 'utf8');
+});
