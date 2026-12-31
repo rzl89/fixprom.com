@@ -42,6 +42,7 @@ jobs:
         run: |
           mkdir -p .supabase-ci
           cp -R supabase/migrations .supabase-ci/migrations
+          cp -R supabase/tests .supabase-ci/tests
           cp supabase/config.toml .supabase-ci/config.toml
           sed -i "s/project_id = \"contentfinder\"/project_id = \"fp${GITHUB_RUN_ID}\"/" .supabase-ci/config.toml
           sed -i '/^\[db\]/a port = 55432\nshadow_port = 55430' .supabase-ci/config.toml
@@ -51,6 +52,9 @@ jobs:
 
       - name: Rebuild local database from migrations
         run: supabase db reset --workdir .supabase-ci
+
+      - name: Test admin authorization and RLS
+        run: supabase test db --workdir .supabase-ci
 
       - name: Stop local Supabase stack
         if: always() && steps.setup_supabase_cli.outcome == 'success'
