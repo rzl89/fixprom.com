@@ -9,6 +9,8 @@
  */
 
 import { readFile } from 'node:fs/promises';
+import { getPromptAssistantAccess } from '../assistant/access.mjs';
+import { BYOK_VIDEO_CONNECT_RELEASED } from '../src/lib/connect-release.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
@@ -179,22 +181,30 @@ export default async function handler(req, res) {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       const { data: profile, error } = await client.from('profiles')
-        .select('plan_tier, subscription_status, subscription_expires_at')
+        .select('plan_tier, subscription_status, subscription_expires_at, trial_started_at')
         .eq('id', sessionUser.id).maybeSingle();
       if (error) return res.status(503).end();
-      const active = ['pro', 'studio'].includes(profile?.plan_tier) &&
-        profile.subscription_status === 'active' &&
-        Date.parse(profile.subscription_expires_at) > Date.now();
-      if (!active) {
+      const access = getPromptAssistantAccess(profile);
+      if (!access) {
         const admin = await client.rpc('is_admin');
         if (admin.error) return res.status(503).end();
         if (admin.data !== true) return res.status(403).end();
       }
-      const html = await readFile(process.cwd() + '/assistant/generated/index.html', 'utf8');
-      return res.status(200).json({ html });
+      const variant = access?.kind === 'free' ? 'free' : 'index';
+      const html = await readFile(process.cwd() + '/assistant/generated/' + variant + '.html', 'utf8');
+      const remainingMs = access ? access.expiresAt - Date.now() : null;
+      if (remainingMs !== null && remainingMs <= 0) return res.status(403).end();
+      return res.status(200).json({ html, remainingMs });
     } catch {
       return res.status(503).end();
     }
+  }
+
+  const scope = req.query?.scope || req.body?.scope || '';
+  const isByokRequest = scope === 'byok' || String(req.url || '').startsWith('/api/byok');
+  if (isByokRequest && !BYOK_VIDEO_CONNECT_RELEASED) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(404).end();
   }
 
   // Pastikan user adalah Pro (atau admin) sebelum generate API key
@@ -209,8 +219,7 @@ export default async function handler(req, res) {
     (!profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date());
 
   // ── BYOK ENVELOPE VAULT & VIDEO DISPATCH SUB-ROUTER ───────────────────────
-  const scope = req.query?.scope || req.body?.scope || '';
-  if (scope === 'byok' || String(req.url || '').startsWith('/api/byok')) {
+  if (isByokRequest) {
     return handleByokRequest(req, res, { adminSupabase, sessionUser, isPro });
   }
 

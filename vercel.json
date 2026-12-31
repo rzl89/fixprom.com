@@ -18,7 +18,7 @@
       "maxDuration": 30
     },
     "api/manage-apikey.js": {
-      "includeFiles": "assistant/generated/index.html",
+      "includeFiles": "assistant/generated/*.html",
       "regions": [
         "sin1"
       ]

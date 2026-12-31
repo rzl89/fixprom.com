@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import React from 'react';
 import clsx from 'clsx';
 import { GuardedNavLink, useGuardedNavigate } from './navigation-guard-modal';
@@ -84,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           to: '/asisten-prompt',
           label: t('Asisten Prompt AI', 'AI Prompt Assistant'),
           icon: <ClipboardList className="w-4 h-4" />,
-          badge: isPaidTier(subscription.tier) ? '0 kredit' : 'PRO',
+          badge: t('0 kredit', '0 credits'),
         },
         {
           to: '/tools',
@@ -109,12 +110,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onNavigate 
           label: t('Proyek Saya', 'My Projects'),
           icon: <FolderKanban className="w-4 h-4" />,
         },
-        {
+        ...(BYOK_VIDEO_CONNECT_RELEASED ? [{
           to: '/byok',
           label: t('BYOK Video Connect', 'BYOK Video Connect'),
           icon: <KeyRound className="w-4 h-4" />,
           badge: isPaidTier(subscription.tier) ? 'BYOK' : 'PRO',
-        },
+        }] : []),
         ...(connectEnabled ? [{
           to: '/connect',
           label: 'Fixprom Connect',

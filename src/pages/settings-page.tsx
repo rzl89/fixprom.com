@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useProjectStore } from '@/stores/project-store';
@@ -1237,13 +1238,14 @@ export const SettingsPage: React.FC = () => {
           <BentoTile className="p-5 sm:p-6 space-y-4">
             <div className="space-y-1">
               <h3 className="font-display text-sm font-bold text-ink">
-                {t('Pintasan Koneksi API, MCP Server & BYOK', 'API, MCP Server & BYOK Shortcuts')}
+                {BYOK_VIDEO_CONNECT_RELEASED
+                  ? t('Pintasan Koneksi API, MCP Server & BYOK', 'API, MCP Server & BYOK Shortcuts')
+                  : t('Pintasan API & MCP Server', 'API & MCP Server Shortcuts')}
               </h3>
               <p className="text-xs text-ink-secondary">
-                {t(
-                  'Akses cepat untuk mengelola API Key konektor ChatGPT/Claude/Gemini dan kunci vendor video AI pribadi.',
-                  'Quick shortcuts to manage your ChatGPT/Claude/Gemini MCP API Key and personal AI video keys.'
-                )}
+                {BYOK_VIDEO_CONNECT_RELEASED
+                  ? t('Kelola API Key MCP dan kunci vendor video AI pribadi.', 'Manage your MCP API key and personal AI video keys.')
+                  : t('Kelola API Key MCP untuk ChatGPT, Claude, dan Gemini.', 'Manage your MCP API key for ChatGPT, Claude, and Gemini.')}
               </p>
             </div>
 
@@ -1265,7 +1267,7 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </button>
 
-              <button
+              {BYOK_VIDEO_CONNECT_RELEASED && <button
                 type="button"
                 onClick={() => guardedNavigate('/byok')}
                 className="p-3.5 rounded-xl bg-paper hover:bg-paper-subtle border border-paper-line text-left transition-colors group cursor-pointer space-y-1.5"
@@ -1278,7 +1280,7 @@ export const SettingsPage: React.FC = () => {
                 <span className="text-[11px] text-ink-secondary block">
                   {t('Brankas kunci Veo, Kling, Runway, Sora', 'Encrypted Veo, Kling, Runway, Sora keys')}
                 </span>
-              </button>
+              </button>}
 
             </div>
           </BentoTile>

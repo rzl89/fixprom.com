@@ -1,3 +1,4 @@
+import { FIXPROM_CONNECT_RELEASED } from '../src/lib/connect-release.mjs';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +16,7 @@ export function buildConnectZip() {
   ])), { level: 9, mtime: new Date('2026-01-01T00:00:00Z') });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (FIXPROM_CONNECT_RELEASED && process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const target = resolve(root, 'dist/downloads/fixprom-connect.zip');
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, buildConnectZip());

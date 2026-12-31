@@ -1,3 +1,4 @@
+import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
@@ -574,6 +575,7 @@ export const PricingPage: React.FC = () => {
                 </p>
                 {[
                   t(`${FREE_TRIAL_DEFAULT_CREDITS} kredit selama ${trialDurationHours} jam sejak uji coba aktif untuk akun yang memenuhi syarat`, `${FREE_TRIAL_DEFAULT_CREDITS} credits for ${trialDurationHours} hours from trial activation for eligible accounts`),
+                  t('Asisten Prompt AI: 3 kategori, 24 jam, tanpa kredit Fixprom', 'AI Prompt Assistant: 3 categories for 24 hours, no Fixprom credits used'),
                   t('Akses katalog aktif sesuai saldo kredit','Access the active catalog with your credits'),
                   t('Ide pembuka dan alur naskah', 'Opening ideas and story beats'),
                   t('Akses Content Idea Studio & Generator JSON Terpadu', 'Access to Unified Content Idea & JSON Studio'),
@@ -663,7 +665,7 @@ export const PricingPage: React.FC = () => {
                   ...(tools.some(tool=>tool.id==='product-packshot-studio-v3') ? [t('Simpan profil merek di Packshot Studio','Save a brand profile in Packshot Studio')] : []),
                   t('Developer API langsung dengan API Key (aturan kredit tetap berlaku)', 'Direct Developer API with API key (standard credit rates apply)'),
                   ...(connectEnabled ? [t('Fixprom Connect (ZIP): proxy pribadi, tanpa potong kredit AI', 'Fixprom Connect (ZIP): personal proxy, no AI credit deduction')] : []),
-                  ...(catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
+                  ...(BYOK_VIDEO_CONNECT_RELEASED && catalog?.byok ? [t('Hubungkan layanan video dengan kunci API sendiri', 'Connect video services with your own API key')] : []),
                 ].map((feat, i) => (
                   <div key={i} className="flex items-start gap-2 text-base font-medium leading-6 text-ink">
                     <Check className="w-4 h-4 text-cinema-accent mt-0.5 shrink-0" />

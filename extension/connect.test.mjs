@@ -1,7 +1,12 @@
 import { test, vi, afterEach } from 'vitest';
+const release = vi.hoisted(() => ({enabled: false}));
+vi.mock('../src/lib/connect-release.mjs', () => ({
+  get FIXPROM_CONNECT_RELEASED() { return release.enabled; },
+}));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  release.enabled = false;
 });
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
@@ -50,7 +55,25 @@ test('Only exact proxy challenges on Muse receive credentials', () => {
   ])
     assert.ok(!acceptsAuth({ ...d, ...patch }, ep));
 });
+test('API hides availability and rejects new requests while Fixprom Connect is paused', async () => {
+  vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'true');
+  const handler = (await import('../src/lib/fixprom-connect-api.mjs')).default;
+  const headers = { origin:'https://www.fixprom.com' };
+  const response = {
+    code:200,
+    data:null,
+    setHeader() {},
+    status(code) { this.code = code; return this; },
+    json(data) { this.data = data; return this; },
+    end() { return this; },
+  };
+  await handler({ method:'GET', headers }, response);
+  assert.deepEqual(response.data, { paidEnabled:false });
+  await handler({ method:'POST', headers }, response);
+  assert.equal(response.code, 404);
+});
 test('API checks verified testers, admin RPC, nonce and signatures', async () => {
+  release.enabled = true;
   vi.stubEnv('FIXPROM_CONNECT_SECRET', 'unit-test-only');
   vi.stubEnv('FIXPROM_CONNECT_PAID_ENABLED', 'false');
   vi.stubEnv('FIXPROM_CONNECT_TESTERS', '00000000-0000-0000-0000-000000000001');
