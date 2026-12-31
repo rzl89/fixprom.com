@@ -42,7 +42,8 @@ jobs:
         run: |
           mkdir -p .supabase-ci
           cp -R supabase/migrations .supabase-ci/migrations
-          cp -R supabase/tests .supabase-ci/tests
+          mkdir -p .supabase-ci/supabase
+          cp -R supabase/tests .supabase-ci/supabase/tests
           cp supabase/config.toml .supabase-ci/config.toml
           sed -i "s/project_id = \"contentfinder\"/project_id = \"fp${GITHUB_RUN_ID}\"/" .supabase-ci/config.toml
           sed -i '/^\[db\]/a port = 55432\nshadow_port = 55430' .supabase-ci/config.toml
