@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { getLocalizedCategories } from '@/context-engine';
 import { parseCategoryVisibilityValue, parseCategoryDeleteValue, parseCategoryHighlightsValue, parseCategoryOrderValue } from '@/stores/admin-store';
 import type { PublicAiImageTool } from '@/lib/ai-image-tools-public';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { normalizePromoPricingMap, type PromoPricingMap, type PublicPromoBanner } from '@/lib/promo-engine.mjs';
 
 export function parseCatalog(data: any) {
   const settings = data?.settings;
@@ -19,7 +21,11 @@ export function parseCatalog(data: any) {
       studioPriceMonthly: Number(p.studioPriceMonthly), studioPriceYearly: Number(p.studioPriceYearly),
       trialDurationHours: Number(p.trialDurationHours),
     } : null;
-  return { excluded, pricing, byok: settings.byok_config?.byokEnabled === true, categoryHighlights: parseCategoryHighlightsValue(settings.category_highlights),
+  const promoPricing: PromoPricingMap = normalizePromoPricingMap(settings.promo_pricing);
+  const promoBanners: PublicPromoBanner[] = Array.isArray(settings.promo_banners)
+    ? settings.promo_banners.filter((b: any) => b && typeof b.code === 'string' && b.code.trim())
+    : [];
+  return { excluded, pricing, promoPricing, promoBanners, byok: settings.byok_config?.byokEnabled === true, categoryHighlights: parseCategoryHighlightsValue(settings.category_highlights),
     categoryOrder: parseCategoryOrderValue(settings.category_order) };
 }
 
@@ -51,7 +57,51 @@ export function usePublicCatalog(refreshTools?: () => void) {
     const update = () => { if (!document.hidden) { setAttempt(v=>v+1); refreshTools?.(); } };
     const timer = setInterval(update, 60000);
     document.addEventListener('visibilitychange', update);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+
+    // Same-browser instant sync from Admin Panel BroadcastChannel.
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('fixprom_admin_sync');
+        bc.onmessage = (event) => {
+          const key = event?.data?.key;
+          if (['pricing_config', 'promo_pricing', 'promo_vouchers'].includes(key)) {
+            setAttempt((v) => v + 1);
+          }
+        };
+      }
+    } catch {
+      bc = null;
+    }
+
+    // Cross-device real-time sync via Supabase Realtime when configured.
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      if (isSupabaseConfigured()) {
+        channel = supabase
+          .channel('public-promo-catalog-sync')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'system_settings', filter: 'key=in.(pricing_config,promo_pricing)' },
+            () => setAttempt((v) => v + 1)
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'promo_vouchers' },
+            () => setAttempt((v) => v + 1)
+          )
+          .subscribe();
+      }
+    } catch {
+      channel = null;
+    }
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+      try { bc?.close(); } catch { /* ignore */ }
+      try { if (channel) void supabase.removeChannel(channel); } catch { /* ignore */ }
+    };
   }, [refreshTools]);
   return { catalog, error, retry: () => { setAttempt(v=>v+1); refreshTools?.(); } };
 }

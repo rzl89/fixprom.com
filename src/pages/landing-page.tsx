@@ -2,6 +2,7 @@ import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { CreditExample } from '@/components/landing/CreditExample';
 import { chooseExample, usePublicCatalog, publicCategories, mappedActiveTools } from '@/hooks/usePublicCatalog';
+import { resolveProductPrice } from '@/lib/promo-engine.mjs';
 import { MODEL_CAPABILITIES } from '@/lib/model-catalog';
 import { VISUAL_STYLES } from '@/lib/visual-styles-catalog';
 import { defaultCreditsForTier, FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
@@ -66,16 +67,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
   const { hiddenToolIds: hiddenAiImageToolIds, activeToolIds, status: aiImageVisibilityStatus, retry: retryAiImageVisibility } = useAiImageToolsVisibility();
   const {catalog, error, retry} = usePublicCatalog(retryAiImageVisibility);
   const {categoryHighlights = {}, categoryOrder = []} = catalog || {};
-  const {proPriceMonthly = 0, proPriceYearly = 0, studioPriceMonthly = 0, studioPriceYearly = 0, trialDurationHours} = catalog?.pricing || {};
+  const {trialDurationHours} = catalog?.pricing || {};
+  const promoPricing = catalog?.promoPricing || {};
+  const proMonthlyResolved = resolveProductPrice({ productKey: 'pro_monthly', pricingConfig: catalog?.pricing, promoPricing });
+  const proYearlyResolved = resolveProductPrice({ productKey: 'pro_yearly', pricingConfig: catalog?.pricing, promoPricing });
+  const studioMonthlyResolved = resolveProductPrice({ productKey: 'studio_monthly', pricingConfig: catalog?.pricing, promoPricing });
+  const studioYearlyResolved = resolveProductPrice({ productKey: 'studio_yearly', pricingConfig: catalog?.pricing, promoPricing });
   const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
   const proCredits = defaultCreditsForTier('pro');
   const studioCredits = defaultCreditsForTier('studio');
   const modelCount = MODEL_CAPABILITIES.filter(m => m.modelId !== 'universal-neutral').length;
-  const proMonthlyEquivalent = Math.round(proPriceYearly / 12);
-  const yearlySavings = proPriceMonthly * 12 - proPriceYearly;
-  const discountPct = Math.max(0, ...[[proPriceMonthly,proPriceYearly],[studioPriceMonthly,studioPriceYearly]].map(([month,year]) => month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0));
-  const studioMonthlyEquivalent = Math.round(studioPriceYearly / 12);
-  const studioYearlySavings = studioPriceMonthly * 12 - studioPriceYearly;
+  const yearlySavings = proMonthlyResolved.salePrice * 12 - proYearlyResolved.salePrice;
+  const discountPct = Math.max(
+    0,
+    ...[
+      [proMonthlyResolved.salePrice, proYearlyResolved.salePrice],
+      [studioMonthlyResolved.salePrice, studioYearlyResolved.salePrice],
+    ].map(([month, year]) => (month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0))
+  );
+  const studioYearlySavings = studioMonthlyResolved.salePrice * 12 - studioYearlyResolved.salePrice;
 
   const { language, setLanguage, t } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -463,24 +473,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 </div>
 
                 {billingCycle === 'monthly' ? (
-                  <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-                    <span className="font-sans text-3xl font-bold text-ink">
-                      Rp {proPriceMonthly.toLocaleString('id-ID')}
-                    </span>
-                    <span className="text-sm text-ink-secondary">/ {t('bulan', 'month')}</span>
+                  <div className="mt-3 tabular-nums">
+                    {proMonthlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {proMonthlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-xs font-semibold">
+                          {proMonthlyResolved.promoLabel || `-${proMonthlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-sans text-3xl font-bold text-ink">
+                        Rp {proMonthlyResolved.salePrice.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-sm text-ink-secondary">/ {t('bulan', 'month')}</span>
+                    </div>
                   </div>
                 ) : (
                   <div className="mt-3 tabular-nums">
+                    {proYearlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {proYearlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-xs font-semibold">
+                          {proYearlyResolved.promoLabel || `-${proYearlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-baseline gap-1.5">
                       <span className="font-sans text-3xl font-bold text-ink">
-                        Rp {proPriceYearly.toLocaleString('id-ID')}
+                        Rp {proYearlyResolved.salePrice.toLocaleString('id-ID')}
                       </span>
                       <span className="text-sm text-ink-secondary">/ {t('tahun', 'year')}</span>
                     </div>
                     <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {t(
-                        `Setara ~Rp ${proMonthlyEquivalent.toLocaleString('id-ID')}/bulan`,
-                        `~Rp ${proMonthlyEquivalent.toLocaleString('id-ID')}/month equivalent`
+                        `Setara ~Rp ${Math.round(proYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bulan`,
+                        `~Rp ${Math.round(proYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/month equivalent`
                       )}
                     </p>
                   </div>
@@ -537,27 +569,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
                 </div>
 
                 {billingCycle === 'monthly' ? (
-                  <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-                    <span className="font-sans text-3xl font-bold text-ink">
-                      Rp {studioPriceMonthly.toLocaleString('id-ID')}
-                    </span>
-                    <span className="text-sm text-ink-secondary">/ {t('bulan', 'month')}</span>
+                  <div className="mt-3 tabular-nums">
+                    {studioMonthlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {studioMonthlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-semibold">
+                          {studioMonthlyResolved.promoLabel || `-${studioMonthlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-sans text-3xl font-bold text-ink">
+                        Rp {studioMonthlyResolved.salePrice.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-sm text-ink-secondary">/ {t('bulan', 'month')}</span>
+                    </div>
                   </div>
                 ) : (
                   <div className="mt-3 tabular-nums">
+                    {studioYearlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {studioYearlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-semibold">
+                          {studioYearlyResolved.promoLabel || `-${studioYearlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-baseline gap-1.5">
                       <span className="font-sans text-3xl font-bold text-ink">
-                        Rp {studioPriceYearly.toLocaleString('id-ID')}
+                        Rp {studioYearlyResolved.salePrice.toLocaleString('id-ID')}
                       </span>
                       <span className="text-sm text-ink-secondary">/ {t('tahun', 'year')}</span>
                     </div>
                     <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {studioYearlySavings > 0
                         ? t(
-                          `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
-                          `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
+                          `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
+                          `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
                         )
-                        : `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln`}
+                        : `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln`}
                     </p>
                   </div>
                 )}
