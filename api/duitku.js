@@ -9,6 +9,14 @@
 
 import crypto from 'crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
+import {
+  resolveProductKey,
+  resolveProductPrice,
+  normalizePromoPricingMap,
+  normalizePromoCode,
+  normalizeVoucherRow,
+  evaluateVoucher,
+} from '../src/lib/promo-engine.mjs';
 
 const DEFAULT_PRO_MONTHLY = 69000;
 const DEFAULT_PRO_YEARLY = 599000;
@@ -82,6 +90,159 @@ async function fetchPricingConfig() {
     studioPriceMonthly: DEFAULT_STUDIO_MONTHLY,
     studioPriceYearly: DEFAULT_STUDIO_YEARLY,
   };
+}
+
+async function fetchPromoPricing() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.promo_pricing&select=value`, {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+      },
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0 && rows[0].value) {
+        return normalizePromoPricingMap(rows[0].value);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to fetch promo_pricing from Supabase:', err);
+  }
+  return {};
+}
+
+async function fetchVoucherByCode(rawCode) {
+  const code = normalizePromoCode(rawCode);
+  if (!code || !/^[A-Z0-9_-]{3,40}$/.test(code)) return null;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/promo_vouchers?code=eq.${encodeURIComponent(code)}&select=*&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+        },
+      }
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0) return normalizeVoucherRow(rows[0]);
+    }
+  } catch (err) {
+    console.warn('Failed to fetch voucher from Supabase:', err);
+  }
+  return null;
+}
+
+async function hasUserRedeemedVoucher(voucherId, userId, userEmail) {
+  if (!voucherId) return false;
+  const cleanEmail = String(userEmail || '').trim().toLowerCase();
+  const filters = [];
+  if (userId) filters.push(`user_id.eq.${encodeURIComponent(userId)}`);
+  if (cleanEmail) filters.push(`user_email.ilike.${encodeURIComponent(cleanEmail)}`);
+  if (filters.length === 0) return false;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/promo_voucher_redemptions?voucher_id=eq.${encodeURIComponent(voucherId)}&or=(${filters.join(',')})&select=id&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+        },
+      }
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      return Array.isArray(rows) && rows.length > 0;
+    }
+  } catch (err) {
+    console.warn('Failed to check voucher redemption history:', err);
+  }
+  return false;
+}
+
+/**
+ * 1b) Public Live Promo & Voucher Quote Handler (/api/duitku?scope=promo-quote)
+ */
+export async function handlePromoQuote(req, res) {
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  applyRestrictedCors(req, res);
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') {
+    return res.status(405).json({ ok: false, success: false, message: 'Method Not Allowed' });
+  }
+
+  try {
+    const {
+      planTier = 'pro',
+      billingCycle = 'monthly',
+      topUpPackageId = '',
+      voucherCode = '',
+      userEmail = '',
+      userId = null,
+    } = req.body || {};
+
+    const productKey = resolveProductKey({ planTier, billingCycle, topUpPackageId });
+    const [pricingConfig, promoPricing] = await Promise.all([
+      fetchPricingConfig(),
+      fetchPromoPricing(),
+    ]);
+    const productPrice = resolveProductPrice({ productKey, pricingConfig, promoPricing });
+    const cleanCode = normalizePromoCode(voucherCode);
+
+    if (!cleanCode) {
+      return res.status(200).json({
+        ok: true,
+        success: true,
+        productKey,
+        ...productPrice,
+        voucherApplied: false,
+        voucherDiscountAmount: 0,
+        finalAmount: productPrice.salePrice,
+      });
+    }
+
+    const voucher = await fetchVoucherByCode(cleanCode);
+    const alreadyUsed = voucher?.oncePerUser
+      ? await hasUserRedeemedVoucher(voucher.id, userId, userEmail)
+      : false;
+    const evaluation = evaluateVoucher({ voucher, productPrice, alreadyUsedByUser: alreadyUsed });
+
+    if (!evaluation.ok) {
+      return res.status(200).json({
+        ok: false,
+        success: false,
+        error: evaluation.error,
+        message: evaluation.message,
+        productKey,
+        ...productPrice,
+        voucherApplied: false,
+        voucherDiscountAmount: 0,
+        finalAmount: productPrice.salePrice,
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      success: true,
+      productKey,
+      ...productPrice,
+      voucherApplied: true,
+      ...evaluation,
+    });
+  } catch (err) {
+    console.error('handlePromoQuote error:', err);
+    return res.status(500).json({
+      ok: false,
+      success: false,
+      message: 'Gagal memvalidasi kode voucher. Silakan coba lagi.',
+    });
+  }
 }
 
 export function resolveActiveDuitkuCredentials(rawConfig = null) {
@@ -355,6 +516,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
       planTier = 'pro',
       billingCycle = 'monthly',
       topUpPackageId = '',
+      voucherCode = '',
       amount,
       userEmail,
       userName = 'Pelanggan Fixprom',
@@ -369,23 +531,43 @@ export async function handleDuitkuCreateInvoice(req, res) {
       });
     }
 
-    // Server-side official pricing enforcement (never trust client-supplied amount)
+    // Server-side official pricing + promo (harga coret) + voucher enforcement
     const activeTopUpKey = OFFICIAL_TOPUP_PRICES[topUpPackageId]
       ? topUpPackageId
       : OFFICIAL_TOPUP_PRICES[planTier]
         ? planTier
         : '';
-    const pricingConfig = await fetchPricingConfig();
+    const productKey = resolveProductKey({ planTier, billingCycle, topUpPackageId });
+    const [pricingConfig, promoPricing] = await Promise.all([
+      fetchPricingConfig(),
+      fetchPromoPricing(),
+    ]);
     const isStudioPlan = planTier === 'studio';
-    const officialAmount = activeTopUpKey
-      ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].price
-      : isStudioPlan
-        ? billingCycle === 'yearly'
-          ? pricingConfig.studioPriceYearly
-          : pricingConfig.studioPriceMonthly
-        : billingCycle === 'yearly'
-          ? pricingConfig.proPriceYearly
-          : pricingConfig.proPriceMonthly;
+    const productPrice = resolveProductPrice({ productKey, pricingConfig, promoPricing });
+    const cleanVoucherCode = normalizePromoCode(voucherCode);
+
+    let appliedVoucher = null;
+    if (cleanVoucherCode) {
+      const voucherRow = await fetchVoucherByCode(cleanVoucherCode);
+      const alreadyUsed = voucherRow?.oncePerUser
+        ? await hasUserRedeemedVoucher(voucherRow.id, userId, userEmail)
+        : false;
+      const evaluation = evaluateVoucher({
+        voucher: voucherRow,
+        productPrice,
+        alreadyUsedByUser: alreadyUsed,
+      });
+      if (!evaluation.ok) {
+        return res.status(400).json({
+          success: false,
+          error: evaluation.error,
+          message: evaluation.message,
+        });
+      }
+      appliedVoucher = evaluation;
+    }
+
+    const officialAmount = appliedVoucher ? appliedVoucher.finalAmount : productPrice.salePrice;
 
     if (amount !== undefined && amount !== null && Math.round(Number(amount)) !== officialAmount) {
       return res.status(400).json({
@@ -457,16 +639,42 @@ export async function handleDuitkuCreateInvoice(req, res) {
       console.warn('Non-fatal: failed to pre-record order in database', orderErr);
     }
 
+    // Persist voucher & promo pricing metadata on the created order (best-effort until migration is applied).
+    try {
+      await fetch(
+        `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+          body: JSON.stringify({
+            voucher_code: appliedVoucher?.voucherCode || null,
+            original_amount: productPrice.originalPrice,
+            discount_amount: appliedVoucher ? appliedVoucher.totalDiscountAmount : productPrice.promoDiscountAmount,
+            product_key: productKey,
+          }),
+        }
+      );
+    } catch (metaErr) {
+      console.warn('Non-fatal: failed to persist voucher metadata on order', metaErr);
+    }
+
     const timestamp = Date.now().toString();
     const stringToSign = `${merchantCode}${timestamp}${apiKey}`;
     const signature = crypto.createHash('sha256').update(stringToSign).digest('hex');
 
     const durationLabel = billingCycle === 'yearly' ? '1 Tahun' : '1 Bulan';
-    const productTitle = activeTopUpKey
+    const baseProductTitle = activeTopUpKey
       ? OFFICIAL_TOPUP_PRICES[activeTopUpKey].title
       : isStudioPlan
         ? `Fixprom Studio Business (${durationLabel})`
         : `Fixprom Creator Pro (${durationLabel})`;
+    const productTitle = appliedVoucher?.voucherCode
+      ? `${baseProductTitle} [Voucher ${appliedVoucher.voucherCode}]`
+      : baseProductTitle;
 
     const callbackUrl = 'https://www.fixprom.com/api/duitku-callback';
     const returnUrl = `https://www.fixprom.com/api/duitku-return?status=duitku_return&orderId=${merchantOrderId}`;
@@ -539,6 +747,9 @@ export async function handleDuitkuCreateInvoice(req, res) {
       reference: duitkuData.reference,
       paymentUrl: duitkuData.paymentUrl,
       environment,
+      appliedVoucherCode: appliedVoucher?.voucherCode || null,
+      discountAmount: appliedVoucher ? appliedVoucher.voucherDiscountAmount : 0,
+      finalAmount: parsedAmount,
     });
   } catch (error) {
     console.error('Unexpected Duitku Handler Error:', error);
@@ -653,7 +864,7 @@ export async function handleDuitkuCallback(req, res) {
       let orderData = null;
       try {
         const orderRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&select=invoice_number,user_id,user_email,billing_cycle,total_amount,payment_method,status`,
+          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}&select=invoice_number,user_id,user_email,billing_cycle,total_amount,payment_method,status,voucher_code,original_amount,discount_amount,product_key`,
           {
             headers: {
               apikey: SUPABASE_KEY,
@@ -696,13 +907,15 @@ export async function handleDuitkuCallback(req, res) {
 
       if (isTopUp100 || isTopUp300) {
         const topUpCredits = isTopUp300 ? 300 : 100;
-        const expectedMin = isTopUp300 ? 65000 : 25000;
-        if (paidAmount < expectedMin) {
-          return res.status(400).send('TopUp Amount Mismatch');
-        }
         if (!orderData) {
           console.error('Top-Up callback rejected: order record not found for', merchantOrderId);
           return res.status(404).send('Order Not Found');
+        }
+        const expectedMin = orderData.total_amount
+          ? Math.round(Number(orderData.total_amount))
+          : isTopUp300 ? 65000 : 25000;
+        if (paidAmount < expectedMin) {
+          return res.status(400).send('TopUp Amount Mismatch');
         }
         let targetUserId = orderData?.user_id || null;
         if (!targetUserId && orderData?.user_email) {
@@ -838,6 +1051,32 @@ export async function handleDuitkuCallback(req, res) {
         }
       }
 
+      // Atomically redeem promo voucher quota ONLY after payment succeeds (idempotent per invoice).
+      if (alreadyActivated && orderData?.voucher_code) {
+        try {
+          await fetch(`${SUPABASE_URL}/rest/v1/rpc/redeem_promo_voucher`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+            body: JSON.stringify({
+              p_voucher_code: orderData.voucher_code,
+              p_invoice_number: merchantOrderId,
+              p_user_id: orderData.user_id || null,
+              p_user_email: orderData.user_email || '',
+              p_product_key: orderData.product_key || (isTopUp300 ? 'topup_300' : isTopUp100 ? 'topup_100' : 'pro_monthly'),
+              p_original_amount: Math.round(Number(orderData.original_amount || paidAmount)),
+              p_discount_amount: Math.round(Number(orderData.discount_amount || 0)),
+              p_final_amount: paidAmount,
+            }),
+          });
+        } catch (voucherErr) {
+          console.warn('Non-fatal: failed to record voucher redemption:', voucherErr);
+        }
+      }
+
       try {
         await sendAdminWhatsAppNotification({
           invoiceNumber: merchantOrderId,
@@ -879,7 +1118,12 @@ export async function handleDuitkuCallback(req, res) {
 
 export function resolveDuitkuScope(req) {
   const explicitScope = String(req.query?.scope || '').trim().toLowerCase();
-  if (explicitScope === 'return' || explicitScope === 'callback' || explicitScope === 'create') {
+  if (
+    explicitScope === 'return' ||
+    explicitScope === 'callback' ||
+    explicitScope === 'create' ||
+    explicitScope === 'promo-quote'
+  ) {
     return explicitScope;
   }
 
@@ -915,6 +1159,9 @@ export function resolveDuitkuScope(req) {
 
 export default async function handler(req, res) {
   const scope = resolveDuitkuScope(req);
+  if (scope === 'promo-quote') {
+    return handlePromoQuote(req, res);
+  }
   if (scope === 'return') {
     return handleDuitkuReturn(req, res);
   }

@@ -1,6 +1,7 @@
 import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
+import { resolveProductPrice, normalizePromoCode } from '@/lib/promo-engine.mjs';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
 import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
 import { pricingSelection } from '@/lib/creator-flow';
@@ -74,19 +75,28 @@ export const PricingPage: React.FC = () => {
   } = useSubscriptionStore();
 
   const {
-    proPriceMonthly = 69000,
-    proPriceYearly = 599000,
-    studioPriceMonthly = 149000,
-    studioPriceYearly = 1290000,
     trialDurationHours = 24,
   } = catalog?.pricing || {};
+  const promoPricing = catalog?.promoPricing || {};
+  const promoBanners = catalog?.promoBanners || [];
+  const proMonthlyResolved = resolveProductPrice({ productKey: 'pro_monthly', pricingConfig: catalog?.pricing, promoPricing });
+  const proYearlyResolved = resolveProductPrice({ productKey: 'pro_yearly', pricingConfig: catalog?.pricing, promoPricing });
+  const studioMonthlyResolved = resolveProductPrice({ productKey: 'studio_monthly', pricingConfig: catalog?.pricing, promoPricing });
+  const studioYearlyResolved = resolveProductPrice({ productKey: 'studio_yearly', pricingConfig: catalog?.pricing, promoPricing });
+  const topup100Resolved = resolveProductPrice({ productKey: 'topup_100', pricingConfig: catalog?.pricing, promoPricing });
+  const topup300Resolved = resolveProductPrice({ productKey: 'topup_300', pricingConfig: catalog?.pricing, promoPricing });
+  const getTopUpResolved = (id: string) => (id === 'topup_300' ? topup300Resolved : topup100Resolved);
   const customPaymentMethods = useAdminStore((s) => s.settings.customPaymentMethods);
 
-  const monthlyEquivalent = Math.round(proPriceYearly / 12);
-  const yearlySavings = proPriceMonthly * 12 - proPriceYearly;
-  const discountPct = Math.max(0, ...[[proPriceMonthly,proPriceYearly],[studioPriceMonthly,studioPriceYearly]].map(([month,year]) => month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0));
-  const studioMonthlyEquivalent = Math.round(studioPriceYearly / 12);
-  const studioYearlySavings = studioPriceMonthly * 12 - studioPriceYearly;
+  const yearlySavings = proMonthlyResolved.salePrice * 12 - proYearlyResolved.salePrice;
+  const discountPct = Math.max(
+    0,
+    ...[
+      [proMonthlyResolved.salePrice, proYearlyResolved.salePrice],
+      [studioMonthlyResolved.salePrice, studioYearlyResolved.salePrice],
+    ].map(([month, year]) => (month > 0 ? Math.round(100 * (1 - year / (12 * month))) : 0))
+  );
+  const studioYearlySavings = studioMonthlyResolved.salePrice * 12 - studioYearlyResolved.salePrice;
 
   const supportConfig = useAdminStore((s) => s.settings.supportConfig);
   const settingsWA = useAdminStore((s) => s.settings.adminWhatsApp);
@@ -120,6 +130,18 @@ export const PricingPage: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [isProcessingDuitku, setIsProcessingDuitku] = useState(false);
   const [duitkuError, setDuitkuError] = useState<string | null>(null);
+  const [voucherInput, setVoucherInput] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState<{
+    code: string;
+    name: string;
+    voucherDiscountAmount: number;
+    promoDiscountAmount: number;
+    originalPrice: number;
+    salePrice: number;
+    finalAmount: number;
+  } | null>(null);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [isCheckingVoucher, setIsCheckingVoucher] = useState(false);
 
   const [returnStatus, setReturnStatus] = useState<{
     type: 'success' | 'pending' | 'failed' | null;
@@ -242,8 +264,17 @@ export const PricingPage: React.FC = () => {
 
   const handleSelectPlan = (tier: PlanTier) => {
     setSelectedTopUp(null);
-    const order = createOrder(tier, billingCycle, effectivePayment);
-    setCurrentOrder(order);
+    const resolved = tier === 'studio'
+      ? billingCycle === 'yearly' ? studioYearlyResolved : studioMonthlyResolved
+      : billingCycle === 'yearly' ? proYearlyResolved : proMonthlyResolved;
+    const baseOrder = createOrder(tier, billingCycle, effectivePayment);
+    setCurrentOrder({
+      ...baseOrder,
+      amount: resolved.salePrice,
+      totalAmount: resolved.salePrice + baseOrder.uniqueCode,
+    });
+    setAppliedVoucher(null);
+    setVoucherError(null);
     setDuitkuError(null);
     if (isDuitkuEnabled) {
       setCheckoutMode('duitku');
@@ -253,6 +284,7 @@ export const PricingPage: React.FC = () => {
 
   const handleSelectTopUp = (pkg: TopUpPackage) => {
     setSelectedTopUp(pkg);
+    const resolved = getTopUpResolved(pkg.id);
     const uniqueCode = Math.floor(Math.random() * 899) + 100;
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const randomId = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -260,18 +292,103 @@ export const PricingPage: React.FC = () => {
       invoiceNumber: `TF-TOPUP-${dateStr}-${randomId}`,
       planTier: subscription.tier === 'studio' ? 'studio' : 'pro',
       billingCycle: 'monthly',
-      amount: pkg.price,
+      amount: resolved.salePrice,
       uniqueCode,
-      totalAmount: pkg.price + uniqueCode,
+      totalAmount: resolved.salePrice + uniqueCode,
       paymentMethod: effectivePayment,
       status: 'pending',
       createdAt: new Date().toISOString(),
     });
+    setAppliedVoucher(null);
+    setVoucherError(null);
     setDuitkuError(null);
     if (isDuitkuEnabled) {
       setCheckoutMode('duitku');
     }
     setIsCheckoutOpen(true);
+  };
+
+  const activeResolvedPrice = selectedTopUp
+    ? getTopUpResolved(selectedTopUp.id)
+    : currentOrder?.planTier === 'studio'
+      ? billingCycle === 'yearly' ? studioYearlyResolved : studioMonthlyResolved
+      : billingCycle === 'yearly' ? proYearlyResolved : proMonthlyResolved;
+
+  const activeFinalPayableAmount = appliedVoucher
+    ? appliedVoucher.finalAmount
+    : activeResolvedPrice.salePrice;
+
+  const handleApplyVoucher = async (explicitCode?: string) => {
+    const cleanCode = normalizePromoCode(explicitCode ?? voucherInput);
+    if (!cleanCode) {
+      setVoucherError(t('Masukkan kode voucher terlebih dahulu.', 'Enter a voucher code first.'));
+      return;
+    }
+    setIsCheckingVoucher(true);
+    setVoucherError(null);
+    try {
+      const activeTier = currentOrder?.planTier === 'studio' ? 'studio' : 'pro';
+      const res = await fetch('/api/duitku?scope=promo-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          planTier: activeTier,
+          billingCycle,
+          topUpPackageId: selectedTopUp?.id || '',
+          voucherCode: cleanCode,
+          userEmail: customerEmail.trim().toLowerCase(),
+          userId: user?.id || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.voucherApplied) {
+        setAppliedVoucher(null);
+        setVoucherError(data.message || t('Kode voucher tidak valid.', 'Invalid voucher code.'));
+        return;
+      }
+      setVoucherInput(data.voucherCode || cleanCode);
+      setAppliedVoucher({
+        code: data.voucherCode || cleanCode,
+        name: data.voucherName || cleanCode,
+        voucherDiscountAmount: Number(data.voucherDiscountAmount) || 0,
+        promoDiscountAmount: Number(data.promoDiscountAmount) || 0,
+        originalPrice: Number(data.originalPrice) || activeResolvedPrice.originalPrice,
+        salePrice: Number(data.salePrice) || activeResolvedPrice.salePrice,
+        finalAmount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
+      });
+      if (currentOrder) {
+        setCurrentOrder({
+          ...currentOrder,
+          amount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
+          totalAmount: (Number(data.finalAmount) || activeResolvedPrice.salePrice) + currentOrder.uniqueCode,
+        });
+      }
+      showToast({
+        type: 'success',
+        title: t('Voucher Diterapkan!', 'Voucher Applied!'),
+        message: t(
+          `Kode ${data.voucherCode} memotong Rp ${Number(data.voucherDiscountAmount).toLocaleString('id-ID')}.`,
+          `Code ${data.voucherCode} saved Rp ${Number(data.voucherDiscountAmount).toLocaleString('id-ID')}.`
+        ),
+      });
+    } catch {
+      setVoucherError(t('Gagal memeriksa voucher. Coba lagi.', 'Could not verify voucher. Please retry.'));
+    } finally {
+      setIsCheckingVoucher(false);
+    }
+  };
+
+  const handleRemoveVoucher = () => {
+    setAppliedVoucher(null);
+    setVoucherError(null);
+    setVoucherInput('');
+    if (currentOrder) {
+      setCurrentOrder({
+        ...currentOrder,
+        amount: activeResolvedPrice.salePrice,
+        totalAmount: activeResolvedPrice.salePrice + currentOrder.uniqueCode,
+      });
+    }
   };
 
   const handleCopyAccount = (text: string, label: string) => {
@@ -297,15 +414,7 @@ export const PricingPage: React.FC = () => {
     }
 
     const activeTier = currentOrder?.planTier === 'studio' ? 'studio' : 'pro';
-    const price = selectedTopUp
-      ? selectedTopUp.price
-      : activeTier === 'studio'
-        ? billingCycle === 'yearly'
-          ? studioPriceYearly
-          : studioPriceMonthly
-        : billingCycle === 'yearly'
-          ? proPriceYearly
-          : proPriceMonthly;
+    const price = activeFinalPayableAmount;
     setIsProcessingDuitku(true);
 
     try {
@@ -316,6 +425,7 @@ export const PricingPage: React.FC = () => {
           planTier: activeTier,
           billingCycle,
           topUpPackageId: selectedTopUp?.id || '',
+          voucherCode: appliedVoucher?.code || '',
           amount: price,
           userEmail: customerEmail.trim().toLowerCase(),
           userName: customerName.trim() || 'Pelanggan Fixprom',
@@ -449,6 +559,50 @@ export const PricingPage: React.FC = () => {
                 </Button>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Active Public Promo Banner (controlled real-time from Admin Panel) */}
+        {promoBanners.length > 0 && (
+          <div className="rounded-xl bg-[#FDF5ED] border border-[#EBCBA8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-ink">
+                {promoBanners[0].bannerText || promoBanners[0].name}
+              </p>
+              <p className="text-xs text-ink-secondary">
+                {promoBanners[0].discountType === 'percent'
+                  ? t(`Diskon ${promoBanners[0].discountValue}%`, `${promoBanners[0].discountValue}% off`)
+                  : t(
+                      `Potongan Rp ${promoBanners[0].discountValue.toLocaleString('id-ID')}`,
+                      `Save Rp ${promoBanners[0].discountValue.toLocaleString('id-ID')}`
+                    )}
+                {promoBanners[0].maxDiscountAmount
+                  ? ` · ${t('Maks.', 'Up to')} Rp ${promoBanners[0].maxDiscountAmount.toLocaleString('id-ID')}`
+                  : ''}
+                {promoBanners[0].expiresAt
+                  ? ` · ${t('s/d', 'until')} ${new Date(promoBanners[0].expiresAt).toLocaleDateString('id-ID')}`
+                  : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setVoucherInput(promoBanners[0].code);
+                navigator.clipboard?.writeText(promoBanners[0].code).catch(() => {});
+                showToast({
+                  type: 'success',
+                  title: t('Kode Voucher Disalin!', 'Voucher Code Copied!'),
+                  message: t(
+                    `Kode ${promoBanners[0].code} siap dipakai saat checkout.`,
+                    `Code ${promoBanners[0].code} is ready at checkout.`
+                  ),
+                });
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-ink text-paper text-xs font-mono font-bold hover:bg-[#292826] cursor-pointer shrink-0"
+            >
+              <span>{promoBanners[0].code}</span>
+              <Copy className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
@@ -627,24 +781,44 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
+                    {proMonthlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {proMonthlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-xs font-semibold">
+                          {proMonthlyResolved.promoLabel || `-${proMonthlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
-                      Rp {proPriceMonthly.toLocaleString('id-ID')}
+                      Rp {proMonthlyResolved.salePrice.toLocaleString('id-ID')}
                     </span>
                     <span className="text-ink-secondary text-sm ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
+                    {proYearlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {proYearlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-xs font-semibold">
+                          {proYearlyResolved.promoLabel || `-${proYearlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
-                      Rp {proPriceYearly.toLocaleString('id-ID')}
+                      Rp {proYearlyResolved.salePrice.toLocaleString('id-ID')}
                     </span>
                     <span className="text-ink-secondary text-sm ml-1">{t('/ tahun', '/ year')}</span>
                     <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {yearlySavings > 0
                         ? t(
-                            `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${yearlySavings.toLocaleString('id-ID')})`,
-                            `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${yearlySavings.toLocaleString('id-ID')})`
+                            `~Rp ${Math.round(proYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln (Hemat Rp ${yearlySavings.toLocaleString('id-ID')})`,
+                            `~Rp ${Math.round(proYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/mo (Save Rp ${yearlySavings.toLocaleString('id-ID')})`
                           )
-                        : `~Rp ${monthlyEquivalent.toLocaleString('id-ID')}/bln`}
+                        : `~Rp ${Math.round(proYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln`}
                     </p>
                   </div>
                 )}
@@ -684,12 +858,12 @@ export const PricingPage: React.FC = () => {
             >
               {billingCycle === 'yearly'
                 ? t(
-                    `Pilih Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}rb/thn)`,
-                    `Select Creator Pro (Rp ${Math.round(proPriceYearly / 1000)}k/yr)`
+                    `Pilih Creator Pro (Rp ${Math.round(proYearlyResolved.salePrice / 1000)}rb/thn)`,
+                    `Select Creator Pro (Rp ${Math.round(proYearlyResolved.salePrice / 1000)}k/yr)`
                   )
                 : t(
-                    `Pilih Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}rb/bln)`,
-                    `Select Creator Pro (Rp ${Math.round(proPriceMonthly / 1000)}k/mo)`
+                    `Pilih Creator Pro (Rp ${Math.round(proMonthlyResolved.salePrice / 1000)}rb/bln)`,
+                    `Select Creator Pro (Rp ${Math.round(proMonthlyResolved.salePrice / 1000)}k/mo)`
                   )}
             </Button>
           </div>
@@ -716,24 +890,44 @@ export const PricingPage: React.FC = () => {
               <div className="mb-6 tabular-nums">
                 {billingCycle === 'monthly' ? (
                   <div>
+                    {studioMonthlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {studioMonthlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-semibold">
+                          {studioMonthlyResolved.promoLabel || `-${studioMonthlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
-                      Rp {studioPriceMonthly.toLocaleString('id-ID')}
+                      Rp {studioMonthlyResolved.salePrice.toLocaleString('id-ID')}
                     </span>
                     <span className="text-ink-secondary text-sm ml-1">{t('/ bulan', '/ month')}</span>
                   </div>
                 ) : (
                   <div>
+                    {studioYearlyResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-sm text-ink-secondary line-through">
+                          Rp {studioYearlyResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#EBF5F0] text-[#1F6F4A] border border-[#C6E4D4] text-xs font-semibold">
+                          {studioYearlyResolved.promoLabel || `-${studioYearlyResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
                     <span className="font-sans text-3xl sm:text-4xl font-bold text-ink">
-                      Rp {studioPriceYearly.toLocaleString('id-ID')}
+                      Rp {studioYearlyResolved.salePrice.toLocaleString('id-ID')}
                     </span>
                     <span className="text-ink-secondary text-sm ml-1">{t('/ tahun', '/ year')}</span>
                     <p className="text-sm text-[#1F6F4A] mt-1 font-medium">
                       {studioYearlySavings > 0
                         ? t(
-                            `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
-                            `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
+                            `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln (Hemat Rp ${studioYearlySavings.toLocaleString('id-ID')})`,
+                            `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/mo (Save Rp ${studioYearlySavings.toLocaleString('id-ID')})`
                           )
-                        : `~Rp ${studioMonthlyEquivalent.toLocaleString('id-ID')}/bln`}
+                        : `~Rp ${Math.round(studioYearlyResolved.salePrice / 12).toLocaleString('id-ID')}/bln`}
                     </p>
                   </div>
                 )}
@@ -778,11 +972,11 @@ export const PricingPage: React.FC = () => {
             >
               {billingCycle === 'yearly'
                 ? t(
-                    `Pilih Studio Business (Rp ${(studioPriceYearly / 1000000).toFixed(2)}jt/thn)`,
+                    `Pilih Studio Business (Rp ${(studioYearlyResolved.salePrice / 1000000).toFixed(2)}jt/thn)`,
                     'Select Studio Business'
                   )
                 : t(
-                    `Pilih Studio Business (Rp ${Math.round(studioPriceMonthly / 1000)}rb/bln)`,
+                    `Pilih Studio Business (Rp ${Math.round(studioMonthlyResolved.salePrice / 1000)}rb/bln)`,
                     'Select Studio Business'
                   )}
             </Button>
@@ -806,7 +1000,9 @@ export const PricingPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {TOPUP_PACKAGES.map((pkg) => (
+            {TOPUP_PACKAGES.map((pkg) => {
+              const topupResolved = getTopUpResolved(pkg.id);
+              return (
               <div
                 key={pkg.id}
                 className={`p-5 rounded-xl bg-white border flex flex-col justify-between space-y-4 ${
@@ -827,11 +1023,23 @@ export const PricingPage: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="font-display text-2xl font-bold text-ink">
-                      Rp {pkg.price.toLocaleString('id-ID')}
-                    </span>
-                    <span className="text-xs text-ink-secondary">{t('/ sekali beli', '/ one-time')}</span>
+                  <div className="tabular-nums">
+                    {topupResolved.hasStrikethrough && (
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="text-xs text-ink-secondary line-through">
+                          Rp {topupResolved.originalPrice.toLocaleString('id-ID')}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] text-[11px] font-semibold">
+                          {topupResolved.promoLabel || `-${topupResolved.promoDiscountPct}%`}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-display text-2xl font-bold text-ink">
+                        Rp {topupResolved.salePrice.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-xs text-ink-secondary">{t('/ sekali beli', '/ one-time')}</span>
+                    </div>
                   </div>
                   <p className="text-xs text-ink-secondary leading-relaxed">
                     {t(
@@ -865,12 +1073,13 @@ export const PricingPage: React.FC = () => {
                   className="w-full tabular-nums whitespace-normal"
                 >
                   {t(
-                    `Checkout ${pkg.name} (Rp ${Math.round(pkg.price / 1000)}rb)`,
-                    `Checkout ${pkg.credits} Credits (Rp ${Math.round(pkg.price / 1000)}k)`
+                    `Checkout ${pkg.name} (Rp ${Math.round(topupResolved.salePrice / 1000)}rb)`,
+                    `Checkout ${pkg.credits} Credits (Rp ${Math.round(topupResolved.salePrice / 1000)}k)`
                   )}
                 </Button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -999,21 +1208,88 @@ export const PricingPage: React.FC = () => {
                     </span>
                   </div>
 
+                  {activeResolvedPrice.hasStrikethrough && (
+                    <div className="flex justify-between items-center text-xs text-ink-secondary">
+                      <span>{t('Harga Normal:', 'Original Price:')}</span>
+                      <span className="line-through">
+                        Rp {activeResolvedPrice.originalPrice.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  )}
+
+                  {activeResolvedPrice.promoDiscountAmount > 0 && (
+                    <div className="flex justify-between items-center text-xs text-[#1F6F4A]">
+                      <span>{activeResolvedPrice.promoLabel || t('Diskon Promo:', 'Promo Discount:')}</span>
+                      <span className="font-semibold">
+                        −Rp {activeResolvedPrice.promoDiscountAmount.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  )}
+
+                  {appliedVoucher && appliedVoucher.voucherDiscountAmount > 0 && (
+                    <div className="flex justify-between items-center text-xs text-[#1F6F4A]">
+                      <span>
+                        {t('Voucher', 'Voucher')} <span className="font-mono font-bold">{appliedVoucher.code}</span>:
+                      </span>
+                      <span className="font-semibold">
+                        −Rp {appliedVoucher.voucherDiscountAmount.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between items-center text-sm pt-1 font-bold">
                     <span className="text-ink">{t('Total Pembayaran:', 'Total Amount:')}</span>
                     <span className="text-cinema-accent text-lg font-mono">
-                      Rp{' '}
-                      {(selectedTopUp
-                        ? selectedTopUp.price
-                        : currentOrder.planTier === 'studio'
-                          ? billingCycle === 'yearly'
-                            ? studioPriceYearly
-                            : studioPriceMonthly
-                          : billingCycle === 'yearly'
-                            ? proPriceYearly
-                            : proPriceMonthly
-                      ).toLocaleString('id-ID')}
+                      Rp {activeFinalPayableAmount.toLocaleString('id-ID')}
                     </span>
+                  </div>
+
+                  {/* Voucher Input */}
+                  <div className="pt-2.5 border-t border-[#E5DFD3] space-y-1.5">
+                    <label className="text-xs font-semibold text-ink block">
+                      {t('Kode Voucher Promo (opsional)', 'Promo Voucher Code (optional)')}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={voucherInput}
+                        onChange={(e) => setVoucherInput(normalizePromoCode(e.target.value))}
+                        placeholder="HEMAT20"
+                        disabled={isCheckingVoucher}
+                        className="flex-1 h-9 px-3 rounded-lg bg-white border border-paper-line text-xs font-mono uppercase text-ink placeholder:text-ink-secondary/60 focus:outline-none focus:border-ink"
+                      />
+                      {appliedVoucher ? (
+                        <Button variant="editorial-secondary" size="sm" onClick={handleRemoveVoucher}>
+                          {t('Hapus', 'Remove')}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ink"
+                          size="sm"
+                          loading={isCheckingVoucher}
+                          onClick={() => handleApplyVoucher()}
+                        >
+                          {t('Terapkan', 'Apply')}
+                        </Button>
+                      )}
+                    </div>
+                    {voucherError && (
+                      <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
+                    )}
+                    {promoBanners.length > 0 && !appliedVoucher && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {promoBanners.slice(0, 2).map((b) => (
+                          <button
+                            key={b.code}
+                            type="button"
+                            onClick={() => handleApplyVoucher(b.code)}
+                            className="text-[11px] px-2 py-0.5 rounded bg-[#FDF5ED] text-cinema-accent border border-[#EBCBA8] font-mono font-semibold hover:bg-[#fae8d4] cursor-pointer"
+                          >
+                            {t('Pakai', 'Use')} {b.code}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-[#E5DFD3] flex items-center gap-1.5 text-xs text-[#1F6F4A]">
@@ -1112,6 +1388,46 @@ export const PricingPage: React.FC = () => {
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-ink-secondary">{t('Harga Paket:', 'Plan Price:')}</span>
                     <span className="text-ink">Rp {currentOrder.amount.toLocaleString('id-ID')}</span>
+                  </div>
+                  {appliedVoucher && (
+                    <div className="flex justify-between items-center text-xs text-[#1F6F4A]">
+                      <span>
+                        {t('Voucher Diterapkan:', 'Voucher Applied:')}{' '}
+                        <span className="font-mono font-bold">{appliedVoucher.code}</span>
+                      </span>
+                      <span className="font-semibold">
+                        −Rp {appliedVoucher.voucherDiscountAmount.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={voucherInput}
+                        onChange={(e) => setVoucherInput(normalizePromoCode(e.target.value))}
+                        placeholder="KODE VOUCHER"
+                        disabled={isCheckingVoucher}
+                        className="flex-1 h-8 px-2.5 rounded-lg bg-white border border-paper-line text-xs font-mono uppercase text-ink placeholder:text-ink-secondary/60 focus:outline-none focus:border-ink"
+                      />
+                      {appliedVoucher ? (
+                        <Button variant="editorial-secondary" size="sm" onClick={handleRemoveVoucher}>
+                          {t('Hapus', 'Remove')}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ink"
+                          size="sm"
+                          loading={isCheckingVoucher}
+                          onClick={() => handleApplyVoucher()}
+                        >
+                          {t('Pakai', 'Apply')}
+                        </Button>
+                      )}
+                    </div>
+                    {voucherError && (
+                      <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
+                    )}
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-cinema-accent font-medium">
@@ -1286,7 +1602,13 @@ export const PricingPage: React.FC = () => {
                 <div className="space-y-2 pt-1">
                   {isWhatsAppEnabled && cleanAdminWA ? (
                     <a
-                      href={generateWhatsAppLink(currentOrder)}
+                      href={`${generateWhatsAppLink(currentOrder)}${
+                        appliedVoucher
+                          ? encodeURIComponent(
+                              `\nKode Voucher: ${appliedVoucher.code} (Hemat Rp ${appliedVoucher.voucherDiscountAmount.toLocaleString('id-ID')})`
+                            )
+                          : ''
+                      }`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-[#1F6F4A] hover:bg-[#18583B] text-white font-semibold rounded-lg transition-colors text-sm"
@@ -1297,7 +1619,7 @@ export const PricingPage: React.FC = () => {
                   ) : (
                     <a
                       href={`mailto:support@fixprom.com?subject=Konfirmasi%20Pembayaran%20${currentOrder.invoiceNumber}&body=${encodeURIComponent(
-                        `Halo Admin Fixprom,\n\nSaya telah melakukan transfer pembayaran:\n- Nomor Invoice: ${currentOrder.invoiceNumber}\n- Paket: ${currentOrder.planTier.toUpperCase()}\n- Total Tagihan: Rp ${currentOrder.totalAmount.toLocaleString('id-ID')}\n- Metode: ${currentOrder.paymentMethod.toUpperCase()}\n\nBerikut bukti transfer saya lampirkan. Mohon bantuannya untuk mengaktifkan akun. Terima kasih!`
+                        `Halo Admin Fixprom,\n\nSaya telah melakukan transfer pembayaran:\n- Nomor Invoice: ${currentOrder.invoiceNumber}\n- Paket: ${currentOrder.planTier.toUpperCase()}\n${appliedVoucher ? `- Voucher: ${appliedVoucher.code} (Diskon Rp ${appliedVoucher.voucherDiscountAmount.toLocaleString('id-ID')})\n` : ''}- Total Tagihan: Rp ${currentOrder.totalAmount.toLocaleString('id-ID')}\n- Metode: ${currentOrder.paymentMethod.toUpperCase()}\n\nBerikut bukti transfer saya lampirkan. Mohon bantuannya untuk mengaktifkan akun. Terima kasih!`
                       )}`}
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-ink hover:bg-[#292724] text-paper font-semibold rounded-lg transition-colors text-sm"
                     >

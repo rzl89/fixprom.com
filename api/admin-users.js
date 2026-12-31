@@ -47,6 +47,13 @@ import {
 import { adminKeyStatus, manageKey } from '../src/lib/flowstoryboard/platform-key-admin.mjs';
 import { listAvailableImageModels } from '../src/lib/flowstoryboard/platform-key-sync.mjs';
 import { isGeminiApiKey } from '../src/lib/flowstoryboard/llm-config.mjs';
+import {
+  PROMO_PRODUCT_KEYS,
+  normalizePromoCode,
+  normalizePromoPricingMap,
+  normalizeVoucherRow,
+  isWithinScheduleWindow,
+} from '../src/lib/promo-engine.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -960,6 +967,7 @@ export default async function handler(req, res) {
       try {
         const publicKeys = [
           'pricing_config',
+          'promo_pricing',
           'byok_config',
           'payment_accounts',
           'duitku_config',
@@ -1008,9 +1016,44 @@ export default async function handler(req, res) {
               trialDurationHours: Math.max(1, Number(p.trialDurationHours) || 24),
               ...(typeof p.adminWhatsApp === 'string' ? { adminWhatsApp: p.adminWhatsApp } : {}),
             };
+          } else if (row.key === 'promo_pricing') {
+            map.promo_pricing = normalizePromoPricingMap(row.value);
           } else {
             map[row.key] = row.value;
           }
+        }
+        // Only expose public active banner vouchers (never leak private voucher codes).
+        try {
+          const { data: bannerRows } = await supabase
+            .from('promo_vouchers')
+            .select('code, name, discount_type, discount_value, max_discount_amount, banner_text, applicable_products, starts_at, expires_at, quota_total, quota_used, is_active, show_banner')
+            .eq('is_active', true)
+            .eq('show_banner', true)
+            .order('created_at', { ascending: false })
+            .limit(5);
+          const nowMs = Date.now();
+          map.promo_banners = (bannerRows || [])
+            .map(normalizeVoucherRow)
+            .filter(
+              (v) =>
+                v &&
+                v.isActive &&
+                v.showBanner &&
+                isWithinScheduleWindow(v, nowMs) &&
+                (v.quotaTotal === null || v.quotaUsed < v.quotaTotal)
+            )
+            .map((v) => ({
+              code: v.code,
+              name: v.name,
+              discountType: v.discountType,
+              discountValue: v.discountValue,
+              maxDiscountAmount: v.maxDiscountAmount,
+              bannerText: v.bannerText,
+              applicableProducts: v.applicableProducts,
+              expiresAt: v.expiresAt,
+            }));
+        } catch {
+          map.promo_banners = [];
         }
         res.setHeader('Cache-Control', 'no-store, max-age=0');
         return res.status(200).json({ ok: true, settings: map });
@@ -1511,6 +1554,156 @@ export default async function handler(req, res) {
       }
 
       // ── Platform LLM API Key Vault (write-only AES-256-GCM + re-auth PIN) ──
+      if (action === 'list_promos') {
+        const [{ data: promoRow }, { data: voucherRows, error: voucherErr }, { data: redemptionRows }] =
+          await Promise.all([
+            supabase.from('system_settings').select('value').eq('key', 'promo_pricing').maybeSingle(),
+            supabase.from('promo_vouchers').select('*').order('created_at', { ascending: false }),
+            supabase
+              .from('promo_voucher_redemptions')
+              .select('id, voucher_code, invoice_number, user_email, product_key, original_amount, discount_amount, final_amount, redeemed_at')
+              .order('redeemed_at', { ascending: false })
+              .limit(100),
+          ]);
+        if (voucherErr) {
+          return res.status(500).json({
+            ok: false,
+            success: false,
+            error: voucherErr.message,
+            message: 'Tabel promo_vouchers belum tersedia. Pastikan migrasi SQL sudah dijalankan.',
+          });
+        }
+        return res.status(200).json({
+          ok: true,
+          success: true,
+          promoPricing: normalizePromoPricingMap(promoRow?.value),
+          vouchers: (voucherRows || []).map(normalizeVoucherRow).filter(Boolean),
+          redemptions: redemptionRows || [],
+        });
+      }
+
+      if (action === 'create_voucher' || action === 'update_voucher') {
+        const raw = payload || {};
+        const code = normalizePromoCode(raw.code);
+        if (!code || !/^[A-Z0-9_-]{3,40}$/.test(code)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_CODE',
+            message: 'Kode voucher wajib 3–40 karakter (huruf, angka, - atau _).',
+          });
+        }
+        const discountType = raw.discountType === 'fixed' ? 'fixed' : 'percent';
+        const discountValue = Math.round(Number(raw.discountValue) || 0);
+        if (discountValue <= 0 || (discountType === 'percent' && discountValue > 100)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_DISCOUNT_VALUE',
+            message: discountType === 'percent'
+              ? 'Diskon persen harus antara 1 sampai 100.'
+              : 'Diskon nominal harus lebih dari 0.',
+          });
+        }
+        const maxDiscountAmount = raw.maxDiscountAmount ? Math.round(Number(raw.maxDiscountAmount)) : null;
+        const minOrderAmount = Math.max(0, Math.round(Number(raw.minOrderAmount) || 0));
+        const quotaTotal = raw.quotaTotal ? Math.round(Number(raw.quotaTotal)) : null;
+        const applicableProducts = Array.isArray(raw.applicableProducts) && raw.applicableProducts.length > 0
+          ? raw.applicableProducts.filter((k) => k === 'all' || PROMO_PRODUCT_KEYS.includes(k))
+          : ['all'];
+        const startsAt = raw.startsAt ? String(raw.startsAt).trim() : null;
+        const expiresAt = raw.expiresAt ? String(raw.expiresAt).trim() : null;
+        if (startsAt && expiresAt && Date.parse(expiresAt) <= Date.parse(startsAt)) {
+          return res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_DATE_RANGE',
+            message: 'Tanggal berakhir harus lebih besar dari tanggal mulai.',
+          });
+        }
+
+        const record = {
+          code,
+          name: String(raw.name || code).trim().slice(0, 120),
+          description: raw.description ? String(raw.description).trim().slice(0, 300) : null,
+          discount_type: discountType,
+          discount_value: discountValue,
+          max_discount_amount: maxDiscountAmount && maxDiscountAmount > 0 ? maxDiscountAmount : null,
+          min_order_amount: minOrderAmount,
+          applicable_products: applicableProducts.length > 0 ? applicableProducts : ['all'],
+          allow_stacking_with_promo: raw.allowStackingWithPromo !== false,
+          starts_at: startsAt || null,
+          expires_at: expiresAt || null,
+          quota_total: quotaTotal && quotaTotal > 0 ? quotaTotal : null,
+          once_per_user: raw.oncePerUser !== false,
+          is_active: raw.isActive !== false,
+          show_banner: Boolean(raw.showBanner),
+          banner_text: raw.bannerText ? String(raw.bannerText).trim().slice(0, 180) : null,
+          updated_at: new Date().toISOString(),
+        };
+
+        if (action === 'create_voucher') {
+          const { data: inserted, error: insertErr } = await supabase
+            .from('promo_vouchers')
+            .insert(record)
+            .select('*')
+            .single();
+          if (insertErr) {
+            const isDup = String(insertErr.code || '') === '23505';
+            return res.status(isDup ? 409 : 500).json({
+              ok: false,
+              success: false,
+              error: isDup ? 'DUPLICATE_CODE' : insertErr.message,
+              message: isDup ? `Kode voucher "${code}" sudah digunakan.` : insertErr.message,
+            });
+          }
+          return res.status(200).json({ ok: true, success: true, voucher: normalizeVoucherRow(inserted) });
+        }
+
+        const id = String(raw.id || '').trim();
+        if (!id) {
+          return res.status(400).json({ ok: false, success: false, error: 'MISSING_ID', message: 'ID voucher wajib diisi.' });
+        }
+        const { data: updated, error: updateErr } = await supabase
+          .from('promo_vouchers')
+          .update(record)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (updateErr) {
+          const isDup = String(updateErr.code || '') === '23505';
+          return res.status(isDup ? 409 : 500).json({
+            ok: false,
+            success: false,
+            error: isDup ? 'DUPLICATE_CODE' : updateErr.message,
+            message: isDup ? `Kode voucher "${code}" sudah digunakan.` : updateErr.message,
+          });
+        }
+        return res.status(200).json({ ok: true, success: true, voucher: normalizeVoucherRow(updated) });
+      }
+
+      if (action === 'toggle_voucher') {
+        const id = String(payload?.id || '').trim();
+        const isActive = Boolean(payload?.isActive);
+        if (!id) return res.status(400).json({ ok: false, success: false, error: 'MISSING_ID' });
+        const { data: updated, error: toggleErr } = await supabase
+          .from('promo_vouchers')
+          .update({ is_active: isActive, updated_at: new Date().toISOString() })
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (toggleErr) return res.status(500).json({ ok: false, success: false, error: toggleErr.message });
+        return res.status(200).json({ ok: true, success: true, voucher: normalizeVoucherRow(updated) });
+      }
+
+      if (action === 'delete_voucher') {
+        const id = String(payload?.id || '').trim();
+        if (!id) return res.status(400).json({ ok: false, success: false, error: 'MISSING_ID' });
+        const { error: delErr } = await supabase.from('promo_vouchers').delete().eq('id', id);
+        if (delErr) return res.status(500).json({ ok: false, success: false, error: delErr.message });
+        return res.status(200).json({ ok: true, success: true, deletedId: id });
+      }
+
       if (action === 'get_platform_llm_keys') {
         res.setHeader('Cache-Control', 'no-store');
         const status = await adminKeyStatus(supabase);
@@ -1609,6 +1802,7 @@ export default async function handler(req, res) {
         'save_payment_methods',
         'save_duitku_config',
         'save_pricing_config',
+        'save_promo_pricing',
         'save_byok_config',
         'save_support_config',
         'save_llm_config',
@@ -1726,6 +1920,11 @@ export default async function handler(req, res) {
               trialDurationHours,
               adminWhatsApp,
             });
+            break;
+          }
+          case 'save_promo_pricing': {
+            const normalized = normalizePromoPricingMap(payload?.promoPricing ?? payload);
+            await upsertSetting('promo_pricing', normalized);
             break;
           }
           case 'save_byok_config': {

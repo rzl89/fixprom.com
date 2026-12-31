@@ -1,6 +1,7 @@
 import { useUsageAccess } from '@/lib/usage-access';
 import { UsageReport } from '@/components/admin/UsageReport';
-import { ChartColumn } from 'lucide-react';
+import { PromoVoucherManager } from '@/components/admin/PromoVoucherManager';
+import { ChartColumn, TicketPercent } from 'lucide-react';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   useAdminStore,
@@ -156,7 +157,7 @@ export const AdminPanelPage: React.FC = () => {
   const [loginError, setLoginError] = useState('');
   const usageAccess = useUsageAccess(isAuthenticated, authUser?.id);
   const [usageUser, setUsageUser] = useState('');
-  const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'categories' | 'payment' | 'support' | 'byok' | 'system'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'usage' | 'subscriptions' | 'llm' | 'models' | 'aiImageTools' | 'prompts' | 'categories' | 'promo' | 'payment' | 'support' | 'byok' | 'system'>('users');
   const [availableImageModels, setAvailableImageModels] = useState<
     Array<{ id: string; label: string; provider: string }>
   >([]);
@@ -1395,6 +1396,7 @@ export const AdminPanelPage: React.FC = () => {
     | 'aiImageTools'
     | 'prompts'
     | 'categories'
+    | 'promo'
     | 'payment'
     | 'support'
     | 'byok'
@@ -1471,6 +1473,11 @@ export const AdminPanelPage: React.FC = () => {
     {
       section: 'BISNIS & SISTEM',
       items: [
+        {
+          id: 'promo' as const,
+          label: 'Promo & Voucher',
+          icon: <TicketPercent className="w-4 h-4 shrink-0" />,
+        },
         {
           id: 'payment' as const,
           label: 'Pembayaran',
@@ -3302,6 +3309,8 @@ export const AdminPanelPage: React.FC = () => {
             </BentoTile>
           </div>
         )}
+
+        {activeTab === 'promo' && <PromoVoucherManager />}
 
         {/* ══ TAB: Payment ════════════════════════════════════════════════ */}
         {activeTab === 'payment' && (

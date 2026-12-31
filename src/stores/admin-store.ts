@@ -919,7 +919,7 @@ function getBroadcastChannel(): BroadcastChannel | null {
   return adminSyncChannel;
 }
 
-function notifyAdminSync(key: string) {
+export function notifyAdminSync(key: string) {
   try {
     getBroadcastChannel()?.postMessage({
       type: 'ADMIN_SETTINGS_CHANGED',
@@ -953,7 +953,7 @@ export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
 }
 
 // ─── Backend admin-settings API (bypasses RLS with Service Role Key) ──────────
-async function adminApiPost(
+export async function adminApiPost(
   action: string,
   payload: unknown
 ): Promise<{ ok: boolean; error?: string;[key: string]: any }> {
