@@ -1,0 +1,42 @@
+name: Admin authorization and RLS checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/*fix_admin_authorization.sql"
+      - "supabase/tests/**"
+      - ".github/workflows/admin-authorization-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/*fix_admin_authorization.sql"
+      - "supabase/tests/**"
+      - ".github/workflows/admin-authorization-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify migration and authorization under real roles
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/admin_authorization_setup.sql \
+            -f supabase/migrations/20261231160000_fix_admin_authorization.sql \
+            -f supabase/tests/admin_authorization.test.sql
