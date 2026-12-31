@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { FREE_ASSISTANT_CATEGORY_IDS } from '../../assistant/access.mjs';
 // @ts-expect-error The Vercel handler is a plain JavaScript entry point.
 import handler from '../../api/manage-apikey.js';
 
@@ -89,4 +90,12 @@ test('only a verified admin can bypass an expired Free entitlement', async () =>
   server.admin.mockResolvedValue({data:true});
   expect((await request()).code).toBe(200);
   expect(server.read).toHaveBeenCalledWith(expect.stringMatching(/index\.html$/), 'utf8');
+});
+
+test('limits Free Prompt Assistant to Microdrama, Affiliate Marketing, and Time Travel', () => {
+  expect(FREE_ASSISTANT_CATEGORY_IDS).toEqual([
+    'microdrama',
+    'affiliate-marketing',
+    'time-travel',
+  ]);
 });

@@ -166,9 +166,9 @@ export function getPaymentAccounts(): BankAccountInfo[] {
 export const FREE_TRIAL_DEFAULT_CREDITS = 25;
 
 export const FREE_TRIAL_ALLOWED_CATEGORY_IDS = [
+  'microdrama',
+  'affiliate-marketing',
   'time-travel',
-  'stickman',
-  'relatable-animated',
 ] as const;
 
 export const FREE_TRIAL_MAX_STORYBOARD_GENERATIONS = 3;
