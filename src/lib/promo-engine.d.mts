@@ -48,9 +48,11 @@ export interface PromoVoucher {
   expiresAt: string | null;
   quotaTotal: number | null;
   quotaUsed: number;
+  reservedCount?: number;
   oncePerUser: boolean;
   isActive: boolean;
   showBanner: boolean;
+  popupPriority?: number;
   bannerText: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;

@@ -1,7 +1,7 @@
 import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
-import { resolveProductPrice, normalizePromoCode } from '@/lib/promo-engine.mjs';
+import { PROMO_PRODUCT_LABELS, resolveProductPrice, normalizePromoCode, type PromoProductKey } from '@/lib/promo-engine.mjs';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
 import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
 import { pricingSelection } from '@/lib/creator-flow';
@@ -47,6 +47,12 @@ import {
 } from '@/stores/subscription-store';
 import type { BillingCycle, PlanTier, PaymentMethodType, SubscriptionOrder, TopUpPackage } from '@/types';
 
+interface PendingVoucherOrder {
+  user_id: string; invoice_number: string; plan_tier: PlanTier; billing_cycle: BillingCycle;
+  amount: number; total_amount: number; unique_code: number; product_key: PromoProductKey;
+  original_amount: number; voucher_code: string; voucher_deadline: string; voucher_channel: string; payment_url: string | null;
+}
+
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
   const connectEnabled = useConnectAvailability();
@@ -63,7 +69,7 @@ export const PricingPage: React.FC = () => {
   const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
   const proCredits = defaultCreditsForTier('pro');
   const studioCredits = defaultCreditsForTier('studio');
-  const { user, profile } = useAuthStore();
+  const { user, profile, session } = useAuthStore();
   const {
     subscription,
     activeOrder,
@@ -129,14 +135,53 @@ export const PricingPage: React.FC = () => {
   const customerName = customName !== null ? customName : profile?.display_name || '';
   const [customerPhone, setCustomerPhone] = useState('');
   const [isProcessingDuitku, setIsProcessingDuitku] = useState(false);
+  const [pendingOrders, setPendingOrders] = useState<PendingVoucherOrder[]>([]);
+  useEffect(() => {
+    if (!user?.id || isCheckoutOpen || user.is_anonymous) return;
+    let live = true;
+    void supabase.from('subscription_orders')
+      .select('user_id,invoice_number,plan_tier,billing_cycle,amount,total_amount,unique_code,product_key,original_amount,voucher_code,voucher_deadline,voucher_channel,payment_url')
+      .eq('user_id', user.id).eq('status', 'pending').eq('voucher_state', 'held')
+      .gt('voucher_deadline', new Date().toISOString()).order('created_at', { ascending: false }).limit(10)
+      .then(({ data }) => { if (live) setPendingOrders(data || []); });
+    return () => { live = false; };
+  }, [user?.id, user?.is_anonymous, isCheckoutOpen]);
+  const [manualDeadline, setManualDeadline] = useState('');
+  const [transferExpired, setTransferExpired] = useState(false);
+  useEffect(() => {
+    if (!manualDeadline) return;
+    const timeout = window.setTimeout(() => setTransferExpired(true), Math.max(0, Date.parse(manualDeadline) - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [manualDeadline]);
   const [duitkuError, setDuitkuError] = useState<string | null>(null);
   const [voucherInput, setVoucherInput] = useState(() => {
     const code = normalizePromoCode(new URLSearchParams(location.search).get('voucher') || '');
     return /^[A-Z0-9_-]{3,40}$/.test(code) ? code : '';
   });
+  const quoteId = React.useRef(0);
+  const offer = location.state?.promo;
+  const [skipOffer, setSkipOffer] = useState(false);
+  const [expired, setExpired] = useState(() => Boolean(offer?.expiresAt && Date.parse(offer.expiresAt) <= Date.now()));
+  useEffect(() => {
+    if (!offer?.expiresAt) return;
+    let timer: number;
+    const checkExpiry = () => {
+      const remaining = Date.parse(offer.expiresAt) - Date.now();
+      if (remaining > 0) timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+      else setExpired(true);
+    };
+    checkExpiry();
+    return () => clearTimeout(timer);
+  }, [offer?.expiresAt]);
+  const offerCode = user?.id && offer?.userId === user.id && !skipOffer &&
+    /^[A-Z0-9_-]{3,40}$/.test(offer.code) && Array.isArray(offer.products) && !expired ? offer.code as string : '';
+  const eligible = (tier: string) => Boolean(offerCode && offer.products.includes(tier + '_' + billingCycle));
+  const [autoFailed, setAutoFailed] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
     name: string;
+    automatic: boolean;
+    accountId?: string;
     voucherDiscountAmount: number;
     promoDiscountAmount: number;
     originalPrice: number;
@@ -262,7 +307,35 @@ export const PricingPage: React.FC = () => {
     setBillingCycle(next);
     const query = new URLSearchParams(location.search);
     query.set('billing', next);
-    navigate({search: query.toString()}, {replace:true});
+    navigate({search: query.toString()}, {replace:true, state: location.state});
+  };
+
+  const resumeVoucher = async (row: PendingVoucherOrder) => {
+    if (row.user_id !== user?.id) return;
+    const { data } = await supabase.from('subscription_orders').select('payment_url,voucher_deadline')
+      .eq('invoice_number', row.invoice_number).eq('user_id', user.id).eq('status','pending')
+      .eq('voucher_state','held').maybeSingle();
+    if (!data || !(Date.parse(data.voucher_deadline) > Date.now())) {
+      showToast({ type:'error', title:'Tagihan tidak tersedia', message:'Periksa status pembayaran sebelum melanjutkan.' });
+      return;
+    }
+    if (row.voucher_channel === 'duitku') {
+      if (/^https:\/\//i.test(data.payment_url || '')) window.location.assign(data.payment_url);
+      else showToast({ type:'info', title:'Tautan pembayaran belum tersedia', message:'Periksa kembali nanti atau hubungi admin dengan nomor tagihan.' });
+      return;
+    }
+    setSelectedTopUp(TOPUP_PACKAGES.find(pkg => pkg.id === row.product_key) || null);
+    setCurrentOrder({ invoiceNumber: row.invoice_number, planTier: row.plan_tier,
+      billingCycle: row.billing_cycle, paymentMethod: effectivePayment, status:'pending',
+      amount:row.amount, totalAmount:row.total_amount, uniqueCode:row.unique_code, createdAt:new Date().toISOString() });
+    setAppliedVoucher({ code:row.voucher_code, name:row.voucher_code, accountId:row.user_id, automatic:false,
+      originalPrice:row.original_amount, salePrice:row.original_amount, finalAmount:row.amount,
+      voucherDiscountAmount:row.original_amount - row.amount, promoDiscountAmount:0 });
+    setManualDeadline(data.voucher_deadline);
+    setTransferExpired(false);
+    setAutoFailed(false);
+    setCheckoutMode('manual');
+    setIsCheckoutOpen(true);
   };
 
   const handleSelectPlan = (tier: PlanTier) => {
@@ -271,11 +344,16 @@ export const PricingPage: React.FC = () => {
       ? billingCycle === 'yearly' ? studioYearlyResolved : studioMonthlyResolved
       : billingCycle === 'yearly' ? proYearlyResolved : proMonthlyResolved;
     const baseOrder = createOrder(tier, billingCycle, effectivePayment);
-    setCurrentOrder({
+    const order = {
       ...baseOrder,
       amount: resolved.salePrice,
       totalAmount: resolved.salePrice + baseOrder.uniqueCode,
-    });
+    };
+    setCurrentOrder(order);
+    setManualDeadline('');
+    setTransferExpired(false);
+    setAutoFailed(false);
+    if (offer?.code) setVoucherInput(eligible(tier) ? offerCode : '');
     setAppliedVoucher(null);
     setVoucherError(null);
     setDuitkuError(null);
@@ -283,9 +361,14 @@ export const PricingPage: React.FC = () => {
       setCheckoutMode('duitku');
     }
     setIsCheckoutOpen(true);
+    if (eligible(tier)) void handleApplyVoucher(offerCode, order);
   };
 
   const handleSelectTopUp = (pkg: TopUpPackage) => {
+    setManualDeadline('');
+    setTransferExpired(false);
+    setAutoFailed(false);
+    if (offer?.code) setVoucherInput('');
     setSelectedTopUp(pkg);
     const resolved = getTopUpResolved(pkg.id);
     const uniqueCode = Math.floor(Math.random() * 899) + 100;
@@ -321,8 +404,16 @@ export const PricingPage: React.FC = () => {
     ? appliedVoucher.finalAmount
     : activeResolvedPrice.salePrice;
 
-  const handleApplyVoucher = async (explicitCode?: string) => {
+  const handleApplyVoucher = async (explicitCode?: string, newOrder?: SubscriptionOrder) => {
+    const order = newOrder || currentOrder;
+    const automatic = Boolean(newOrder);
+    const requestId = ++quoteId.current;
     const cleanCode = normalizePromoCode(explicitCode ?? voucherInput);
+    if (!session || !user || user.is_anonymous) {
+      setAutoFailed(automatic);
+      setVoucherError(t('Masuk ke akun Anda untuk menggunakan voucher.', 'Sign in to use this voucher.'));
+      return;
+    }
     if (!cleanCode) {
       setVoucherError(t('Masukkan kode voucher terlebih dahulu.', 'Enter a voucher code first.'));
       return;
@@ -330,27 +421,33 @@ export const PricingPage: React.FC = () => {
     setIsCheckingVoucher(true);
     setVoucherError(null);
     try {
-      const activeTier = currentOrder?.planTier === 'studio' ? 'studio' : 'pro';
+      const activeTier = order?.planTier === 'studio' ? 'studio' : 'pro';
       const res = await fetch('/api/duitku?scope=promo-quote', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
         body: JSON.stringify({
           planTier: activeTier,
           billingCycle,
-          topUpPackageId: selectedTopUp?.id || '',
+          topUpPackageId: newOrder ? '' : selectedTopUp?.id || '',
+          popupVoucher: automatic,
           voucherCode: cleanCode,
           userEmail: customerEmail.trim().toLowerCase(),
           userId: user?.id || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (requestId !== quoteId.current) return;
       if (!res.ok || !data.ok || !data.voucherApplied) {
+        setAutoFailed(automatic);
         setAppliedVoucher(null);
         setVoucherError(data.message || t('Kode voucher tidak valid.', 'Invalid voucher code.'));
         return;
       }
       setVoucherInput(data.voucherCode || cleanCode);
+      setAutoFailed(false);
       setAppliedVoucher({
+        automatic,
+        accountId: user?.id,
         code: data.voucherCode || cleanCode,
         name: data.voucherName || cleanCode,
         voucherDiscountAmount: Number(data.voucherDiscountAmount) || 0,
@@ -359,11 +456,11 @@ export const PricingPage: React.FC = () => {
         salePrice: Number(data.salePrice) || activeResolvedPrice.salePrice,
         finalAmount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
       });
-      if (currentOrder) {
+      if (order) {
         setCurrentOrder({
-          ...currentOrder,
+          ...order,
           amount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
-          totalAmount: (Number(data.finalAmount) || activeResolvedPrice.salePrice) + currentOrder.uniqueCode,
+          totalAmount: (Number(data.finalAmount) || activeResolvedPrice.salePrice) + order.uniqueCode,
         });
       }
       showToast({
@@ -375,13 +472,17 @@ export const PricingPage: React.FC = () => {
         ),
       });
     } catch {
+      if (requestId !== quoteId.current) return;
+      setAutoFailed(automatic);
       setVoucherError(t('Gagal memeriksa voucher. Coba lagi.', 'Could not verify voucher. Please retry.'));
     } finally {
-      setIsCheckingVoucher(false);
+      if (requestId === quoteId.current) setIsCheckingVoucher(false);
     }
   };
 
   const handleRemoveVoucher = () => {
+    setAutoFailed(false);
+    setSkipOffer(true);
     setAppliedVoucher(null);
     setVoucherError(null);
     setVoucherInput('');
@@ -403,7 +504,9 @@ export const PricingPage: React.FC = () => {
     });
   };
 
-  const handlePayWithDuitku = async () => {
+  const requestPayment = async (manualVoucher = false) => {
+    if (isProcessingDuitku || (manualVoucher && !appliedVoucher)) return;
+    const requestId = ++quoteId.current;
     setDuitkuError(null);
     if (!customerEmail || !customerEmail.includes('@')) {
       const msg = 'Masukkan alamat email yang valid untuk konfirmasi invoice dan aktivasi akun.';
@@ -421,10 +524,13 @@ export const PricingPage: React.FC = () => {
     setIsProcessingDuitku(true);
 
     try {
+      const popupVoucher = Boolean(appliedVoucher?.automatic);
       const res = await fetch('/api/duitku-create-invoice', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(appliedVoucher && session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
         body: JSON.stringify({
+          manualVoucher,
+          popupVoucher,
           planTier: activeTier,
           billingCycle,
           topUpPackageId: selectedTopUp?.id || '',
@@ -444,13 +550,23 @@ export const PricingPage: React.FC = () => {
         throw new Error('Gagal mengurai respon dari server Duitku.');
       }
 
-      if (!res.ok || !data.success || !data.paymentUrl) {
+      if (requestId !== quoteId.current) return;
+      if (manualVoucher && res.ok && data.success && currentOrder && data.merchantOrderId &&
+          Number.isInteger(data.uniqueCode) && data.finalAmount === price && Date.parse(data.deadline) > Date.now()) {
+        setCurrentOrder({ ...currentOrder, invoiceNumber: data.merchantOrderId,
+          amount: price, uniqueCode: data.uniqueCode, totalAmount: price + data.uniqueCode });
+        setManualDeadline(data.deadline);
+        setTransferExpired(false);
+        setIsProcessingDuitku(false);
+        return;
+      }
+      if (manualVoucher || !res.ok || !data.success || !data.paymentUrl) {
         const errMsg =
           data.message || 'Terjadi kendala saat menghubungkan ke Duitku. Silakan coba metode manual.';
         setDuitkuError(errMsg);
         showToast({
           type: 'error',
-          title: 'Gagal Membuat Tagihan Duitku',
+          title: 'Tagihan belum tersedia',
           message: errMsg,
         });
         setIsProcessingDuitku(false);
@@ -465,8 +581,8 @@ export const PricingPage: React.FC = () => {
 
       window.location.href = data.paymentUrl;
     } catch (err: any) {
-      const errMsg =
-        err.message || 'Gagal memanggil endpoint Duitku. Silakan coba lagi atau gunakan opsi manual.';
+      if (requestId !== quoteId.current) return;
+      const errMsg = 'Gagal membuat tagihan. Coba lagi dengan paket dan metode yang sama.';
       setDuitkuError(errMsg);
       showToast({
         type: 'error',
@@ -565,8 +681,24 @@ export const PricingPage: React.FC = () => {
           </div>
         )}
 
+        {pendingOrders.filter(row => row.user_id === user?.id).map(row => (
+          <div key={row.invoice_number} className="rounded-xl border border-paper-line bg-white p-4 text-sm space-y-2">
+            <p className="font-bold">{PROMO_PRODUCT_LABELS[row.product_key]} · Rp{row.total_amount.toLocaleString('id-ID')}</p>
+            <p className="break-all">{row.invoice_number} · {row.voucher_code} · {row.voucher_channel}</p>
+            <p>{t('Batas pembayaran', 'Payment deadline')} {new Date(row.voucher_deadline).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'})} WIB</p>
+            <Button variant="ink" size="sm" onClick={() => resumeVoucher(row)}>{t('Lanjutkan tagihan voucher', 'Resume voucher payment')}</Button>
+          </div>
+        ))}
+
         {/* Active Public Promo Banner (controlled real-time from Admin Panel) */}
-        {promoBanners.length > 0 && (
+        {expired && offer?.userId === user?.id ? (
+          <p role="status" className="rounded-xl border border-paper-line p-4 text-sm">{t('Masa promo telah selesai. Periksa harga paket terbaru.', 'This offer has ended. Review current prices.')}</p>
+        ) : offerCode ? (
+          <div className="rounded-xl border border-[#a1c8b4] bg-[#ebf5f0] p-4 text-sm text-[#164838]">
+            <strong>{offerCode} · {t('Voucher otomatis saat memilih paket', 'Automatically applied at checkout')}</strong>
+            <p className="mt-1">{offer.products.map((k: PromoProductKey) => PROMO_PRODUCT_LABELS[k]).join(' · ')}</p>
+          </div>
+        ) : promoBanners.length > 0 && (
           <div className="rounded-xl bg-[#FDF5ED] border border-[#EBCBA8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-ink">
@@ -763,7 +895,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 2: Creator Pro */}
-          <div id="plan-pro" tabIndex={-1} data-selected={plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-pro" tabIndex={-1} data-selected={offerCode ? eligible("pro") : plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-sans text-sm uppercase font-semibold text-cinema-accent tracking-wider">
@@ -774,6 +906,7 @@ export const PricingPage: React.FC = () => {
                 </span>
               </div>
               <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Creator Pro</h2>
+              {eligible("pro") && <p className="text-sm font-semibold text-[#164838] mb-2">{t("Voucher otomatis", "Automatic voucher")} · {offerCode}</p>}
               <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.pro.description,
@@ -872,7 +1005,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 3: Studio Business */}
-          <div id="plan-studio" tabIndex={-1} data-selected={plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-studio" tabIndex={-1} data-selected={offerCode ? eligible("studio") : plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-sans text-sm uppercase font-semibold text-[#1F6F4A] tracking-wider">
@@ -883,6 +1016,7 @@ export const PricingPage: React.FC = () => {
                 </span>
               </div>
               <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
+              {eligible("studio") && <p className="text-sm font-semibold text-[#164838] mb-2">{t("Voucher otomatis", "Automatic voucher")} · {offerCode}</p>}
               <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.studio.description,
@@ -1138,6 +1272,9 @@ export const PricingPage: React.FC = () => {
         <Modal
           isOpen={isCheckoutOpen}
           onClose={() => {
+            quoteId.current++;
+            setIsProcessingDuitku(false);
+            setIsCheckingVoucher(false);
             setIsCheckoutOpen(false);
             cancelActiveOrder();
           }}
@@ -1145,7 +1282,7 @@ export const PricingPage: React.FC = () => {
           surface="light"
         >
           <div className="space-y-5 text-sm">
-            {isDuitkuEnabled && (
+            {isDuitkuEnabled && !manualDeadline && !isProcessingDuitku && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-paper-subtle rounded-lg border border-paper-line">
                 <button
                   type="button"
@@ -1174,7 +1311,24 @@ export const PricingPage: React.FC = () => {
               </div>
             )}
 
-            {checkoutMode === 'duitku' && isDuitkuEnabled ? (
+            {isProcessingDuitku ? (
+              <p role="status">{t('Menyiapkan tagihan…', 'Preparing invoice…')}</p>
+            ) : isCheckingVoucher ? (
+              <p role="status">{t('Memeriksa voucher dan total pembayaran…', 'Checking voucher and payment total…')}</p>
+            ) : manualDeadline && (transferExpired || appliedVoucher?.accountId !== user?.id) ? (
+              <p role="alert">{t('Tagihan sudah berakhir atau akun berubah. Jangan transfer. Jika sudah membayar, hubungi admin dengan nomor tagihan ', 'This invoice expired or your account changed. Do not transfer. If paid, contact support with invoice ')}{currentOrder.invoiceNumber}</p>
+            ) : appliedVoucher && !manualDeadline && ((appliedVoucher.automatic && expired) || appliedVoucher.accountId !== user?.id) ? (
+              <div className="space-y-3">
+                <p role="alert">{t('Promo sudah berakhir atau akun berubah.', 'The offer ended or your account changed.')}</p>
+                <Button variant="editorial-secondary" onClick={handleRemoveVoucher}>{t('Lihat harga tanpa voucher', 'Review price without voucher')}</Button>
+              </div>
+            ) : autoFailed ? (
+              <div className="space-y-3">
+                <p role="alert">{voucherError}</p>
+                <Button variant="ink" onClick={() => handleApplyVoucher(voucherInput, currentOrder)}>{t('Coba lagi', 'Try again')}</Button>
+                <Button variant="editorial-secondary" onClick={handleRemoveVoucher}>{t('Lihat harga tanpa voucher', 'Review price without voucher')}</Button>
+              </div>
+            ) : checkoutMode === 'duitku' && isDuitkuEnabled ? (
               <div className="space-y-4">
                 {duitkuConfig?.environment === 'sandbox' && (
                   <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] text-[#96490D]">
@@ -1258,7 +1412,7 @@ export const PricingPage: React.FC = () => {
                         value={voucherInput}
                         onChange={(e) => setVoucherInput(normalizePromoCode(e.target.value))}
                         placeholder="HEMAT20"
-                        disabled={isCheckingVoucher}
+                        disabled={isCheckingVoucher || Boolean(appliedVoucher)}
                         className="flex-1 h-9 px-3 rounded-lg bg-white border border-paper-line text-xs font-mono uppercase text-ink placeholder:text-ink-secondary/60 focus:outline-none focus:border-ink"
                       />
                       {appliedVoucher ? (
@@ -1276,6 +1430,7 @@ export const PricingPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
+                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to="/login">Masuk untuk memakai voucher</NavLink>}
                     {voucherError && (
                       <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
                     )}
@@ -1313,6 +1468,7 @@ export const PricingPage: React.FC = () => {
                     type="email"
                     placeholder="email@anda.com"
                     value={customerEmail}
+                    disabled={Boolean(appliedVoucher)}
                     onChange={(e) => setCustomEmail(e.target.value)}
                     helperText={t(
                       'Pastikan sesuai dengan email akun kamu.',
@@ -1349,12 +1505,13 @@ export const PricingPage: React.FC = () => {
                 )}
 
                 <div className="pt-2 space-y-2">
+                  {appliedVoucher && <p>{t('Kuota dipesan saat tagihan dibuat. Untuk melanjutkan, gunakan akun, paket, voucher, dan metode yang sama.', 'Your voucher is reserved when invoiced. Use the same account, plan, voucher and method to resume.')}</p>}
                   <Button
                     variant="ink"
                     size="lg"
                     className="w-full"
                     loading={isProcessingDuitku}
-                    onClick={handlePayWithDuitku}
+                    onClick={() => requestPayment()}
                     icon={<ArrowRight className="w-4 h-4" />}
                   >
                     {t('Lanjut ke Pembayaran Duitku', 'Proceed to Duitku Payment')}
@@ -1367,8 +1524,20 @@ export const PricingPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+            ) : appliedVoucher && !manualDeadline ? (
+              <div className="space-y-4">
+                <p className="font-semibold">{appliedVoucher.code} · Rp{activeFinalPayableAmount.toLocaleString('id-ID')} {t('+ kode unik', '+ transfer code')}</p>
+                <p>{t('Pesan kuota untuk transfer manual selama 24 jam. Setelah dipesan, gunakan metode dan paket yang sama. Total transfer dan nomor tagihan akan muncul setelah reservasi berhasil.', 'Reserve this voucher for manual transfer for 24 hours. Use the same method and plan to resume. The final amount and invoice will appear after reservation.')}</p>
+                {duitkuError && <p role="alert" className="text-red-800">{duitkuError}</p>}
+                <Button variant="ink" className="w-full" onClick={() => requestPayment(true)}>{t('Pesan kuota dan lihat instruksi transfer', 'Reserve and view transfer instructions')}</Button>
+                <Button variant="editorial-secondary" onClick={handleRemoveVoucher}>{t('Hapus voucher', 'Remove voucher')}</Button>
+              </div>
             ) : (
               <div className="space-y-5">
+                {manualDeadline && <p role="status" className="rounded-lg p-3 bg-emerald-50 text-emerald-900">
+                  {t('Kuota dipesan. Transfer dan kirim bukti sebelum ', 'Reserved. Transfer and send proof by ')}
+                  {new Date(manualDeadline).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB.
+                </p>}
                 <div className="bg-paper border border-paper-line rounded-xl p-4 space-y-2 tabular-nums">
                   <div className="flex justify-between items-center text-xs text-ink-secondary pb-2 border-b border-[#E5DFD3]">
                     <span>{t('Nomor Invoice:', 'Invoice Number:')}</span>
@@ -1390,12 +1559,12 @@ export const PricingPage: React.FC = () => {
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-ink-secondary">{t('Harga Paket:', 'Plan Price:')}</span>
-                    <span className="text-ink">Rp {currentOrder.amount.toLocaleString('id-ID')}</span>
+                    <span className="text-ink">Rp {(appliedVoucher?.salePrice ?? currentOrder.amount).toLocaleString('id-ID')}</span>
                   </div>
                   {appliedVoucher && (
                     <div className="flex justify-between items-center text-xs text-[#1F6F4A]">
                       <span>
-                        {t('Voucher Diterapkan:', 'Voucher Applied:')}{' '}
+                        {t('Total diskon termasuk voucher', 'Total savings including voucher')}{' '}
                         <span className="font-mono font-bold">{appliedVoucher.code}</span>
                       </span>
                       <span className="font-semibold">
@@ -1403,14 +1572,14 @@ export const PricingPage: React.FC = () => {
                       </span>
                     </div>
                   )}
-                  <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
+                  {!manualDeadline && <div className="pt-2 border-t border-[#E5DFD3] space-y-1.5">
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={voucherInput}
                         onChange={(e) => setVoucherInput(normalizePromoCode(e.target.value))}
                         placeholder="KODE VOUCHER"
-                        disabled={isCheckingVoucher}
+                        disabled={isCheckingVoucher || Boolean(appliedVoucher)}
                         className="flex-1 h-8 px-2.5 rounded-lg bg-white border border-paper-line text-xs font-mono uppercase text-ink placeholder:text-ink-secondary/60 focus:outline-none focus:border-ink"
                       />
                       {appliedVoucher ? (
@@ -1428,10 +1597,11 @@ export const PricingPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
+                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to="/login">Masuk untuk memakai voucher</NavLink>}
                     {voucherError && (
                       <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
                     )}
-                  </div>
+                  </div>}
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-cinema-accent font-medium">
                       {t('Kode Unik Verifikasi:', 'Unique Verification Code:')}

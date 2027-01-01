@@ -42,6 +42,18 @@ function timingSafeHexEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+async function voucherRpc(name, args) {
+  if (!SUPABASE_SERVICE_ROLE_KEY) throw new Error('Voucher service unavailable');
+  const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+    method: 'POST', headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + SUPABASE_SERVICE_ROLE_KEY,
+      'Content-Type': 'application/json',
+    }, body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new Error('Voucher operation failed');
+  return response.json();
+}
+
 async function fetchDuitkuConfig() {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.duitku_config&select=value`, {
@@ -62,7 +74,7 @@ async function fetchDuitkuConfig() {
   return null;
 }
 
-async function fetchPricingConfig() {
+async function fetchPricingConfig(strict = false) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.pricing_config&select=value`, {
       headers: {
@@ -70,6 +82,7 @@ async function fetchPricingConfig() {
         Authorization: `Bearer ${SUPABASE_KEY}`,
       },
     });
+    if (strict && !res.ok) throw new Error('Pricing unavailable');
     if (res.ok) {
       const rows = await res.json();
       if (rows && rows.length > 0 && rows[0].value) {
@@ -82,6 +95,7 @@ async function fetchPricingConfig() {
       }
     }
   } catch (err) {
+    if (strict) throw err;
     console.warn('Failed to fetch pricing_config from Supabase:', err);
   }
   return {
@@ -92,7 +106,7 @@ async function fetchPricingConfig() {
   };
 }
 
-async function fetchPromoPricing() {
+async function fetchPromoPricing(strict = false) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/system_settings?key=eq.promo_pricing&select=value`, {
       headers: {
@@ -100,6 +114,7 @@ async function fetchPromoPricing() {
         Authorization: `Bearer ${SUPABASE_KEY}`,
       },
     });
+    if (strict && !res.ok) throw new Error('Pricing unavailable');
     if (res.ok) {
       const rows = await res.json();
       if (rows && rows.length > 0 && rows[0].value) {
@@ -107,6 +122,7 @@ async function fetchPromoPricing() {
       }
     }
   } catch (err) {
+    if (strict) throw err;
     console.warn('Failed to fetch promo_pricing from Supabase:', err);
   }
   return {};
@@ -135,12 +151,25 @@ async function fetchVoucherByCode(rawCode) {
   return null;
 }
 
+async function voucherAccountMatches(req, voucher, productKey) {
+  if (req.body?.popupVoucher && (!voucher?.showBanner || productKey.startsWith('topup_'))) return false;
+  const auth = req.headers?.authorization;
+  if (!/^Bearer [^\s]+$/i.test(auth || '')) return false;
+  const result = await fetch(SUPABASE_URL + '/auth/v1/user', {
+    headers: { apikey: SUPABASE_KEY, Authorization: auth },
+  });
+  if (!result.ok) return false;
+  const account = await result.json();
+  return Boolean(account.id && !account.is_anonymous && account.id === req.body.userId && account.email &&
+    account.email.toLowerCase() === String(req.body.userEmail || '').trim().toLowerCase());
+}
+
 async function hasUserRedeemedVoucher(voucherId, userId, userEmail) {
   if (!voucherId) return false;
   const cleanEmail = String(userEmail || '').trim().toLowerCase();
   const filters = [];
   if (userId) filters.push(`user_id.eq.${encodeURIComponent(userId)}`);
-  if (cleanEmail) filters.push(`user_email.ilike.${encodeURIComponent(cleanEmail)}`);
+  if (cleanEmail) filters.push('user_email.eq.' + encodeURIComponent(JSON.stringify(cleanEmail)));
   if (filters.length === 0) return false;
   try {
     const res = await fetch(
@@ -159,7 +188,7 @@ async function hasUserRedeemedVoucher(voucherId, userId, userEmail) {
   } catch (err) {
     console.warn('Failed to check voucher redemption history:', err);
   }
-  return false;
+  throw new Error('Voucher history unavailable');
 }
 
 /**
@@ -189,8 +218,8 @@ export async function handlePromoQuote(req, res) {
 
     const productKey = resolveProductKey({ planTier, billingCycle, topUpPackageId });
     const [pricingConfig, promoPricing] = await Promise.all([
-      fetchPricingConfig(),
-      fetchPromoPricing(),
+      fetchPricingConfig(Boolean(voucherCode)),
+      fetchPromoPricing(Boolean(voucherCode)),
     ]);
     const productPrice = resolveProductPrice({ productKey, pricingConfig, promoPricing });
     const cleanCode = normalizePromoCode(voucherCode);
@@ -208,6 +237,9 @@ export async function handlePromoQuote(req, res) {
     }
 
     const voucher = await fetchVoucherByCode(cleanCode);
+    if (!await voucherAccountMatches(req, voucher, productKey)) {
+      return res.status(400).json({ ok: false, success: false, message: 'Promo tidak tersedia. Masuk dengan akun Anda dan gunakan email akun yang sama.' });
+    }
     const alreadyUsed = voucher?.oncePerUser
       ? await hasUserRedeemedVoucher(voucher.id, userId, userEmail)
       : false;
@@ -539,16 +571,22 @@ export async function handleDuitkuCreateInvoice(req, res) {
         : '';
     const productKey = resolveProductKey({ planTier, billingCycle, topUpPackageId });
     const [pricingConfig, promoPricing] = await Promise.all([
-      fetchPricingConfig(),
-      fetchPromoPricing(),
+      fetchPricingConfig(Boolean(voucherCode)),
+      fetchPromoPricing(Boolean(voucherCode)),
     ]);
     const isStudioPlan = planTier === 'studio';
     const productPrice = resolveProductPrice({ productKey, pricingConfig, promoPricing });
     const cleanVoucherCode = normalizePromoCode(voucherCode);
 
     let appliedVoucher = null;
+    let voucherRow = null;
+    const manual = req.body?.manualVoucher === true;
+    if (manual && !cleanVoucherCode) return res.status(400).json({ success: false, message: 'Voucher wajib diisi.' });
     if (cleanVoucherCode) {
-      const voucherRow = await fetchVoucherByCode(cleanVoucherCode);
+      voucherRow = await fetchVoucherByCode(cleanVoucherCode);
+      if (!await voucherAccountMatches(req, voucherRow, productKey)) {
+        return res.status(400).json({ ok: false, success: false, message: 'Promo tidak tersedia. Masuk dengan akun Anda dan gunakan email akun yang sama.' });
+      }
       const alreadyUsed = voucherRow?.oncePerUser
         ? await hasUserRedeemedVoucher(voucherRow.id, userId, userEmail)
         : false;
@@ -580,7 +618,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
 
     const config = (await fetchDuitkuConfig()) || {};
 
-    if (config.isEnabled === false) {
+    if (!manual && config.isEnabled === false) {
       return res.status(403).json({
         success: false,
         message:
@@ -593,7 +631,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
     const merchantCode = activeCreds.merchantCode;
     const apiKey = activeCreds.primaryApiKey;
 
-    if (!merchantCode || !apiKey) {
+    if (!manual && (!merchantCode || !apiKey)) {
       return res.status(400).json({
         success: false,
         message:
@@ -614,52 +652,80 @@ export async function handleDuitkuCreateInvoice(req, res) {
           : isStudioPlan
             ? 'FIXPROM-STUDIO'
             : 'FIXPROM';
-    const merchantOrderId = `${orderPrefix}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const configured = Number(config.expiryPeriod);
+    const minutes = Number.isSafeInteger(configured) && configured > 0 ? configured : 1440;
+    const expiryPeriod = appliedVoucher ? Math.min(minutes, 1440) : minutes;
+    const merchantOrderId = appliedVoucher
+      ? (manual ? 'TF-V-' : orderPrefix + '-V-') + crypto.randomUUID().replaceAll('-', '').slice(0, 20)
+      : orderPrefix + '-' + Date.now() + '-' + crypto.randomInt(1000, 10000);
 
-    try {
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_duitku_order`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-        },
-        body: JSON.stringify({
-          p_invoice_number: merchantOrderId,
-          p_user_id: userId || null,
-          p_user_email: userEmail.toLowerCase().trim(),
-          p_plan_tier: planTier,
-          p_billing_cycle: billingCycle,
-          p_amount: parsedAmount,
-          p_payment_url: null,
-          p_duitku_reference: null,
-        }),
+    if (appliedVoucher) {
+      if (!manual && !config.isEnabled && !config.environment) {
+        return res.status(503).json({ success: false, message: 'Pengaturan pembayaran belum tersedia. Coba lagi.' });
+      }
+      const hold = await voucherRpc('reserve_voucher_order', {
+        p_id: voucherRow.id, p_version: voucherRow.updatedAt, p_invoice: merchantOrderId,
+        p_account: userId, p_email: userEmail, p_product: productKey,
+        p_original: productPrice.originalPrice, p_sale: productPrice.salePrice, p_final: parsedAmount,
+        p_minutes: manual ? 1440 : expiryPeriod, p_manual: manual,
       });
-    } catch (orderErr) {
-      console.warn('Non-fatal: failed to pre-record order in database', orderErr);
-    }
-
-    // Persist voucher & promo pricing metadata on the created order (best-effort until migration is applied).
-    try {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
-        {
-          method: 'PATCH',
+      if (!hold?.ok) {
+        const message = hold?.error === 'FULL' ? 'Semua kuota sedang dipesan. Coba lagi setelah tagihan lain kedaluwarsa.'
+          : hold?.error === 'PENDING' ? 'Masih ada reservasi voucher. Lanjutkan tagihan sebelumnya dengan paket dan metode yang sama.'
+          : 'Voucher atau harga berubah. Periksa kembali sebelum membayar.';
+        return res.status(409).json({ success: false, message, error: hold?.error });
+      }
+      if (manual || hold.resume) {
+        return res.status(200).json({ success: true, merchantOrderId: hold.invoice, paymentUrl: hold.url,
+          finalAmount: parsedAmount, uniqueCode: hold.extra, deadline: hold.deadline, appliedVoucherCode: appliedVoucher.voucherCode });
+      }
+    } else {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_duitku_order`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             apikey: SUPABASE_KEY,
             Authorization: `Bearer ${SUPABASE_KEY}`,
           },
           body: JSON.stringify({
-            voucher_code: appliedVoucher?.voucherCode || null,
-            original_amount: productPrice.originalPrice,
-            discount_amount: appliedVoucher ? appliedVoucher.totalDiscountAmount : productPrice.promoDiscountAmount,
-            product_key: productKey,
+            p_invoice_number: merchantOrderId,
+            p_user_id: userId || null,
+            p_user_email: userEmail.toLowerCase().trim(),
+            p_plan_tier: planTier,
+            p_billing_cycle: billingCycle,
+            p_amount: parsedAmount,
+            p_payment_url: null,
+            p_duitku_reference: null,
           }),
-        }
-      );
-    } catch (metaErr) {
-      console.warn('Non-fatal: failed to persist voucher metadata on order', metaErr);
+        });
+      } catch (orderErr) {
+        console.warn('Non-fatal: failed to pre-record order in database', orderErr);
+      }
+
+      // Compatibility path for orders without a voucher.
+      try {
+        await fetch(
+          `${SUPABASE_URL}/rest/v1/subscription_orders?invoice_number=eq.${encodeURIComponent(merchantOrderId)}`,
+          {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+            body: JSON.stringify({
+              voucher_code: null,
+              original_amount: productPrice.originalPrice,
+              discount_amount: productPrice.promoDiscountAmount,
+              product_key: productKey,
+            }),
+          }
+        );
+      } catch (metaErr) {
+        console.warn('Non-fatal: failed to persist voucher metadata on order', metaErr);
+      }
+
     }
 
     const timestamp = Date.now().toString();
@@ -678,7 +744,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
 
     const callbackUrl = 'https://www.fixprom.com/api/duitku-callback';
     const returnUrl = `https://www.fixprom.com/api/duitku-return?status=duitku_return&orderId=${merchantOrderId}`;
-    const expiryPeriod = Number(config.expiryPeriod) > 0 ? Number(config.expiryPeriod) : 1440;
+
 
     const payload = {
       paymentAmount: parsedAmount,
@@ -713,17 +779,26 @@ export async function handleDuitkuCreateInvoice(req, res) {
     const duitkuData = await duitkuRes.json();
 
     if (!duitkuRes.ok || duitkuData.statusCode !== '00') {
-      console.error('Duitku API Error Response:', duitkuData);
+      // An ambiguous timeout can still produce a payable invoice. Release only a definite refusal.
+      if (appliedVoucher && duitkuRes.status < 500 && duitkuData.statusCode && duitkuData.statusCode !== '00'
+          && !duitkuData.paymentUrl && !duitkuData.reference) {
+        await fetch(SUPABASE_URL + '/rest/v1/subscription_orders?invoice_number=eq.' + merchantOrderId +
+          '&voucher_state=eq.held&status=eq.pending', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+          body: JSON.stringify({ voucher_state: 'released', status: 'rejected' }),
+        });
+      }
+      console.error('Duitku invoice refused', duitkuData.statusCode);
       return res.status(400).json({
         success: false,
         statusCode: duitkuData.statusCode || '99',
         message: duitkuData.statusMessage || 'Gagal memproses transaksi dengan gateway Duitku.',
-        details: duitkuData,
+
       });
     }
 
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_duitku_order_reference`, {
+      const referenceResponse = await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_duitku_order_reference`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -736,6 +811,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
           p_payment_url: duitkuData.paymentUrl || null,
         }),
       });
+      if (!referenceResponse.ok) throw new Error('Cannot store payment reference');
     } catch (refErr) {
       console.warn('Non-fatal: failed to update order reference', refErr);
     }
@@ -756,7 +832,6 @@ export async function handleDuitkuCreateInvoice(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan sistem internal saat memproses invoice pembayaran.',
-      error: error.message,
     });
   }
 }
@@ -905,7 +980,20 @@ export async function handleDuitkuCallback(req, res) {
       const isTopUp300 = String(merchantOrderId).startsWith('FIXPROM-TOPUP300-');
       let alreadyActivated = false;
 
-      if (isTopUp100 || isTopUp300) {
+      const reserved = /^FIXPROM(?:-STUDIO|-TOPUP100|-TOPUP300)?-V-/.test(merchantOrderId);
+      if (reserved) {
+        if (!orderData?.voucher_code || paidAmount !== Number(orderData.total_amount)) {
+          return res.status(503).send('Cannot verify reserved invoice');
+        }
+        const settled = await voucherRpc('settle_voucher_order', {
+          p_invoice: merchantOrderId, p_amount: paidAmount, p_manual: false,
+          p_reference: reference || null, p_method: paymentCode || 'duitku',
+        });
+        if (!settled?.ok) return res.status(503).send('Voucher settlement pending');
+        if (settled.duplicate) return res.status(200).json({ status: 'SUCCESS', idempotent: true });
+        if (settled.state === 'review') console.warn('Delayed payment requires voucher review', merchantOrderId);
+        alreadyActivated = true;
+      } else if (isTopUp100 || isTopUp300) {
         const topUpCredits = isTopUp300 ? 300 : 100;
         if (!orderData) {
           console.error('Top-Up callback rejected: order record not found for', merchantOrderId);
@@ -1052,7 +1140,7 @@ export async function handleDuitkuCallback(req, res) {
       }
 
       // Atomically redeem promo voucher quota ONLY after payment succeeds (idempotent per invoice).
-      if (alreadyActivated && orderData?.voucher_code) {
+      if (!reserved && alreadyActivated && orderData?.voucher_code) {
         try {
           await fetch(`${SUPABASE_URL}/rest/v1/rpc/redeem_promo_voucher`, {
             method: 'POST',

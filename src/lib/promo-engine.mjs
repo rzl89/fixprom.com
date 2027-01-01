@@ -178,6 +178,7 @@ export function normalizeVoucherRow(row) {
     expiresAt: row.expires_at ?? row.expiresAt ?? null,
     quotaTotal,
     quotaUsed,
+    reservedCount: Number(row.reserved_count ?? row.reservedCount) || 0,
     oncePerUser:
       row.once_per_user !== undefined
         ? Boolean(row.once_per_user)
@@ -196,6 +197,7 @@ export function normalizeVoucherRow(row) {
         : row.showBanner !== undefined
           ? Boolean(row.showBanner)
           : false,
+    popupPriority: Math.max(0, Math.min(999, Math.trunc(Number(row.popup_priority ?? row.popupPriority) || 0))),
     bannerText: row.banner_text ?? row.bannerText ?? null,
     createdAt: row.created_at ?? row.createdAt ?? null,
     updatedAt: row.updated_at ?? row.updatedAt ?? null,

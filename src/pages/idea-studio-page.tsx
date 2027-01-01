@@ -1,3 +1,4 @@
+import { PromoPopupHost } from '@/components/layout/promo-popup-host';
 import {DeliveryRecovery} from '@/components/studio/DeliveryRecovery';
 import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
 import { VisualGallery } from '@/components/studio/VisualGallery';
@@ -2455,6 +2456,7 @@ const StudioSession: React.FC = () => {
       }}/>
       {studioStep === 'select_category' && !showStoryboardResultPanel ? (
         <>
+          {!isStudioBusy && !isGeneratingTtLocations && !isSyncingProfile && <PromoPopupHost />}
           {/* Studio Header (Warm Editorial Paper) */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-xl bg-white border border-paper-line">
             <div className="space-y-1 max-w-2xl">

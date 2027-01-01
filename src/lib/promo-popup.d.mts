@@ -1,8 +1,9 @@
 export interface PromoPopupConfig {
-  campaignId: string; enabled: boolean; title: string; description: string;
+  campaignId: string; priority: number; enabled: boolean; title: string; description: string;
   imageUrl: string; buttonText: string; voucherId: string; startsAt: string; expiresAt: string;
 }
 export interface PublicPromoPopup {
+  variant?: "fixed" | "percent"; terms?: string[]; products?: string[];
   campaignId: string; title: string; description: string; imageUrl: string; buttonText: string; voucherCode: string; expiresAt: string;
 }
 export const PROMO_POPUP_KEY: string;

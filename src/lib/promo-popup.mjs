@@ -1,6 +1,6 @@
 export const PROMO_POPUP_KEY = 'promo_popup';
 export const EMPTY_PROMO_POPUP = Object.freeze({
-  campaignId: '', enabled: false, title: '', description: '', imageUrl: '',
+  campaignId: '', priority: 100, enabled: false, title: '', description: '', imageUrl: '',
   buttonText: 'Lihat promo', voucherId: '', startsAt: '', expiresAt: ''
 });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -17,6 +17,7 @@ export function normalizePromoPopup(raw) {
   const str = (key, max) => typeof v[key] === 'string' ? v[key].trim().slice(0, max) : '';
   return {
     campaignId: isPromoUuid(v.campaignId) ? v.campaignId : '',
+    priority: Number.isInteger(v.priority) ? Math.min(999, Math.max(0, v.priority)) : 100,
     enabled: v.enabled === true,
     title: str('title', 80), description: str('description', 300),
     imageUrl: safePromoImageUrl(str('imageUrl', 2048)),
