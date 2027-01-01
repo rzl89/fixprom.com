@@ -5,7 +5,7 @@ import { normalizePromoPopup, isPromoPopupActive, publicPromoPopup } from './pro
 const rupiah = n => 'Rp' + n.toLocaleString('id-ID');
 const subscriptions = PROMO_PRODUCT_KEYS.filter(k => !k.startsWith('topup_'));
 
-export function selectPopup({ rows, settings, manualSeen, nowMs = Date.now() }) {
+function popupCandidates({ rows, settings, manualSeen, nowMs = Date.now() }) {
   const manual = normalizePromoPopup(settings.promo_popup);
   const active = !manualSeen && isPromoPopupActive(manual, nowMs);
   const promoPricing = normalizePromoPricingMap(settings.promo_pricing);
@@ -19,6 +19,7 @@ export function selectPopup({ rows, settings, manualSeen, nowMs = Date.now() }) 
   for (const row of rows) {
     const v = normalizeVoucherRow(row);
     if (!v?.id || !v.showBanner || !/^[A-Z0-9_-]{3,40}$/.test(v.code)) continue;
+    if (v.quotaTotal !== null && v.quotaUsed + v.reservedCount >= v.quotaTotal) continue;
     const offers = prices.map(productPrice => ({
       key: productPrice.productKey, quote: evaluateVoucher({ voucher: v, productPrice, nowMs })
     })).filter(o => o.quote.ok);
@@ -50,5 +51,16 @@ export function selectPopup({ rows, settings, manualSeen, nowMs = Date.now() }) 
     });
   }
   // SQL orders equal-priority vouchers by earliest expiry, then stable ID.
-  return candidates.sort((a,b) => b.priority - a.priority || Number(b.manual) - Number(a.manual))[0] || null;
+  return candidates.sort((a,b) => b.priority - a.priority || Number(b.manual) - Number(a.manual));
+}
+
+export function selectPopup(input) {
+  return popupCandidates(input)[0] || null;
+}
+
+// Public catalog never includes account campaigns, database IDs or reservation counts.
+export function publicSubscriptionOffers(rows, settings, nowMs = Date.now()) {
+  return popupCandidates({ rows, settings, nowMs, manualSeen: true })
+    .slice(0, 5)
+    .map(({ popup }) => ({ ...popup, campaignId: popup.voucherCode }));
 }

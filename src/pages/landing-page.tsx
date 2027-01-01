@@ -161,7 +161,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ scrollToSection }) => 
 
   return (
     <div className="min-h-screen theme-editorial bg-paper text-ink selection:bg-cinema-accent/15 selection:text-ink overflow-x-clip [&_section]:scroll-mt-20 [&_details]:scroll-mt-20">
-      <PromoPopupHost />
+      <PromoPopupHost guestOffer={catalog?.subscriptionOffers[0]} />
       {/* Editorial Top Bar */}
       <header className="sticky top-0 z-50 bg-paper/92 backdrop-blur-md border-b border-paper-line px-4 sm:px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">

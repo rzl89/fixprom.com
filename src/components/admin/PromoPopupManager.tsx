@@ -122,7 +122,7 @@ function PopupStats() {
   }, []);
   return <section className="lg:col-span-2 min-w-0 rounded-2xl border border-white/10 bg-[#111115] p-5 space-y-3">
     <h3 className="font-bold text-white">Performa pop-up langganan</h3>
-    <p className="text-xs text-zinc-400">Konversi dihitung dari pembeli unik dibagi jumlah klik. Pesanan langganan lunas dikaitkan dengan klik terakhir yang sesuai dalam 24 jam sebelum pemesanan. Pendapatan setelah seluruh diskon, sebelum biaya pembayaran.</p>
+    <p className="text-xs text-zinc-400">Tayangan dan klik hanya mencakup pengguna yang sudah masuk. Konversi dihitung dari pembeli unik dibagi jumlah klik. Pesanan langganan lunas dikaitkan dengan klik terakhir yang sesuai dalam 24 jam sebelum pemesanan. Pendapatan setelah seluruh diskon, sebelum biaya pembayaran.</p>
     {rows?.length ? <div className="overflow-x-auto">
       <table className="w-full whitespace-nowrap text-sm text-right tabular-nums text-zinc-200">
         <thead><tr>{['Kampanye', 'Tayang', 'Klik', 'Konversi', 'Transaksi', 'Total diskon', 'Pendapatan'].map((label) =>

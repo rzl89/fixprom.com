@@ -1,3 +1,4 @@
+import { promoPath } from '@/lib/guest-promo';
 import { create } from 'zustand';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
@@ -194,6 +195,7 @@ function consumePostOAuthRedirectTarget(): string | null {
 function redirectHashToStudioTarget(targetRoute = '/studio') {
   if (typeof window === 'undefined') return;
   oauthBootRedirectHandled = true;
+  if (targetRoute === '/studio') targetRoute = promoPath('/pricing', window.location.search) || targetRoute;
   const normalized = targetRoute.startsWith('/') ? targetRoute : `/${targetRoute}`;
   if (window.location.pathname + window.location.search !== normalized || window.location.hash) {
     window.history.replaceState(null, '', normalized);
@@ -533,7 +535,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         password,
         options: {
           data: metadata || {},
-          emailRedirectTo: `${window.location.origin}/studio`,
+          emailRedirectTo: window.location.origin + (promoPath('/pricing', window.location.search) || '/studio'),
         },
       });
       if (!error && data?.session?.user) {
@@ -645,7 +647,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/studio`,
+        emailRedirectTo: window.location.origin + (promoPath('/pricing', window.location.search) || '/studio'),
       },
     });
     set({ loading: false });

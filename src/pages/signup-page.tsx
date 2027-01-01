@@ -1,6 +1,7 @@
+import { promoPath } from '@/lib/guest-promo';
 import { useAdminStore } from '@/stores/admin-store';
 import React, { useState } from 'react';
-import { NavLink, Navigate, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -24,6 +25,8 @@ import { isTurnstileEnabled, verifyTurnstileToken } from '@/lib/turnstile';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const destination = promoPath('/pricing', location.search) || '/studio';
   const { signUp, signInWithGoogle, loading, user, initialized } = useAuthStore();
   const hours = useAdminStore(s => s.settings.trialDurationHours || 24);
   const { language, t } = useLanguageStore();
@@ -158,7 +161,7 @@ export const SignupPage: React.FC = () => {
         setError(authError.message);
       }
     } else if (session) {
-      navigate('/studio', { replace: true });
+      navigate(destination, { replace: true });
     } else {
       setSubmitted(true);
     }
@@ -168,7 +171,7 @@ export const SignupPage: React.FC = () => {
     setError(null);
     setDeviceWarning(null);
     setGoogleLoading(true);
-    const { error: googleErr } = await signInWithGoogle('/studio');
+    const { error: googleErr } = await signInWithGoogle(destination);
     if (googleErr) {
       setGoogleLoading(false);
       setError(
@@ -188,10 +191,10 @@ export const SignupPage: React.FC = () => {
           <div className="text-center space-y-3">
             <FixpromLogo className="w-10 h-10 mx-auto" />
             <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+            <p className="text-xs text-ink-secondary">{destination === '/studio' ? 'Memuat ruang kerja studio...' : 'Memuat pilihan paket…'}</p>
           </div>
         </div>
-        <Navigate to="/studio" replace />
+        <Navigate to={destination} replace />
       </>
     );
   }
@@ -202,7 +205,7 @@ export const SignupPage: React.FC = () => {
         <div className="text-center space-y-3">
           <FixpromLogo className="w-10 h-10 mx-auto" />
           <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+          <p className="text-xs text-ink-secondary">{destination === '/studio' ? 'Memuat ruang kerja studio...' : 'Memuat pilihan paket…'}</p>
         </div>
       </div>
     );
@@ -262,7 +265,7 @@ export const SignupPage: React.FC = () => {
           </div>
 
           <NavLink
-            to="/login"
+            to={promoPath('/login', location.search) || '/login'}
             className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-ink hover:bg-[#292724] text-paper text-sm font-medium transition-colors"
           >
             {t('Ke Halaman Login', 'Go to Sign In Page')}
@@ -293,7 +296,7 @@ export const SignupPage: React.FC = () => {
             <p className="text-xs text-ink-secondary mt-1">
               {t('Sudah punya akun?', 'Already have an account?')}{' '}
               <NavLink
-                to="/login"
+                to={promoPath('/login', location.search) || '/login'}
                 className="text-cinema-accent hover:text-[#96490D] font-semibold transition-colors"
               >
                 {t('Masuk di sini', 'Sign in here')}

@@ -59,7 +59,7 @@ import {
   PROMO_POPUP_KEY, normalizePromoPopup, validatePromoPopup, isPromoPopupActive, isPromoUuid,
 } from '../src/lib/promo-popup.mjs';
 
-import { selectPopup } from '../src/lib/voucher-popup.mjs';
+import { publicSubscriptionOffers, selectPopup } from '../src/lib/voucher-popup.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -1049,15 +1049,20 @@ export default async function handler(req, res) {
         }
         // Only expose public active banner vouchers (never leak private voucher codes).
         try {
+          const nowMs = Date.now();
+          const now = new Date(nowMs).toISOString();
           const { data: bannerRows } = await supabase
             .from('voucher_availability')
-            .select('reserved_count, code, name, discount_type, discount_value, max_discount_amount, banner_text, applicable_products, starts_at, expires_at, quota_total, quota_used, is_active, show_banner')
+            .select('id, popup_priority, min_order_amount, allow_stacking_with_promo, once_per_user, reserved_count, code, name, discount_type, discount_value, max_discount_amount, banner_text, applicable_products, starts_at, expires_at, quota_total, quota_used, is_active, show_banner')
             .eq('is_active', true)
             .eq('show_banner', true)
-            .order('created_at', { ascending: false })
-            .limit(5);
-          const nowMs = Date.now();
-          map.promo_banners = (bannerRows || [])
+            .or('starts_at.is.null,starts_at.lte.' + now)
+            .or('expires_at.is.null,expires_at.gt.' + now)
+            .order('popup_priority', { ascending: false })
+            .order('expires_at', { ascending: true, nullsFirst: false })
+            .order('id')
+            .limit(100);
+          const available = (bannerRows || [])
             .map(normalizeVoucherRow)
             .filter(
               (v) =>
@@ -1066,8 +1071,9 @@ export default async function handler(req, res) {
                 v.showBanner &&
                 isWithinScheduleWindow(v, nowMs) &&
                 (v.quotaTotal === null || v.quotaUsed + v.reservedCount < v.quotaTotal)
-            )
-            .map((v) => ({
+            );
+          map.subscription_offers = publicSubscriptionOffers(available, map, nowMs);
+          map.promo_banners = available.slice(0, 5).map((v) => ({
               code: v.code,
               name: v.name,
               discountType: v.discountType,

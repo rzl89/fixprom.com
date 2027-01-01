@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getLocalizedCategories } from '@/context-engine';
 import { parseCategoryVisibilityValue, parseCategoryDeleteValue, parseCategoryHighlightsValue, parseCategoryOrderValue } from '@/stores/admin-store';
+import type { PublicPromoPopup } from '@/lib/promo-popup.mjs';
 import type { PublicAiImageTool } from '@/lib/ai-image-tools-public';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { normalizePromoPricingMap, type PromoPricingMap, type PublicPromoBanner } from '@/lib/promo-engine.mjs';
@@ -25,7 +26,11 @@ export function parseCatalog(data: any) {
   const promoBanners: PublicPromoBanner[] = Array.isArray(settings.promo_banners)
     ? settings.promo_banners.filter((b: any) => b && typeof b.code === 'string' && b.code.trim())
     : [];
-  return { excluded, pricing, promoPricing, promoBanners, byok: settings.byok_config?.byokEnabled === true, categoryHighlights: parseCategoryHighlightsValue(settings.category_highlights),
+  const subscriptionOffers: PublicPromoPopup[] = Array.isArray(settings.subscription_offers)
+    ? settings.subscription_offers.filter((o: PublicPromoPopup) =>
+      o?.campaignId && /^[A-Z0-9_-]{3,40}$/.test(o.voucherCode) && Array.isArray(o.products) && o.products.length)
+    : [];
+  return { excluded, pricing, promoPricing, promoBanners, subscriptionOffers, byok: settings.byok_config?.byokEnabled === true, categoryHighlights: parseCategoryHighlightsValue(settings.category_highlights),
     categoryOrder: parseCategoryOrderValue(settings.category_order) };
 }
 
