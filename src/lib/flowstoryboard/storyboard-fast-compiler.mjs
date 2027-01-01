@@ -1452,7 +1452,9 @@ export function compileCanonicalStoryboardBlueprint(
   };
   if (isTravel) {
     if (imagePromptJson.event_state_plan) finalVideoPromptJson.event_state_plan = imagePromptJson.event_state_plan;
-    finalVideoPromptJson.closing_directive = 'Lock the previous shot end state to the next shot start state; show the defining change once, without cutting past it, and finish with an earned host reaction and changed landmark.' + (lunarWitness ? ' ' + lunarWitnessEnvironment : '') + (spectacleDetail ? ' ' + spectacleRule + ' ' + spectacleDetail : '');
+    finalVideoPromptJson.closing_directive = !travelDrastic && !legacyAftermath && !lunarWitness && expectedPanelCount>2
+      ? 'Match adjacent positions, preserve geography and close on the newly revealed sight with a natural reaction.'
+      : 'Lock the previous shot end state to the next shot start state; show the defining change once, without cutting past it, and finish with an earned host reaction and changed landmark.' + (lunarWitness ? ' ' + lunarWitnessEnvironment : '') + (spectacleDetail ? ' ' + spectacleRule + ' ' + spectacleDetail : '');
     if (lunarWitness && finalVideoPromptJson.audio_design) {
       finalVideoPromptJson.audio_design.sfx_layers = lunarWitnessAudio;
       finalVideoPromptJson.negative_prompt += ', atmospheric fog, unsealed pressure helmet, airborne engine roar, reversed descent, hovering after touchdown';

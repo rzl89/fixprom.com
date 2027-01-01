@@ -1,3 +1,4 @@
+import { usePromptInspector, PromptInspector, MarkedJson } from '@/components/studio/PromptInspector';
 import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
@@ -215,6 +216,7 @@ export const PromptDeskPage: React.FC = () => {
   const isPaid = isPaidTier(subscription.tier);
   const canRenderVisuals = canAccessVisualTools(subscription);
 
+  const inspectProject = usePromptInspector();
   const [activeModelId, setActiveModelId] = useState<string>(
     currentProject?.targetModel || 'universal-neutral'
   );
@@ -947,13 +949,13 @@ export const PromptDeskPage: React.FC = () => {
   const activeDurationPreset = (formatDurationPreset(expectedDurationSec) || (isPlaybookFormat ? '15s' : '10s')) as DurationRange;
   const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount, currentProject?.categoryId || '');
 
-  const masterImageJson: StoryboardImagePromptJSON =
+  const baseImageJson: StoryboardImagePromptJSON =
     currentProject && isPlaybookFormat && Array.isArray(rawMasterImageJson.panels)
       ? {
           ...rawMasterImageJson,
           panels: rawMasterImageJson.panels.map((p: any, idx: number) => ({
             ...p,
-            time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / 8).toFixed(1)}s`,
+            time_hint: currentProject.categoryId === 'microdrama' && p.time_hint ? p.time_hint : `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
           })),
         }
       : rawMasterImageJson;
@@ -963,7 +965,7 @@ export const PromptDeskPage: React.FC = () => {
        currentProject.masterStoryboardVideoPrompt &&
        (currentProject.masterStoryboardVideoPrompt as any).timeline?.length
         ? (currentProject.masterStoryboardVideoPrompt as StoryboardVideoPromptJSON)
-        : generateStoryboardVideoJson(currentProject, masterImageJson))
+        : generateStoryboardVideoJson(currentProject, baseImageJson))
     : ({} as any);
 
   const storedVideoSec = Number((rawMasterVideoJson as any)?.duration_seconds) || 0;
@@ -973,10 +975,14 @@ export const PromptDeskPage: React.FC = () => {
     Array.isArray((rawMasterVideoJson as any)?.timeline) &&
     (storedVideoSec !== expectedDurationSec || !storedLastSlot.endsWith(`-${expectedDurationSec.toFixed(1)}s`));
 
-  const masterVideoJson: StoryboardVideoPromptJSON =
+  const baseVideoJson: StoryboardVideoPromptJSON =
     needsDurationHeal
       ? (synchronizeVideoJsonDuration(rawMasterVideoJson, expectedDurationSec, panelCount) as StoryboardVideoPromptJSON)
       : rawMasterVideoJson;
+
+  const review = inspectProject(currentProject?.id,baseImageJson,baseVideoJson);
+  const masterImageJson: StoryboardImagePromptJSON = review.image;
+  const masterVideoJson: StoryboardVideoPromptJSON = review.video;
 
   // Auto-persist healed duration to project store so previously saved 30s projects stuck at 10s are permanently repaired
   useEffect(() => {
@@ -988,7 +994,7 @@ export const PromptDeskPage: React.FC = () => {
   }, [currentProject?.id, expectedDurationSec, needsDurationHeal]);
 
   const validationReport: StoryboardValidationReport =
-    currentProject && !needsDurationHeal && currentProject.storyboardValidationReport
+    currentProject && !review.canUndo && !needsDurationHeal && currentProject.storyboardValidationReport
       ? currentProject.storyboardValidationReport
       : currentProject
       ? validateStoryboardPackage(masterImageJson, masterVideoJson)
@@ -2238,6 +2244,7 @@ export const PromptDeskPage: React.FC = () => {
         </button>
       </div>
 
+      {currentProject && (studioTab === 'master_image' || studioTab === 'master_video') && <PromptInspector review={review}/>}
       {/* Tab Content 1: Code Block 1 — Image Grid JSON */}
       {studioTab === 'master_image' && (
         <div className="space-y-6">
@@ -2247,13 +2254,11 @@ export const PromptDeskPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Badge variant="amber">CODE BLOCK 1</Badge>
                   <h3 className="font-display text-base font-bold text-ink">
-                    {isPlaybookFormat ? '8-Panel Storyboard Contact Sheet (2×4 Grid)' : '9-Panel Storyboard Grid Image Prompt'}
+                    Storyboard · {masterImageJson.panels?.length || panelCount} panel
                   </h3>
                 </div>
                 <p className="text-xs text-ink-secondary mt-1">
-                  {isPlaybookFormat
-                    ? 'Storyboard contact sheet 2×4 grid (8 panel visual murni) untuk Midjourney, Flux, Imagen, atau Ideogram. Bersih tanpa banner header agar hasil video jernih dan panel berurutan rapi tanpa panel hilang.'
-                    : 'Prompt gambar tunggal dengan tata letak 3x3 contact sheet bernomor 1–9 dan gutter putih bersih untuk Google Flow, Midjourney, Flux, atau Ideogram.'}
+                  {masterImageJson.grid_layout?.columns} kolom × {masterImageJson.grid_layout?.rows} baris · Rasio per panel {masterImageJson.aspect_ratio}
                 </p>
               </div>
 
@@ -2394,7 +2399,7 @@ export const PromptDeskPage: React.FC = () => {
             <div className="space-y-2">
               <span className="text-xs font-semibold text-ink">Payload JSON Siap Salin:</span>
               <pre className="p-4 rounded-xl bg-ink text-paper border border-ink font-mono text-xs overflow-x-auto max-h-72 leading-relaxed">
-                {JSON.stringify(masterImageJson, null, 2)}
+                <MarkedJson review={review} kind="image"/>
               </pre>
             </div>
           </BentoTile>
@@ -2416,9 +2421,7 @@ export const PromptDeskPage: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs text-ink-secondary mt-1">
-                  {isPlaybookFormat
-                    ? `Prompt Image-to-Video presisi ${videoDuration} detik dengan 8 timeline shots (${timelineSpec.sliceSummaryLabel}), transisi mulus, narasi VO proporsional, dan audio rule untuk ${(masterVideoJson as any)?.model_target || 'AI video generator'}.`
-                    : `Prompt Image-to-Video presisi ${videoDuration} detik dengan timeline per panel (${timelineSpec.sliceSummaryLabel}), transisi mulus, dan audio/VO rule untuk Google Flow (Omni Flash).`}
+                  {masterVideoJson.timeline?.length || 0} klip · {videoDuration} detik · {targetModelName}
                 </p>
               </div>
 
@@ -2527,7 +2530,7 @@ export const PromptDeskPage: React.FC = () => {
             <div className="space-y-2">
               <span className="text-xs font-semibold text-ink">Payload JSON Siap Salin:</span>
               <pre className="p-4 rounded-xl bg-ink text-paper border border-ink font-mono text-xs overflow-x-auto max-h-72 leading-relaxed">
-                {JSON.stringify(masterVideoJson, null, 2)}
+                <MarkedJson review={review} kind="video"/>
               </pre>
             </div>
 
@@ -2992,7 +2995,7 @@ export const PromptDeskPage: React.FC = () => {
               <div className="space-y-2.5 text-xs">
                 {[
                   {
-                    label: `Durasi total video tepat ${videoDuration}.0s (${timelineSpec.sliceSummaryLabel}):`,
+                    label: `Durasi total video ${videoDuration}s (${timelineSpec.sliceSummaryLabel}):`,
                     ok: validationReport.timingTotal10s !== false,
                   },
                   {
@@ -3009,13 +3012,13 @@ export const PromptDeskPage: React.FC = () => {
                   },
                   {
                     label: isPlaybookFormat
-                      ? 'Format visual murni 2×4 grid (bebas banner teks luar):'
+                      ? 'Format visual sesuai tata letak panel:'
                       : 'On-screen text minimal (≤ 3 penempatan, 3–6 kata):',
                     ok: validationReport.onScreenTextRuleCompliant !== false,
                   },
                   {
                     label: isPlaybookFormat
-                      ? `Voiceover 8 baris (≤ ${timelineSpec.perPanelWordLimit} kata/panel, proporsional ${videoDuration}s):`
+                      ? `Narasi (≤ ${timelineSpec.perPanelWordLimit} kata/panel, proporsional ${videoDuration}s):`
                       : `Voiceover light (~50% durasi ${videoDuration}s, ≤ ${timelineSpec.commercialMaxWords} kata total):`,
                     ok: validationReport.voiceoverRuleCompliant !== false,
                   },

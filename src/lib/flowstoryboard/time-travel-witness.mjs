@@ -204,10 +204,15 @@ export function witnessContinuityAt(panel, count = 9, { drastic = false, lunar =
     if (panel === climax) motion += ' The event itself must be unmistakably visible, not merely smoke or a shocked face.';
   }
   if (!drastic && !legacyAftermath && !lunar && count > 2) {
+    if (panel === climax) {
+      still = 'Frame the route just before the destination or the main discovery comes into full view.';
+      motion = 'CLIMAX: reveal the main discovery in one uninterrupted shot, then hold the view. Keep the geography intact.';
+    }
     still += ' WALKING VLOG ROUTE: ' + explorationBeats[Math.round((panel - 1) * 8 / (count - 1))][1];
     motion += ' Follow the reachable route with visible host movement or a motivated pause; reveal a different era-specific point of interest. For a peaceful visit the defining change is the host physically reaching and revealing a new sight; interpret event state and changed world as the connected exploration route rather than fabricating a crisis or reset.';
   }
-  if (last) motion += ' CLOSE: hold the changed landmark and the host’s earned emotional response, using face only when allowed by the selected camera; leave a clean final hold.';
+  if (last && !drastic && !lunar && !legacyAftermath && count>2) motion += ' CLOSE: settle on the destination and let the host react naturally.';
+  else if (last) motion += ' CLOSE: hold the changed landmark and the host’s earned emotional response, using face only when allowed by the selected camera; leave a clean final hold.';
   if (lunar && !drastic && !legacyAftermath) {
     if (before) {
       still += ' Eagle is descending toward the same touchdown point; the landing-pad gap never increases between shots.';

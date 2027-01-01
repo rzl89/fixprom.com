@@ -1,3 +1,4 @@
+import { usePromptInspector, PromptInspector, MarkedJson } from '@/components/studio/PromptInspector';
 import {acknowledgeDelivery,activeDeliveries} from '@/lib/studio-delivery';
 import { dramaImage, dramaVideo, scriptText, validateDrama } from '@/lib/flowstoryboard/drama-output.mjs';
 import { isCommercialCategory, commercialImage, commercialVideo } from '../../lib/flowstoryboard/commercial-continuity.mjs';
@@ -152,6 +153,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const openRouterActive = useOpenRouterEnabled();
 
   const [production, setProduction] = useState(false);
+  const inspectProject = usePromptInspector();
   const [activeTab, setActiveTab] = useState<'image_json' | 'video_json'>('image_json');
   const [videoPromptFormat, setVideoPromptFormat] = useState<'text' | 'json'>('text');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -251,7 +253,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   const activeDurationPreset = (formatDurationPreset(expectedDurationSec) || '15s') as DurationRange;
   const timelineSpec = buildPanelTimelineSpec(expectedDurationSec, panelCount, currentProject.categoryId);
 
-  const masterImageJson: StoryboardImagePromptJSON = isPlaybook
+  const baseImageJson: StoryboardImagePromptJSON = isPlaybook
     ? {
         ...rawImageJson,
         panels: rawImageJson.panels.map((p, idx) => ({
@@ -270,21 +272,25 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
   // A saved timeline can have valid timestamps while containing audio from another story.
   const rawVideoJson: StoryboardVideoPromptJSON =
     hasActiveMicrodramaScenes
-      ? generateStoryboardVideoJson(currentProject, masterImageJson, {durationOverride:expectedDurationSec})
+      ? generateStoryboardVideoJson(currentProject, baseImageJson, {durationOverride:expectedDurationSec})
       : typeof currentProject.masterStoryboardVideoPrompt === 'object' &&
         currentProject.masterStoryboardVideoPrompt &&
         Array.isArray(currentProject.masterStoryboardVideoPrompt.timeline) &&
         currentProject.masterStoryboardVideoPrompt.timeline.length > 0
         ? currentProject.masterStoryboardVideoPrompt
-        : generateStoryboardVideoJson(currentProject, masterImageJson);
+        : generateStoryboardVideoJson(currentProject, baseImageJson);
 
-  const masterVideoJson: StoryboardVideoPromptJSON = hasActiveMicrodramaScenes
+  const baseVideoJson: StoryboardVideoPromptJSON = hasActiveMicrodramaScenes
     ? rawVideoJson.timeline[0]?.shots ? rawVideoJson : dramaVideo(rawVideoJson, scenes, currentProject.characters)
     : synchronizeVideoJsonDuration(
     commercial ? commercialVideo({ ...rawVideoJson, category_id: currentProject.categoryId }) : rawVideoJson,
     expectedDurationSec,
     panelCount
   );
+
+  const review = inspectProject(currentProject?.id,baseImageJson,baseVideoJson);
+  const masterImageJson: StoryboardImagePromptJSON = review.image;
+  const masterVideoJson: StoryboardVideoPromptJSON = review.video;
 
   const dramaReport = hasActiveMicrodramaScenes
     ? validateDrama(masterVideoJson, scenes, currentProject.characters) : null;
@@ -2014,6 +2020,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
               </div>
             )}
 
+            <PromptInspector review={review}/>
             {!isAffiliateCategory && effectiveResultTab === 'image_json' && (
               <div className="p-4 rounded-xl bg-paper border border-paper-line space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2047,7 +2054,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 </div>
 
                 <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
-                  {JSON.stringify(masterImageJson, null, 2)}
+                  <MarkedJson review={review} kind="image"/>
                 </pre>
               </div>
             )}
@@ -2506,7 +2513,7 @@ export const StoryboardResultPanel: React.FC<StoryboardResultPanelProps> = ({
                 )}
 
                 {videoPromptFormat === 'json' && <pre className="p-3.5 rounded-xl bg-[#161513] text-[#f3efe6] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-120 overflow-y-auto border border-ink/20">
-                  {JSON.stringify(masterVideoJson, null, 2)}
+                  <MarkedJson review={review} kind="video"/>
                 </pre>}
               </div>
             )}

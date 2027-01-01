@@ -55,6 +55,7 @@ export function directionBrief(layout,seconds,ratio,mode) {
     total_panels + ' reference frames, ' + seconds + ' seconds. Frame each at ' + ratio + '.',
     'The layout ' + columns + 'x' + rows + ' is only for image references. Video shows one full-screen scene at a time.',
     viewpoint,
+    'Plan complete spoken sentences within the time and word budget before writing. Keep each utterance intact. Use delivery cues only when the scene motivates them. Match visible characters, props and required lettering to each frame and check timing before returning.',
     'Choose one initial shot and angle for each frame. Describe later moves in sequence. Use a concrete visible focus and the actual reaction. Check continuity before returning.'
   ].filter(Boolean).join(' ')
 }

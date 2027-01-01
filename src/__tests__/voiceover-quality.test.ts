@@ -200,7 +200,8 @@ describe('Voiceover Forensic Quality Guardrails (5 Root-Cause Fixes)', () => {
     const vidJson = generateStoryboardVideoJson(projectWithSummariesOnly, imgJson);
 
     expect(vidJson.audio_design.voiceover.lines).toHaveLength(1);
-    expect(vidJson.audio_design.voiceover.lines[0].line).toBe('Guys, kita beneran di zaman');
+    expect(vidJson.audio_design.voiceover.lines[0].line).toBe('Guys, kita beneran di zaman dinosaurus!');
+    expect(vidJson.timeline[0].audio).toContain('Guys, kita beneran di zaman dinosaurus!');
     expect(JSON.stringify(vidJson.audio_design.voiceover.lines)).not.toContain('Kamera swafoto');
     expect(JSON.stringify(vidJson.timeline)).not.toContain('menyusuri hutan purba');
     expect(imgJson.panels[1].voiceover).toBe('');
