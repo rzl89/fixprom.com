@@ -1,3 +1,4 @@
+import { MICRODRAMA_VISUAL_OPENING } from './microdrama-visual-opening.mjs';
 import { dramaSpeech } from './drama-dialogue.mjs';
 /**
  * Fixprom — Short Drama Studio Rules (Microdrama / Mini-Drama ONLY)
@@ -379,14 +380,14 @@ const STORY_TYPE_TABLE = [
 
 const VIEWER_RULES = [
   '1. EVERYTHING ON THE SURFACE. The story moves in one straight line, here and now. The viewer arrived from the feed a second ago and is half-watching: anything they have to remember or decipher is a reason to scroll away. No flashbacks, no backstory in dialogue, no "it turns out, long ago", no double meanings.',
-  '2. THE OPENING IS AN EVENT. The first second is something visible without words (a blow, something smashed, poured over someone, someone thrown out, locked in), or one line that cannot be missed. No wide shots "for atmosphere" and no greetings.',
+  '2. THE OPENING IS A VISIBLE EVENT. Start on a story-relevant action or change that catches attention without words. A wide shot is fine if the event is already visible; no empty atmosphere shots or greetings.',
   '3. SHOW THE STAKES. In three seconds establish who needs what and what just changed. In Survival the threat can be the sea, in romance a missed chance, in family drama a broken promise.',
   '4. WOULD A CAVEMAN GET IT? What is at stake is simple and physical: thrown out, humiliated, locked in, taken away, will not make it in time. Something that can be filmed: an amount said out loud, a ring, a key, a pass, a chair, a clock on the wall. "Numbers in a report", "reputation", "a clause in a contract" cannot be filmed.',
   '5. ONE GOAL AND A DEADLINE: "by noon", "before the doors close", "you have a month".',
   '6. THE "AND SO" CHAIN. Each event is forced by the previous one. Retell the episode in one sentence with "->". If you needed "meanwhile", "by chance" or "once upon a time", the chain is broken. A coincidence that hurts the hero is allowed once, at the start. A coincidence that helps the hero is cheating.',
   '7. EVERY DECISION HAS A VISIBLE REASON. If a client chooses the heroine, the viewer sees in this same episode why: she said or did something the others did not. If an ally betrays her, we see what hurt him. The viewer should never ask "why did he decide that?"',
   '8. THE HERO ACTS ON THEIR OWN. They do not wait to be rescued. There is no savior out of nowhere: whoever changes the hero\'s fate at the end was already on screen. A new person may enter only to make things worse.',
-  '9. THIS COULD HAVE HAPPENED. Before showing any story ask: is this physically and humanly possible? Who stands where, where did the object come from, would the person have had time to do this? Catching a tray and a child with one hand: no. Rework anything unrealistic.',
+  '9. KEEP CAUSE AND EFFECT BELIEVABLE. In realistic stories respect physical and human limits; in speculative stories follow the established world rules. Check positions, object origins and time available. Do not add unrelated effects.',
   '10. THE EPISODE RUNS IN THE PRESENT TENSE, WITH NO JUMPS. Everything in it must be able to happen within its minute. Do not show a long task in full (cooking soup, sewing a dress, serving a whole dining room, driving somewhere): take either the moment before it or the moment when the result is already on the table. Show the actual change through an action.',
   '11. NOT A COPY. The story does not repeat a known film, series or viral video. A familiar story type is allowed and even needed; a recognizable situation from someone else\'s work is not. If web search is available, check the most similar plots and move away from the overlaps in location, hero and object.',
   '12. THE ENDING IS A CLEAR EVENT AND ONE HONEST TWIST. The viewer understood exactly what happened and knows exactly which question is open. A twist is honest if (1) its seed was on screen earlier (an object, a line, a person); (2) it is shown with one action or one line, without explanation; (3) it changes who has the power and leaves a question. Test: say the twist in ten words and point to where it was planted. If you cannot, plant it or change it.',
@@ -410,10 +411,10 @@ export const MICRODRAMA_CORE_PROMPT_FIELDS = Object.freeze({
   ].join('\n'),
 
   hookStyle: [
-    'THE OPENING IS AN EVENT. Panel 1 of every episode opens on the event itself: a blow, something smashed, poured over someone, someone thrown out, locked in, a suitcase bursting open, or one line that cannot be missed. No wide establishing shot "for atmosphere", no slow morning routine, no greetings.',
+    'THE OPENING IS A VISIBLE EVENT. Panel 1 starts on the strongest relevant visible action or change; a wide view is allowed when it shows the event itself. No empty establishing shot, slow routine or greeting.',
     'By the third second show a tangible danger, choice or emotional stake appropriate to the genre.',
     'On Episode 2 and later the episode starts on the exact second the previous episode cut off and answers the previous cliffhanger within the first 10 seconds through an immediate, motivated reaction or answer in the speaker’s own words. No recap, no "previously on", no dream reset.',
-    'Do NOT invent a different opening style per category: the opening event is the only hook rule for microdrama.',
+    MICRODRAMA_VISUAL_OPENING,
   ].join('\n'),
 
   visualGuidance: [
@@ -482,6 +483,7 @@ export function buildMicrodramaIdeasRules({
     '- Avoid the model\'s first thought: a rich man, a debt and a wedding. If two of these three appear and the creator did not ask for them, change the location and the stake.',
     '- START FROM THE CREATOR\'S WORLD (their country, niche, audience, product); the default is contemporary Indonesia with natural Indonesian names, unless the chosen style maps the country.',
     buildSettingGuidance(locale),
+    MICRODRAMA_VISUAL_OPENING,
   ];
 
   if (total === 1) {
@@ -715,7 +717,8 @@ export function buildMicrodramaStoryboardRules({
     '• Count words honestly (each word in `dialogue` after the speaker label and outside the quotes; do not count speaker names). Prefer a shorter complete sentence over an unfinished fragment.',
     '',
     '--- HOW TO WRITE SO THE SCENE SHOOTS CORRECTLY ---',
-    '• Panel 1 `englishAction` is the opening event itself: the very first thing the camera sees. No establishing shot, no greeting, no walk to the door. In the plain shooting script the opening line is "No establishing shot. The episode opens on: <event>."',
+    '• Panel 1 `englishAction` shows the opening event itself, not a greeting or a walk to the event. A wide view may show the event and its scale. In the plain shooting script open with the event directly.',
+    MICRODRAMA_VISUAL_OPENING,
     '• By the third second establish a visible problem. Let the leads take action. Plant help or danger before it arrives.',
     '• Every decision has a visible reason. The "and so" chain holds: each event is forced by the previous one. No coincidence helps the hero; one harmful coincidence at the start is the maximum.',
     '• Write only what the camera sees, in the present tense, one clear action at a time. "She tears the check in half", not "she is furious". Write every entrance, exit, handover of an object, sitting down and standing up: what is not written will not be in the shot.',
@@ -732,11 +735,11 @@ export function buildMicrodramaStoryboardRules({
     '--- CHARACTER BIBLE & VISUAL CONTINUITY (FIXPROM TECHNICAL LAYER) ---',
     '• `characters[]` entries need name, age (number), role, appearance, clothing, personality, voiceStyle, consistencyAnchors and a 40–65 word pure-English `englishAnchor`. Give the two leads distinct silhouettes and distinct outfits. Lock every chosen garment, colour, cut, material and accessory across the whole episode (and across episodes); change clothes only for a clear new day/event and say why in the story.',
     '• Use the exact Character Bible names in `visibleCharacters`, `dialogueSpeaker` and the `dialogue` speaker prefix. Include only characters actually visible in that panel. Only one person lip-syncs per panel; silent listeners keep their mouths closed and react with eyes, stillness and posture.',
-    '• Only the selected Fixprom visual style renders the picture. Do not switch style mid-episode. Do not add superhero/fantasy/cartoon elements unless the creator selected a stylized visual style, and never change the story rules because of style.',
+    '• Only the selected Fixprom visual style renders the picture. Do not switch style mid-episode. Fictional elements must come from the chosen premise or genre, not the visual style; do not add unrelated fantasy or cartoon effects.',
     '',
     buildMicrodramaDialogueRules({ dialogLanguage }),
     '',
-    '- FINAL SELF-CHECK (silent, before returning): could it have happened; every decision has a visible reason; all action fits the length with no time jump; not similar to a known film or an example; the stake is simple and visible with a goal and a deadline; options differ by type/location/object; names read unambiguously; each outline is a 3–5 sentence mini-story; the first action line is an event; by second 3 the wronged party and wrongdoer are clear; words counted and within limits; every panel at or below the hard per-panel word cap; sentences 3–8 words, 2–4 speakers, 1–2 locations, 1–2 important objects; all entrances/exits/handovers written; nothing has to be read; no voice-over/camera words in dialogue/tears; everyone has an age; no real people/brands; a middle twist; the episode cuts on a clear event before the reply.'
+    '- FINAL SELF-CHECK (silent, before returning): does the event obey the story world and cause and effect; every decision has a visible reason; all action fits the length with no time jump; not similar to a known film or an example; the stake is simple and visible with a goal and a deadline; options differ by type/location/object; names read unambiguously; each outline is a 3–5 sentence mini-story; the first action line is an event; by second 3 the wronged party and wrongdoer are clear; words counted and within limits; every panel at or below the hard per-panel word cap; sentences 3–8 words, 2–4 speakers, 1–2 locations, 1–2 important objects; all entrances/exits/handovers written; nothing has to be read; no voice-over/camera words in dialogue/tears; everyone has an age; no real people/brands; a middle twist; the episode cuts on a clear event before the reply.'
   );
 
   return lines.filter(Boolean).join('\n');
@@ -907,7 +910,7 @@ export function buildMicrodramaShootingScript({
   blocks.push(
     `Vertical 9:16. About ${seconds} seconds. ${placeCount === 1 ? 'One place' : `${placeCount} places`}. ${String(styleLabel || 'Vertical Microdrama Realism').trim()}. ${locale.countryId}.`
   );
-  blocks.push(`No establishing shot. The episode opens on: ${firstAction}`);
+  blocks.push(`The episode opens on: ${firstAction}`);
   blocks.push('CHARACTERS');
   blocks.push(characterLines.length > 0 ? characterLines.join('\n') : 'TOKOH UTAMA, usia tidak dicantumkan.');
   blocks.push('');
