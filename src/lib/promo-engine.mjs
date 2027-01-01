@@ -178,6 +178,7 @@ export function normalizeVoucherRow(row) {
     expiresAt: row.expires_at ?? row.expiresAt ?? null,
     quotaTotal,
     quotaUsed,
+    reservedCount: Number(row.reserved_count ?? row.reservedCount) || 0,
     oncePerUser:
       row.once_per_user !== undefined
         ? Boolean(row.once_per_user)

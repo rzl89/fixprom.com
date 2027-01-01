@@ -1050,8 +1050,8 @@ export default async function handler(req, res) {
         // Only expose public active banner vouchers (never leak private voucher codes).
         try {
           const { data: bannerRows } = await supabase
-            .from('promo_vouchers')
-            .select('code, name, discount_type, discount_value, max_discount_amount, banner_text, applicable_products, starts_at, expires_at, quota_total, quota_used, is_active, show_banner')
+            .from('voucher_availability')
+            .select('reserved_count, code, name, discount_type, discount_value, max_discount_amount, banner_text, applicable_products, starts_at, expires_at, quota_total, quota_used, is_active, show_banner')
             .eq('is_active', true)
             .eq('show_banner', true)
             .order('created_at', { ascending: false })
@@ -1065,7 +1065,7 @@ export default async function handler(req, res) {
                 v.isActive &&
                 v.showBanner &&
                 isWithinScheduleWindow(v, nowMs) &&
-                (v.quotaTotal === null || v.quotaUsed < v.quotaTotal)
+                (v.quotaTotal === null || v.quotaUsed + v.reservedCount < v.quotaTotal)
             )
             .map((v) => ({
               code: v.code,
@@ -1626,6 +1626,28 @@ export default async function handler(req, res) {
       }
 
       // ── Platform LLM API Key Vault (write-only AES-256-GCM + re-auth PIN) ──
+      if (action === 'voucher_reservations') {
+        res.setHeader('Cache-Control', 'no-store');
+        const invoice = String(payload?.invoice || '').trim();
+        let query = supabase.from('subscription_orders')
+          .select('invoice_number,user_email,product_key,voucher_code,total_amount,voucher_channel,voucher_state,voucher_deadline')
+          .in('voucher_state', ['held', 'review']).order('created_at', { ascending: false }).limit(100);
+        if (invoice) query = query.eq('invoice_number', invoice);
+        const { data, error } = await query;
+        if (error) return res.status(503).json({ ok: false });
+        return res.status(200).json({ ok: true, orders: data });
+      }
+      if (action === 'verify_voucher_transfer') {
+        res.setHeader('Cache-Control', 'no-store');
+        const invoice = String(payload?.invoice || '');
+        if (!/^TF-V-[a-f0-9]{20}$/.test(invoice) || !Number.isSafeInteger(payload?.amount))
+          return res.status(400).json({ ok: false });
+        const { data, error } = await supabase.rpc('settle_voucher_order', {
+          p_invoice: invoice, p_amount: payload.amount, p_manual: true,
+        });
+        if (error || !data?.ok) return res.status(409).json({ ok: false, message: 'Periksa nomor tagihan dan nominal transfer.' });
+        return res.status(200).json(data);
+      }
       if (action === 'popup_performance') {
         res.setHeader('Cache-Control', 'no-store');
         const { data, error } = await supabase.from('popup_performance')
@@ -1638,7 +1660,7 @@ export default async function handler(req, res) {
         const [{ data: promoRow }, { data: voucherRows, error: voucherErr }, { data: redemptionRows }] =
           await Promise.all([
             supabase.from('system_settings').select('value').eq('key', 'promo_pricing').maybeSingle(),
-            supabase.from('promo_vouchers').select('*').order('created_at', { ascending: false }),
+            supabase.from('voucher_availability').select('*').order('created_at', { ascending: false }),
             supabase
               .from('promo_voucher_redemptions')
               .select('id, voucher_code, invoice_number, user_email, product_key, original_amount, discount_amount, final_amount, redeemed_at')
@@ -1781,7 +1803,8 @@ export default async function handler(req, res) {
         const id = String(payload?.id || '').trim();
         if (!id) return res.status(400).json({ ok: false, success: false, error: 'MISSING_ID' });
         const { error: delErr } = await supabase.from('promo_vouchers').delete().eq('id', id);
-        if (delErr) return res.status(500).json({ ok: false, success: false, error: delErr.message });
+        if (delErr) return res.status(409).json({ ok: false, success: false, error: delErr.code === '23503'
+          ? 'Voucher sudah terkait tagihan. Nonaktifkan agar riwayat pembayaran tetap tersimpan.' : delErr.message });
         return res.status(200).json({ ok: true, success: true, deletedId: id });
       }
 

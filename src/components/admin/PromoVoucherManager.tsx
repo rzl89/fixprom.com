@@ -105,6 +105,7 @@ function getVoucherStatus(v: PromoVoucher): { label: string; variant: 'emerald' 
   if (v.startsAt && Date.parse(v.startsAt) > now) return { label: 'Terjadwal', variant: 'amber' };
   if (v.expiresAt && Date.parse(v.expiresAt) <= now) return { label: 'Kedaluwarsa', variant: 'red' };
   if (v.quotaTotal !== null && v.quotaUsed >= v.quotaTotal) return { label: 'Habis', variant: 'red' };
+  if (v.quotaTotal !== null && v.quotaUsed + (v.reservedCount || 0) >= v.quotaTotal) return { label: 'Dipesan', variant: 'amber' };
   if (!isWithinScheduleWindow(v, now)) return { label: 'Tidak Aktif', variant: 'zinc' };
   return { label: 'Aktif', variant: 'emerald' };
 }
@@ -321,7 +322,7 @@ export const PromoVoucherManager: React.FC = () => {
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            Riwayat Penukaran ({redemptions.length})
+            Reservasi & Penukaran ({redemptions.length})
           </button>
         </div>
 
@@ -545,6 +546,7 @@ export const PromoVoucherManager: React.FC = () => {
                         </td>
                         <td className="py-3 pr-3 align-top tabular-nums text-zinc-200">
                           {v.quotaUsed} / {v.quotaTotal ?? '∞'}
+                          <div className="text-[11px] text-zinc-400">{v.reservedCount || 0} dipesan</div>
                         </td>
                         <td className="py-3 pr-3 align-top">
                           <Badge variant={st.variant}>{st.label}</Badge>
@@ -586,6 +588,7 @@ export const PromoVoucherManager: React.FC = () => {
         </BentoTile>
       ) : (
         <BentoTile className="p-5 sm:p-6 space-y-4 bg-[#111115] border-white/10">
+          <VoucherReservations refresh={fetchAll} />
           <h3 className="text-sm font-bold text-white">Riwayat Penukaran Voucher Terbaru</h3>
           {redemptions.length === 0 ? (
             <p className="text-xs text-zinc-400 py-6 text-center">Belum ada penukaran voucher yang tercatat.</p>
@@ -849,3 +852,57 @@ export const PromoVoucherManager: React.FC = () => {
     </div>
   );
 };
+
+interface HeldOrder {
+  invoice_number: string; user_email: string; product_key: string; voucher_code: string;
+  total_amount: number; voucher_channel: string; voucher_state: string; voucher_deadline: string;
+}
+
+function VoucherReservations({ refresh }: { refresh: () => Promise<void> }) {
+  const [orders, setOrders] = useState<HeldOrder[]>([]);
+  const [filter, setFilter] = useState('');
+  const [status, setStatus] = useState('');
+  const { showToast } = useToast();
+  const load = useCallback(async (invoice: string) => {
+    setStatus('Memuat…');
+    const result = await adminApiPost('voucher_reservations', { invoice });
+    setOrders(result.orders || []);
+    setStatus(result.ok ? '' : 'Gagal memuat reservasi.');
+  }, []);
+  useEffect(() => { void load(''); }, [load]);
+  const verify = async (order: HeldOrder) => {
+    const amount = window.prompt('Pastikan dana sudah masuk. Ketik nominal sesuai mutasi bank tanpa pemisah untuk ' + order.invoice_number +
+      '. Ini hanya mencatat pembayaran dan voucher. Aktivasi paket atau kredit tetap dilakukan terpisah.');
+    if (!amount) return;
+    if (!/^\d+$/.test(amount) || Number(amount) !== order.total_amount) {
+      setStatus('Nominal tidak cocok. Pembayaran belum dicatat.');
+      return;
+    }
+    const result = await adminApiPost('verify_voucher_transfer', { invoice: order.invoice_number, amount: Number(amount) });
+    if (!result.ok) { setStatus(result.message || 'Gagal memverifikasi transfer.'); return; }
+    showToast({ type: 'success', title: 'Transfer tercatat', message: 'Periksa status aktivasi sebelum memberikan paket atau kredit.' });
+    await refresh();
+  };
+  return <section className="space-y-3 border-b border-white/10 pb-5">
+    <h3 className="text-sm font-bold text-white">Reservasi voucher dan pembayaran terlambat</h3>
+    <p className="text-xs text-zinc-400">Cocokkan bukti dengan mutasi bank dan nomor tagihan. Konfirmasi hanya mencatat transfer dan pemakaian voucher. Aktivasi manual tetap terpisah. Maksimal 100 tagihan terbaru.</p>
+    <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void load(filter.trim()); }}>
+      <input aria-label="Nomor tagihan" placeholder="Nomor tagihan lengkap" className="rounded-lg border border-white/20 bg-transparent px-3 text-sm text-white"
+        value={filter} onChange={e => setFilter(e.target.value)} />
+      <Button type="submit" variant="secondary" size="sm">Cari</Button>
+    </form>
+    {status && <p role="status" className="text-xs text-amber-300">{status}</p>}
+    <div className="max-h-96 overflow-auto divide-y divide-white/10">
+      {orders.map(row => <div key={row.invoice_number} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs text-zinc-300">
+        <div className="break-all">
+          <strong className="text-white">{row.invoice_number} · {formatRupiah(row.total_amount)}</strong>
+          <p>{row.user_email} · {row.product_key} · {row.voucher_code} · {row.voucher_channel}</p>
+          <p className="text-amber-300">{row.voucher_state === 'review' ? 'Lunas di luar alokasi kuota. Periksa biaya diskon.' :
+            'Batas pembayaran ' + new Date(row.voucher_deadline).toLocaleString('id-ID', { timeZone:'Asia/Jakarta' }) + ' WIB'}</p>
+        </div>
+        {row.voucher_channel === 'manual' && row.voucher_state === 'held' &&
+          <Button size="sm" variant="secondary" onClick={() => verify(row)}>Konfirmasi transfer</Button>}
+      </div>)}
+    </div>
+  </section>;
+}
