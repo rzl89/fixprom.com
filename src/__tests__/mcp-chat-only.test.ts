@@ -151,6 +151,10 @@ describe('Fixprom remote MCP chat flow', () => {
       categoryId:'microdrama',duration:'1-3min',voiceoverLanguage:'JV',
     },{userId:'paid-fixture'});
     expect(result.structuredContent.timeline.total_seconds).toBe(120);
+    expect(result.structuredContent.templates.image_json.panels).toHaveLength(8);
+    expect(result.structuredContent.templates.image_json.grid_layout).toMatchObject({rows:2,columns:4});
+    expect(result.structuredContent.templates.video_json.timeline).toHaveLength(8);
+    expect(result.structuredContent.templates.image_json.negative_prompt).not.toContain('9 panels');
     expect(result.structuredContent.templates.video_json.audio_design.voiceover.language).toContain('Jawa');
     expect(result.structuredContent.negativePrompts.video_negative_prompt).not.toContain('other than Indonesian');
   });

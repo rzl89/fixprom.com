@@ -72,7 +72,7 @@ export function fitDrama(input, count, previous) {
       );
       if (!action) continue;
       beats.push({
-        ...fields(b, 'camera reaction transition endCard englishSfx sfx vfx directionEn'),
+        ...fields(b, 'camera reaction transition endCard englishSfx sfx vfx directionEn englishKeyObject englishEmotion dialogueIntent inWorldText'),
         action,
         englishAction: string(b.englishAction, action),
         turns,

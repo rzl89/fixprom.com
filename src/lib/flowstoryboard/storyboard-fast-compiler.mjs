@@ -770,14 +770,14 @@ export function compileCanonicalStoryboardBlueprint(
       : template;
 
     const witness = isTravel && expectedPanelCount===9 ? witnessShot(panelNum, effectiveCameraMode, { drastic: travelDrastic, lunar: lunarWitness, legacyAftermath }) : null;
-    const rawAngle = String(rawScene?.camera?.angle || defBeat.angle || 'Eye-level').trim();
+    const rawAngle = String(rawScene?.camera?.angle || (isMicrodrama ? 'Eye-level' : defBeat.angle) || 'Eye-level').trim();
     const angle = witness ? witness.angle :
       effectiveCameraMode === 'first_person_pov' && !/pov|first-person/i.test(rawAngle)
         ? 'First-person eye-level POV'
         : effectiveCameraMode === 'vlog_host' && !/vlog|selfie|handheld/i.test(rawAngle)
         ? 'Handheld selfie vlog eye-level'
         : rawAngle;
-    const shot = witness ? witness.shot : String(rawScene?.camera?.shot || defBeat.shot || 'Medium Shot').trim();
+    const shot = witness ? witness.shot : String(rawScene?.camera?.shot || (isMicrodrama ? 'Medium Shot' : defBeat.shot) || 'Medium Shot').trim();
     const movement = witness?.movement || String(rawScene?.camera?.movement || defBeat.movement || 'Slow push in').trim();
     const framing = witness ? (witness.pov ? 'Unobstructed host sightline, ' + witness.visualFocus : effectiveCameraMode === 'cinematic_third_person' ? 'Event in depth, ' + witness.visualFocus : 'Host at frame edge with event in depth, ' + witness.visualFocus) : String(rawScene?.camera?.framing || defBeat.framing || 'Rule of thirds').trim();
     const lighting = lunarWitness
@@ -795,13 +795,14 @@ export function compileCanonicalStoryboardBlueprint(
         pkg.imagePromptJson?.panels?.[idx]?.reaction ||
         direction?.subject || 'Authentic expressive gaze and natural body language'
     ).trim();
+    const visibleFocus = rawScene?.visibleCharacters?.join?.(', ') || primaryChar?.name || englishAction;
     const englishKeyObject = String(
       rawScene?.englishKeyObject ||
         pkg.imagePromptJson?.panels?.[idx]?.key_object ||
-        (productBrandName ? productBrandName : 'Primary focal story element')
+        productBrandName || rawScene?.props?.find?.(v => typeof v === 'string' && v.trim()) || visibleFocus
     ).trim();
     const englishEmotion = String(
-      rawScene?.englishEmotion || (witness && travelDrastic ? 'Fearful, tense, overwhelmed' : defBeat.emotion) || 'Focused'
+      rawScene?.englishEmotion || rawScene?.emotion || (witness && travelDrastic ? 'Fearful, tense, overwhelmed' : defBeat.emotion) || 'Focused'
     ).trim();
     const sceneSetting = String(rawScene?.englishSetting || rawEnglishEnv).trim();
     const englishSetting = lunarWitness ? `${sceneSetting}. ${lunarWitnessEnvironment}` : sceneSetting;
