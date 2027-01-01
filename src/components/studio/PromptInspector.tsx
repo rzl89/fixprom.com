@@ -4,7 +4,7 @@ import { inspectPair, editPair, safePair } from '../../lib/flowstoryboard/prompt
 import type { StoryboardImagePromptJSON, StoryboardVideoPromptJSON } from '@/types'
 type Pair = { image: StoryboardImagePromptJSON, video: StoryboardVideoPromptJSON }
 type Issue = {path:string,problem:string,solution:string,value:any,suggestion?:string,safe:boolean}
-type Snapshot = {pair:Pair,ignored:string[],reviewed:string[],message:string}
+type Snapshot = {pair:Pair,ignored:string[],message:string}
 type Revision = {source:string,current:Snapshot,undo:Snapshot[]}
 const id = (x:Issue) => JSON.stringify([x.path,x.problem,x.value])
 const inspect = (pair:Pair):Issue[] => inspectPair(pair.image,pair.video)
@@ -14,18 +14,18 @@ export function usePromptInspector() {
   return (project:string|undefined,image:Pair["image"],video:Pair["video"])=>{
     const source=JSON.stringify([project,image,video])
     const saved=state?.source===source?state:undefined
-    const initial={pair:{image,video},ignored:[],reviewed:[],message:''}
+    const initial={pair:{image,video},ignored:[],message:''}
     const original=saved?[]:inspect(initial.pair)
     const auto=original.filter(x=>x.safe)
     const current:Snapshot=saved?.current ?? (auto.length ? {...initial,pair:safePair(image,video),message:auto.length+' koreksi teknis otomatis. Periksa atau urungkan.'}:initial)
     const history:Snapshot[]=saved?.undo ?? (auto.length?[initial]:[])
-    const issues=(current===initial?original:inspect(current.pair)).filter(x=>!current.ignored.includes(id(x)) && !current.reviewed.includes(id(x)))
+    const issues=(current===initial?original:inspect(current.pair)).filter(x=>!current.ignored.includes(id(x)))
     const commit=(next:Snapshot)=>setState({source,current:next,undo:[...history.slice(-9),current]})
     const undo=()=>{if(history.length) setState({source,current:history[history.length-1],undo:history.slice(0,-1)})}
     function apply(x:Issue,v:string){
       const pair=editPair(current.pair,x,v)
       if(pair===current.pair) return
-      commit({...current,pair,reviewed:[...current.reviewed,id({...x,value:v})],message:'Diperbarui • '+x.path})
+      commit({...current,pair,message:'Diperbarui • '+x.path})
     }
     const ignored=(x:Issue)=>commit({...current,ignored:[...current.ignored,id(x)],message:'Diabaikan • '+x.path})
     const fix=()=>commit({...current,pair:safePair(current.pair.image,current.pair.video),message:'Koreksi teknis diterapkan.'})
@@ -37,7 +37,8 @@ const btn='rounded-lg border border-current/25 px-2.5 py-1.5 text-xs font-medium
 function Finding({x,review}:{x:Issue,review:Review}){
   const [draft,setDraft]=useState<string|null>(null)
   const editable=['string','number'].includes(typeof x.value)
-  const bad=draft!==null && (!draft.trim() || (typeof x.value==='number' && !(Number.isFinite(+draft) && +draft>0)) ||
+  const times=draft?.split('s-').map(x=>Number(x.replace(/s$/,'')))
+  const bad=draft!==null && (!draft.trim() || (x.path.endsWith('.time') && times && !(times[1]>times[0])) || (typeof x.value==='number' && !(Number.isFinite(+draft) && +draft>0)) ||
     (x.path.endsWith('.time') && !/^\d+(?:\.\d+)?s-\d+(?:\.\d+)?s$/.test(draft)))
   return <li className="border-t border-paper-line py-3 space-y-2">
     <b>{x.problem}</b>

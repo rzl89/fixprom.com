@@ -55,6 +55,19 @@ export function inspectPair(image,video) {
   clips.forEach((c,i)=>{
     const base='video.timeline['+i+'].'
     const [a,b]=range(c?.time)||[]
+    const shots=list(c?.shots)
+    shots.forEach((shot,j)=>{
+      const dialogue=list(shot?.dialogue)
+      const count=dialogue.reduce((n,t)=>n+str(t?.line).split(/\s+/).filter(Boolean).length,0)
+      dialogue.forEach((turn,k)=>{
+        const path=base+'shots['+j+'].dialogue['+k+'].line'
+        if(!str(turn?.line).trim()) return
+        if(shot.duration_seconds>0 && count>shot.duration_seconds*2.6)
+          add(path,'Dialog padat dalam satu shot','Ringkas dialog atau beri waktu tambahan. Pertahankan urutan pembicara.')
+        if(/\b(?:dan|atau|untuk|dari|karena|the|and|because)$/i.test(turn.line.trim()))
+          add(path,'Ujung dialog perlu diperiksa','Periksa naskah asli atau pertahankan jika dialog sengaja terputus.')
+      })
+    })
     if(!(b>a) || (end!=null && Math.abs(a-end)>.001))
       add(base+'time','Rentang waktu tidak berurutan','Periksa awal klip terhadap akhir sebelumnya dan durasi klip.')
     end=b
@@ -79,8 +92,9 @@ export function inspectPair(image,video) {
       add(base+'time','Waktu narasi di luar video','Gunakan rentang waktu yang tersedia.')
     if(words.length>=3 && !/[.!?…]["”']?$/.test(line))
       add(base+'line','Kalimat mungkin terpotong','Bandingkan dengan naskah asli. Tambahkan titik hanya jika kalimat lengkap.',line+'.')
-    if(b>a && words.length>(b-a)*2.3)
-      add(base+'line','Narasi berpotensi terlalu cepat','Ringkas menjadi sekitar '+Math.max(1,Math.floor((b-a)*2.1))+' kata atau tambah waktu.')
+    const limit=Number(/per-shot word caps: ([0-9, ]+)/i.exec(str(video?.audio_design?.voiceover?.total_word_limit))?.[1].split(',')[clips.indexOf(clip)])
+    if(b>a && (words.length>(b-a)*2.3 || (limit>0 && words.length>limit)))
+      add(base+'line','Narasi berpotensi terlalu cepat','Ringkas menjadi sekitar '+(limit>0?limit:Math.max(1,Math.floor((b-a)*2.1)))+' kata atau tambah waktu.')
     if(/gasps|panicked|rushed/i.test(str(v.voice_tag)) && /peaceful visit|walking vlog route/i.test(str(clip?.action)))
       add(base+'voice_tag','Ekspresi tegang pada rute wisata','Gunakan nada kagum bila sesuai adegan.','[awed, low voice]')
   })
@@ -100,6 +114,11 @@ export function editPair(pair,issue,input) {
   target[key]=newValue
   const {image,video}=next
   const clips=list(video?.timeline)
+  if(path.includes('.shots[') && key==='line'){
+    const p=image?.panels?.[Number(keys[2])]
+    if(p?.voiceover===value) p.voiceover=newValue
+    else if(target.speaker && p?.voiceover===target.speaker+': '+value) p.voiceover=target.speaker+': '+newValue
+  }
   if(path.includes('.voiceover.lines[')){
     const matched=clips.filter(c=>c?.time===target.time)
     if(matched.length===1){
@@ -110,6 +129,7 @@ export function editPair(pair,issue,input) {
         else if(audio.includes('"'+value+'"')) c.audio=audio.replace('"'+value+'"',()=>'"'+newValue+'"')
         const p=list(image?.panels)[clips.indexOf(c)]
         if(p?.voiceover===value) p.voiceover=newValue
+        else if(target.speaker && p?.voiceover===target.speaker+': '+value) p.voiceover=target.speaker+': '+newValue
       }
       if(key==='voice_tag'){
         const old=voiceTagToVideoDeliveryPhrase(value)
@@ -121,8 +141,11 @@ export function editPair(pair,issue,input) {
     }
   }
   if(key==='time' && range(newValue)){
+    if(range(newValue)[1]<=range(newValue)[0]) return pair
     if(path.startsWith('video.timeline[')) for(const v of linesOf(video)) if(v?.time===value) v.time=newValue
     const p=list(image?.panels)[clips.indexOf(target)]
+    if(p?.time===value) p.time=newValue
+    for(const placement of list(video?.on_screen_text?.placements)) if(placement?.appears_at===value) placement.appears_at=newValue
     const [a,b]=range(newValue)
     if(p?.time_hint && b>a) p.time_hint=Number((b-a).toFixed(6))+'s'
   }

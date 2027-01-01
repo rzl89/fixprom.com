@@ -830,7 +830,7 @@ export async function executeTool(toolName, args) {
       ].join('\n\n') }],
       structuredContent: { ...result,
         ...(args?.characters !== undefined || args?.series_characters !== undefined ? {characterSheets} : {}),
-        ...(inspection.text ? {inspection} : {}),
+
       },
     };
   }

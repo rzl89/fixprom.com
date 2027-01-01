@@ -635,6 +635,8 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
         : preserveFullLine || (spec.travelSpeechProfile && effectiveCap>0)
         ? sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix })
         : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix, commercial }),
+      original: !commercial && !preserveFullLine && effectiveCap>0 && !spec.travelSpeechProfile
+        ? sanitizeVoiceoverLine(raw,100000,{preserveSpeakerPrefix}) : '',
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
       faceVisible,
       effectiveCap,
@@ -647,6 +649,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     // utterance only when the preceding panel is empty; never splice two speakers together.
     if (!cleaned[lastIdx - 1].line) {
       cleaned[lastIdx - 1].line = cleaned[lastIdx].line;
+      cleaned[lastIdx - 1].original = cleaned[lastIdx].original;
       cleaned[lastIdx - 1].rawVoiceTag = cleaned[lastIdx].rawVoiceTag;
     }
     cleaned[lastIdx].line = '';
@@ -697,12 +700,18 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     chosenSet = new Set(ranked.slice(0, maxSpokenPanels));
   }
 
+  const selectedWords = cleaned.reduce((sum,entry,i)=>sum+(chosenSet.has(i)
+    ? stripSpeakerPrefix(entry.original || entry.line).split(/\s+/).filter(Boolean).length : 0),0);
   let runningWords = 0;
   const allocatedLines = cleaned.map((entry, idx) => {
     if (!chosenSet.has(idx) || !entry.line) return '';
     const reserve = spec.peakPanel && idx < spec.peakPanel - 1 && chosenSet.has(spec.peakPanel - 1)
       ? cleaned[spec.peakPanel - 1].effectiveCap : 0;
     const remainingBudget = maxTotalVoWords - runningWords - reserve;
+    if (entry.original && selectedWords <= maxTotalVoWords) {
+      runningWords += stripSpeakerPrefix(entry.original).split(/\s+/).filter(Boolean).length;
+      return entry.original;
+    }
     if (spec.travelSpeechProfile && entry.effectiveCap>0) {
       const spoken = stripSpeakerPrefix(entry.line);
       runningWords += spoken.split(/\s+/).filter(Boolean).length;
@@ -740,7 +749,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     normalizeSceneVoiceTag(cleaned[idx]?.rawVoiceTag || '', {
       hasSpeech: Boolean(ln),
       isFinalPanel: idx === lastIdx && finalPanelWordLimit > 0,
-      priorHighEnergy: !spec.travelSpeechProfile && priorHighEnergy && /panicked|rushed|urgent|breathless/i.test(cleaned[idx]?.rawVoiceTag || ""),
+      priorHighEnergy: priorHighEnergy && /panicked|rushed|urgent|breathless/i.test(cleaned[idx]?.rawVoiceTag || ""),
     })
   );
 

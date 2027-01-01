@@ -46,3 +46,21 @@ it('leaves ambiguous instructions and protected text for review',()=>{
   assert.equal(editPair(pair,{path:'image.__proto__.polluted',value:'x'},'yes'),pair)
   assert.doesNotThrow(()=>inspectPair(null,{}))
 })
+
+it('retains complete narration in a shared budget and reports fast speech',()=>{
+  const spec=buildPanelTimelineSpec(30,8,'what-if')
+  const line='We pass the old gate and find the hidden garden beside the river.'
+  assert.equal(allocateVoiceoverAcrossPanels([line,'','','','','','',''],spec).panelLines[0],line)
+  const v={audio_design:{voiceover:{lines:[{line,time:'0s-3s'}]}}}
+  assert.ok(inspectPair(null,v).some(x=>x.problem.includes('cepat')))
+})
+
+it('synchronizes a shot dialogue correction only with its own matching panel',()=>{
+  const turn={speaker:'A',line:'Here and'}
+  const video={timeline:[{time:'0s-2s',shots:[{dialogue:[turn]}]}]}
+  const image={panels:[{voiceover:'A: Here and'}]}
+  const finding=inspectPair(image,video).find(x=>x.path.endsWith('.line'))
+  const pair=editPair({image,video},finding,'Here and now.')
+  assert.equal(pair.image.panels[0].voiceover,'A: Here and now.')
+  assert.equal(turn.line,'Here and')
+})
