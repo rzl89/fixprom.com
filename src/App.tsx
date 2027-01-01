@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/toast';
 import { AppLayout } from '@/components/layout';
+import { PromoPopupHost } from '@/components/layout/promo-popup-host';
 import { ProtectedRoute } from '@/components/auth/protected-route';
 import { useAuthStore, HAD_OAUTH_CALLBACK_ON_BOOT } from '@/stores/auth-store';
 import { useProjectStore } from '@/stores/project-store';
@@ -209,6 +210,7 @@ export function App() {
       <Router>
         <LegacyHashBridge />
         <DynamicSeoHead />
+        <PromoPopupHost adminPath={`/${ADMIN_SECRET_PATH}`} />
         <RouteScrollReset />
         <PublicAnalyticsBoundary>
         <RouteErrorBoundary>

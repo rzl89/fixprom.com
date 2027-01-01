@@ -130,7 +130,10 @@ export const PricingPage: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [isProcessingDuitku, setIsProcessingDuitku] = useState(false);
   const [duitkuError, setDuitkuError] = useState<string | null>(null);
-  const [voucherInput, setVoucherInput] = useState('');
+  const [voucherInput, setVoucherInput] = useState(() => {
+    const code = normalizePromoCode(new URLSearchParams(location.search).get('voucher') || '');
+    return /^[A-Z0-9_-]{3,40}$/.test(code) ? code : '';
+  });
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
     name: string;

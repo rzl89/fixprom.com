@@ -8,7 +8,7 @@ import { usageAdmin } from '../src/lib/flowstoryboard/usage-admin.mjs';
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { applyRestrictedCors } from '../src/lib/flowstoryboard/security.mjs';
 import {
   LLM_CONFIG_SETTINGS_KEY,
@@ -54,6 +54,10 @@ import {
   normalizeVoucherRow,
   isWithinScheduleWindow,
 } from '../src/lib/promo-engine.mjs';
+
+import {
+  PROMO_POPUP_KEY, normalizePromoPopup, validatePromoPopup, isPromoPopupActive, publicPromoPopup, isPromoUuid,
+} from '../src/lib/promo-popup.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -963,6 +967,20 @@ export default async function handler(req, res) {
       }
     }
 
+    if (action === 'get_promo_popup_status') {
+      try {
+        const { data, error } = await supabase.from('system_settings')
+          .select('value').eq('key', PROMO_POPUP_KEY).maybeSingle();
+        if (error) throw error;
+        const config = normalizePromoPopup(data?.value);
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, must-revalidate');
+        return res.status(200).json({ ok: true, campaignId: isPromoPopupActive(config) ? config.campaignId : null });
+      } catch {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
+      }
+    }
+
     if (action === 'get_public_settings') {
       try {
         const publicKeys = [
@@ -1154,6 +1172,40 @@ export default async function handler(req, res) {
         pin,
         payload,
       } = body;
+
+      if (action === 'claim_promo_popup') {
+        res.setHeader('Cache-Control', 'no-store, max-age=0');
+        const match = /^Bearer\s+(\S+)$/i.exec(String(req.headers?.authorization || ''));
+        if (!match || !SUPABASE_SERVICE_ROLE_KEY) return res.status(401).json({ ok: false, error: 'AUTH_REQUIRED' });
+        const { data: auth, error: authError } = await supabase.auth.getUser(match[1]);
+        if (authError || !auth?.user || auth.user.is_anonymous) {
+          return res.status(401).json({ ok: false, error: 'AUTH_REQUIRED' });
+        }
+        const { data: row, error: readError } = await supabase.from('system_settings')
+          .select('value').eq('key', PROMO_POPUP_KEY).maybeSingle();
+        if (readError) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
+        const config = normalizePromoPopup(row?.value);
+        if (!isPromoPopupActive(config)) return res.status(200).json({ ok: true, popup: null });
+        let voucherCode = '';
+        if (config.voucherId) {
+          const { data: voucher, error } = await supabase.from('promo_vouchers')
+            .select('code,is_active,show_banner,starts_at,expires_at,quota_total,quota_used')
+            .eq('id', config.voucherId).maybeSingle();
+          if (error) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
+          if (!voucher || !voucher.is_active || !voucher.show_banner ||
+            !isWithinScheduleWindow(voucher) ||
+            (voucher.quota_total !== null && voucher.quota_used >= voucher.quota_total)) {
+            return res.status(200).json({ ok: true, popup: null });
+          }
+          voucherCode = normalizePromoCode(voucher.code);
+        }
+        const { error: claimError } = await supabase.from('promo_popup_seen').insert({
+          user_id: auth.user.id, campaign_id: config.campaignId,
+        });
+        if (claimError?.code === '23505') return res.status(200).json({ ok: true, popup: null, alreadySeen: true });
+        if (claimError) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
+        return res.status(200).json({ ok: true, popup: publicPromoPopup(config, voucherCode) });
+      }
 
       // ── Public single-use email approval endpoint (verified by secret SHA-256 token) ──
       if (action === 'confirm_manual_activation') {
@@ -1790,6 +1842,27 @@ export default async function handler(req, res) {
           },
         });
         return res.status(result.ok ? 200 : 400).json({ ...result, success: result.ok });
+      }
+
+      if (action === 'save_promo_popup') {
+        const { config, error } = validatePromoPopup(payload);
+        if (error) return res.status(400).json({ ok: false, error, message: error });
+        if (config.voucherId) {
+          const { data: voucher, error: voucherError } = await supabase.from('promo_vouchers')
+            .select('id,show_banner').eq('id', config.voucherId).maybeSingle();
+          if (voucherError || !voucher?.show_banner) {
+            return res.status(400).json({ ok: false, error: 'Voucher harus ada dan ditandai untuk ditampilkan.' });
+          }
+        }
+        const { data: existing, error: existingError } = await supabase.from('system_settings')
+          .select('value').eq('key', PROMO_POPUP_KEY).maybeSingle();
+        if (existingError) throw new Error(existingError.message);
+        const old = normalizePromoPopup(existing?.value);
+        // The server owns campaign IDs; edits keep the same per-user seen state.
+        const saved = { ...config, campaignId: payload?.newCampaign === true || !old.campaignId
+          ? randomUUID() : old.campaignId };
+        await upsertSetting(PROMO_POPUP_KEY, saved);
+        return res.status(200).json({ ok: true, success: true, popup: saved });
       }
 
       // ── Settings actions (RLS bypass with Admin check) ─────────────────────
