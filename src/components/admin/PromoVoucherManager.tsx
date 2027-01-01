@@ -515,7 +515,7 @@ export const PromoVoucherManager: React.FC = () => {
                             </button>
                             {v.showBanner && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px]">
-                                <Sparkles className="w-2.5 h-2.5" /> Banner
+                                <Sparkles className="w-2.5 h-2.5" /> Banner · {v.popupPriority ?? 0}
                               </span>
                             )}
                           </div>
@@ -812,10 +812,16 @@ export const PromoVoucherManager: React.FC = () => {
                 onChange={(e) => setVoucherForm({ ...voucherForm, showBanner: e.target.checked })}
                 className="accent-amber-400"
               />
-              Tampilkan sebagai banner di halaman Pricing
+              Tampilkan banner di halaman harga dan pop-up langganan
             </label>
           </div>
 
+          {voucherForm.showBanner && <>
+            <Input label="Prioritas pop-up (0–999)" type="number" min={0} max={999}
+              value={voucherForm.popupPriority ?? 0}
+              onChange={e => setVoucherForm({ ...voucherForm, popupPriority: Math.min(999, Math.max(0, Math.trunc(Number(e.target.value)))) })} />
+            <p className="text-xs text-zinc-400">Angka tertinggi tampil lebih dulu. Jika sama, voucher yang berakhir lebih awal didahulukan. Voucher khusus top-up tidak memicu pop-up.</p>
+          </>}
           {voucherForm.showBanner && (
             <Input
               label="Teks Banner Publik"

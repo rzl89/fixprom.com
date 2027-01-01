@@ -56,8 +56,10 @@ import {
 } from '../src/lib/promo-engine.mjs';
 
 import {
-  PROMO_POPUP_KEY, normalizePromoPopup, validatePromoPopup, isPromoPopupActive, publicPromoPopup, isPromoUuid,
+  PROMO_POPUP_KEY, normalizePromoPopup, validatePromoPopup, isPromoPopupActive, isPromoUuid,
 } from '../src/lib/promo-popup.mjs';
+
+import { selectPopup } from '../src/lib/voucher-popup.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -973,8 +975,13 @@ export default async function handler(req, res) {
           .select('value').eq('key', PROMO_POPUP_KEY).maybeSingle();
         if (error) throw error;
         const config = normalizePromoPopup(data?.value);
+        const { data: banners, error: bannerError } = await supabase.from('promo_vouchers')
+          .select('id').eq('is_active', true).eq('show_banner', true)
+          .overlaps('applicable_products', ['all','pro_monthly','pro_yearly','studio_monthly','studio_yearly'])
+          .limit(1);
+        if (bannerError) throw bannerError;
         res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, must-revalidate');
-        return res.status(200).json({ ok: true, campaignId: isPromoPopupActive(config) ? config.campaignId : null });
+        return res.status(200).json({ ok: true, available: Boolean(banners?.length || isPromoPopupActive(config)) });
       } catch {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
@@ -1173,7 +1180,7 @@ export default async function handler(req, res) {
         payload,
       } = body;
 
-      if (action === 'claim_promo_popup') {
+      if (action === 'claim_promo_popup' || action === 'promo_popup_event') {
         res.setHeader('Cache-Control', 'no-store, max-age=0');
         const match = /^Bearer\s+(\S+)$/i.exec(String(req.headers?.authorization || ''));
         if (!match || !SUPABASE_SERVICE_ROLE_KEY) return res.status(401).json({ ok: false, error: 'AUTH_REQUIRED' });
@@ -1181,30 +1188,43 @@ export default async function handler(req, res) {
         if (authError || !auth?.user || auth.user.is_anonymous) {
           return res.status(401).json({ ok: false, error: 'AUTH_REQUIRED' });
         }
-        const { data: row, error: readError } = await supabase.from('system_settings')
-          .select('value').eq('key', PROMO_POPUP_KEY).maybeSingle();
-        if (readError) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
-        const config = normalizePromoPopup(row?.value);
-        if (!isPromoPopupActive(config)) return res.status(200).json({ ok: true, popup: null });
-        let voucherCode = '';
-        if (config.voucherId) {
-          const { data: voucher, error } = await supabase.from('promo_vouchers')
-            .select('code,is_active,show_banner,starts_at,expires_at,quota_total,quota_used')
-            .eq('id', config.voucherId).maybeSingle();
-          if (error) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
-          if (!voucher || !voucher.is_active || !voucher.show_banner ||
-            !isWithinScheduleWindow(voucher) ||
-            (voucher.quota_total !== null && voucher.quota_used >= voucher.quota_total)) {
-            return res.status(200).json({ ok: true, popup: null });
-          }
-          voucherCode = normalizePromoCode(voucher.code);
+        const account = auth.user.id;
+        const unavailable = () => res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
+        if (action === 'promo_popup_event') {
+          const { campaignId, event } = body;
+          if (!isPromoUuid(campaignId) || !['view', 'click'].includes(event))
+            return res.status(400).json({ ok: false });
+          const now = new Date().toISOString();
+          const column = event === 'click' ? 'clicked_at' : 'displayed_at';
+          const { error } = await supabase.from('promo_popup_seen').update({ [column]: now })
+            .eq('user_id', account).eq('campaign_id', campaignId).is(column, null)
+            .gte('seen_at', new Date(Date.now() - 3600000).toISOString());
+          return error ? unavailable() : res.status(200).json({ ok: true });
         }
+        const [configRows, candidates] = await Promise.all([
+          supabase.from('system_settings').select('key,value').in('key', [PROMO_POPUP_KEY, 'pricing_config', 'promo_pricing']),
+          supabase.rpc('popup_candidates', { p_account: account, p_email: auth.user.email || '' }),
+        ]);
+        if (configRows.error || candidates.error) return unavailable();
+        const settings = Object.fromEntries(configRows.data.map(r => [r.key, r.value]));
+        const config = normalizePromoPopup(settings[PROMO_POPUP_KEY]);
+        let manualSeen = false;
+        if (isPromoPopupActive(config)) {
+          const seen = await supabase.from('promo_popup_seen').select('campaign_id')
+            .eq('user_id', account).eq('campaign_id', config.campaignId).maybeSingle();
+          if (seen.error) return unavailable();
+          manualSeen = Boolean(seen.data);
+        }
+        const selected = selectPopup({ rows: candidates.data, settings, manualSeen });
+        if (!selected) return res.status(200).json({ ok: true, popup: null });
+        const { popup, voucherId } = selected;
         const { error: claimError } = await supabase.from('promo_popup_seen').insert({
-          user_id: auth.user.id, campaign_id: config.campaignId,
+          user_id: account, campaign_id: popup.campaignId, voucher_id: voucherId || null,
+          voucher_code: popup.voucherCode || null, campaign_title: popup.title,
         });
         if (claimError?.code === '23505') return res.status(200).json({ ok: true, popup: null, alreadySeen: true });
         if (claimError) return res.status(503).json({ ok: false, error: 'PROMO_UNAVAILABLE' });
-        return res.status(200).json({ ok: true, popup: publicPromoPopup(config, voucherCode) });
+        return res.status(200).json({ ok: true, popup });
       }
 
       // ── Public single-use email approval endpoint (verified by secret SHA-256 token) ──
@@ -1606,6 +1626,14 @@ export default async function handler(req, res) {
       }
 
       // ── Platform LLM API Key Vault (write-only AES-256-GCM + re-auth PIN) ──
+      if (action === 'popup_performance') {
+        res.setHeader('Cache-Control', 'no-store');
+        const { data, error } = await supabase.from('popup_performance')
+          .select('*').order('last_view', { ascending: false });
+        if (error) return res.status(503).json({ ok: false, error: 'Laporan belum tersedia.' });
+        return res.status(200).json({ ok: true, stats: data });
+      }
+
       if (action === 'list_promos') {
         const [{ data: promoRow }, { data: voucherRows, error: voucherErr }, { data: redemptionRows }] =
           await Promise.all([
@@ -1690,6 +1718,7 @@ export default async function handler(req, res) {
           once_per_user: raw.oncePerUser !== false,
           is_active: raw.isActive !== false,
           show_banner: Boolean(raw.showBanner),
+          popup_priority: Math.min(999, Math.max(0, Math.trunc(Number(raw.popupPriority) || 0))),
           banner_text: raw.bannerText ? String(raw.bannerText).trim().slice(0, 180) : null,
           updated_at: new Date().toISOString(),
         };

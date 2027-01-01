@@ -51,6 +51,7 @@ export interface PromoVoucher {
   oncePerUser: boolean;
   isActive: boolean;
   showBanner: boolean;
+  popupPriority?: number;
   bannerText: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;

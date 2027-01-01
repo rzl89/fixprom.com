@@ -1,7 +1,7 @@
 import { BYOK_VIDEO_CONNECT_RELEASED } from '@/lib/connect-release.mjs';
 import { PaidPlanBenefits, PlanUsageNote } from '@/components/landing/PaidPlanBenefits';
 import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/usePublicCatalog';
-import { resolveProductPrice, normalizePromoCode } from '@/lib/promo-engine.mjs';
+import { PROMO_PRODUCT_LABELS, resolveProductPrice, normalizePromoCode, type PromoProductKey } from '@/lib/promo-engine.mjs';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
 import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
 import { pricingSelection } from '@/lib/creator-flow';
@@ -63,7 +63,7 @@ export const PricingPage: React.FC = () => {
   const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
   const proCredits = defaultCreditsForTier('pro');
   const studioCredits = defaultCreditsForTier('studio');
-  const { user, profile } = useAuthStore();
+  const { user, profile, session } = useAuthStore();
   const {
     subscription,
     activeOrder,
@@ -134,9 +134,29 @@ export const PricingPage: React.FC = () => {
     const code = normalizePromoCode(new URLSearchParams(location.search).get('voucher') || '');
     return /^[A-Z0-9_-]{3,40}$/.test(code) ? code : '';
   });
+  const quoteId = React.useRef(0);
+  const offer = location.state?.promo;
+  const [skipOffer, setSkipOffer] = useState(false);
+  const [expired, setExpired] = useState(() => Boolean(offer?.expiresAt && Date.parse(offer.expiresAt) <= Date.now()));
+  useEffect(() => {
+    if (!offer?.expiresAt) return;
+    let timer: number;
+    const checkExpiry = () => {
+      const remaining = Date.parse(offer.expiresAt) - Date.now();
+      if (remaining > 0) timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+      else setExpired(true);
+    };
+    checkExpiry();
+    return () => clearTimeout(timer);
+  }, [offer?.expiresAt]);
+  const offerCode = user?.id && offer?.userId === user.id && !skipOffer &&
+    /^[A-Z0-9_-]{3,40}$/.test(offer.code) && Array.isArray(offer.products) && !expired ? offer.code as string : '';
+  const eligible = (tier: string) => Boolean(offerCode && offer.products.includes(tier + '_' + billingCycle));
+  const [autoFailed, setAutoFailed] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
     name: string;
+    automatic: boolean;
     voucherDiscountAmount: number;
     promoDiscountAmount: number;
     originalPrice: number;
@@ -262,7 +282,7 @@ export const PricingPage: React.FC = () => {
     setBillingCycle(next);
     const query = new URLSearchParams(location.search);
     query.set('billing', next);
-    navigate({search: query.toString()}, {replace:true});
+    navigate({search: query.toString()}, {replace:true, state: location.state});
   };
 
   const handleSelectPlan = (tier: PlanTier) => {
@@ -271,11 +291,14 @@ export const PricingPage: React.FC = () => {
       ? billingCycle === 'yearly' ? studioYearlyResolved : studioMonthlyResolved
       : billingCycle === 'yearly' ? proYearlyResolved : proMonthlyResolved;
     const baseOrder = createOrder(tier, billingCycle, effectivePayment);
-    setCurrentOrder({
+    const order = {
       ...baseOrder,
       amount: resolved.salePrice,
       totalAmount: resolved.salePrice + baseOrder.uniqueCode,
-    });
+    };
+    setCurrentOrder(order);
+    setAutoFailed(false);
+    if (offer?.code) setVoucherInput(eligible(tier) ? offerCode : '');
     setAppliedVoucher(null);
     setVoucherError(null);
     setDuitkuError(null);
@@ -283,9 +306,12 @@ export const PricingPage: React.FC = () => {
       setCheckoutMode('duitku');
     }
     setIsCheckoutOpen(true);
+    if (eligible(tier)) void handleApplyVoucher(offerCode, order);
   };
 
   const handleSelectTopUp = (pkg: TopUpPackage) => {
+    setAutoFailed(false);
+    if (offer?.code) setVoucherInput('');
     setSelectedTopUp(pkg);
     const resolved = getTopUpResolved(pkg.id);
     const uniqueCode = Math.floor(Math.random() * 899) + 100;
@@ -321,7 +347,10 @@ export const PricingPage: React.FC = () => {
     ? appliedVoucher.finalAmount
     : activeResolvedPrice.salePrice;
 
-  const handleApplyVoucher = async (explicitCode?: string) => {
+  const handleApplyVoucher = async (explicitCode?: string, newOrder?: SubscriptionOrder) => {
+    const order = newOrder || currentOrder;
+    const automatic = Boolean(newOrder);
+    const requestId = ++quoteId.current;
     const cleanCode = normalizePromoCode(explicitCode ?? voucherInput);
     if (!cleanCode) {
       setVoucherError(t('Masukkan kode voucher terlebih dahulu.', 'Enter a voucher code first.'));
@@ -330,27 +359,32 @@ export const PricingPage: React.FC = () => {
     setIsCheckingVoucher(true);
     setVoucherError(null);
     try {
-      const activeTier = currentOrder?.planTier === 'studio' ? 'studio' : 'pro';
+      const activeTier = order?.planTier === 'studio' ? 'studio' : 'pro';
       const res = await fetch('/api/duitku?scope=promo-quote', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(automatic && session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
         body: JSON.stringify({
           planTier: activeTier,
           billingCycle,
-          topUpPackageId: selectedTopUp?.id || '',
+          topUpPackageId: newOrder ? '' : selectedTopUp?.id || '',
+          popupVoucher: automatic,
           voucherCode: cleanCode,
           userEmail: customerEmail.trim().toLowerCase(),
           userId: user?.id || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (requestId !== quoteId.current) return;
       if (!res.ok || !data.ok || !data.voucherApplied) {
+        setAutoFailed(automatic);
         setAppliedVoucher(null);
         setVoucherError(data.message || t('Kode voucher tidak valid.', 'Invalid voucher code.'));
         return;
       }
       setVoucherInput(data.voucherCode || cleanCode);
+      setAutoFailed(false);
       setAppliedVoucher({
+        automatic,
         code: data.voucherCode || cleanCode,
         name: data.voucherName || cleanCode,
         voucherDiscountAmount: Number(data.voucherDiscountAmount) || 0,
@@ -359,11 +393,11 @@ export const PricingPage: React.FC = () => {
         salePrice: Number(data.salePrice) || activeResolvedPrice.salePrice,
         finalAmount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
       });
-      if (currentOrder) {
+      if (order) {
         setCurrentOrder({
-          ...currentOrder,
+          ...order,
           amount: Number(data.finalAmount) || activeResolvedPrice.salePrice,
-          totalAmount: (Number(data.finalAmount) || activeResolvedPrice.salePrice) + currentOrder.uniqueCode,
+          totalAmount: (Number(data.finalAmount) || activeResolvedPrice.salePrice) + order.uniqueCode,
         });
       }
       showToast({
@@ -375,13 +409,17 @@ export const PricingPage: React.FC = () => {
         ),
       });
     } catch {
+      if (requestId !== quoteId.current) return;
+      setAutoFailed(automatic);
       setVoucherError(t('Gagal memeriksa voucher. Coba lagi.', 'Could not verify voucher. Please retry.'));
     } finally {
-      setIsCheckingVoucher(false);
+      if (requestId === quoteId.current) setIsCheckingVoucher(false);
     }
   };
 
   const handleRemoveVoucher = () => {
+    setAutoFailed(false);
+    setSkipOffer(true);
     setAppliedVoucher(null);
     setVoucherError(null);
     setVoucherInput('');
@@ -421,10 +459,12 @@ export const PricingPage: React.FC = () => {
     setIsProcessingDuitku(true);
 
     try {
+      const popupVoucher = Boolean(appliedVoucher?.automatic);
       const res = await fetch('/api/duitku-create-invoice', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(popupVoucher && session ? { Authorization: 'Bearer ' + session.access_token } : {}) },
         body: JSON.stringify({
+          popupVoucher,
           planTier: activeTier,
           billingCycle,
           topUpPackageId: selectedTopUp?.id || '',
@@ -566,7 +606,14 @@ export const PricingPage: React.FC = () => {
         )}
 
         {/* Active Public Promo Banner (controlled real-time from Admin Panel) */}
-        {promoBanners.length > 0 && (
+        {expired && offer?.userId === user?.id ? (
+          <p role="status" className="rounded-xl border border-paper-line p-4 text-sm">{t('Masa promo telah selesai. Periksa harga paket terbaru.', 'This offer has ended. Review current prices.')}</p>
+        ) : offerCode ? (
+          <div className="rounded-xl border border-[#a1c8b4] bg-[#ebf5f0] p-4 text-sm text-[#164838]">
+            <strong>{offerCode} · {t('Voucher otomatis saat memilih paket', 'Automatically applied at checkout')}</strong>
+            <p className="mt-1">{offer.products.map((k: PromoProductKey) => PROMO_PRODUCT_LABELS[k]).join(' · ')}</p>
+          </div>
+        ) : promoBanners.length > 0 && (
           <div className="rounded-xl bg-[#FDF5ED] border border-[#EBCBA8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-ink">
@@ -763,7 +810,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 2: Creator Pro */}
-          <div id="plan-pro" tabIndex={-1} data-selected={plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-pro" tabIndex={-1} data-selected={offerCode ? eligible("pro") : plan === "pro"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border-2 border-ink p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-sans text-sm uppercase font-semibold text-cinema-accent tracking-wider">
@@ -774,6 +821,7 @@ export const PricingPage: React.FC = () => {
                 </span>
               </div>
               <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Creator Pro</h2>
+              {eligible("pro") && <p className="text-sm font-semibold text-[#164838] mb-2">{t("Voucher otomatis", "Automatic voucher")} · {offerCode}</p>}
               <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.pro.description,
@@ -872,7 +920,7 @@ export const PricingPage: React.FC = () => {
           </div>
 
           {/* Tier 3: Studio Business */}
-          <div id="plan-studio" tabIndex={-1} data-selected={plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div id="plan-studio" tabIndex={-1} data-selected={offerCode ? eligible("studio") : plan === "studio"} className="scroll-mt-24 data-[selected=true]:ring-2 data-[selected=true]:ring-cinema-accent focus:outline-none rounded-xl bg-white border border-paper-line p-6 sm:p-7 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="font-sans text-sm uppercase font-semibold text-[#1F6F4A] tracking-wider">
@@ -883,6 +931,7 @@ export const PricingPage: React.FC = () => {
                 </span>
               </div>
               <h2 className="font-sans text-2xl font-bold text-ink mb-1.5">Studio Business</h2>
+              {eligible("studio") && <p className="text-sm font-semibold text-[#164838] mb-2">{t("Voucher otomatis", "Automatic voucher")} · {offerCode}</p>}
               <p className="text-base text-ink-secondary mb-5 leading-relaxed">
                 {t(
                   PRICING_PLANS.studio.description,
@@ -1138,6 +1187,8 @@ export const PricingPage: React.FC = () => {
         <Modal
           isOpen={isCheckoutOpen}
           onClose={() => {
+            quoteId.current++;
+            setIsCheckingVoucher(false);
             setIsCheckoutOpen(false);
             cancelActiveOrder();
           }}
@@ -1174,7 +1225,20 @@ export const PricingPage: React.FC = () => {
               </div>
             )}
 
-            {checkoutMode === 'duitku' && isDuitkuEnabled ? (
+            {isCheckingVoucher ? (
+              <p role="status">{t('Memeriksa voucher dan total pembayaran…', 'Checking voucher and payment total…')}</p>
+            ) : appliedVoucher?.automatic && (expired || offer?.userId !== user?.id) ? (
+              <div className="space-y-3">
+                <p role="alert">{t('Promo sudah berakhir atau akun berubah.', 'The offer ended or your account changed.')}</p>
+                <Button variant="editorial-secondary" onClick={handleRemoveVoucher}>{t('Lihat harga tanpa voucher', 'Review price without voucher')}</Button>
+              </div>
+            ) : autoFailed ? (
+              <div className="space-y-3">
+                <p role="alert">{voucherError}</p>
+                <Button variant="ink" onClick={() => handleApplyVoucher(voucherInput, currentOrder)}>{t('Coba lagi', 'Try again')}</Button>
+                <Button variant="editorial-secondary" onClick={handleRemoveVoucher}>{t('Lihat harga tanpa voucher', 'Review price without voucher')}</Button>
+              </div>
+            ) : checkoutMode === 'duitku' && isDuitkuEnabled ? (
               <div className="space-y-4">
                 {duitkuConfig?.environment === 'sandbox' && (
                   <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#FDF5ED] border border-[#EBCBA8] text-[#96490D]">
@@ -1313,6 +1377,7 @@ export const PricingPage: React.FC = () => {
                     type="email"
                     placeholder="email@anda.com"
                     value={customerEmail}
+                    disabled={appliedVoucher?.automatic}
                     onChange={(e) => setCustomEmail(e.target.value)}
                     helperText={t(
                       'Pastikan sesuai dengan email akun kamu.',
@@ -1390,7 +1455,7 @@ export const PricingPage: React.FC = () => {
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-ink-secondary">{t('Harga Paket:', 'Plan Price:')}</span>
-                    <span className="text-ink">Rp {currentOrder.amount.toLocaleString('id-ID')}</span>
+                    <span className="text-ink">Rp {(appliedVoucher?.salePrice ?? currentOrder.amount).toLocaleString('id-ID')}</span>
                   </div>
                   {appliedVoucher && (
                     <div className="flex justify-between items-center text-xs text-[#1F6F4A]">

@@ -135,6 +135,19 @@ async function fetchVoucherByCode(rawCode) {
   return null;
 }
 
+async function popupAccountMatches(req, voucher, productKey) {
+  if (req.body?.popupVoucher !== true) return true;
+  const auth = req.headers?.authorization;
+  if (!voucher?.showBanner || productKey.startsWith('topup_') || !/^Bearer [^\s]+$/i.test(auth || '')) return false;
+  const result = await fetch(SUPABASE_URL + '/auth/v1/user', {
+    headers: { apikey: SUPABASE_KEY, Authorization: auth },
+  });
+  if (!result.ok) return false;
+  const account = await result.json();
+  return Boolean(account.id && !account.is_anonymous && account.id === req.body.userId && account.email &&
+    account.email.toLowerCase() === String(req.body.userEmail || '').trim().toLowerCase());
+}
+
 async function hasUserRedeemedVoucher(voucherId, userId, userEmail) {
   if (!voucherId) return false;
   const cleanEmail = String(userEmail || '').trim().toLowerCase();
@@ -159,7 +172,7 @@ async function hasUserRedeemedVoucher(voucherId, userId, userEmail) {
   } catch (err) {
     console.warn('Failed to check voucher redemption history:', err);
   }
-  return false;
+  throw new Error('Voucher history unavailable');
 }
 
 /**
@@ -208,6 +221,9 @@ export async function handlePromoQuote(req, res) {
     }
 
     const voucher = await fetchVoucherByCode(cleanCode);
+    if (!await popupAccountMatches(req, voucher, productKey)) {
+      return res.status(400).json({ ok: false, success: false, message: 'Promo tidak tersedia untuk akun ini. Periksa sesi dan voucher Anda.' });
+    }
     const alreadyUsed = voucher?.oncePerUser
       ? await hasUserRedeemedVoucher(voucher.id, userId, userEmail)
       : false;
@@ -549,6 +565,9 @@ export async function handleDuitkuCreateInvoice(req, res) {
     let appliedVoucher = null;
     if (cleanVoucherCode) {
       const voucherRow = await fetchVoucherByCode(cleanVoucherCode);
+      if (!await popupAccountMatches(req, voucherRow, productKey)) {
+        return res.status(400).json({ ok: false, success: false, message: 'Promo tidak tersedia untuk akun ini. Periksa sesi dan voucher Anda.' });
+      }
       const alreadyUsed = voucherRow?.oncePerUser
         ? await hasUserRedeemedVoucher(voucherRow.id, userId, userEmail)
         : false;

@@ -1,100 +1,119 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Megaphone, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, X } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import type { PublicPromoPopup } from '@/lib/promo-popup.mjs';
 
-const inFlight = new Map<string, Promise<PublicPromoPopup | null>>();
-const checked = new Set<string>();
-function claimPopup(userId: string, token: string) {
-  const existing = inFlight.get(userId);
-  if (existing) return existing;
-  const request = (async () => {
-    // A cacheable, non-personal status check avoids checking Auth for every idle tab.
-    const status = await fetch('/api/admin-users?action=get_promo_popup_status', { credentials: 'omit' });
-    if (!status.ok) return null;
-    const { campaignId } = await status.json();
-    if (!campaignId || checked.has(userId + ':' + campaignId)) return null;
-    const res = await fetch('/api/admin-users', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ action: 'claim_promo_popup' }), cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const result = await res.json();
-    if (result.popup?.campaignId === campaignId || result.alreadySeen) checked.add(userId + ':' + campaignId);
-    return result.popup as PublicPromoPopup | null;
-  })().catch(() => null).finally(() => { inFlight.delete(userId); });
-  inFlight.set(userId, request);
-  return request;
+const nextCheck = new Map<string, number>();
+const isExpired = (popup: PublicPromoPopup) => Boolean(popup.expiresAt && !(Date.parse(popup.expiresAt) > Date.now()));
+const idle = () => !document.hidden && !document.querySelector('dialog[open], [aria-modal="true"]')
+  && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+
+function post(token: string, data: object) {
+  return fetch('/api/admin-users', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify(data), cache: 'no-store', keepalive: true,
+  });
 }
 
-export function PromoPopupHost({ adminPath }: { adminPath: string }) {
-  const userId = useAuthStore(s => s.user?.id);
+export function PromoPopupHost() {
+  const user = useAuthStore(s => s.user);
   const token = useAuthStore(s => s.session?.access_token);
-  const isAnonymous = useAuthStore(s => s.user?.is_anonymous);
-  const { pathname } = useLocation();
+  if (!user || !token || user.is_anonymous) return null;
+  return <AccountPopup key={user.id} userId={user.id} token={token} />;
+}
+
+function AccountPopup({ userId, token }: { userId: string; token: string }) {
   const navigate = useNavigate();
   const [popup, setPopup] = useState<PublicPromoPopup | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const showing = useRef(false);
-  const allowed = Boolean(userId && token && !isAnonymous && pathname !== adminPath &&
-    !['/login', '/signup', '/auth/confirm', '/aktivasi-langganan'].includes(pathname));
   useEffect(() => {
-    if (!allowed || !userId || !token) { showing.current = false; setPopup(null); return; }
     let live = true;
-    const check = () => {
-      if (document.hidden || showing.current) return;
-      void claimPopup(userId, token).then(next => {
-        if (live && next?.campaignId) { showing.current = true; setPopup(next); }
-      });
+    let timer: number;
+    const check = async () => {
+      if (!live) return;
+      if (document.hidden) return;
+      if (!idle()) { timer = window.setTimeout(check, 3000); return; }
+      if ((nextCheck.get(userId) || 0) > Date.now()) return;
+      try {
+        const status = await fetch('/api/admin-users?action=get_promo_popup_status', { credentials: 'omit' });
+        if (!status.ok || !(await status.json()).available || !live || !idle()) return;
+        nextCheck.set(userId, Date.now() + 300000);
+        const response = await post(token, { action: 'claim_promo_popup' });
+        if (!response.ok) return;
+        const { popup: offer } = await response.json();
+        if (live && idle() && offer?.campaignId && !isExpired(offer)) setPopup(offer);
+      } catch { /* Promo availability must never block the page. */ }
     };
-    check();
-    const timer = window.setInterval(check, 300000);
-    document.addEventListener('visibilitychange', check);
-    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', check); };
-  }, [allowed, userId, token]);
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!document.hidden) timer = window.setTimeout(check, 3000);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [userId, token]);
+
   useEffect(() => {
-    showing.current = false;
-    setPopup(null);
-  }, [userId]);
-  useEffect(() => {
-    if (!popup) return;
-    const remaining = Date.parse(popup.expiresAt) - Date.now();
-    if (!Number.isFinite(remaining) || remaining <= 0) { showing.current = false; setPopup(null); return; }
-    const timer = window.setTimeout(() => { showing.current = false; setPopup(null); }, Math.min(remaining, 2147483647));
-    return () => clearTimeout(timer);
-  }, [popup]);
-  useEffect(() => {
-    if (!popup || !dialog.current) return;
     const el = dialog.current;
-    if (!el.open) el.showModal();
-    return () => { if (el.open) el.close(); };
-  }, [popup]);
-  const close = () => { showing.current = false; setPopup(null); };
-  if (!popup || !allowed) return null;
+    if (!popup || !el) return;
+    el.showModal();
+    void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'view' }).catch(() => {});
+    const remaining = Date.parse(popup.expiresAt) - Date.now();
+    const timer = window.setTimeout(() => setPopup(null), Math.min(remaining || 3600000, 3600000));
+    return () => { clearTimeout(timer); el.close(); };
+  }, [popup, token]);
+
+  if (!popup) return null;
+  const close = () => setPopup(null);
   const go = () => {
-    const code = popup.voucherCode;
     close();
-    navigate(code ? '/pricing?voucher=' + encodeURIComponent(code) : '/pricing');
+    if (isExpired(popup)) return;
+    void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'click' }).catch(() => {});
+    const products = popup.products || [];
+    const billing = products.some(k => k.endsWith('_monthly')) ? 'monthly' : 'yearly';
+    const params = new URLSearchParams();
+    if (popup.voucherCode) {
+      params.set('voucher', popup.voucherCode);
+      params.set('billing', billing);
+    }
+    navigate({ pathname: '/pricing', search: params.toString() }, {
+      state: { promo: { products, code: popup.voucherCode, userId, expiresAt: popup.expiresAt } },
+    });
   };
-  return <dialog ref={dialog} onCancel={close} aria-labelledby="promo-popup-title" aria-describedby="promo-popup-description"
-    className="m-auto w-[90vw] max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-paper-line bg-paper text-ink shadow-2xl backdrop:bg-ink/50">
-    <div className="relative">
+  const fixed = popup.variant === 'fixed';
+  const expiry = popup.expiresAt && new Date(popup.expiresAt).toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+  return <dialog ref={dialog} onCancel={close} aria-labelledby="promo-title" aria-describedby="promo-description"
+    className="m-auto w-[92vw] max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl bg-paper text-ink shadow-2xl backdrop:bg-ink/55">
+    <button type="button" autoFocus onClick={close} aria-label="Tutup promo"
+      className="absolute right-3 top-3 z-10 rounded-full bg-white text-ink p-2.5 shadow-sm"><X size={18} /></button>
+    <button type="button" onClick={go} className="block w-full text-left cursor-pointer break-words focus-visible:outline-offset-[-4px]">
       {popup.imageUrl && <img src={popup.imageUrl} alt="" referrerPolicy="no-referrer"
         onError={e => { e.currentTarget.hidden = true; }} className="w-full max-h-52 object-cover" />}
-      <button type="button" autoFocus onClick={close} aria-label="Tutup promo"
-        className="absolute right-3 top-3 rounded-full bg-white p-2 text-ink shadow-sm"><X className="w-4 h-4" /></button>
-    </div>
-    <div className="space-y-3 p-5 sm:p-6">
-      <div className="flex items-center gap-2 text-xs font-semibold text-cinema-accent"><Megaphone className="w-4 h-4" /> Promo Fixprom</div>
-      <h2 id="promo-popup-title" className="text-xl font-bold">{popup.title}</h2>
-      <p id="promo-popup-description" className="text-sm whitespace-pre-wrap text-ink-secondary">{popup.description}</p>
-      {popup.voucherCode && <p className="text-sm font-mono font-semibold">{popup.voucherCode}</p>}
-      <div className="flex flex-wrap gap-3 pt-1">
-        <button type="button" onClick={go} className="rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white">{popup.buttonText}</button>
-        <button type="button" onClick={close} className="rounded-lg border border-paper-line px-4 py-2.5 text-sm">Nanti saja</button>
-      </div>
-    </div>
+      <span className={'block p-6 ' + (fixed ? 'bg-[#164838] text-white' : 'bg-[#28231e] text-[#fff9ed]')}>
+        <span className={'block text-xs font-bold tracking-widest uppercase mb-5 ' + (fixed ? 'text-[#acf0c6]' : 'text-[#ffba8c]')}>
+          Fixprom / Langganan
+        </span>
+        <span id="promo-title" className={'block font-display font-bold leading-tight ' +
+          (popup.variant === 'percent' ? 'text-4xl sm:text-5xl' : 'text-3xl')}>{popup.title}</span>
+        <span id="promo-description" className="block mt-2 whitespace-pre-wrap">{popup.description}</span>
+      </span>
+      <span className="block px-6 pt-5 space-y-2 text-sm">
+        {popup.terms?.map(line => <span className="block" key={line}>{line}</span>)}
+        {expiry && <span className="block font-medium">Hingga {expiry}&nbsp;WIB</span>}
+        {popup.voucherCode && <span className="flex flex-wrap justify-between gap-2 border-y border-dashed border-ink/30 py-3 !mt-4">
+          Voucher otomatis <strong className="font-mono break-all">{popup.voucherCode}</strong>
+        </span>}
+        <span className={'flex items-center justify-center gap-2 rounded-lg p-3 !mt-5 font-semibold text-white ' +
+          (fixed ? 'bg-[#164838]' : 'bg-ink')}>{popup.buttonText}<ArrowRight size={17} /></span>
+      </span>
+    </button>
+    <button type="button" onClick={close} className="w-full py-4 text-sm font-semibold">Nanti saja</button>
   </dialog>;
 }
-
