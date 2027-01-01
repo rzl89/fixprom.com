@@ -1,3 +1,4 @@
+import { inspectPair, safePair } from '../src/lib/flowstoryboard/prompt-inspector.mjs';
 import { directionBrief } from '../src/lib/flowstoryboard/scene-direction.mjs';
 import { adaptiveCategory } from '../src/lib/flowstoryboard/adaptive-pair.mjs';
 import { resolveEffectivePanelSpec } from '../src/lib/flowstoryboard/adaptive-panel-engine.mjs';
@@ -706,6 +707,20 @@ const workflow = {
   video_json_rules: spec.sections.video_json_rules.replace(/selected in the widget[^.]+/g,'confirmed in chat'),
 };
 
+function inspectorReport(image,video) {
+  const findings = inspectPair(image,video);
+  const summary = findings.filter(x=>!x.safe).concat(findings.filter(x=>x.safe)).slice(0,12)
+    .map(x=>x.path+' — '+x.problem+'. '+x.solution+(x.suggestion && x.suggestion.length<=100 ? ' '+JSON.stringify(x.suggestion) : ''));
+  return {
+    findings,
+    text: findings.length ? [
+      'Periksa JSON • '+findings.length+' temuan. Pertahankan hasil dan jangan panggil generator lagi.',
+      ...summary,
+      'Gunakan pilihan interaktif bawaan jika tersedia, tanpa widget. Jika tidak, tampilkan pilihan bernomor. Tawarkan terapkan saran, edit nilai, abaikan, perbaiki semua yang aman, atau urungkan. Simpan versi asli di percakapan. Sinkronkan bidang terkait dan periksa lagi setelah perubahan.'
+    ].join('\n') : ''
+  };
+}
+
 const naturalVideoDelivery = 'Setelah Video JSON final siap, panggil flowstoryboard_format_video_text dengan JSON video dan gambar final, category_id, mode suara pilihan pengguna, serta characters berisi canon visual setiap tokoh/subjek yang benar-benar ada (nama, peran, appearance, clothing, englishAnchor, subjectKind, referenceSlot bila foto milik tokoh itu; jangan kirim URL atau foto). Untuk miniseri/drama, sertakan series=true dan series_characters yang telah disetujui, episode 1 dahulu; pertahankan canonical wardrobe dan identitas. Tampilkan bagian Character Sheet dari characterSheets.items sebagai blok prompt terpisah per tokoh, termasuk pada kategori affiliate; bila kosong jelaskan tidak ada tokoh/subjek yang perlu lembar referensi. Jangan merender Character Sheet; bila storyboard dirender, jangan memasukkan Character Sheet ke grid storyboard atau mengirim render tambahan. Tampilkan prompt video teks natural lengkap dan prompt terpisah per panel/klip dari hasil tool, tanpa menulis ulang isi, mengganti dialog, atau menghapus CODE BLOCK 1/2. Jika memakai referensi gambar, unggah satu frame bersih per klip (start/end hanya bila model mendukung). Sesuaikan parameter durasi, rasio dan audio pada generator; jangan menganggap semua model mendukungnya.';
 
 function hostGeneration(task, instructions, data) {
@@ -798,6 +813,7 @@ export async function executeTool(toolName, args) {
         video.timeline.length > 40 || JSON.stringify({ video, image, characters:args?.characters, series_characters:args?.series_characters }).length > 200_000 || (args?.characters?.length || 0) > 64 || (args?.series_characters?.length || 0) > 64) {
       return { isError: true, content: [{ type: 'text', text: 'Gunakan Video JSON final berisi 1–40 panel untuk satu proyek/episode; kirim konteks gambar tanpa data berkas atau URL privat.' }] };
     }
+    const inspection = inspectorReport(image,video);
     const result = buildVideoTextExport(video, image, { includeVoiceover: args?.include_voiceover });
     const characterSheets = buildStoryboardCharacterSheets({categoryId:args?.category_id || video?.category_id || image?.category_id,
       characters:args?.characters, seriesCharacters:args?.series_characters, visualStyleLabel:image?.style || video?.style,
@@ -809,9 +825,13 @@ export async function executeTool(toolName, args) {
         ...result.clips.map(clip => 'PANEL ' + clip.panel + (clip.endPanel ? '–' + clip.endPanel : '') + ':\n' + clip.promptText),
         ...(result.editingSpeechText ? ['VOICEOVER UNTUK EDITING (bukan untuk generator):\n' + result.editingSpeechText] : []),
         ...result.warnings,
+        ...(inspection.text ? [inspection.text] : []),
         ...(characterSheets.items.length ? ['CHARACTER SHEET (prompt referensi, bukan panel storyboard; jangan render otomatis):', ...characterSheets.items.map(item=>item.characterName+' — '+item.role+'\n'+item.promptText)] : []),
       ].join('\n\n') }],
-      structuredContent: args?.characters !== undefined || args?.series_characters !== undefined ? {...result, characterSheets} : result,
+      structuredContent: { ...result,
+        ...(args?.characters !== undefined || args?.series_characters !== undefined ? {characterSheets} : {}),
+        ...(inspection.text ? {inspection} : {}),
+      },
     };
   }
 
@@ -847,8 +867,10 @@ export async function executeTool(toolName, args) {
         })
       : null;
 
-    const targetImg = synced ? synced.image_json : args.image_json;
-    const targetVid = synced ? synced.video_json : args.video_json;
+    const original = {image:synced ? synced.image_json : args.image_json,video:synced ? synced.video_json : args.video_json};
+    const inspection = inspectorReport(original.image,original.video);
+    const {image:targetImg,video:targetVid} = shouldCanonicalize && inspection.findings.some(x=>x.safe)
+      ? safePair(original.image,original.video) : original;
     const targetVoiceProfile = args.voice_profile || synced?.voice_profile || undefined;
 
     const r = validateStoryboard({
@@ -906,6 +928,7 @@ export async function executeTool(toolName, args) {
         : r.summary,
       ...(stickmanContinuity ? { stickman_continuity: stickmanContinuity } : {}),
       ...(hasTravelState ? { time_travel_continuity: { ok: !travelStateIssue, issues: travelStateIssue ? [travelStateIssue] : [] } } : {}),
+      inspection,
       auto_canonicalized: shouldCanonicalize,
       voice_profile_applied: targetVoiceProfile || null,
       canonical_image_json: targetImg,
@@ -920,6 +943,7 @@ export async function executeTool(toolName, args) {
           text:
             `### ✅ Laporan Validasi FlowStoryboard-Pro (${displayResult.valid ? 'LOLOS SEMUA' : 'PERLU PERBAIKAN'} — ${displayResult.summary.passed} Lolos, ${displayResult.summary.errors} Gagal, ${displayResult.summary.warnings} Peringatan):\n\n` +
             `\`\`\`json\n${JSON.stringify(hasTravelState ? { ...r, valid: fullResult.valid, summary: fullResult.summary, time_travel_continuity: fullResult.time_travel_continuity } : r, null, 2)}\n\`\`\`\n\n` +
+            (inspection.text ? inspection.text + '\n\n' : '') +
             (adaptive ? 'Pertahankan hasil. Periksa peringatan dan perbaiki struktur secara lokal sebelum ekspor.'
               : shouldCanonicalize
               ? `*(Catatan Kanonis: \`anchor_description\` telah disinkronkan verbatim di seluruh 9 \`panels[].description\`, \`consistency_lock\`, dan 9 \`timeline[].action\`, beserta \`negative_prompt\` lengkap dan \`voice_profile\` otomatis. Gunakan \`canonical_image_json\` dan \`canonical_video_json\` pada \`structuredContent\` sebagai JSON final setelah semua pemeriksaan dinyatakan lolos.)*\n\n`
@@ -1474,6 +1498,7 @@ export async function executeTool(toolName, args) {
       visualStyle: isTimeTravelBlueprint ? { ...styleObj, description: contextualizeWitnessStyle(styleObj.description, { lunar: lunarWitness }) } : styleObj,
       negativePrompts: negatives,
       strictValidatorRules: [
+        directionBrief({gridLayout:imageJsonTemplate.grid_layout},timeline.total_seconds,selectedAspectRatio,args.cameraMode),
         ...(args.formats ? [] : [naturalVideoDelivery]),
         'Copy global_consistency.anchor_description VERBATIM at the start of all 9 image_json.panels[].description entries.',
         'Copy global_consistency.anchor_description VERBATIM into video_json.consistency_lock AND at the start of all 9 video_json.timeline[].action entries.',

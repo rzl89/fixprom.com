@@ -365,7 +365,7 @@ export function timeTravelSpeechProfile(panelSeconds = []) {
   const maxWords = panelWordCaps.reduce((sum, n) => sum + n, 0);
   const targetMin = Math.floor(maxWords * .8);
   const coverage = 'Connected natural Bahasa Indonesia travel-vlog narration, not merely peak reactions. Open with the era/year and place if it fits; later lines explain new visible discoveries and activities in order. Leave brief natural pauses only as appropriate to the event. Off-camera host voice on POV shots; no forced lip-sync.';
-  const label = `Aim for ${targetMin}–${maxWords} words across ${Math.round(seconds)}s when the visit supports that depth. Available spoken panels: ${activePanels.join(', ')}; per-shot word caps: ${panelWordCaps.join(', ')}. Never pad or invent facts; leave genuinely silent shots empty.`;
+  const label = `Aim for ${targetMin}–${maxWords} words across ${Math.round(seconds)}s when the visit supports that depth. Available spoken panels: ${activePanels.join(', ')}; per-shot word caps: ${panelWordCaps.join(', ')}. Compose a short complete sentence for each spoken slot. Check word counts before returning. Never pad or invent facts; leave genuinely silent shots empty.`;
   return {activePanels, panelWordCaps, maxWords, targetMin, endBufferSeconds, coverage, label};
 }
 
@@ -632,7 +632,7 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
             const prefix = preserveSpeakerPrefix ? /^([^:]{1,64}):\s*/.exec(exact)?.[0] || '' : '';
             return prefix + best.trim();
           })()
-        : preserveFullLine
+        : preserveFullLine || (spec.travelSpeechProfile && effectiveCap>0)
         ? sanitizeVoiceoverLine(raw, 100000, { preserveSpeakerPrefix })
         : sanitizeVoiceoverLine(raw, effectiveCap, { preserveSpeakerPrefix, commercial }),
       rawVoiceTag: explicitTag || extracted.voiceTag || '',
@@ -703,6 +703,11 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
     const reserve = spec.peakPanel && idx < spec.peakPanel - 1 && chosenSet.has(spec.peakPanel - 1)
       ? cleaned[spec.peakPanel - 1].effectiveCap : 0;
     const remainingBudget = maxTotalVoWords - runningWords - reserve;
+    if (spec.travelSpeechProfile && entry.effectiveCap>0) {
+      const spoken = stripSpeakerPrefix(entry.line);
+      runningWords += spoken.split(/\s+/).filter(Boolean).length;
+      return entry.line;
+    }
     if (preserveFullLine || spec.commercialCopyProfile) {
       const spokenOnly = stripSpeakerPrefix(entry.line);
       const wordCount = spec.commercialCopyProfile ? speechCost(spokenOnly) : spokenOnly ? spokenOnly.split(/\s+/).filter(Boolean).length : 0;
@@ -728,14 +733,14 @@ export function allocateVoiceoverAcrossPanels(panelCandidates = [], specInput = 
   const priorHighEnergy = allocatedLines.slice(0, Math.max(0, lastIdx)).some((ln, idx) => {
     if (!ln) return false;
     const t = String(cleaned[idx]?.rawVoiceTag || '').toLowerCase();
-    return /breathless|panicked|rushed|urgent|excited/.test(t) || /[!]|\?!/.test(ln);
+    return /breathless|panicked|rushed|urgent/.test(t);
   });
 
   const panelVoiceTags = allocatedLines.map((ln, idx) =>
     normalizeSceneVoiceTag(cleaned[idx]?.rawVoiceTag || '', {
       hasSpeech: Boolean(ln),
       isFinalPanel: idx === lastIdx && finalPanelWordLimit > 0,
-      priorHighEnergy,
+      priorHighEnergy: !spec.travelSpeechProfile && priorHighEnergy && /panicked|rushed|urgent|breathless/i.test(cleaned[idx]?.rawVoiceTag || ""),
     })
   );
 
