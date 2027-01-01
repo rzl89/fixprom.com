@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { PromoPopupManager } from './PromoPopupManager';
 import {
   Tag,
   TicketPercent,
@@ -28,7 +29,7 @@ import {
   type PromoVoucher,
 } from '@/lib/promo-engine.mjs';
 
-type PromoSubTab = 'strikethrough' | 'vouchers' | 'history';
+type PromoSubTab = 'strikethrough' | 'vouchers' | 'history' | 'popup';
 
 interface RedemptionRow {
   id: string;
@@ -306,6 +307,10 @@ export const PromoVoucherManager: React.FC = () => {
             <TicketPercent className="w-3.5 h-3.5" />
             Kode Voucher ({activeVoucherCount} Aktif)
           </button>
+          <button type="button" onClick={() => setSubTab('popup')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer border ${subTab === 'popup' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-[#111115] text-zinc-400 hover:text-white border-white/10'}`}>
+            <Sparkles className="w-3.5 h-3.5" /> Banner Popup
+          </button>
           <button
             type="button"
             onClick={() => setSubTab('history')}
@@ -335,6 +340,8 @@ export const PromoVoucherManager: React.FC = () => {
         <BentoTile className="p-8 bg-[#111115] border-white/10 text-center text-xs text-zinc-400">
           Memuat konfigurasi promo &amp; voucher...
         </BentoTile>
+      ) : subTab === 'popup' ? (
+        <PromoPopupManager vouchers={vouchers} />
       ) : subTab === 'strikethrough' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
