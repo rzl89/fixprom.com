@@ -4,6 +4,7 @@ import { publicCategories, mappedActiveTools, usePublicCatalog } from '@/hooks/u
 import { PROMO_PRODUCT_LABELS, resolveProductPrice, normalizePromoCode, type PromoProductKey } from '@/lib/promo-engine.mjs';
 import { getActivePublicAiImageTools } from '@/lib/ai-image-tools-public';
 import { FREE_TRIAL_DEFAULT_CREDITS, calculateActionCredits } from '@/stores/subscription-store';
+import { promoPath } from '@/lib/guest-promo';
 import { pricingSelection } from '@/lib/creator-flow';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
@@ -69,7 +70,7 @@ export const PricingPage: React.FC = () => {
   const bundleCost = calculateActionCredits('generate_storyboard_bundle').totalCost;
   const proCredits = defaultCreditsForTier('pro');
   const studioCredits = defaultCreditsForTier('studio');
-  const { user, profile, session } = useAuthStore();
+  const { user, profile, session, initialized } = useAuthStore();
   const {
     subscription,
     activeOrder,
@@ -159,7 +160,16 @@ export const PricingPage: React.FC = () => {
     return /^[A-Z0-9_-]{3,40}$/.test(code) ? code : '';
   });
   const quoteId = React.useRef(0);
-  const offer = location.state?.promo;
+  const publicPath = promoPath('/pricing', location.search);
+  const catalogPath = promoPath('/pricing', location.search, '');
+  const requestedCode = publicPath && new URLSearchParams(location.search).get('voucher');
+  const publicOffer = catalog?.subscriptionOffers.find(o => o.voucherCode === requestedCode);
+  const accountOffer = location.state?.promo;
+  const offer = publicPath
+    ? publicOffer && { ...publicOffer, code: publicOffer.voucherCode }
+    : user?.id && accountOffer?.userId === user.id ? accountOffer : null;
+  const needsLogin = !user || user.is_anonymous || !session?.access_token;
+  const loginPath = promoPath('/login', location.search) || '/login';
   const [skipOffer, setSkipOffer] = useState(false);
   const [expired, setExpired] = useState(() => Boolean(offer?.expiresAt && Date.parse(offer.expiresAt) <= Date.now()));
   useEffect(() => {
@@ -173,7 +183,7 @@ export const PricingPage: React.FC = () => {
     checkExpiry();
     return () => clearTimeout(timer);
   }, [offer?.expiresAt]);
-  const offerCode = user?.id && offer?.userId === user.id && !skipOffer &&
+  const offerCode = offer && !skipOffer &&
     /^[A-Z0-9_-]{3,40}$/.test(offer.code) && Array.isArray(offer.products) && !expired ? offer.code as string : '';
   const eligible = (tier: string) => Boolean(offerCode && offer.products.includes(tier + '_' + billingCycle));
   const [autoFailed, setAutoFailed] = useState(false);
@@ -339,6 +349,10 @@ export const PricingPage: React.FC = () => {
   };
 
   const handleSelectPlan = (tier: PlanTier) => {
+    if (publicOffer && eligible(tier) && needsLogin) {
+      navigate(promoPath('/login', location.search, tier) || '/login');
+      return;
+    }
     setSelectedTopUp(null);
     const resolved = tier === 'studio'
       ? billingCycle === 'yearly' ? studioYearlyResolved : studioMonthlyResolved
@@ -479,6 +493,18 @@ export const PricingPage: React.FC = () => {
       if (requestId === quoteId.current) setIsCheckingVoucher(false);
     }
   };
+
+  // After authentication, request a fresh quote only. Payment still requires confirmation.
+  const resumed = React.useRef('');
+  const resumePlan = React.useEffectEvent((tier: PlanTier) => handleSelectPlan(tier));
+  const canResume = Boolean(initialized && !needsLogin && publicOffer && catalog?.pricing &&
+    plan && eligible(plan) && cycle === billingCycle && !isCheckoutOpen);
+  useEffect(() => {
+    if (!canResume || (plan !== 'pro' && plan !== 'studio') || !publicPath || resumed.current === publicPath) return;
+    resumed.current = publicPath;
+    resumePlan(plan);
+    navigate(catalogPath || '/pricing', { replace: true });
+  }, [canResume, plan, publicPath, catalogPath, navigate]);
 
   const handleRemoveVoucher = () => {
     setAutoFailed(false);
@@ -624,7 +650,7 @@ export const PricingPage: React.FC = () => {
             <Button
               variant="ink"
               size="sm"
-              onClick={() => navigate(user ? '/studio' : '/login')}
+              onClick={() => navigate(user ? '/studio' : loginPath)}
               icon={user ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
             >
               {user ? t('Kembali ke Studio', 'Back to Studio') : t('Masuk ke Studio', 'Sign In')}
@@ -691,11 +717,13 @@ export const PricingPage: React.FC = () => {
         ))}
 
         {/* Active Public Promo Banner (controlled real-time from Admin Panel) */}
-        {expired && offer?.userId === user?.id ? (
-          <p role="status" className="rounded-xl border border-paper-line p-4 text-sm">{t('Masa promo telah selesai. Periksa harga paket terbaru.', 'This offer has ended. Review current prices.')}</p>
+        {(expired || (publicPath && !publicOffer)) ? (
+          <p role="status" className="rounded-xl border border-paper-line p-4 text-sm">{t('Promo tidak tersedia lagi. Periksa harga paket terbaru.', 'This offer has ended. Review current prices.')}</p>
         ) : offerCode ? (
           <div className="rounded-xl border border-[#a1c8b4] bg-[#ebf5f0] p-4 text-sm text-[#164838]">
-            <strong>{offerCode} · {t('Voucher otomatis saat memilih paket', 'Automatically applied at checkout')}</strong>
+            <strong>{offerCode} · {needsLogin
+              ? t('Pilih paket yang sesuai, lalu masuk untuk memeriksa voucher.', 'Select an eligible plan, then sign in to verify the voucher.')
+              : t('Voucher otomatis saat memilih paket', 'Automatically applied at checkout')}</strong>
             <p className="mt-1">{offer.products.map((k: PromoProductKey) => PROMO_PRODUCT_LABELS[k]).join(' · ')}</p>
           </div>
         ) : promoBanners.length > 0 && (
@@ -881,7 +909,7 @@ export const PricingPage: React.FC = () => {
             <Button
               variant={isTrialActive ? 'ink' : 'editorial-secondary'}
               disabled={isPaidActive || (!isTrialActive && Boolean(user))}
-              onClick={() => navigate(user ? '/studio' : '/signup')}
+              onClick={() => navigate(user ? '/studio' : promoPath('/signup', location.search) || '/signup')}
               className="w-full"
             >
               {isPaidActive
@@ -1430,7 +1458,7 @@ export const PricingPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
-                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to="/login">Masuk untuk memakai voucher</NavLink>}
+                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to={loginPath}>Masuk untuk memakai voucher</NavLink>}
                     {voucherError && (
                       <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
                     )}
@@ -1597,7 +1625,7 @@ export const PricingPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
-                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to="/login">Masuk untuk memakai voucher</NavLink>}
+                    {(!user || user.is_anonymous) && <NavLink className="underline text-xs" to={loginPath}>Masuk untuk memakai voucher</NavLink>}
                     {voucherError && (
                       <p className="text-[11px] text-[#B91C1C] font-medium">{voucherError}</p>
                     )}

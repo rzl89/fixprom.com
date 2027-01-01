@@ -1,3 +1,4 @@
+import { promoPath } from '@/lib/guest-promo';
 import React, { useState, useEffect } from 'react';
 import { NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -52,7 +53,8 @@ export const LoginPage: React.FC = () => {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const isBusy = loading || submitting || Boolean(user);
 
-  const destination = resolvePostLoginDestination((location.state as any)?.from?.pathname);
+  const promoDestination = promoPath('/pricing', location.search);
+  const destination = promoDestination || resolvePostLoginDestination((location.state as any)?.from?.pathname);
 
   // Warm above-the-fold /studio category thumbnails in idle background while user types credentials
   useEffect(() => {
@@ -172,7 +174,7 @@ export const LoginPage: React.FC = () => {
           <div className="text-center space-y-3">
             <FixpromLogo className="w-10 h-10 mx-auto" />
             <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+            <p className="text-xs text-ink-secondary">{promoDestination ? 'Memuat pilihan paket…' : 'Memuat ruang kerja studio...'}</p>
           </div>
         </div>
         <Navigate to={destination} replace />
@@ -186,7 +188,7 @@ export const LoginPage: React.FC = () => {
         <div className="text-center space-y-3">
           <FixpromLogo className="w-10 h-10 mx-auto" />
           <div className="w-6 h-6 border-2 border-cinema-accent/25 border-t-cinema-accent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-ink-secondary">Memuat ruang kerja studio...</p>
+          <p className="text-xs text-ink-secondary">{promoDestination ? 'Memuat pilihan paket…' : 'Memuat ruang kerja studio...'}</p>
         </div>
       </div>
     );
@@ -208,12 +210,12 @@ export const LoginPage: React.FC = () => {
           </NavLink>
           <div className="pt-2">
             <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
-              Masuk ke Studio
+              {promoDestination ? 'Masuk untuk menggunakan voucher' : 'Masuk ke Studio'}
             </h1>
             <p className="text-xs text-ink-secondary mt-1">
               Belum punya akun?{' '}
               <NavLink
-                to="/signup"
+                to={promoPath('/signup', location.search) || '/signup'}
                 className="text-cinema-accent hover:text-[#96490D] font-semibold transition-colors"
               >
                 Daftar gratis
@@ -342,7 +344,7 @@ export const LoginPage: React.FC = () => {
               icon={<LogIn className="w-4 h-4" />}
               className="w-full"
             >
-              Masuk ke Studio
+              {promoDestination ? 'Masuk untuk menggunakan voucher' : 'Masuk ke Studio'}
             </Button>
           </form>
         </div>

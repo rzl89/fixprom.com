@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
+import { showGuestPromo } from '@/lib/guest-promo';
 import type { PublicPromoPopup } from '@/lib/promo-popup.mjs';
 
 const nextCheck = new Map<string, number>();
@@ -16,14 +17,21 @@ function post(token: string, data: object) {
   });
 }
 
-export function PromoPopupHost() {
+export function PromoPopupHost({ guestOffer }: { guestOffer?: PublicPromoPopup }) {
+  const initialized = useAuthStore(s => s.initialized);
   const user = useAuthStore(s => s.user);
   const token = useAuthStore(s => s.session?.access_token);
-  if (!user || !token || user.is_anonymous) return null;
-  return <AccountPopup key={user.id} userId={user.id} token={token} />;
+  if (!initialized) return null;
+  if (!user || user.is_anonymous) {
+    return guestOffer ? <PopupController key={guestOffer.campaignId} guestOffer={guestOffer} /> : null;
+  }
+  if (!token) return null;
+  return <PopupController key={user.id} userId={user.id} token={token} />;
 }
 
-function AccountPopup({ userId, token }: { userId: string; token: string }) {
+function PopupController({ userId = '', token = '', guestOffer }: {
+  userId?: string; token?: string; guestOffer?: PublicPromoPopup;
+}) {
   const navigate = useNavigate();
   const [popup, setPopup] = useState<PublicPromoPopup | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +42,11 @@ function AccountPopup({ userId, token }: { userId: string; token: string }) {
       if (!live) return;
       if (document.hidden) return;
       if (!idle()) { timer = window.setTimeout(check, 3000); return; }
-      if ((nextCheck.get(userId) || 0) > Date.now()) return;
+      if (guestOffer) {
+        if (!isExpired(guestOffer)) setPopup(guestOffer);
+        return;
+      }
+      if (!token || (nextCheck.get(userId) || 0) > Date.now()) return;
       try {
         const status = await fetch('/api/admin-users?action=get_promo_popup_status', { credentials: 'omit' });
         if (!status.ok || !(await status.json()).available || !live || !idle()) return;
@@ -56,16 +68,27 @@ function AccountPopup({ userId, token }: { userId: string; token: string }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
     };
-  }, [userId, token]);
+  }, [userId, token, guestOffer]);
 
   useEffect(() => {
     const el = dialog.current;
     if (!popup || !el) return;
-    el.showModal();
-    void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'view' }).catch(() => {});
+    let live = true;
+    if (!token) {
+      const tryOpen = () => {
+        if (!live) return;
+        if (!idle() || isExpired(popup) || !showGuestPromo(popup.voucherCode, () => el.showModal())) setPopup(null);
+      };
+      if (navigator.locks) {
+        void navigator.locks.request('fixprom:guest-promo', tryOpen).catch(() => { if (live) setPopup(null); });
+      } else tryOpen();
+    } else {
+      el.showModal();
+      void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'view' }).catch(() => {});
+    }
     const remaining = Date.parse(popup.expiresAt) - Date.now();
     const timer = window.setTimeout(() => setPopup(null), Math.min(remaining || 3600000, 3600000));
-    return () => { clearTimeout(timer); el.close(); };
+    return () => { live = false; clearTimeout(timer); el.close(); };
   }, [popup, token]);
 
   if (!popup) return null;
@@ -73,13 +96,18 @@ function AccountPopup({ userId, token }: { userId: string; token: string }) {
   const go = () => {
     close();
     if (isExpired(popup)) return;
-    void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'click' }).catch(() => {});
+    if (token) void post(token, { action: 'promo_popup_event', campaignId: popup.campaignId, event: 'click' }).catch(() => {});
     const products = popup.products || [];
     const billing = products.some(k => k.endsWith('_monthly')) ? 'monthly' : 'yearly';
     const params = new URLSearchParams();
     if (popup.voucherCode) {
       params.set('voucher', popup.voucherCode);
       params.set('billing', billing);
+    }
+    if (!token) {
+      params.set('promo', '1');
+      navigate({ pathname: '/pricing', search: params.toString() });
+      return;
     }
     navigate({ pathname: '/pricing', search: params.toString() }, {
       state: { promo: { products, code: popup.voucherCode, userId, expiresAt: popup.expiresAt } },
@@ -108,8 +136,9 @@ function AccountPopup({ userId, token }: { userId: string; token: string }) {
         {popup.terms?.map(line => <span className="block" key={line}>{line}</span>)}
         {expiry && <span className="block font-medium">Hingga {expiry}&nbsp;WIB</span>}
         {popup.voucherCode && <span className="flex flex-wrap justify-between gap-2 border-y border-dashed border-ink/30 py-3 !mt-4">
-          Voucher otomatis <strong className="font-mono break-all">{popup.voucherCode}</strong>
+          {!token ? 'Kode voucher' : 'Voucher otomatis'} <strong className="font-mono break-all">{popup.voucherCode}</strong>
         </span>}
+        {!token && <span className="block">Pilih paket, lalu masuk untuk memeriksa voucher.</span>}
         <span className={'flex items-center justify-center gap-2 rounded-lg p-3 !mt-5 font-semibold text-white ' +
           (fixed ? 'bg-[#164838]' : 'bg-ink')}>{popup.buttonText}<ArrowRight size={17} /></span>
       </span>
