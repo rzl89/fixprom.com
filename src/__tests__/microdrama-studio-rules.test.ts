@@ -83,7 +83,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
 
     expect(micro.creativeFramework).toContain('SHORT DRAMA STUDIO — ABSOLUTE CREATIVE SOURCE OF TRUTH FOR MICRODRAMA');
     expect(micro.creativeFramework).toContain('EVERYTHING ON THE SURFACE');
-    expect(micro.creativeFramework).toContain('THE OPENING IS AN EVENT');
+    expect(micro.creativeFramework).toContain('THE OPENING IS A VISIBLE EVENT');
     expect(micro.creativeFramework).toContain('NO CONFLICT, NO DRAMA');
     expect(micro.creativeFramework).toContain('HONEST TWIST');
     expect(micro.creativeFramework).toContain('SHOW THE STAKES');
@@ -224,7 +224,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(mid).not.toContain('one to four short sentences');
     expect(mid).toContain('Two to four people speak');
     expect(mid).toContain('One location per episode; two is the limit');
-    expect(mid).toContain('No establishing shot. The episode opens on:');
+    expect(mid).toContain('Panel 1 `englishAction` shows the opening event itself');
     expect(mid).toContain('THIS EPISODE IS NOT THE END');
     expect(mid).not.toContain('CATHARTIC');
     expect(mid).not.toContain('POLARIZING MORAL DILEMMA');
@@ -353,7 +353,7 @@ describe('Short Drama Studio rules — exclusive microdrama source of truth', ()
     expect(script.text.startsWith('KUNCI BESI\nEPISODE 1: Kunci di Bawah Potret')).toBe(true);
     expect(script.text).toContain('Vertical 9:16. About 60 seconds. One place.');
     expect(script.text).toContain('27 — Vertical Microdrama Realism. Indonesia.');
-    expect(script.text).toContain('No establishing shot. The episode opens on: Victor melempar kopor');
+    expect(script.text).toContain('The episode opens on: Victor melempar kopor');
     expect(script.text).toContain('CHARACTERS\nNORA, 27.');
     expect(script.text).toContain('VICTOR, 34.');
     expect(script.text).toContain('SCENE 1. KANTOR PEMILIK HOTEL TUA. SIANG.');

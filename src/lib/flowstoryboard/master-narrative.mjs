@@ -1,3 +1,4 @@
+import { MICRODRAMA_VISUAL_OPENING } from './microdrama-visual-opening.mjs';
 import { sceneDetails } from './scene-direction.mjs';
 import { getMicrodramaDialogueBudget } from './microdrama-studio-rules.mjs';
 import { shotCost, visualAction } from './drama-continuity.mjs';
@@ -5,6 +6,8 @@ import { DRAMA_TEXT_RULE } from './drama-text.mjs';
 export const masterNarrative = `# MASTER NARRATIVE SYSTEM — MICRODRAMA
 
 ${DRAMA_TEXT_RULE}
+
+${MICRODRAMA_VISUAL_OPENING}
 
 Pisahkan ciri setiap tokoh dalam englishAnchor masing-masing. Ikuti referensi untuk wajah, rambut, bentuk, proporsi, kostum, aksesori, warna dan material yang tersedia. Catat perubahan yang diminta dalam state. Jaga arah pandang, posisi, cahaya, kepemilikan dan kondisi benda antarmomen. Salin tulisan pada benda persis dari sumber ke action dan englishAction tanpa diterjemahkan. Tampilkan daftar tanpa mengarang isinya. Jaga ejaan, angka dan kapitalisasi saat teks muncul lagi. Pertahankan semua dialog yang ditentukan persis dan urut. Hanya line yang terdengar, semua arahan terpisah. Gunakan pauseSeconds untuk jeda yang perlu dipertahankan.
 
