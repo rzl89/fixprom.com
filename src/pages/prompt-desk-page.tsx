@@ -955,7 +955,7 @@ export const PromptDeskPage: React.FC = () => {
           ...rawMasterImageJson,
           panels: rawMasterImageJson.panels.map((p: any, idx: number) => ({
             ...p,
-            time_hint: `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / 8).toFixed(1)}s`,
+            time_hint: currentProject.categoryId === 'microdrama' && p.time_hint ? p.time_hint : `${(timelineSpec.panelSeconds[idx] ?? expectedDurationSec / panelCount).toFixed(1)}s`,
           })),
         }
       : rawMasterImageJson;
@@ -994,7 +994,7 @@ export const PromptDeskPage: React.FC = () => {
   }, [currentProject?.id, expectedDurationSec, needsDurationHeal]);
 
   const validationReport: StoryboardValidationReport =
-    currentProject && !needsDurationHeal && currentProject.storyboardValidationReport
+    currentProject && !review.canUndo && !needsDurationHeal && currentProject.storyboardValidationReport
       ? currentProject.storyboardValidationReport
       : currentProject
       ? validateStoryboardPackage(masterImageJson, masterVideoJson)
@@ -2254,13 +2254,11 @@ export const PromptDeskPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Badge variant="amber">CODE BLOCK 1</Badge>
                   <h3 className="font-display text-base font-bold text-ink">
-                    {isPlaybookFormat ? '8-Panel Storyboard Contact Sheet (2×4 Grid)' : '9-Panel Storyboard Grid Image Prompt'}
+                    Storyboard · {masterImageJson.panels?.length || panelCount} panel
                   </h3>
                 </div>
                 <p className="text-xs text-ink-secondary mt-1">
-                  {isPlaybookFormat
-                    ? 'Storyboard contact sheet 2×4 grid (8 panel visual murni) untuk Midjourney, Flux, Imagen, atau Ideogram. Bersih tanpa banner header agar hasil video jernih dan panel berurutan rapi tanpa panel hilang.'
-                    : 'Prompt gambar tunggal dengan tata letak 3x3 contact sheet bernomor 1–9 dan gutter putih bersih untuk Google Flow, Midjourney, Flux, atau Ideogram.'}
+                  {masterImageJson.grid_layout?.columns} kolom × {masterImageJson.grid_layout?.rows} baris · Rasio per panel {masterImageJson.aspect_ratio}
                 </p>
               </div>
 
@@ -2423,9 +2421,7 @@ export const PromptDeskPage: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs text-ink-secondary mt-1">
-                  {isPlaybookFormat
-                    ? `Prompt Image-to-Video presisi ${videoDuration} detik dengan 8 timeline shots (${timelineSpec.sliceSummaryLabel}), transisi mulus, narasi VO proporsional, dan audio rule untuk ${(masterVideoJson as any)?.model_target || 'AI video generator'}.`
-                    : `Prompt Image-to-Video presisi ${videoDuration} detik dengan timeline per panel (${timelineSpec.sliceSummaryLabel}), transisi mulus, dan audio/VO rule untuk Google Flow (Omni Flash).`}
+                  {masterVideoJson.timeline?.length || 0} klip · {videoDuration} detik · {targetModelName}
                 </p>
               </div>
 
@@ -2999,7 +2995,7 @@ export const PromptDeskPage: React.FC = () => {
               <div className="space-y-2.5 text-xs">
                 {[
                   {
-                    label: `Durasi total video tepat ${videoDuration}.0s (${timelineSpec.sliceSummaryLabel}):`,
+                    label: `Durasi total video ${videoDuration}s (${timelineSpec.sliceSummaryLabel}):`,
                     ok: validationReport.timingTotal10s !== false,
                   },
                   {
@@ -3016,13 +3012,13 @@ export const PromptDeskPage: React.FC = () => {
                   },
                   {
                     label: isPlaybookFormat
-                      ? 'Format visual murni 2×4 grid (bebas banner teks luar):'
+                      ? 'Format visual sesuai tata letak panel:'
                       : 'On-screen text minimal (≤ 3 penempatan, 3–6 kata):',
                     ok: validationReport.onScreenTextRuleCompliant !== false,
                   },
                   {
                     label: isPlaybookFormat
-                      ? `Voiceover 8 baris (≤ ${timelineSpec.perPanelWordLimit} kata/panel, proporsional ${videoDuration}s):`
+                      ? `Narasi (≤ ${timelineSpec.perPanelWordLimit} kata/panel, proporsional ${videoDuration}s):`
                       : `Voiceover light (~50% durasi ${videoDuration}s, ≤ ${timelineSpec.commercialMaxWords} kata total):`,
                     ok: validationReport.voiceoverRuleCompliant !== false,
                   },

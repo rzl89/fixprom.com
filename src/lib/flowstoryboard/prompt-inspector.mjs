@@ -25,6 +25,8 @@ export function inspectPair(image,video) {
     const duplicate=sentences.find((s,i)=>s.length>40 && sentences[i-1]===s)
     if(duplicate) add(path,'Instruksi berulang','Hapus pengulangan jika tidak disengaja.',text.replace(duplicate+' '+duplicate,duplicate))
   }
+  if(panels.length && Number.isInteger(image?.grid_layout?.total_panels) && image.grid_layout.total_panels!==panels.length)
+    add('image.grid_layout.total_panels','Jumlah panel berbeda dari metadata','Periksa jumlah baris dan kolom sebelum menyesuaikan jumlah panel.',String(panels.length))
   if(panels.length && clips.length && panels.length!==clips.length)
     add('video.timeline','Jumlah klip dan panel berbeda','Periksa klip yang digabung atau hilang sebelum ekspor.')
   if(image?.aspect_ratio && video?.aspect_ratio && image.aspect_ratio!==video.aspect_ratio)
@@ -55,6 +57,9 @@ export function inspectPair(image,video) {
   clips.forEach((c,i)=>{
     const base='video.timeline['+i+'].'
     const [a,b]=range(c?.time)||[]
+    const hint=str(panels[i]?.time_hint)
+    if(/^\d+(?:\.\d+)?s$/.test(hint) && b>a && Math.abs(parseFloat(hint)-(b-a))>.01)
+      add('image.panels['+i+'].time_hint','Durasi panel berbeda dari video','Ikuti rentang klip jika waktunya benar.',Number((b-a).toFixed(6))+'s')
     const shots=list(c?.shots)
     shots.forEach((shot,j)=>{
       const dialogue=list(shot?.dialogue)
@@ -157,6 +162,11 @@ export function editPair(pair,issue,input) {
     const start=target.description.indexOf(newValue+' (')
     const stop=target.description.indexOf('). Subject:',start)
     if(start>=0 && stop>start && target.camera) target.description=target.description.slice(0,start)+newValue+' ('+target.camera+target.description.slice(stop)
+  }
+  if(key==='action'){
+    const clip=clips.indexOf(target)
+    const p=image?.panels?.[clip]
+    if(p?.action===value) p.action=newValue
   }
   if(key==='start'){
     const i=Number(keys[2])
