@@ -1,5 +1,6 @@
 import { deliveryRequest } from '../src/lib/flowstoryboard/studio-delivery.mjs';
 import { fitDrama, fitScenes } from '../src/lib/flowstoryboard/delivery.mjs';
+import { directionBrief } from '../src/lib/flowstoryboard/scene-direction.mjs';
 import { episodeWriter, storyboard } from '../src/lib/flowstoryboard/master-narrative.mjs';
 import { connectScript } from '../src/lib/flowstoryboard/drama-output.mjs';
 import { affiliateDirection, affiliateExclusions, mirrorInstructions } from '../src/lib/flowstoryboard/affiliate-video.mjs';
@@ -2619,7 +2620,10 @@ Generate EXACTLY ${slotCount} uniquely distinct video ${slotCount === 1 ? 'idea'
           ? `\n\n${buildTemplateVariationDirective(ideaCatId, serverTemplateItem, makeVariationSeed())}`
           : '';
 
-      const userPrompt = `Develop complete production package strictly aligned with user-selected parameters:${serverTemplateVariationBlock}
+      const sceneBrief = directionBrief(storyPanelSpec,totalSec,targetAspectRatio,
+        isMicrodramaStory ? 'cinematic_third_person' : resolvedStoryCameraMode);
+      const userPrompt = `${sceneBrief}
+Develop complete production package strictly aligned with user-selected parameters:${serverTemplateVariationBlock}
 === USER PRODUCTION PARAMETERS ===
 - Category: ${idea.categoryId || 'General'}${resolvedStorySubcatName ? `\n- Selected Specific Theme / Subcategory: ${resolvedStorySubcatName}${resolvedStorySubcatDesc ? ` (${resolvedStorySubcatDesc})` : ''}` : ''}
 - Storyboard Format: ${storyPanelSpec.badgeEn} (EXACTLY ${expectedPanelCount} ${expectedPanelCount === 1 ? 'Master Scene' : 'Sequential Panels'})
@@ -2706,7 +2710,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
         };
         const text=JSON.stringify(context);
         const response=await callOpenAI([
-          {role:'system',content:episodeWriter(totalSec, targetAspectRatio) + fidelity},
+          {role:'system',content:episodeWriter(totalSec, targetAspectRatio) + '\n' + sceneBrief + fidelity},
           {role:'user',content:visionImageParts.length?[{type:'text',text},...visionImageParts]:text},
         ],temperature,'',{phase:'text',hasVisionImages:!!visionImageParts.length,totalBudgetMs:235000});
         modelUsed=response.modelUsed;
@@ -2807,6 +2811,7 @@ CRITICAL STORY FIDELITY: Adapt the setting, conflict, story beats, and ending se
       };
       const parsed = compileDraft(rawParsed);
       if (isMicrodramaStory) connectScript(parsed,rawParsed);
+      if (parsed.directionWarnings?.length) storyWarnings.push(...parsed.directionWarnings);
 
       if (fidelity) {
         parsed.fidelityWarnings = reviewScenes(parsed, sourceText, narrationPlan, timelineSpec.panelSeconds);

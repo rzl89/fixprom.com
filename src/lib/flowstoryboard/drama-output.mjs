@@ -1,3 +1,4 @@
+import { cameraFields, sheetRatio, directionIssues } from './scene-direction.mjs';
 import { dramaGrid } from './drama-grid.mjs';
 import { dramaIdentity, dramaLock, shotDirection, visualAction } from './drama-continuity.mjs';
 import { panelRange, validateDrama } from './drama-validation.mjs';
@@ -106,6 +107,7 @@ export function dramaImage(image, scenes, characters) {
   const grid = dramaGrid(image.panels.length, image.aspect_ratio || '9:16');
   const previous = image.global_consistency?.anchor_description;
   const lock = dramaLock(characters, previous);
+  const inWorld = [];
   const panels = image.panels.map((panel, i) => {
     const beats = scenes[i]?.beats;
     if (!beats?.length) return panel;
@@ -128,17 +130,36 @@ export function dramaImage(image, scenes, characters) {
       }
     }
     description = description.trim() + ' ' + DRAMA_TEXT_RULE;
+    const camera = cameraFields(beats[0].camera);
+    if (camera && panel.shot_type) {
+      const start = description.indexOf(panel.shot_type + ' (');
+      const end = description.indexOf('). Subject:',start);
+      if (start >= 0 && end > start) description = description.slice(0,start) + camera.shot + ' (' + camera.movement + description.slice(end);
+    }
+    for (const beat of beats) {
+      if (text(beat.inWorldText)) inWorld.push({panel:i+1,text:text(beat.inWorldText)});
+    }
     const duration = beats.at(-1).end - beats[0].start;
     return { ...panel, action, description:description.trim(),
-      ...(beats[0].camera ? { camera: beats[0].camera } : {}),
+      ...(beats[0].camera ? { camera: beats[0].camera, shot_type:camera?.shot || panel.shot_type } : {}),
       ...(Number.isFinite(duration) ? { time_hint: Number(duration.toFixed(6)) + 's' } : {}) };
   });
+  const refs = [...(image.ingredients_references || [])];
+  for (const [i,ch] of (characters || []).entries()) {
+    const id = 'REF_CHARACTER_' + String(i+1).padStart(2,'0');
+    const used = scenes.flatMap((s,j) => s.beats?.some(b => b.visibleCharacters?.includes(ch.name)) ? [j+1] : []);
+    if (!used.length) continue;
+    const old = refs.findIndex(r => r.id === id);
+    refs[old < 0 ? refs.length : old] = { ...refs[old], id, used_in_panels:used };
+  }
   return { ...image, panels, task:grid.task,
+    ...(inWorld.length ? {in_world_text:inWorld} : {}),
+    panel_aspect_ratio:image.aspect_ratio, canvas_aspect_ratio:sheetRatio(image.aspect_ratio,grid.columns,grid.rows),
     grid_layout:{ ...image.grid_layout, total_panels:panels.length, columns:grid.columns, rows:grid.rows,
       reading_order:'left to right, top to bottom', panel_numbers:'none', panel_borders:panels.length > 1 ? 'thin white gutters' : 'none' },
     negative_prompt:dramaTextNegative('microdrama', image.negative_prompt),
     global_consistency: { ...image.global_consistency, anchor_description:lock },
-    ingredients_references:image.ingredients_references?.map(ref => {
+    ingredients_references:refs.map(ref => {
       const index = Number(/^REF_CHARACTER_(\d+)$/.exec(ref.id)?.[1]) - 1;
       return characters?.[index] ? { ...ref, description:dramaIdentity(characters[index], index) } : ref;
     }) };
@@ -157,6 +178,10 @@ export function connectScript(pkg,draft){
   const characters = pkg.characters || draft.characters || [];
   pkg.imagePromptJson = dramaImage(pkg.imagePromptJson, pkg.scenes, characters);
   pkg.videoPromptJson = dramaVideo(pkg.videoPromptJson, pkg.scenes, characters);
+  const issues = directionIssues(pkg.imagePromptJson);
+  if (issues.length) pkg.directionWarnings = issues;
+  if (pkg.imagePromptJson.in_world_text) pkg.videoPromptJson.in_world_text = pkg.imagePromptJson.in_world_text;
+  pkg.videoPromptJson.ingredients_references = pkg.imagePromptJson.ingredients_references.map(r=>r.id);
   const report = validateDrama(pkg.videoPromptJson, pkg.scenes, characters);
   pkg.validationReport = { ...pkg.validationReport, timingTotal10s:report.timelineValid,
     voiceoverRuleCompliant:report.timing, microdramaDialogueRuleCompliant:report.dialogueValid,

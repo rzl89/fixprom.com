@@ -1,3 +1,6 @@
+import { directionBrief } from '../src/lib/flowstoryboard/scene-direction.mjs';
+import { adaptiveCategory } from '../src/lib/flowstoryboard/adaptive-pair.mjs';
+import { resolveEffectivePanelSpec } from '../src/lib/flowstoryboard/adaptive-panel-engine.mjs';
 import { buildStoryboardCharacterSheets } from '../src/lib/flowstoryboard/character-sheet-export.mjs';
 import { buildVideoTextExport } from '../src/lib/flowstoryboard/video-text-export.mjs';
 import { DRAMA_TEXT_RULE } from '../src/lib/flowstoryboard/drama-text.mjs';
@@ -265,13 +268,13 @@ const TOOLS = [
   // 5. Tool Validator Deterministik (+ Auto-Canonicalizer)
   {
     name: 'flowstoryboard_validate',
-    description: 'Validator deterministik & sinkronisator kanonis untuk pasangan Image JSON (9 panel) + Video JSON (5s/10s/15s/30s/60s). Memeriksa kepatuhan struktur, menyinkronkan anchor_description verbatim ke seluruh 9 panels[].description + consistency_lock + 9 timeline[].action, memverifikasi negative_prompt lengkap, serta menurunkan voice_profile otomatis dari karakter.',
+    description: 'Validasi pasangan storyboard sesuai kategori, jumlah panel dan durasi. Pertahankan hasil saat ada peringatan kreatif. Jangan panggil ulang generator.',
     inputSchema: {
       type: 'object',
       properties: {
         image_json: {
           type: 'object',
-          description: 'Objek Image JSON 9-panel lengkap',
+          description: 'Objek Image JSON lengkap',
         },
         video_json: {
           type: 'object',
@@ -329,7 +332,7 @@ const TOOLS = [
         auto_canonicalize: {
           type: 'boolean',
           default: true,
-          description: 'Default true: otomatis menyinkronkan anchor_description verbatim ke 9 panels[].description + consistency_lock + 9 timeline[].action serta melengkapi klausa negative_prompt & voice_profile.',
+          description: 'Sinkronkan metadata yang aman tanpa mengganti jumlah panel.',
         },
         panel_durations: {
           type: 'array',
@@ -817,7 +820,8 @@ export async function executeTool(toolName, args) {
     const preset = args.duration_preset || (args.video_json?.duration_seconds + 's');
     const travelSpec = args.category_id === 'time-travel' && travelDurations.includes(preset) && !args.panel_durations
       ? buildPanelTimelineSpec(preset,9,'time-travel') : null;
-    const durations = args.panel_durations || travelSpec?.panelSeconds || DURATION_PRESETS[args.duration_preset];
+    const adaptive = adaptiveCategory(args.image_json,args.video_json,args.category_id);
+    const durations = args.panel_durations || (adaptive ? undefined : travelSpec?.panelSeconds || DURATION_PRESETS[args.duration_preset]);
     const baseCommercialTimeline = isCommercialCategory(args.category_id) && durations && buildTimeline(durations);
     const copyProfile = baseCommercialTimeline?.ok ? commercialSpeechProfile(args.category_id, durations) : null;
     const windows =
@@ -916,7 +920,8 @@ export async function executeTool(toolName, args) {
           text:
             `### ✅ Laporan Validasi FlowStoryboard-Pro (${displayResult.valid ? 'LOLOS SEMUA' : 'PERLU PERBAIKAN'} — ${displayResult.summary.passed} Lolos, ${displayResult.summary.errors} Gagal, ${displayResult.summary.warnings} Peringatan):\n\n` +
             `\`\`\`json\n${JSON.stringify(hasTravelState ? { ...r, valid: fullResult.valid, summary: fullResult.summary, time_travel_continuity: fullResult.time_travel_continuity } : r, null, 2)}\n\`\`\`\n\n` +
-            (shouldCanonicalize
+            (adaptive ? 'Pertahankan hasil. Periksa peringatan dan perbaiki struktur secara lokal sebelum ekspor.'
+              : shouldCanonicalize
               ? `*(Catatan Kanonis: \`anchor_description\` telah disinkronkan verbatim di seluruh 9 \`panels[].description\`, \`consistency_lock\`, dan 9 \`timeline[].action\`, beserta \`negative_prompt\` lengkap dan \`voice_profile\` otomatis. Gunakan \`canonical_image_json\` dan \`canonical_video_json\` pada \`structuredContent\` sebagai JSON final setelah semua pemeriksaan dinyatakan lolos.)*\n\n`
               : '') +
             `*${r.disclaimer || 'Validasi struktur prompt dan konsistensi internal selesai.'}*`,
@@ -1181,7 +1186,11 @@ export async function executeTool(toolName, args) {
     const durations = travelSpec?.panelSeconds || DURATION_PRESETS[durKey] || DURATION_PRESETS['15s'];
     const baseCommercialTimeline = isCommercialCategory(args?.categoryId) ? buildTimeline(durations) : null;
     const copyProfile = baseCommercialTimeline?.ok ? commercialSpeechProfile(args.categoryId, durations) : null;
-    const timeline = buildTimeline(
+    const drama = args?.categoryId === 'microdrama'
+      ? buildPanelTimelineSpec(durKey,8,'microdrama') : null;
+    const timeline = drama ? {
+      ok:true, slots:drama.slots, total_seconds:drama.totalSeconds, panel_durations:drama.panelSeconds, voiceover_windows:[],
+    } : buildTimeline(
       durations,
       travelSpec
         ? travelSpec.recommendedSpokenPanels.map((p) => travelSpec.slots[p - 1])
@@ -1533,6 +1542,26 @@ export async function executeTool(toolName, args) {
         video_json: isAd ? commercialVideo(videoJsonTemplate) : videoJsonTemplate,
       },
     };
+    if (drama) {
+      const layout = resolveEffectivePanelSpec({categoryId:'microdrama',explicitPanelCount:drama.panelCount,
+        duration:durKey,aspectRatio:selectedAspectRatio});
+      Object.assign(imageJsonTemplate,{category_id:'microdrama',task:layout.taskDescription,
+        grid_layout:layout.gridLayout,panels:imageJsonTemplate.panels.slice(0,drama.panelCount)});
+      for (const ref of imageJsonTemplate.ingredients_references || []) {
+        if (Array.isArray(ref.used_in_panels)) ref.used_in_panels = ref.used_in_panels.filter(n=>n<=drama.panelCount);
+      }
+      Object.assign(videoJsonTemplate,{category_id:'microdrama',dialogue_mode:'character_dialogue',
+        task:'Use each panel in order as a full-screen scene. Never show the reference grid.',
+        source_image:layout.sourceImageLabel,timeline:videoJsonTemplate.timeline.slice(0,drama.panelCount)});
+      delete videoJsonTemplate.audio_design.voiceover;
+      blueprint.voiceProfile = null;
+      blueprint.strictValidatorRules = [
+        ...(args.formats ? [] : [naturalVideoDelivery]),DRAMA_TEXT_RULE,dramaDirection,
+        directionBrief(layout,drama.totalSeconds,selectedAspectRatio,'cinematic_third_person'),
+        'Use the same framing in camera, shot_type, description and video. Use actual props, character reactions and dialogue intent. Match each reference to visible panels. Keep a shared identity lock. Use character dialogue only.',
+        'Validate with category_id=microdrama. Preserve the completed script and correct warnings locally.',
+      ];
+    }
     return {
       content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(blueprint, null, 2)}\n\`\`\`` }],
       structuredContent: blueprint,

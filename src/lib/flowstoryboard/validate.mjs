@@ -1,3 +1,4 @@
+import { adaptiveCategory, normalizeAdaptive, checkAdaptive } from './adaptive-pair.mjs';
 import { dramaTextNegative } from './drama-text.mjs';
 import { timeTravelSpeechProfile } from './video-duration.mjs';
 import { commercialSpeechProfile } from './commercial-copy.mjs';
@@ -187,6 +188,8 @@ export function canonicalizeStoryboardPair({
 
   const img = structuredClone(rawImg);
   const vid = structuredClone(rawVid);
+  const adaptive = adaptiveCategory(img,vid,category_id);
+  if (adaptive) return normalizeAdaptive(img,vid,adaptive);
 
   const resolvedCode = normalizeStyleCode(style_code, img.style || vid.style);
   const styleSpec = resolvedCode ? spec.styles[resolvedCode] : null;
@@ -533,6 +536,11 @@ export function validateStoryboard({
   const img = parseInput(image_json, 'image_json', add);
   const vid = parseInput(video_json, 'video_json', add);
 
+  const adaptive = img && vid && adaptiveCategory(img,vid,category_id);
+  if (adaptive) {
+    checkAdaptive(img,vid,adaptive,panel_durations,add);
+    return validationResult(checks);
+  }
   const resolvedStyleCode = normalizeStyleCode(style_code, img?.style || vid?.style);
   const effectiveDurations = panel_durations ?? deriveDurationsFromVideoTimeline(vid) ?? undefined;
   const copyProfile = commercialSpeechProfile(category_id, effectiveDurations || []);
@@ -590,6 +598,10 @@ export function validateStoryboard({
   }
   if (img && vid) validateCross(img, vid, T, add, pass);
 
+  return validationResult(checks);
+}
+
+function validationResult(checks) {
   const errors = checks.filter((c) => c.status === 'fail').length;
   const warnings = checks.filter((c) => c.status === 'warn').length;
   return {

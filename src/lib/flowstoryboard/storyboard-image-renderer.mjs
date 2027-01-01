@@ -381,7 +381,9 @@ export function buildStoryboardRenderPrompt({
       sc?.lighting && 'Panel lighting: ' + compactText(sc.lighting, 140),
       !sc?.englishSetting && p.description && 'Panel context: ' + compactText(p.description, 850),
     ].filter(Boolean).join('. ') : '';
-    panelLines.push(`Panel ${pNum} (${view ? view.shot : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill} ${physicalDetails}${sceneDetail ? ' ' + sceneDetail : ''}`);
+    const lettering = categoryId === 'microdrama' && Array.isArray(imagePromptJson.in_world_text)
+      ? imagePromptJson.in_world_text.filter(v=>v?.panel===pNum && typeof v.text==='string').map(v=>JSON.stringify(v.text)).join(', ') : '';
+    panelLines.push(`Panel ${pNum} (${view ? view.shot : shot}, ${cam} — ${view?.beat || beat}): ${act}. ${lettering ? 'Exact prop lettering: '+lettering+'. ' : ''}${view ? view.action + " " + view.movement + ". " : ""}[${actingTag}]${temporalStill} ${physicalDetails}${sceneDetail ? ' ' + sceneDetail : ''}`);
   }
 
   const gridInstruction = buildAdaptiveImageRenderGridInstruction({
