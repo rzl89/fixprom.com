@@ -1553,12 +1553,19 @@ export async function executeTool(toolName, args) {
       Object.assign(videoJsonTemplate,{category_id:'microdrama',dialogue_mode:'character_dialogue',
         task:'Use each panel in order as a full-screen scene. Never show the reference grid.',
         source_image:layout.sourceImageLabel,timeline:videoJsonTemplate.timeline.slice(0,drama.panelCount)});
-      delete videoJsonTemplate.audio_design.voiceover;
+      videoJsonTemplate.audio_design.voiceover = {
+        language:voiceoverTemplate?.language, lines:[],
+        coverage_rule:voLang === 'NONE' ? 'Silent scene' : 'Character dialogue in timeline only. No narrator.',
+      };
+      videoJsonTemplate.dialogue_language = voiceoverTemplate?.language;
+      if (voLang === 'NONE') videoJsonTemplate.dialogue_mode = 'none';
+      imageJsonTemplate.negative_prompt = negatives.image_negative_prompt =
+        negatives.image_negative_prompt.replace('no more than 9 panels',layout.negativeGridGuardrails);
       blueprint.voiceProfile = null;
       blueprint.strictValidatorRules = [
         ...(args.formats ? [] : [naturalVideoDelivery]),DRAMA_TEXT_RULE,dramaDirection,
         directionBrief(layout,drama.totalSeconds,selectedAspectRatio,'cinematic_third_person'),
-        'Use the same framing in camera, shot_type, description and video. Use actual props, character reactions and dialogue intent. Match each reference to visible panels. Keep a shared identity lock. Use character dialogue only.',
+        'Use the same framing in camera, shot_type, description and video. Use actual props, character reactions and dialogue intent. Match each reference to visible panels. Keep a shared identity lock. Respect dialogue_mode and the selected language.',
         'Validate with category_id=microdrama. Preserve the completed script and correct warnings locally.',
       ];
     }
