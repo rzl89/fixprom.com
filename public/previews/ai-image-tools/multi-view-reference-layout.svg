@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Illustrated product hero and multi-view reference sheet">
+<defs>
+<linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f1e6d6"/><stop offset="1" stop-color="#cbb9a0"/></linearGradient>
+<linearGradient id="shell" x2="1" y2="1"><stop stop-color="#e6ecf1"/><stop offset=".45" stop-color="#94a9b7"/><stop offset="1" stop-color="#536b7d"/></linearGradient>
+ <g id="phones">
+  <path d="M-42 8 V-10 C-42 -65 42 -65 42 -10 V8" fill="none" stroke="#101a24" stroke-width="14"/>
+  <path d="M-42 8 V-10 C-42 -65 42 -65 42 -10 V8" fill="none" stroke="url(#shell)" stroke-width="9"/>
+  <path d="M-35 -32 Q0 -63 35 -32" fill="none" stroke="#c8d7df" stroke-width="3"/>
+  <rect x="-50" y="-3" width="19" height="40" rx="8" fill="url(#shell)" stroke="#1b2c38" stroke-width="2"/>
+  <rect x="31" y="-3" width="19" height="40" rx="8" fill="url(#shell)" stroke="#1b2c38" stroke-width="2"/>
+  <path d="M-32 4 Q-24 16 -32 31 M32 4 Q24 16 32 31" fill="none" stroke="#354b5a" stroke-width="6" stroke-linecap="round"/>
+ </g>
+</defs>
+<rect width="960" height="540" fill="#f6f0e7"/>
+<rect x="12" y="12" width="936" height="284" rx="12" fill="url(#paper)"/>
+<path d="M12 237 L948 199 V296 H12Z" fill="#ae987e" opacity=".35"/>
+<ellipse cx="480" cy="263" rx="137" ry="14" fill="#766854" opacity=".28"/>
+<use href="#phones" transform="translate(480 157) rotate(-8) scale(2.5)"/>
+<g font-family="sans-serif" font-size="16" fill="#594b3c" font-weight="bold"><text x="30" y="40">HERO</text><text x="30" y="325">REFERENCE VIEWS</text></g>
+<rect x="18" y="340" width="300" height="154" rx="9" fill="#fcf8f2" stroke="#c9b6a1"/>
+<g transform="translate(168 408) scale(0.75)" opacity=".8"><use href="#phones"/></g>
+<text x="30" y="481" font-family="sans-serif" font-size="12" fill="#6c5948">FRONT</text><rect x="330" y="340" width="300" height="154" rx="9" fill="#fcf8f2" stroke="#c9b6a1"/>
+<g transform="translate(480 408) skewX(-18) scale(.8 .85)" opacity=".85"><use href="#phones"/></g>
+<text x="342" y="481" font-family="sans-serif" font-size="12" fill="#6c5948">THREE-QUARTER</text><rect x="642" y="340" width="300" height="154" rx="9" fill="#fcf8f2" stroke="#c9b6a1"/>
+<g transform="translate(792 410)" stroke="#526a7a" stroke-width="2"><ellipse rx="39" ry="51" fill="url(#shell)"/><ellipse rx="24" ry="34" fill="#657e8f"/><ellipse rx="16" ry="25" fill="#344957"/><path d="M42 -35 L68 -47 H90" fill="none" stroke-dasharray="4 3"/></g>
+<text x="654" y="481" font-family="sans-serif" font-size="12" fill="#6c5948">DETAIL</text>
+<text x="22" y="524" font-family="sans-serif" font-size="13" fill="#6c5948">ILLUSTRATED LAYOUT · VIEWS ARE CONCEPTUAL</text></svg>

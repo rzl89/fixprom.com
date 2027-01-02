@@ -21,6 +21,12 @@ describe('active image tool alignment', () => {
     expect(getAiImageToolDisplay(tool, 'id').description).not.toContain('8K');
   });
 
+  it('shows the multi-view layout rather than a single product photo', () => {
+    const tool = find('multi-view-product-reference-sheet');
+    expect(getAiImageToolPreview(tool.id, tool.category).url).toBe('/previews/ai-image-tools/multi-view-reference-layout.svg');
+    expect(getAiImageToolDisplay(tool, 'id').description).toContain('detail teknis ilustratif');
+  });
+
   it('keeps selectable hero modes and does not force liquid effects', () => {
     const tool = find('product-9-panel-campaign-storyboard');
     expect(buildNanoBananaPrompt({ tool, variantId: 'dynamic_splash' })).toContain('Dry products stay dry');

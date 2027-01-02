@@ -365,8 +365,8 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
     functionEn: 'Product & Brand · Multi-Angle Spec Sheet',
     titleId: 'Lembar Presentasi Multi-Sudut Produk',
     titleEn: 'Product Studio — Multi-View Reference Sheet',
-    descId: 'Buat lembar referensi produk dari berbagai sudut untuk kebutuhan katalog dan desain.',
-    descEn: 'Create a clean multi-angle product presentation sheet from an uploaded product image.',
+    descId: 'Buat lembar hero produk dengan tampak referensi dan detail teknis ilustratif.',
+    descEn: 'Create a product hero sheet with illustrative reference views and technical details.',
   },
   'product-jar-hero-advertisement': {
     functionId: 'Produk & Brand · Hero Shot Kemasan Jar',
@@ -472,7 +472,7 @@ export const AI_IMAGE_TOOL_META: Record<string, AiImageToolDisplayMeta> = {
   'food-photo-to-poster-generator': {
     functionId: 'Kuliner · Ubah Foto Menu Jadi Poster Promo',
     functionEn: 'Food & Drink · Menu Photo to Promo Poster',
-    titleId: 'Konversi Foto Makanan ke Poster Promosi Siap Pakai',
+    titleId: 'Poster Promosi dari Foto Makanan',
     titleEn: 'Food Poster — Menu Photo-to-Ad Generator',
     descId: "Ubah foto hidangan menjadi poster vertikal dengan ruang judul opsional.",
     descEn: "Turn a dish photo into a vertical poster with optional headline space.",

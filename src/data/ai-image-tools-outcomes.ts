@@ -211,8 +211,8 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForEn: 'Hero e-commerce listings where accurate logo & label typography is mandatory.',
   },
   'multi-view-product-reference-sheet': {
-    outputId: '1 lembar referensi multi-sudut dari 1 foto produk (menampilkan berbagai sisi seragam tanpa mengubah desain).',
-    outputEn: '1 multi-angle product reference sheet preserving exact geometry, material finish & branding.',
+    outputId: '1 lembar hero produk dan tampak referensi ilustratif. Sisi yang tak terlihat perlu diverifikasi.',
+    outputEn: '1 hero and illustrative multi-view sheet; verify unseen sides and dimensions.',
     bestForId: 'Referensi konsistensi sebelum bikin video iklan AI (Veo/Kling) & arsip brand.',
     bestForEn: 'Reference sheets for AI video ads (Veo/Kling) and consistent brand archives.',
   },

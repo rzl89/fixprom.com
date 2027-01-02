@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { buildAiImagePreviewMap } from './src/data/ai-image-preview-manifest.mjs';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'fs';
@@ -60,15 +61,7 @@ function syncToolPreviewsManifest(rootDir: string) {
   const toolsDir = path.resolve(rootDir, 'public/previews/ai-image-tools/tools');
   const manifestPath = path.resolve(rootDir, 'src/data/ai-image-tools-previews.json');
   fs.mkdirSync(toolsDir, { recursive: true });
-  const allowed = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-  const map: Record<string, string> = {};
-  for (const file of fs.readdirSync(toolsDir).sort()) {
-    const ext = path.extname(file).toLowerCase();
-    if (!allowed.has(ext)) continue;
-    const base = file.slice(0, -ext.length).trim();
-    const id = base.replace(/^(?:#\d+|0\d|\d{2,})[-_.\s]+/, '').toLowerCase();
-    if (id) map[id] = `/previews/ai-image-tools/tools/${file}`;
-  }
+  const map = buildAiImagePreviewMap(fs.readdirSync(toolsDir));
   const nextJson = JSON.stringify(map, null, 2) + '\n';
   const prevJson = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
   if (prevJson !== nextJson) {

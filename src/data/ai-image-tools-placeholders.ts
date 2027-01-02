@@ -349,8 +349,8 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
       'Example: Strictly preserve bottle shape and label text, placed on a wet natural stone podium with soft-focus tropical waterfall mist and morning sunbeams...',
   },
   'multi-view-product-reference-sheet': {
-    inputGuideId: 'Opsional — tambahkan catatan material produk (kulit/logam/kaca) untuk 4 sudut pandang',
-    inputGuideEn: 'Optional — note surface materials (leather/metal/glass) for multi-angle views',
+    inputGuideId: 'Opsional — isi material dan ukuran asli jika ingin anotasi teknis',
+    inputGuideEn: 'Optional — provide real materials and dimensions for technical callouts',
     placeholderId:
       'Contoh: Lembar referensi katalog putih bersih menampilkan produk dari tampak depan, samping 45 derajat, belakang, dan close-up tekstur material kulit jahitan tangan...',
     placeholderEn:
