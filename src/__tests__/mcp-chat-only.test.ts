@@ -41,7 +41,7 @@ describe('Fixprom remote MCP chat flow', () => {
     }
     expect(hello.body.result.instructions).toContain('pemilih interaktif bawaan');
     const list = (await rpc('tools/list')).body.result.tools;
-    expect(list).toHaveLength(18);
+    expect(list).toHaveLength(19);
     expect(list.some(tool => tool.name === 'flowstoryboard_format_video_text')).toBe(true);
     expect(list.every(tool => !tool._meta?.ui && !tool._meta?.['openai/outputTemplate'])).toBe(true);
     expect(JSON.stringify([hello.body.result, list])).not.toMatch(/kredit|credits?|render_storyboard_image|quoteToken/i);
@@ -76,7 +76,7 @@ describe('Fixprom remote MCP chat flow', () => {
       expect(form.questions.find(q=>q.id==='visualStyleId').options.length).toBeGreaterThanOrEqual(21);
     }
     const categories = await follow(viral);
-    expect(categories.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama']);
+    expect(categories.structuredContent.choices.map((choice) => choice.id)).toEqual(['time-travel', 'microdrama', '3d-motion-graphic']);
     const picked = await follow(categories.structuredContent.choices[0]);
     expect(picked.structuredContent.form).toBe(true);
     expect(picked.structuredContent.questions.find(q=>q.id==='dialogLanguage').options).toHaveLength(1);

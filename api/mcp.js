@@ -98,6 +98,10 @@ import { normalizeCameraMode } from '../src/lib/flowstoryboard/category-defaults
 import { buildCategoryQualityDirective, buildTimeTravelDialogueDirective, buildTimeTravelVlogDirective } from '../src/lib/flowstoryboard/category-experience-engine.mjs';
 
 import { hostCreativeGuidance, mcpHostInputs } from '../src/lib/flowstoryboard/mcp-host-generation.mjs';
+import {
+  MOTION_CATEGORY, MOTION_ENVIRONMENTS, MOTION_OBJECTS, MOTION_OUTFITS, MOTION_CAMERAS, MOTION_MOVES,
+  motionIntake, compileMotionHtml,
+} from '../src/lib/flowstoryboard/motion-graphic.mjs';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://uoxoljiucezwdpqfnuga.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -394,6 +398,51 @@ const TOOLS = [
       },
       required: ['productCategory'],
     },
+  },
+  {
+    name: 'build_3d_motion_graphic_html',
+    description: 'Kompilasi adegan 3D Motion Graphic yang disetujui menjadi HTML mandiri untuk preview dan ekspor di browser pengguna. Tidak memanggil AI, tidak merender di server. Gunakan setelah start_flowstoryboard dan persetujuan produksi.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        spec: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', maxLength: 100 },
+            duration: { type: 'integer', minimum: 10, maximum: 90 },
+            captions: { type: 'boolean' },
+            cast: { type: 'array', maxItems: 8, items: {
+              type: 'object', properties: {
+                id: { type: 'string' }, name: { type: 'string' },
+                outfit: { type: 'string', enum: MOTION_OUTFITS },
+                skin: { type: 'string', enum: ['sawo','hangat','gelap'] },
+              }, required: ['id','name','outfit','skin'],
+            }},
+            scenes: { type: 'array', minItems: 2, maxItems: 12, items: {
+              type: 'object', properties: {
+                seconds: { type: 'integer', minimum: 1, maximum: 30 },
+                environment: { type: 'string', enum: MOTION_ENVIRONMENTS },
+                camera: { type: 'string', enum: MOTION_CAMERAS },
+                voiceover: { type: 'string', maxLength: 400, description: 'Narasi Bahasa Indonesia.' },
+                caption: { type: 'string', maxLength: 90 },
+                objects: { type: 'array', minItems: 1, maxItems: 10, items: {
+                  type: 'object', properties: {
+                    type: { type: 'string', enum: MOTION_OBJECTS },
+                    x: { type: 'number', minimum: -5, maximum: 5 },
+                    z: { type: 'number', minimum: -5, maximum: 5 },
+                    scale: { type: 'number', minimum: 0.3, maximum: 2 },
+                    motion: { type: 'string', enum: MOTION_MOVES },
+                    color: { type: 'string', description: 'Warna heksadesimal #rrggbb opsional.' },
+                    character: { type: 'string', description: 'ID cast untuk warga atau petani.' },
+                  }, required: ['type','x','z','scale'],
+                }},
+              }, required: ['seconds','environment','camera','voiceover','objects'],
+            }},
+          }, required: ['title','duration','cast','scenes'],
+        },
+      }, required: ['spec'],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   // 7. Tool Menu Awal FlowStoryboard (All 24 Categories Grouped + Guided Intake)
   {
@@ -1012,8 +1061,12 @@ export async function executeTool(toolName, args) {
     };
   }
 
+  if (toolName === 'build_3d_motion_graphic_html') return compileMotionHtml(args?.spec);
+
   // Tool 7: Start FlowStoryboard (Plain chat)
   if (toolName === 'start_flowstoryboard') {
+    if (args?.categoryId === MOTION_CATEGORY.id) return motionIntake(args);
+
     let categories = [];
     try {
       const categoryResponse = await fetch(`${baseToolUrl}?action=list_categories`, {
@@ -1028,7 +1081,7 @@ export async function executeTool(toolName, args) {
     const categoryId = args?.categoryId || (args?.productCategory ? 'product-story' : '');
     const commercialIds = new Set(['affiliate-marketing', 'product-story']);
     const commercial = categories.filter(({ id }) => commercialIds.has(id));
-    const viral = categories.filter(({ id }) => !commercialIds.has(id));
+    const viral = [...categories.filter(({ id }) => !commercialIds.has(id) && id !== MOTION_CATEGORY.id), MOTION_CATEGORY];
     const group = String(args?.groupId || '').toLowerCase();
     const entryPoint = args?.entryPoint || (group ? (group === 'commercial_ad' || group === 'a' ? 'commercial' : 'viral') : '');
     const select = (id, label, next) => ({ id, label, next });
@@ -1067,7 +1120,7 @@ export async function executeTool(toolName, args) {
     if (!categoryId) {
       const isCommercial = entryPoint === 'commercial';
       const focused = !isCommercial && group ? visibleMcpGroups(viral).find((g) => g.id === group || g.code.toLowerCase() === group) : null;
-      const visible = isCommercial ? commercial : focused ? viral.filter((c) => focused.categoryIds.includes(c.id)) : viral;
+      const visible = isCommercial ? commercial : focused ? viral.filter((c) => focused.categoryIds.includes(c.id) || (focused.id === 'visual_ai' && c.id === MOTION_CATEGORY.id)) : viral;
       const choices = visible.map(({ id, name }) => categoryChoice(id, name));
       if (!choices.length) {
         return { isError: true, content: [{ type: 'text', text: 'Belum ada kategori aktif di pilihan ini. Pilih jalur yang lain.' }] };
@@ -1184,7 +1237,8 @@ export async function executeTool(toolName, args) {
   if (toolName === 'list_categories' || toolName === 'get_categories' || toolName === 'list_content_categories') {
     const r = await fetch(`${baseToolUrl}?action=list_categories`);
     const json = await r.json();
-    const list = (json.data || [])
+    const allCategories = [...(json.data || []).filter(c => c.id !== MOTION_CATEGORY.id), MOTION_CATEGORY];
+    const list = allCategories
       .map(
         (c, i) =>
           `${i + 1}. ${c.highlight?.enabled ? `🔥 **[${c.highlight.badgeText}]** ` : ''}**${c.name}** (\`${c.id}\`) — *${c.desc || c.description || c.group}*`
@@ -1194,7 +1248,7 @@ export async function executeTool(toolName, args) {
       content: [{ type: 'text', text: `# 📋 Daftar Kategori Konten Viral Fixprom:\n\n${list}` }],
       structuredContent: {
         view: 'categories',
-        categories: json.data || [],
+        categories: allCategories,
         highlights: json.highlights || {},
         styles: FLOWSTORYBOARD_STYLES.map((style) => ({ id: style.id, name: style.name })),
       },
@@ -1749,7 +1803,8 @@ export default async function handler(req, res) {
   Gunakan arahan kreatif kategori dari hasil tool terbaru setiap kali membuat ide atau storyboard. Terapkan hanya pada isi kreatif. Pertahankan alur chat, pilihan pengguna, mode tanpa suara bila dipilih dan aturan eksekusi di aplikasi pengguna.
   1. Untuk "Buka Fixprom" atau permintaan umum tanpa kategori, panggil \`start_flowstoryboard\` tanpa opsi. Tampilkan tiga pilihan awal yang tersedia: Affiliate Vlog UGC, Iklan Cinematic Professional, dan Kategori Ide Konten Viral. Setelah pilihan dibuat, ikuti tool dan argumen pada choices. ${nativeChoiceGuide}
   2. Jika pengguna memilih Affiliate atau Iklan, buka formulir pengaturannya langsung. Untuk jalur viral, tampilkan kategori aktif lalu buka formulir kategori terpilih. Jika kategori atau preferensi sudah jelas, teruskan nilainya tanpa menanyakan ulang. Untuk ide iklan yang langsung disebut, gunakan \`start_product_ad\` dan simpulkan tipe produk dari konteks bila tersedia.
-  3. ${guide}
+  3. Untuk 3D Motion Graphic, gunakan categoryId "3d-motion-graphic" pada start_flowstoryboard. Ikuti form, pilihan ide dan persetujuan produksi. Setelah disetujui susun spec lalu panggil build_3d_motion_graphic_html. HTML dirender di browser pengguna, bukan server. Jangan gunakan tool storyboard gambar atau AI admin untuk kategori ini.
+  4. ${guide}
 - TIME TRAVEL: Folklore and legend adaptations belong exclusively to Fantasy & Mythology. Use the viral brief and review. For custom events use native web search when available, cite relevant links, label guesses and disclose missing sources. Keep place and era. Review speech in context, allow solo reactions, repair broken exchanges once and keep valid ideas only. Use Campuran Vlog + POV (auto) by default. Honor Vlog Host Handheld (vlog_host) or POV Mata Host (first_person_pov) when requested. In mixed mode only 1, 3 and 8 show the host; 2, 4, 5, 6, 7 and 9 use their eyes. React physically, then hold steady at the peak. Apply timeTravelCreativeRules to Image JSON, timeline, individual prompts and native image rendering. Panel 7 must clearly show the defining moment. Preserve explicit camera overrides. Use list_time_travel_locations for destinations. Preserve the selected camera and locale. Spoken dialogue/narration is Bahasa Indonesia; NONE remains silent. For a real conversation, later replies must continue the exchange even after silent shots. Solo reactions can respond to what the host sees.
 - ENGINE & GOOGLE FLOW DEC 2026 SYNC:
   - \`what-if\`: Unlimited Infinite-Probability & full-bleed real-human worlds (zero textbook molecule diagrams); 14 Storytelling categories honor chosen camera mode (vlog_host / first_person_pov / cinematic_third_person) with high-dopamine twists; Education/Restoration/How-To use verified scientific research.
