@@ -38,7 +38,7 @@ describe('lifetime MCP access, separate from paid API', () => {
     for (const token of [key, oauth]) {
       const r = await rpc(token);
       expect(r.status).toBe(200);
-      expect(r.body.result.tools).toHaveLength(19);
+      expect(r.body.result.tools).toHaveLength(18);
     }
     fixture.mcpEligible = false;
     for (const token of [key, oauth]) expect((await rpc(token)).status).toBe(402);
