@@ -748,10 +748,10 @@ export const AI_IMAGE_TOOL_INPUT_ASSIST: Record<string, AiImageToolInputAssist> 
       'Example: Match the exact silhouette of the uploaded sneaker/bottle filled edge-to-edge with bold hand-crafted lettering reading "MOVE FORWARD EVERY SINGLE DAY"...',
   },
   'product-9-panel-campaign-storyboard': {
-    inputGuideId: 'Wajib unggah 1 foto produk saja, lalu pilih gaya Module 1 (Dynamic Splash), Module 2 (Hero Moody Splash), atau Storyboard.',
-    inputGuideEn: 'Upload strictly 1 product photo, then choose Module 1 (Dynamic Splash), Module 2 (Hero Moody Splash), or Storyboard.',
-    placeholderId: 'Contoh: Produk botol minuman / serum / kemasan asli terlampir. Gunakan pencahayaan studio 8K dengan cipratan cair & elemen bahan segar yang sesuai dengan produk aslinya.',
-    placeholderEn: 'Example: Attached hero bottle/can/packaging. Render 8K studio splash photography with floating natural ingredients matching the uploaded product only.',
+    inputGuideId: "Unggah satu foto produk. Pilih storyboard 9 panel, foto dinamis, atau hero moody.",
+    inputGuideEn: "Upload one product photo. Choose a 9-panel storyboard, dynamic photo, or moody hero.",
+    placeholderId: "Contoh: Jam tangan hitam di studio netral, tanpa air. Tampilkan detail tali dan layar.",
+    placeholderEn: "Example: Black watch in a neutral studio, no water. Show strap and dial details.",
   },
   'product-flat-lay-studio': {
     inputGuideId: 'Pilih variasi flat-lay, lalu jelaskan latar, warna, bahan pendukung, atau properti.',
