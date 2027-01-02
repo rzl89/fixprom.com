@@ -23,6 +23,7 @@ export type NanoBananaToolSource = {
 
 export type NanoBananaTool = {
   id: string;
+  defaultVariantId?: string;
   title: string;
   description: string;
   category: string;

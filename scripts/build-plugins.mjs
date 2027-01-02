@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { buildAiImagePreviewMap } from '../src/data/ai-image-preview-manifest.mjs';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,47 +10,12 @@ const ROOT = resolve(__dirname, '..');
 const PUBLIC = resolve(ROOT, 'public');
 const PY_SCRIPT = resolve(__dirname, 'build_plugins.py');
 
-const MERGED_PREVIEW_ALIASES = {
-  'product-9-panel-campaign-storyboard': '9-panel-product-campaign-generator.jpg',
-  'product-flat-lay-studio': 'ai-product-flat-lay-generator.jpg',
-  'brand-logo-sculpture-studio': 'brand-logo-ice-sculpture.jpg',
-  'food-commercial-hero-studio': 'cinematic-food-advertising.jpg',
-  'fashion-editorial-poster': 'personal-high-fashion-poster.jpg',
-};
-const MERGED_SOURCE_PREVIEW_IDS = new Set([
-  '9-panel-product-campaign-generator',
-  'ai-product-flat-lay-generator',
-  'brand-logo-ice-sculpture',
-  'cinematic-food-advertising',
-  'personal-high-fashion-poster',
-]);
-
 function syncAiImageToolPreviewsManifest() {
   const toolsDir = resolve(PUBLIC, 'previews', 'ai-image-tools', 'tools');
   const manifestPath = resolve(ROOT, 'src', 'data', 'ai-image-tools-previews.json');
   mkdirSync(toolsDir, { recursive: true });
 
-  const allowedExts = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-  const map = {};
-  if (existsSync(toolsDir)) {
-    const files = readdirSync(toolsDir).sort();
-    for (const file of files) {
-      const ext = extname(file).toLowerCase();
-      if (!allowedExts.has(ext)) continue;
-      const base = file.slice(0, -ext.length).trim();
-      const normalizedId = base.replace(/^(?:#\d+|0\d|\d{2,})[-_.\s]+/, '').toLowerCase();
-      if (normalizedId && !MERGED_SOURCE_PREVIEW_IDS.has(normalizedId)) {
-        map[normalizedId] = `/previews/ai-image-tools/tools/${file}`;
-      }
-    }
-  }
-
-  for (const [toolId, sourceFile] of Object.entries(MERGED_PREVIEW_ALIASES)) {
-    if (existsSync(resolve(toolsDir, sourceFile))) {
-      map[toolId] = `/previews/ai-image-tools/tools/${sourceFile}`;
-    }
-  }
-
+  const map = buildAiImagePreviewMap(readdirSync(toolsDir));
   const nextJson = JSON.stringify(map, null, 2) + '\n';
   const prevJson = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
   if (prevJson !== nextJson) {

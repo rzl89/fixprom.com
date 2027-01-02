@@ -211,8 +211,8 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForEn: 'Hero e-commerce listings where accurate logo & label typography is mandatory.',
   },
   'multi-view-product-reference-sheet': {
-    outputId: '1 lembar referensi multi-sudut dari 1 foto produk (menampilkan berbagai sisi seragam tanpa mengubah desain).',
-    outputEn: '1 multi-angle product reference sheet preserving exact geometry, material finish & branding.',
+    outputId: '1 lembar hero produk dan tampak referensi ilustratif. Sisi yang tak terlihat perlu diverifikasi.',
+    outputEn: '1 hero and illustrative multi-view sheet; verify unseen sides and dimensions.',
     bestForId: 'Referensi konsistensi sebelum bikin video iklan AI (Veo/Kling) & arsip brand.',
     bestForEn: 'Reference sheets for AI video ads (Veo/Kling) and consistent brand archives.',
   },
@@ -442,10 +442,10 @@ export const AI_IMAGE_TOOL_OUTCOMES: Record<string, AiImageToolOutcomeMeta> = {
     bestForEn: 'Apparel merch graphics, slogan posters & clever brand silhouette decals.',
   },
   'product-9-panel-campaign-storyboard': {
-    outputId: 'Visual iklan komersial hiper-realistis 8K (Dynamic Splash Tiga-Perempat, Hero Moody Splash, atau Grid Storyboard 9-Panel) dari tepat 1 foto produk.',
-    outputEn: 'Hyper-realistic 8K commercial product photography (Dynamic 3/4 Splash, Hero Moody Splash, or 9-Panel Storyboard) from strictly 1 uploaded product.',
-    bestForId: 'Cerita Produk & Iklan AI, review affiliate, poster iklan minuman/skincare/kemasan, dan referensi visual IMAGE_B.',
-    bestForEn: 'AI Product Ads & Storyboards, affiliate reviews, beverage/skincare hero campaigns, and IMAGE_B studio references.',
+    outputId: "Satu grid storyboard 9 panel atau satu foto hero sesuai mode, dari satu foto produk.",
+    outputEn: "One 9-panel storyboard grid or one hero photo, depending on the selected mode.",
+    bestForId: "Storyboard iklan produk dan foto hero untuk konten affiliate.",
+    bestForEn: "Product-ad storyboards and hero images for affiliate content.",
   },
   'product-flat-lay-studio': {
     outputId: '1 foto produk tampak atas dengan pilihan susunan bersih minimalis atau komposisi dengan bahan/elemen pendukung.',

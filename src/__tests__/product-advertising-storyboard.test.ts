@@ -23,6 +23,7 @@ describe('Product Advertising Storyboard (8K Master Engine) & Tool-Category Sync
     const displayId = getAiImageToolDisplay(tool, 'id');
     expect(displayId.title).toBe('Product Advertising Storyboard');
 
+    expect(tool.defaultVariantId).toBe('storyboard_sequence');
     expect(tool.variants.map((v: any) => v.id)).toEqual([
       'dynamic_splash',
       'hero_moody_splash',
@@ -55,11 +56,10 @@ describe('Product Advertising Storyboard (8K Master Engine) & Tool-Category Sync
       referenceImages: [{ slotId: 'product', dataUrl: dummyPng }],
     });
 
-    expect(prompt).toContain('8K ultra-high-definition');
+    expect(prompt).toContain('No liquid, steam, foliage or extra props by default');
     expect(prompt).toContain('STRICT SINGLE-PRODUCT LOCK');
     expect(prompt).toContain('REQUESTED ASPECT RATIO: 3:4');
-    expect(prompt).toContain('heavy realistic condensation');
-    expect(prompt).toContain('deep brown, rich amber, and warm gold');
+    expect(prompt).toContain('Preserve shape, materials, colors and original label');
   });
 
   it('maps ALL 73 AI Image Tools cleanly to valid primary & related content categories', () => {

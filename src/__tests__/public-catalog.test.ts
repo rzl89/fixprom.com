@@ -33,7 +33,7 @@ describe('public landing catalog',()=>{
   });
   it('prefers Microdrama, otherwise picks an eligible example in admin order',()=>{
     const ordered = sortCategoriesWithHighlights(categories,catalog.categoryHighlights,catalog.categoryOrder);
-    expect(chooseExample(ordered,tools)?.image).toContain('9-panel-product-campaign-generator.jpg');
+    expect(chooseExample(ordered,tools)?.image).toContain('product-storyboard-layout.svg');
     expect(chooseExample(ordered,tools)?.category.id).toBe('affiliate-marketing');
     expect(chooseExample(ordered,[])).toBeNull();
     expect(chooseExample([...ordered,{id:'microdrama'}],tools)?.category.id).toBe('microdrama');

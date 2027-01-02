@@ -62,6 +62,7 @@ type ToolDefinition = {
   sources?: ToolDefinition['source'][];
   inputSlots: Array<{ id: string; label: string; hint: string; required: boolean }>;
   promptTemplate: string;
+  defaultVariantId?: string;
   source: {
     author: string;
     url: string;
@@ -292,6 +293,7 @@ export const NanoBananaPromptStudio: React.FC = () => {
   const visibleImageRequired = availableNanoTools.filter((tool) => tool.inputMode === 'image_required').length + availableFlagshipTools.length;
   const visibleImageOptional = availableNanoTools.filter((tool) => tool.inputMode === 'image_optional').length;
   const activeVariant = selectedTool?.variants?.find((variant) => variant.id === selectedVariantId)
+    || selectedTool?.variants?.find((variant) => variant.id === selectedTool.defaultVariantId)
     || selectedTool?.variants?.[0]
     || null;
   const selectedSource = activeVariant?.source || selectedTool?.source;

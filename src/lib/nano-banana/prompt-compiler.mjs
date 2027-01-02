@@ -34,7 +34,8 @@ export function buildNanoBananaPrompt({
   }
   const brief = cleanText(userBrief);
   const selectedVariant = Array.isArray(tool.variants)
-    ? tool.variants.find((variant) => variant.id === variantId) || tool.variants[0]
+    ? tool.variants.find((variant) => variant.id === variantId)
+      || tool.variants.find((variant) => variant.id === tool.defaultVariantId) || tool.variants[0]
     : null;
   const defaults = getNanoBananaPromptDefaults(tool);
   const overrideTemplate = overrideBlock(promptOverride, 'template');

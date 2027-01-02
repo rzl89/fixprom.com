@@ -116,5 +116,5 @@ export function chooseExample<T extends {id:string}>(ordered: T[], tools: Public
   if (drama) return {category: drama, image: '/previews/microdrama-ceo.webp'};
   const campaign = tools.find(tool => tool.id === 'product-9-panel-campaign-storyboard');
   const product = ordered.find(c => ['affiliate-marketing','product-story'].includes(c.id) && campaign?.contentCategoryIds.includes(c.id));
-  return product && campaign ? {category:product, image:'/previews/ai-image-tools/tools/9-panel-product-campaign-generator.jpg'} : null;
+  return product && campaign ? {category:product, image:campaign.previewUrl} : null;
 }
