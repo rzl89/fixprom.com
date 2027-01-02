@@ -22,19 +22,6 @@ import {
   DEFAULT_TREND_RADAR_CONFIG,
 } from '@/stores/trend-store';
 
-export interface DynamicPaymentMethod {
-  id: string;
-  name: string;
-  accountNumber: string;
-  accountHolder: string;
-  icon: string;
-  category: 'bank' | 'qris' | 'ewallet' | 'other';
-  isActive: boolean;
-  instructions: string[];
-  qrImageUrl?: string;
-  nmid?: string;
-}
-
 export interface DuitkuConfig {
   isEnabled: boolean;
   environment: 'sandbox' | 'production';
@@ -187,16 +174,6 @@ export interface AdminSettings {
   proPriceYearly: number;
   studioPriceMonthly?: number;
   studioPriceYearly?: number;
-  adminWhatsApp: string;
-  bcaNumber: string;
-  bcaHolder: string;
-  mandiriNumber: string;
-  mandiriHolder: string;
-  qrisNmid: string;
-  qrisHolder: string;
-  danaNumber: string;
-  danaHolder: string;
-  customPaymentMethods?: DynamicPaymentMethod[];
   duitkuConfig?: DuitkuConfig;
   supportConfig?: SupportConfig;
   hiddenCategoryIds?: string[];
@@ -223,15 +200,6 @@ interface AdminState {
   updateAdminPin: (currentPin: string, newPin: string) => boolean;
   updateSettings: (partial: Partial<AdminSettings>) => void;
   resetToDefaults: () => void;
-
-  // Dynamic Payment Methods
-  fetchPaymentMethods: () => Promise<DynamicPaymentMethod[]>;
-  savePaymentMethods: (methods: DynamicPaymentMethod[]) => Promise<void>;
-  addPaymentMethod: (method: Omit<DynamicPaymentMethod, 'id'> & { id?: string }) => Promise<void>;
-  updatePaymentMethod: (id: string, updated: Partial<DynamicPaymentMethod>) => Promise<void>;
-  deletePaymentMethod: (id: string) => Promise<void>;
-  togglePaymentMethod: (id: string) => Promise<void>;
-  resetPaymentMethodsToDefault: () => Promise<void>;
 
   // Duitku Gateway
   fetchDuitkuConfig: () => Promise<DuitkuConfig>;
@@ -260,7 +228,6 @@ interface AdminState {
     studioPriceMonthly: number;
     studioPriceYearly: number;
     trialDurationHours: number;
-    adminWhatsApp: string;
   }>;
   savePricingConfig: (pricing: {
     proPriceMonthly: number;
@@ -268,7 +235,6 @@ interface AdminState {
     studioPriceMonthly?: number;
     studioPriceYearly?: number;
     trialDurationHours?: number;
-    adminWhatsApp?: string;
   }) => Promise<void>;
 
   // Global BYOK Availability Cloud Sync
@@ -407,73 +373,6 @@ function sanitizeSettingsForLocalStorage(settings: AdminSettings): AdminSettings
   };
 }
 
-// ─── Default Payment Accounts ────────────────────────────────────────────────
-export const DEFAULT_PAYMENT_ACCOUNTS: DynamicPaymentMethod[] = [
-  {
-    id: 'bca',
-    name: 'BCA (Bank Central Asia)',
-    accountNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
-    accountHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '🏦',
-    category: 'bank',
-    isActive: true,
-    instructions: [
-      'Buka BCA mobile atau myBCA.',
-      'Pilih m-Transfer > Antar Rekening.',
-      'Masukkan nomor rekening dan nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk untuk konfirmasi.',
-    ],
-  },
-  {
-    id: 'mandiri',
-    name: 'Bank Mandiri',
-    accountNumber: (import.meta.env.VITE_PAYMENT_MANDIRI_NO as string) || '1370-0199-8821-2',
-    accountHolder: (import.meta.env.VITE_PAYMENT_MANDIRI_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '🏦',
-    category: 'bank',
-    isActive: true,
-    instructions: [
-      'Buka Livin\' by Mandiri.',
-      'Pilih Transfer Rupiah > Rekening Mandiri.',
-      'Masukkan nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan screenshot resi transaksi.',
-    ],
-  },
-  {
-    id: 'qris',
-    name: 'QRIS DANA Bisnis (Semua Bank & E-Wallet)',
-    accountNumber: (import.meta.env.VITE_PAYMENT_QRIS_NMID as string) || 'NMID: ID1026641496116',
-    accountHolder: (import.meta.env.VITE_PAYMENT_QRIS_HOLDER as string) || 'Fixprom, Service',
-    icon: '📱',
-    category: 'qris',
-    isActive: true,
-    qrImageUrl: '/qris-fixprom.jpg',
-    nmid: 'ID1026641496116',
-    instructions: [
-      'Buka aplikasi e-wallet (DANA, GoPay, OVO, ShopeePay) atau mobile banking pilihan Anda.',
-      'Pindai (Scan) QRIS di layar atau simpan gambar QRIS ke Galeri HP Anda.',
-      'Pastikan nama merchant tertera: "Fixprom, Service" (NMID: ID1026641496116).',
-      'Input nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk pembayaran untuk konfirmasi.',
-    ],
-  },
-  {
-    id: 'dana',
-    name: 'DANA / GoPay E-Wallet',
-    accountNumber: (import.meta.env.VITE_PAYMENT_DANA_NO as string) || '',
-    accountHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '💳',
-    category: 'ewallet',
-    isActive: true,
-    instructions: [
-      'Buka aplikasi DANA atau GoPay.',
-      'Kirim uang ke nomor HP di atas.',
-      'Pastikan nama penerima sesuai sebelum konfirmasi PIN.',
-      'Screenshot bukti transfer berhasil.',
-    ],
-  },
-];
-
 // ─── Default Support FAQs & Helpdesk Config ──────────────────────────────────
 export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   {
@@ -511,7 +410,7 @@ export const DEFAULT_SUPPORT_FAQS: SupportFaqItem[] = [
   {
     id: 'faq-5',
     question: 'Metode pembayaran apa saja yang diterima untuk Creator Pro, Studio Business & Top-Up?',
-    answer: 'Anda dapat melakukan pembayaran otomatis instan melalui gateway Duitku (QRIS semua bank & e-wallet seperti GoPay, OVO, DANA, ShopeePay, serta Virtual Account bank nasional) maupun transfer manual BCA, Mandiri, dan QRIS resmi Fixprom. Setelah pembayaran terverifikasi, paket dan kredit langsung aktif otomatis di akun Anda.',
+    answer: 'Pembayaran diproses melalui Duitku. Pilih metode yang tersedia di halaman Duitku. Paket atau kredit aktif setelah pembayaran terverifikasi.',
     category: 'Langganan & Kredit',
     isActive: true,
     order: 5,
@@ -574,16 +473,6 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   proPriceYearly: 599000,
   studioPriceMonthly: 149000,
   studioPriceYearly: 1290000,
-  adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '',
-  bcaNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
-  bcaHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
-  mandiriNumber: (import.meta.env.VITE_PAYMENT_MANDIRI_NO as string) || '1370-0199-8821-2',
-  mandiriHolder: (import.meta.env.VITE_PAYMENT_MANDIRI_HOLDER as string) || 'FIXPROM OFFICIAL',
-  qrisNmid: (import.meta.env.VITE_PAYMENT_QRIS_NMID as string) || 'NMID: ID1026641496116',
-  qrisHolder: (import.meta.env.VITE_PAYMENT_QRIS_HOLDER as string) || 'Fixprom, Service',
-  danaNumber: (import.meta.env.VITE_PAYMENT_DANA_NO as string) || '',
-  danaHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'FIXPROM OFFICIAL',
-  customPaymentMethods: DEFAULT_PAYMENT_ACCOUNTS,
   duitkuConfig: DEFAULT_DUITKU_CONFIG,
   supportConfig: DEFAULT_SUPPORT_CONFIG,
   hiddenCategoryIds: [],
@@ -812,14 +701,22 @@ function loadSettings(): AdminSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_ADMIN_SETTINGS;
     const parsed = JSON.parse(raw);
+    // Discard retired account details from previously cached settings.
+    let changed = false;
+    for (const key of Object.keys(parsed)) {
+      if (!Object.hasOwn(DEFAULT_ADMIN_SETTINGS, key)) {
+        delete parsed[key];
+        changed = true;
+      }
+    }
+    if (changed) {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizeSettingsForLocalStorage(parsed))); }
+      catch { /* Keep the cleaned settings in memory if storage is unavailable. */ }
+    }
     return {
       ...DEFAULT_ADMIN_SETTINGS,
       ...parsed,
       openAiApiKey: '',
-      customPaymentMethods:
-        parsed.customPaymentMethods && Array.isArray(parsed.customPaymentMethods) && parsed.customPaymentMethods.length > 0
-          ? parsed.customPaymentMethods
-          : DEFAULT_ADMIN_SETTINGS.customPaymentMethods,
       duitkuConfig: {
         ...DEFAULT_DUITKU_CONFIG,
         isEnabled:
@@ -1097,112 +994,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     set({ settings: DEFAULT_ADMIN_SETTINGS });
   },
 
-  fetchPaymentMethods: async () => {
-    try {
-      const { data, error } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'payment_accounts')
-        .single();
-      if (!error && data?.value && Array.isArray(data.value) && data.value.length > 0) {
-        const methods = data.value as DynamicPaymentMethod[];
-        get().updateSettings({ customPaymentMethods: methods });
-        return methods;
-      }
-    } catch (e) {
-      console.warn('Failed to fetch remote payment accounts', e);
-    }
-    const current = get().settings.customPaymentMethods || DEFAULT_PAYMENT_ACCOUNTS;
-    return current;
-  },
-
-  savePaymentMethods: async (methods: DynamicPaymentMethod[]) => {
-    // Also keep legacy fields in sync if bca, mandiri, qris, or dana are present
-    const legacyUpdates: Partial<AdminSettings> = { customPaymentMethods: methods };
-    const bca = methods.find((m) => m.id === 'bca');
-    if (bca) {
-      legacyUpdates.bcaNumber = bca.accountNumber;
-      legacyUpdates.bcaHolder = bca.accountHolder;
-    }
-    const mandiri = methods.find((m) => m.id === 'mandiri');
-    if (mandiri) {
-      legacyUpdates.mandiriNumber = mandiri.accountNumber;
-      legacyUpdates.mandiriHolder = mandiri.accountHolder;
-    }
-    const qris = methods.find((m) => m.id === 'qris');
-    if (qris) {
-      legacyUpdates.qrisNmid = qris.accountNumber;
-      legacyUpdates.qrisHolder = qris.accountHolder;
-    }
-    const dana = methods.find((m) => m.id === 'dana');
-    if (dana) {
-      legacyUpdates.danaNumber = dana.accountNumber;
-      legacyUpdates.danaHolder = dana.accountHolder;
-    }
-
-    get().updateSettings(legacyUpdates);
-
-    // Persist to Supabase via admin-settings API (bypasses RLS)
-    const payResult = await adminApiPost('save_payment_methods', methods);
-    if (!payResult.ok) {
-      console.warn('Failed to persist payment accounts:', payResult.error);
-    }
-
-    // Broadcast change across tabs
-    notifyAdminSync('payment_accounts');
-  },
-
-  addPaymentMethod: async (method) => {
-    const current = get().settings.customPaymentMethods || [...DEFAULT_PAYMENT_ACCOUNTS];
-    const slug = (
-      method.id ||
-      method.name.toLowerCase().replace(/[^a-z0-9]/g, '') ||
-      `pay_${Date.now()}`
-    ).trim();
-
-    const newEntry: DynamicPaymentMethod = {
-      id: slug,
-      name: method.name.trim(),
-      accountNumber: method.accountNumber.trim(),
-      accountHolder: method.accountHolder.trim(),
-      icon: method.icon || '🏦',
-      category: method.category || 'bank',
-      isActive: method.isActive !== undefined ? method.isActive : true,
-      instructions:
-        method.instructions && method.instructions.length > 0
-          ? method.instructions
-          : [
-            `Lakukan pembayaran ke ${method.name} sesuai nominal invoice.`,
-            'Simpan bukti transfer/pembayaran berhasil untuk konfirmasi WhatsApp.',
-          ],
-    };
-
-    const updated = [...current.filter((m) => m.id !== slug), newEntry];
-    await get().savePaymentMethods(updated);
-  },
-
-  updatePaymentMethod: async (id, updated) => {
-    const current = get().settings.customPaymentMethods || [...DEFAULT_PAYMENT_ACCOUNTS];
-    const next = current.map((m) => (m.id === id ? { ...m, ...updated } : m));
-    await get().savePaymentMethods(next);
-  },
-
-  deletePaymentMethod: async (id) => {
-    const current = get().settings.customPaymentMethods || [...DEFAULT_PAYMENT_ACCOUNTS];
-    const next = current.filter((m) => m.id !== id);
-    await get().savePaymentMethods(next);
-  },
-
-  togglePaymentMethod: async (id) => {
-    const current = get().settings.customPaymentMethods || [...DEFAULT_PAYMENT_ACCOUNTS];
-    const next = current.map((m) => (m.id === id ? { ...m, isActive: !m.isActive } : m));
-    await get().savePaymentMethods(next);
-  },
-
-  resetPaymentMethodsToDefault: async () => {
-    await get().savePaymentMethods([...DEFAULT_PAYMENT_ACCOUNTS]);
-  },
-
   fetchDuitkuConfig: async () => {
     if (!get().isAuthenticated) {
       if (typeof window !== 'undefined' && typeof fetch === 'function') {
@@ -1338,24 +1129,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           studioPriceMonthly?: number;
           studioPriceYearly?: number;
           trialDurationHours?: number;
-          adminWhatsApp?: string;
         };
         const proPriceMonthly = Number(val.proPriceMonthly) || 69000;
         const proPriceYearly = Number(val.proPriceYearly) || 599000;
         const studioPriceMonthly = Number(val.studioPriceMonthly) || 149000;
         const studioPriceYearly = Number(val.studioPriceYearly) || 1290000;
         const trialDurationHours = Math.max(1, Number(val.trialDurationHours) || 24);
-        const adminWhatsApp =
-          typeof val.adminWhatsApp === 'string'
-            ? val.adminWhatsApp
-            : get().settings.adminWhatsApp || '';
         get().updateSettings({
           proPriceMonthly,
           proPriceYearly,
           studioPriceMonthly,
           studioPriceYearly,
           trialDurationHours,
-          adminWhatsApp,
         });
         return {
           proPriceMonthly,
@@ -1363,7 +1148,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           studioPriceMonthly,
           studioPriceYearly,
           trialDurationHours,
-          adminWhatsApp,
         };
       }
     } catch (e) {
@@ -1375,7 +1159,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       studioPriceMonthly: get().settings.studioPriceMonthly || 149000,
       studioPriceYearly: get().settings.studioPriceYearly || 1290000,
       trialDurationHours: get().settings.trialDurationHours || 24,
-      adminWhatsApp: get().settings.adminWhatsApp || '',
     };
   },
 
@@ -1388,18 +1171,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       1,
       Number(pricing.trialDurationHours ?? get().settings.trialDurationHours) || 24
     );
-    const adminWhatsApp =
-      pricing.adminWhatsApp !== undefined
-        ? pricing.adminWhatsApp.trim()
-        : (get().settings.adminWhatsApp || '').trim();
-
     get().updateSettings({
       proPriceMonthly,
       proPriceYearly,
       studioPriceMonthly,
       studioPriceYearly,
       trialDurationHours,
-      adminWhatsApp,
     });
 
     const pricingResult = await adminApiPost('save_pricing_config', {
@@ -1408,7 +1185,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       studioPriceMonthly,
       studioPriceYearly,
       trialDurationHours,
-      adminWhatsApp,
     });
     if (!pricingResult.ok) {
       console.warn('Failed to persist pricing_config:', pricingResult.error);
@@ -1461,9 +1237,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             const map = json.settings;
             const partial: Partial<AdminSettings> = {};
 
-            if (Array.isArray(map.payment_accounts) && map.payment_accounts.length > 0) {
-              partial.customPaymentMethods = map.payment_accounts as DynamicPaymentMethod[];
-            }
             if (map.duitku_public && typeof map.duitku_public === 'object') {
               partial.duitkuConfig = {
                 ...(get().settings.duitkuConfig || DEFAULT_DUITKU_CONFIG),
@@ -1482,9 +1255,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
               partial.studioPriceMonthly = Number(p.studioPriceMonthly) || 149000;
               partial.studioPriceYearly = Number(p.studioPriceYearly) || 1290000;
               partial.trialDurationHours = Math.max(1, Number(p.trialDurationHours) || 24);
-              if (typeof p.adminWhatsApp === 'string') {
-                partial.adminWhatsApp = p.adminWhatsApp;
-              }
             }
             if (map.byok_config && typeof map.byok_config === 'object') {
               partial.byokEnabled = map.byok_config.byokEnabled !== false;
@@ -1542,7 +1312,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
 
     await Promise.allSettled([
-      get().fetchPaymentMethods(),
       get().fetchPricingConfig(),
       get().fetchByokConfig(),
       get().fetchLlmConfig(),
@@ -2102,9 +1871,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const handleBroadcast = (event: MessageEvent) => {
       const data = event.data;
       if (data?.type === 'ADMIN_SETTINGS_CHANGED') {
-        if (data.key === 'payment_accounts') {
-          void get().fetchPaymentMethods();
-        } else if (data.key === 'duitku_config') {
+        if (data.key === 'duitku_config') {
           void get().fetchDuitkuConfig();
         } else if (data.key === CATEGORY_PROMPT_SETTINGS_KEY) {
           void get().fetchCategoryPromptOverrides();
@@ -2149,13 +1916,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         },
         (payload: any) => {
           const rec = payload?.new as { key?: string; value?: any } | undefined;
-          if (rec?.key === 'payment_accounts') {
-            if (rec.value && Array.isArray(rec.value)) {
-              get().updateSettings({ customPaymentMethods: rec.value });
-            } else {
-              void get().fetchPaymentMethods();
-            }
-          } else if (
+          if (
             rec?.key === 'duitku_config' ||
             rec?.key === 'notification_config' ||
             rec?.key === 'admin_auth_config' ||
@@ -2174,7 +1935,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
                 studioPriceMonthly?: number;
                 studioPriceYearly?: number;
                 trialDurationHours?: number;
-                adminWhatsApp?: string;
               };
               get().updateSettings({
                 proPriceMonthly: Number(val.proPriceMonthly) || 69000,
@@ -2182,10 +1942,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
                 studioPriceMonthly: Number(val.studioPriceMonthly) || 149000,
                 studioPriceYearly: Number(val.studioPriceYearly) || 1290000,
                 trialDurationHours: Math.max(1, Number(val.trialDurationHours) || 24),
-                adminWhatsApp:
-                  typeof val.adminWhatsApp === 'string'
-                    ? val.adminWhatsApp
-                    : get().settings.adminWhatsApp || '',
               });
             } else {
               void get().fetchPricingConfig();
@@ -2270,18 +2026,3 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     };
   },
 }));
-
-// ─── Helpers for other stores ─────────────────────────────────────────────────
-export function getPaymentAccounts() {
-  const { settings } = useAdminStore.getState();
-  return {
-    bca: { number: settings.bcaNumber, holder: settings.bcaHolder },
-    mandiri: { number: settings.mandiriNumber, holder: settings.mandiriHolder },
-    qris: { nmid: settings.qrisNmid, holder: settings.qrisHolder },
-    dana: { number: settings.danaNumber, holder: settings.danaHolder },
-    adminWhatsApp: settings.adminWhatsApp,
-    proPriceMonthly: settings.proPriceMonthly,
-    proPriceYearly: settings.proPriceYearly,
-    list: settings.customPaymentMethods || DEFAULT_PAYMENT_ACCOUNTS,
-  };
-}

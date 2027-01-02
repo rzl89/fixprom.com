@@ -127,7 +127,7 @@ export const ByokPage: React.FC = () => {
               {t('Upgrade ke Creator Pro', 'Upgrade to Creator Pro')}
             </Button>
             <p className="text-xs text-ink-muted">
-              {t('Aktivasi instan via QRIS / Bank Transfer', 'Instant activation via QRIS / Bank Transfer')}
+              {t('Pembayaran melalui Duitku', 'Checkout via Duitku')}
             </p>
           </div>
         </div>

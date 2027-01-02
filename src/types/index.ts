@@ -1100,28 +1100,13 @@ export interface NavItem {
 
 export type PlanTier = 'free' | 'pro' | 'studio';
 export type BillingCycle = 'monthly' | 'yearly';
-export type PaymentMethodType =
-  | 'bca'
-  | 'mandiri'
-  | 'bri'
-  | 'bni'
-  | 'bsi'
-  | 'cimb'
-  | 'qris'
-  | 'gopay'
-  | 'dana'
-  | 'ovo'
-  | 'shopeepay'
-  | (string & {});
-
 export interface SubscriptionOrder {
   invoiceNumber: string;
   planTier: PlanTier;
   billingCycle: BillingCycle;
   amount: number;
-  uniqueCode: number;
   totalAmount: number;
-  paymentMethod: PaymentMethodType;
+  paymentMethod: string;
   status: 'pending' | 'verified' | 'rejected';
   createdAt: string;
 }

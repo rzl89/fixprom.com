@@ -550,7 +550,7 @@ export const HelpPage: React.FC = () => {
                       className="w-full bg-white border border-[#CFC7B8] rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-ink focus:outline-none focus:border-cinema-accent focus:ring-2 focus:ring-[#B85D14]/15 transition-[border-color,box-shadow] duration-150"
                     >
                       <option value="general">Pertanyaan Umum</option>
-                      <option value="billing">Langganan & Pembayaran (QRIS / Bank)</option>
+                      <option value="billing">Langganan & Pembayaran</option>
                       <option value="prompt_studio">Kendala Prompt Desk / Storyboard</option>
                       <option value="ai_models">Konektor Model AI & Video Generator</option>
                       <option value="feature_request">Usulan Fitur / Feedback</option>

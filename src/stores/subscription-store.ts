@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { PlanTier, BillingCycle, PaymentMethodType, SubscriptionOrder, UserSubscription, TopUpPackage } from '@/types';
+import type { PlanTier, SubscriptionOrder, UserSubscription, TopUpPackage } from '@/types';
 import { useAdminStore, getAdminAuthHeaders } from './admin-store';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -12,155 +12,6 @@ export interface ManualActivationRecord {
   expiresAt: string;
   durationLabel: string;
   notes?: string;
-}
-
-export interface BankAccountInfo {
-  id: PaymentMethodType;
-  name: string;
-  accountNumber: string;
-  accountHolder: string;
-  icon: string;
-  instructions: string[];
-  category?: 'bank' | 'qris' | 'ewallet' | 'other';
-  isActive?: boolean;
-  qrImageUrl?: string;
-  nmid?: string;
-}
-
-export const PAYMENT_ACCOUNTS: BankAccountInfo[] = [
-  {
-    id: 'bca',
-    name: 'BCA (Bank Central Asia)',
-    accountNumber: (import.meta.env.VITE_PAYMENT_BCA_NO as string) || '8290-8812-9901',
-    accountHolder: (import.meta.env.VITE_PAYMENT_BCA_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '🏦',
-    instructions: [
-      'Buka BCA mobile atau myBCA.',
-      'Pilih m-Transfer > Antar Rekening.',
-      'Masukkan nomor rekening dan nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk untuk konfirmasi.',
-    ],
-  },
-  {
-    id: 'mandiri',
-    name: 'Bank Mandiri',
-    accountNumber: (import.meta.env.VITE_PAYMENT_MANDIRI_NO as string) || '1370-0199-8821-2',
-    accountHolder: (import.meta.env.VITE_PAYMENT_MANDIRI_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '🏦',
-    instructions: [
-      'Buka Livin\' by Mandiri.',
-      'Pilih Transfer Rupiah > Rekening Mandiri.',
-      'Masukkan nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan screenshot resi transaksi.',
-    ],
-  },
-  {
-    id: 'qris',
-    name: 'QRIS DANA Bisnis (Semua Bank & E-Wallet)',
-    accountNumber: (import.meta.env.VITE_PAYMENT_QRIS_NMID as string) || 'NMID: ID1026641496116',
-    accountHolder: (import.meta.env.VITE_PAYMENT_QRIS_HOLDER as string) || 'Fixprom, Service',
-    icon: '📱',
-    category: 'qris',
-    isActive: true,
-    qrImageUrl: '/qris-fixprom.jpg',
-    nmid: 'ID1026641496116',
-    instructions: [
-      'Buka aplikasi e-wallet (DANA, GoPay, OVO, ShopeePay) atau mobile banking pilihan Anda.',
-      'Pindai (Scan) QRIS di layar atau simpan gambar QRIS ke Galeri HP Anda.',
-      'Pastikan nama merchant tertera: "Fixprom, Service" (NMID: ID1026641496116).',
-      'Input nominal transfer TEPAT beserta 3 digit kode unik.',
-      'Simpan bukti transfer / struk pembayaran untuk konfirmasi.',
-    ],
-  },
-  {
-    id: 'dana',
-    name: 'DANA / GoPay E-Wallet',
-    accountNumber: (import.meta.env.VITE_PAYMENT_DANA_NO as string) || '',
-    accountHolder: (import.meta.env.VITE_PAYMENT_DANA_HOLDER as string) || 'FIXPROM OFFICIAL',
-    icon: '💳',
-    instructions: [
-      'Buka aplikasi DANA atau GoPay.',
-      'Kirim uang ke nomor HP di atas.',
-      'Pastikan nama penerima sesuai sebelum konfirmasi PIN.',
-      'Screenshot bukti transfer berhasil.',
-    ],
-  },
-];
-
-export function getPaymentAccounts(): BankAccountInfo[] {
-  try {
-    const admin = useAdminStore.getState().settings;
-    if (admin.customPaymentMethods && Array.isArray(admin.customPaymentMethods) && admin.customPaymentMethods.length > 0) {
-      return admin.customPaymentMethods;
-    }
-    return [
-      {
-        id: 'bca',
-        name: 'BCA (Bank Central Asia)',
-        accountNumber: admin.bcaNumber || '8290-8812-9901',
-        accountHolder: admin.bcaHolder || 'FIXPROM OFFICIAL',
-        icon: '🏦',
-        category: 'bank',
-        isActive: true,
-        instructions: [
-          'Buka BCA mobile atau myBCA.',
-          'Pilih m-Transfer > Antar Rekening.',
-          'Masukkan nomor rekening dan nominal transfer TEPAT beserta 3 digit kode unik.',
-          'Simpan bukti transfer / struk untuk konfirmasi.',
-        ],
-      },
-      {
-        id: 'mandiri',
-        name: 'Bank Mandiri',
-        accountNumber: admin.mandiriNumber || '1370-0199-8821-2',
-        accountHolder: admin.mandiriHolder || 'FIXPROM OFFICIAL',
-        icon: '🏦',
-        category: 'bank',
-        isActive: true,
-        instructions: [
-          'Buka Livin\' by Mandiri.',
-          'Pilih Transfer Rupiah > Rekening Mandiri.',
-          'Masukkan nominal transfer TEPAT beserta 3 digit kode unik.',
-          'Simpan screenshot resi transaksi.',
-        ],
-      },
-      {
-        id: 'qris',
-        name: 'QRIS DANA Bisnis (Semua Bank & E-Wallet)',
-        accountNumber: admin.qrisNmid || 'NMID: ID1026641496116',
-        accountHolder: admin.qrisHolder || 'Fixprom, Service',
-        icon: '📱',
-        category: 'qris',
-        isActive: true,
-        qrImageUrl: '/qris-fixprom.jpg',
-        nmid: 'ID1026641496116',
-        instructions: [
-          'Buka aplikasi e-wallet (DANA, GoPay, OVO, ShopeePay) atau mobile banking pilihan Anda.',
-          'Pindai (Scan) QRIS di layar atau simpan gambar QRIS ke Galeri HP Anda.',
-          'Pastikan nama merchant tertera: "Fixprom, Service" (NMID: ID1026641496116).',
-          'Input nominal transfer TEPAT beserta 3 digit kode unik.',
-          'Simpan bukti transfer / struk pembayaran untuk konfirmasi.',
-        ],
-      },
-      {
-        id: 'dana',
-        name: 'DANA / GoPay E-Wallet',
-        accountNumber: admin.danaNumber || '',
-        accountHolder: admin.danaHolder || 'FIXPROM OFFICIAL',
-        icon: '💳',
-        category: 'ewallet',
-        isActive: true,
-        instructions: [
-          'Buka aplikasi DANA atau GoPay.',
-          'Kirim uang ke nomor HP di atas.',
-          'Pastikan nama penerima sesuai sebelum konfirmasi PIN.',
-          'Screenshot bukti transfer berhasil.',
-        ],
-      },
-    ];
-  } catch {
-    return PAYMENT_ACCOUNTS;
-  }
 }
 
 export const FREE_TRIAL_DEFAULT_CREDITS = 25;
@@ -365,8 +216,6 @@ interface SubscriptionState {
   isSyncingProfile: boolean;
   syncedUserId: string | null;
   orders: SubscriptionOrder[];
-  activeOrder: SubscriptionOrder | null;
-  adminWhatsApp: string;
   storyboardGenerationsCount: number;
   manualActivations: ManualActivationRecord[];
   auditLogs: TokenAuditLog[];
@@ -375,9 +224,6 @@ interface SubscriptionState {
   setProfileSyncing: (syncing: boolean) => void;
   resetSubscriptionOnSignOut: () => void;
   initializeTrial: () => void;
-  createOrder: (planTier: PlanTier, billingCycle: BillingCycle, paymentMethod: PaymentMethodType) => SubscriptionOrder;
-  generateWhatsAppLink: (order: SubscriptionOrder) => string;
-  cancelActiveOrder: () => void;
   manualUpgradeTier: (tier: PlanTier, expiresAt?: string) => void;
   getRemainingTrialHours: () => number;
   isFeatureAccessible: (feature: 'basic' | 'pro' | 'byok') => boolean;
@@ -493,8 +339,6 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   isSyncingProfile: false,
   syncedUserId: null,
   orders: initial.orders,
-  activeOrder: null,
-  adminWhatsApp: (import.meta.env.VITE_ADMIN_WHATSAPP as string) || '', // Nomor WhatsApp konfirmasi admin
   storyboardGenerationsCount: initial.storyboardGenerationsCount,
   manualActivations: initial.manualActivations,
   auditLogs: initial.auditLogs || [],
@@ -518,7 +362,6 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
       isSyncingProfile: false,
       syncedUserId: null,
       orders: [],
-      activeOrder: null,
       storyboardGenerationsCount: 0,
       manualActivations: [],
       auditLogs: [],
@@ -551,106 +394,6 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     }
   },
 
-  createOrder: (planTier, billingCycle, paymentMethod) => {
-    const isStudio = planTier === 'studio';
-    let basePrice = isStudio
-      ? billingCycle === 'yearly'
-        ? PRICING_PLANS.studio.yearlyPrice
-        : PRICING_PLANS.studio.monthlyPrice
-      : billingCycle === 'yearly'
-        ? PRICING_PLANS.pro.yearlyPrice
-        : PRICING_PLANS.pro.monthlyPrice;
-
-    try {
-      const admin = useAdminStore.getState().settings;
-      if (admin) {
-        if (isStudio) {
-          basePrice =
-            billingCycle === 'yearly'
-              ? admin.studioPriceYearly || PRICING_PLANS.studio.yearlyPrice
-              : admin.studioPriceMonthly || PRICING_PLANS.studio.monthlyPrice;
-        } else {
-          basePrice = billingCycle === 'yearly' ? admin.proPriceYearly : admin.proPriceMonthly;
-        }
-      }
-    } catch {
-      // fallback to static pricing
-    }
-
-    // Generate 3 digit unique code (e.g. 100 - 999) for easy transfer verification
-    const uniqueCode = Math.floor(Math.random() * 899) + 100;
-    const totalAmount = basePrice + uniqueCode;
-
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const randomId = Math.random().toString(36).substring(2, 6).toUpperCase();
-    const invoiceNumber = `TF-INV-${dateStr}-${randomId}`;
-
-    const newOrder: SubscriptionOrder = {
-      invoiceNumber,
-      planTier,
-      billingCycle,
-      amount: basePrice,
-      uniqueCode,
-      totalAmount,
-      paymentMethod,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-
-    const newOrders = [newOrder, ...get().orders];
-    set({
-      orders: newOrders,
-      activeOrder: newOrder,
-    });
-    saveState({
-      subscription: get().subscription,
-      orders: newOrders,
-      storyboardGenerationsCount: get().storyboardGenerationsCount,
-    });
-
-    return newOrder;
-  },
-
-  generateWhatsAppLink: (order) => {
-    let adminWA = get().adminWhatsApp || '';
-    try {
-      const admin = useAdminStore.getState().settings;
-      if (admin?.adminWhatsApp) {
-        adminWA = admin.adminWhatsApp;
-      }
-    } catch {
-      // fallback
-    }
-
-    let cleanWA = adminWA.replace(/\D/g, '');
-    if (cleanWA.startsWith('0')) {
-      cleanWA = '62' + cleanWA.slice(1);
-    } else if (!cleanWA.startsWith('62')) {
-      cleanWA = '62' + cleanWA;
-    }
-
-    const planName = order.planTier === 'studio' ? PRICING_PLANS.studio.name : PRICING_PLANS.pro.name;
-    const cycle = order.billingCycle === 'yearly' ? 'Tahunan (1 Tahun)' : 'Bulanan (1 Bulan)';
-    const accounts = getPaymentAccounts();
-    const bank = accounts.find((a) => a.id === order.paymentMethod)?.name || order.paymentMethod.toUpperCase();
-
-    const rawMessage = `Halo Admin Fixprom, saya ingin konfirmasi pembayaran langganan:
-
-🧾 *Nomor Invoice:* ${order.invoiceNumber}
-📦 *Paket:* ${planName} (${cycle})
-💳 *Metode:* ${bank}
-💰 *Total Transfer:* Rp ${order.totalAmount.toLocaleString('id-ID')} (Termasuk kode unik: ${order.uniqueCode})
-â° *Waktu:* ${new Date(order.createdAt).toLocaleString('id-ID')}
-
-Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Terima kasih! 🙏`;
-
-    return `https://wa.me/${adminWA}?text=${encodeURIComponent(rawMessage)}`;
-  },
-
-  cancelActiveOrder: () => {
-    set({ activeOrder: null });
-  },
-
   manualUpgradeTier: (tier, expiresAt) => {
     const updatedSub: UserSubscription = {
       tier,
@@ -662,7 +405,6 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
     };
     set({
       subscription: updatedSub,
-      activeOrder: null,
     });
     saveState({
       subscription: updatedSub,
@@ -903,7 +645,7 @@ Saya lampirkan bukti transfer di chat ini. Mohon segera diaktivasi akun saya. Te
         expiresAt,
         creditsBalance: defaultCreditsForTier(planTier),
       };
-      set({ subscription: updatedSub, activeOrder: null });
+      set({ subscription: updatedSub });
       saveState({
         subscription: updatedSub,
         orders: get().orders,

@@ -543,6 +543,11 @@ export async function handleDuitkuCreateInvoice(req, res) {
     return res.status(405).json({ success: false, message: 'Method Not Allowed' });
   }
 
+  // Stale clients must not initiate a different payment without consent.
+  if (req.body?.manualVoucher != null && req.body.manualVoucher !== false) {
+    return res.status(410).json({ success: false, error: 'PAYMENT_METHOD_RETIRED',
+      message: 'Metode ini sudah tidak tersedia. Muat ulang halaman untuk membayar melalui Duitku.' });
+  }
   try {
     const {
       planTier = 'pro',
@@ -580,8 +585,7 @@ export async function handleDuitkuCreateInvoice(req, res) {
 
     let appliedVoucher = null;
     let voucherRow = null;
-    const manual = req.body?.manualVoucher === true;
-    if (manual && !cleanVoucherCode) return res.status(400).json({ success: false, message: 'Voucher wajib diisi.' });
+
     if (cleanVoucherCode) {
       voucherRow = await fetchVoucherByCode(cleanVoucherCode);
       if (!await voucherAccountMatches(req, voucherRow, productKey)) {
@@ -616,13 +620,15 @@ export async function handleDuitkuCreateInvoice(req, res) {
     }
     const parsedAmount = officialAmount;
 
-    const config = (await fetchDuitkuConfig()) || {};
-
-    if (!manual && config.isEnabled === false) {
+    const config = await fetchDuitkuConfig();
+    if (!config || (!config.isEnabled && !config.environment)) {
+      return res.status(503).json({ success: false, message: 'Pengaturan pembayaran belum tersedia. Coba lagi.' });
+    }
+    if (config.isEnabled === false) {
       return res.status(403).json({
         success: false,
         message:
-          'Metode pembayaran otomatis Duitku sedang dinonaktifkan oleh administrator. Silakan gunakan opsi transfer manual.',
+          'Pembayaran melalui Duitku sedang tidak tersedia. Silakan coba lagi nanti.',
       });
     }
 
@@ -631,11 +637,11 @@ export async function handleDuitkuCreateInvoice(req, res) {
     const merchantCode = activeCreds.merchantCode;
     const apiKey = activeCreds.primaryApiKey;
 
-    if (!manual && (!merchantCode || !apiKey)) {
+    if (!merchantCode || !apiKey) {
       return res.status(400).json({
         success: false,
         message:
-          'Kredensial Duitku (Merchant Code / API Key) belum diisi di Panel Admin. Silakan lengkapi pengaturan atau gunakan opsi transfer manual.',
+          'Pembayaran melalui Duitku belum tersedia. Silakan coba lagi nanti.',
       });
     }
 
@@ -656,28 +662,25 @@ export async function handleDuitkuCreateInvoice(req, res) {
     const minutes = Number.isSafeInteger(configured) && configured > 0 ? configured : 1440;
     const expiryPeriod = appliedVoucher ? Math.min(minutes, 1440) : minutes;
     const merchantOrderId = appliedVoucher
-      ? (manual ? 'TF-V-' : orderPrefix + '-V-') + crypto.randomUUID().replaceAll('-', '').slice(0, 20)
+      ? orderPrefix + '-V-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20)
       : orderPrefix + '-' + Date.now() + '-' + crypto.randomInt(1000, 10000);
 
     if (appliedVoucher) {
-      if (!manual && !config.isEnabled && !config.environment) {
-        return res.status(503).json({ success: false, message: 'Pengaturan pembayaran belum tersedia. Coba lagi.' });
-      }
       const hold = await voucherRpc('reserve_voucher_order', {
         p_id: voucherRow.id, p_version: voucherRow.updatedAt, p_invoice: merchantOrderId,
         p_account: userId, p_email: userEmail, p_product: productKey,
         p_original: productPrice.originalPrice, p_sale: productPrice.salePrice, p_final: parsedAmount,
-        p_minutes: manual ? 1440 : expiryPeriod, p_manual: manual,
+        p_minutes: expiryPeriod,
       });
       if (!hold?.ok) {
         const message = hold?.error === 'FULL' ? 'Semua kuota sedang dipesan. Coba lagi setelah tagihan lain kedaluwarsa.'
-          : hold?.error === 'PENDING' ? 'Masih ada reservasi voucher. Lanjutkan tagihan sebelumnya dengan paket dan metode yang sama.'
+          : hold?.error === 'PENDING' ? 'Masih ada reservasi voucher. Lanjutkan tagihan sebelumnya dengan paket yang sama.'
           : 'Voucher atau harga berubah. Periksa kembali sebelum membayar.';
         return res.status(409).json({ success: false, message, error: hold?.error });
       }
-      if (manual || hold.resume) {
+      if (hold.resume) {
         return res.status(200).json({ success: true, merchantOrderId: hold.invoice, paymentUrl: hold.url,
-          finalAmount: parsedAmount, uniqueCode: hold.extra, deadline: hold.deadline, appliedVoucherCode: appliedVoucher.voucherCode });
+          finalAmount: parsedAmount, deadline: hold.deadline, appliedVoucherCode: appliedVoucher.voucherCode });
       }
     } else {
       try {
@@ -986,7 +989,7 @@ export async function handleDuitkuCallback(req, res) {
           return res.status(503).send('Cannot verify reserved invoice');
         }
         const settled = await voucherRpc('settle_voucher_order', {
-          p_invoice: merchantOrderId, p_amount: paidAmount, p_manual: false,
+          p_invoice: merchantOrderId, p_amount: paidAmount,
           p_reference: reference || null, p_method: paymentCode || 'duitku',
         });
         if (!settled?.ok) return res.status(503).send('Voucher settlement pending');

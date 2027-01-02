@@ -588,7 +588,7 @@ export const PromoVoucherManager: React.FC = () => {
         </BentoTile>
       ) : (
         <BentoTile className="p-5 sm:p-6 space-y-4 bg-[#111115] border-white/10">
-          <VoucherReservations refresh={fetchAll} />
+          <VoucherReservations />
           <h3 className="text-sm font-bold text-white">Riwayat Penukaran Voucher Terbaru</h3>
           {redemptions.length === 0 ? (
             <p className="text-xs text-zinc-400 py-6 text-center">Belum ada penukaran voucher yang tercatat.</p>
@@ -858,11 +858,10 @@ interface HeldOrder {
   total_amount: number; voucher_channel: string; voucher_state: string; voucher_deadline: string;
 }
 
-function VoucherReservations({ refresh }: { refresh: () => Promise<void> }) {
+function VoucherReservations() {
   const [orders, setOrders] = useState<HeldOrder[]>([]);
   const [filter, setFilter] = useState('');
   const [status, setStatus] = useState('');
-  const { showToast } = useToast();
   const load = useCallback(async (invoice: string) => {
     setStatus('Memuat…');
     const result = await adminApiPost('voucher_reservations', { invoice });
@@ -870,22 +869,9 @@ function VoucherReservations({ refresh }: { refresh: () => Promise<void> }) {
     setStatus(result.ok ? '' : 'Gagal memuat reservasi.');
   }, []);
   useEffect(() => { void load(''); }, [load]);
-  const verify = async (order: HeldOrder) => {
-    const amount = window.prompt('Pastikan dana sudah masuk. Ketik nominal sesuai mutasi bank tanpa pemisah untuk ' + order.invoice_number +
-      '. Ini hanya mencatat pembayaran dan voucher. Aktivasi paket atau kredit tetap dilakukan terpisah.');
-    if (!amount) return;
-    if (!/^\d+$/.test(amount) || Number(amount) !== order.total_amount) {
-      setStatus('Nominal tidak cocok. Pembayaran belum dicatat.');
-      return;
-    }
-    const result = await adminApiPost('verify_voucher_transfer', { invoice: order.invoice_number, amount: Number(amount) });
-    if (!result.ok) { setStatus(result.message || 'Gagal memverifikasi transfer.'); return; }
-    showToast({ type: 'success', title: 'Transfer tercatat', message: 'Periksa status aktivasi sebelum memberikan paket atau kredit.' });
-    await refresh();
-  };
   return <section className="space-y-3 border-b border-white/10 pb-5">
     <h3 className="text-sm font-bold text-white">Reservasi voucher dan pembayaran terlambat</h3>
-    <p className="text-xs text-zinc-400">Cocokkan bukti dengan mutasi bank dan nomor tagihan. Konfirmasi hanya mencatat transfer dan pemakaian voucher. Aktivasi manual tetap terpisah. Maksimal 100 tagihan terbaru.</p>
+    <p className="text-xs text-zinc-400">Pembayaran diverifikasi otomatis oleh Duitku. Daftar ini menampilkan hingga 100 tagihan terbaru yang masih ditahan atau perlu ditinjau.</p>
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void load(filter.trim()); }}>
       <input aria-label="Nomor tagihan" placeholder="Nomor tagihan lengkap" className="rounded-lg border border-white/20 bg-transparent px-3 text-sm text-white"
         value={filter} onChange={e => setFilter(e.target.value)} />
@@ -900,8 +886,6 @@ function VoucherReservations({ refresh }: { refresh: () => Promise<void> }) {
           <p className="text-amber-300">{row.voucher_state === 'review' ? 'Lunas di luar alokasi kuota. Periksa biaya diskon.' :
             'Batas pembayaran ' + new Date(row.voucher_deadline).toLocaleString('id-ID', { timeZone:'Asia/Jakarta' }) + ' WIB'}</p>
         </div>
-        {row.voucher_channel === 'manual' && row.voucher_state === 'held' &&
-          <Button size="sm" variant="secondary" onClick={() => verify(row)}>Konfirmasi transfer</Button>}
       </div>)}
     </div>
   </section>;

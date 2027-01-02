@@ -26,7 +26,6 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
         trialEndsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       },
       orders: [],
-      activeOrder: null,
     });
   });
 
@@ -40,45 +39,16 @@ describe('Fixprom â€” Subscription & Monetization System', () => {
     expect(defaultCreditsForTier('free')).toBe(25);
   });
 
-  it('creates order with valid invoice number, unique verification code, and exact total amount', () => {
-    const store = useSubscriptionStore.getState();
-    const order = store.createOrder('pro', 'monthly', 'bca');
-
-    expect(order.invoiceNumber).toMatch(/^TF-INV-\d{8}-[A-Z0-9]{4}$/);
-    expect(order.amount).toBe(PRICING_PLANS.pro.monthlyPrice);
-    expect(order.amount).toBe(69000);
-    expect(order.uniqueCode).toBeGreaterThanOrEqual(100);
-    expect(order.uniqueCode).toBeLessThanOrEqual(999);
-    expect(order.totalAmount).toBe(order.amount + order.uniqueCode);
-    expect(order.paymentMethod).toBe('bca');
-    expect(order.status).toBe('pending');
-
-    const yearlyOrder = store.createOrder('pro', 'yearly', 'qris');
-    expect(yearlyOrder.amount).toBe(PRICING_PLANS.pro.yearlyPrice);
-    expect(yearlyOrder.amount).toBe(599000);
-
-    const studioMonthly = store.createOrder('studio', 'monthly', 'qris');
-    expect(studioMonthly.amount).toBe(PRICING_PLANS.studio.monthlyPrice);
-    expect(studioMonthly.amount).toBe(149000);
-
-    const studioYearly = store.createOrder('studio', 'yearly', 'bca');
-    expect(studioYearly.amount).toBe(PRICING_PLANS.studio.yearlyPrice);
-    expect(studioYearly.amount).toBe(1290000);
-
+  it('keeps official subscription and top-up prices without a transfer surcharge', () => {
+    expect(PRICING_PLANS.pro).toMatchObject({monthlyPrice:69000, yearlyPrice:599000});
+    expect(PRICING_PLANS.studio).toMatchObject({monthlyPrice:149000, yearlyPrice:1290000});
     expect(TOPUP_PACKAGES.find((p) => p.id === 'topup_100')?.price).toBe(25000);
     expect(TOPUP_PACKAGES.find((p) => p.id === 'topup_300')?.price).toBe(65000);
   });
 
-  it('generates a pre-formatted WhatsApp confirmation link with invoice and transfer details', () => {
-    const store = useSubscriptionStore.getState();
-    const order = store.createOrder('pro', 'monthly', 'qris');
-    const waLink = store.generateWhatsAppLink(order);
-
-    expect(waLink).toContain('https://wa.me/');
-    expect(waLink).toContain(order.invoiceNumber);
-    expect(waLink).toContain(order.totalAmount.toLocaleString('id-ID'));
-    expect(waLink).toContain(String(order.uniqueCode));
-    expect(waLink).toContain('Creator%20Pro');
+  it('does not generate payment instructions or invoices locally', () => {
+    expect(useSubscriptionStore.getState()).not.toHaveProperty('createOrder');
+    expect(useSubscriptionStore.getState()).not.toHaveProperty('generateWhatsAppLink');
   });
 
   it('handles feature access control based on subscription tier (24h trial unlocks all categories & image tools while credits remain)', () => {

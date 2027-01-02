@@ -994,7 +994,6 @@ export default async function handler(req, res) {
           'pricing_config',
           'promo_pricing',
           'byok_config',
-          'payment_accounts',
           'duitku_config',
           'support_config',
           'hidden_categories',
@@ -1039,7 +1038,6 @@ export default async function handler(req, res) {
               studioPriceMonthly: Number(p.studioPriceMonthly) || 149000,
               studioPriceYearly: Number(p.studioPriceYearly) || 1290000,
               trialDurationHours: Math.max(1, Number(p.trialDurationHours) || 24),
-              ...(typeof p.adminWhatsApp === 'string' ? { adminWhatsApp: p.adminWhatsApp } : {}),
             };
           } else if (row.key === 'promo_pricing') {
             map.promo_pricing = normalizePromoPricingMap(row.value);
@@ -1643,17 +1641,6 @@ export default async function handler(req, res) {
         if (error) return res.status(503).json({ ok: false });
         return res.status(200).json({ ok: true, orders: data });
       }
-      if (action === 'verify_voucher_transfer') {
-        res.setHeader('Cache-Control', 'no-store');
-        const invoice = String(payload?.invoice || '');
-        if (!/^TF-V-[a-f0-9]{20}$/.test(invoice) || !Number.isSafeInteger(payload?.amount))
-          return res.status(400).json({ ok: false });
-        const { data, error } = await supabase.rpc('settle_voucher_order', {
-          p_invoice: invoice, p_amount: payload.amount, p_manual: true,
-        });
-        if (error || !data?.ok) return res.status(409).json({ ok: false, message: 'Periksa nomor tagihan dan nominal transfer.' });
-        return res.status(200).json(data);
-      }
       if (action === 'popup_performance') {
         res.setHeader('Cache-Control', 'no-store');
         const { data, error } = await supabase.from('popup_performance')
@@ -1930,7 +1917,6 @@ export default async function handler(req, res) {
         'save_category_highlights',
         'save_category_order',
         'save_category_prompt_overrides',
-        'save_payment_methods',
         'save_duitku_config',
         'save_pricing_config',
         'save_promo_pricing',
@@ -2026,11 +2012,6 @@ export default async function handler(req, res) {
             await upsertSetting(CATEGORY_PROMPT_SETTINGS_KEY, { categories });
             break;
           }
-          case 'save_payment_methods': {
-            const methods = Array.isArray(payload) ? payload : [];
-            await upsertSetting('payment_accounts', methods);
-            break;
-          }
           case 'save_duitku_config': {
             await upsertSetting('duitku_config', payload || {});
             break;
@@ -2041,15 +2022,12 @@ export default async function handler(req, res) {
             const studioPriceMonthly = Number(payload?.studioPriceMonthly) || 149000;
             const studioPriceYearly = Number(payload?.studioPriceYearly) || 1290000;
             const trialDurationHours = Math.max(1, Number(payload?.trialDurationHours) || 24);
-            const adminWhatsApp =
-              typeof payload?.adminWhatsApp === 'string' ? payload.adminWhatsApp.trim() : '';
             await upsertSetting('pricing_config', {
               proPriceMonthly,
               proPriceYearly,
               studioPriceMonthly,
               studioPriceYearly,
               trialDurationHours,
-              adminWhatsApp,
             });
             break;
           }

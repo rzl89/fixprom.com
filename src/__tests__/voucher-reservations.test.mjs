@@ -15,19 +15,19 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function run({ hold={ ok:true }, provider={ statusCode:'00', paymentUrl:'https://example.test/pay' }, manualVoucher=false, headers={authorization:'Bearer test'} } = {}) {
-  vi.stubGlobal('fetch', async (url, options) => {
+async function run({ hold={ ok:true }, provider={ statusCode:'00', paymentUrl:'https://example.test/pay' }, config=settings, manualVoucher, headers={authorization:'Bearer test'} } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (url, options) => {
     const {pathname, search} = new URL(url);
     const data = options.body && JSON.parse(options.body);
     if (pathname.endsWith('/user')) return Response.json(user);
-    if (pathname.endsWith('/system_settings')) return Response.json(search.includes('duitku_config') ? [{ value:settings }] : []);
+    if (pathname.endsWith('/system_settings')) return Response.json(search.includes('duitku_config') ? [{ value:config }] : []);
     if (pathname.endsWith('/promo_vouchers')) return Response.json([voucher]);
     if (pathname.endsWith('/promo_voucher_redemptions')) return Response.json([]);
     events.push([pathname.split('/').pop(), data]);
     if (pathname.endsWith('/reserve_voucher_order')) return Response.json(hold);
     if (pathname.endsWith('/createInvoice')) return Response.json(provider);
     return Response.json({ success:true });
-  });
+  }));
   return create({ method:'POST', body:{ ...payload, manualVoucher }, headers }, res);
 }
 
@@ -39,7 +39,8 @@ describe('voucher reservation at invoice creation', () => {
   it('uses the official amount, duration and exact same invoice at both services', async () => {
     const result = await run();
     expect(result.success).toBe(true);
-    expect(events[0][1]).toMatchObject({ p_final:49000, p_minutes:1440, p_manual:false, p_account:user.id });
+    expect(events[0][1]).toMatchObject({ p_final:49000, p_minutes:1440, p_account:user.id });
+    expect(events[0][1]).not.toHaveProperty('p_manual');
     expect(events[1][1]).toMatchObject({ merchantOrderId:events[0][1].p_invoice, paymentAmount:49000, expiryPeriod:1440 });
     expect(events[0][1].p_invoice).toMatch(/^FIXPROM-V-/);
   });
@@ -48,11 +49,18 @@ describe('voucher reservation at invoice creation', () => {
     expect(result.merchantOrderId).toBe('previous');
     expect(events).toHaveLength(1);
   });
-  it('reserves a manual transfer before returning its unique amount', async () => {
-    const result = await run({manualVoucher:true,hold:{ok:true,invoice:'manual',extra:175}});
-    expect(events[0][1].p_manual).toBe(true);
-    expect(result).toMatchObject({success:true,uniqueCode:175,merchantOrderId:'manual'});
-    expect(events).toHaveLength(1);
+  it('rejects retired checkout requests before creating a hold or invoice', async () => {
+    expect(await run({manualVoucher:true})).toMatchObject({success:false,error:'PAYMENT_METHOD_RETIRED'});
+    expect(events).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('does not reserve quota or create invoices when Duitku is disabled', async () => {
+    expect(await run({config:{ ...settings, isEnabled:false }})).toMatchObject({success:false});
+    expect(events).toHaveLength(0);
+  });
+  it('stops checkout when gateway configuration is missing', async () => {
+    expect(await run({config:null})).toMatchObject({success:false});
+    expect(events).toHaveLength(0);
   });
   it('requires a session even with manually typed codes', async () => {
     expect((await run({ headers:{} })).success).toBe(false);
